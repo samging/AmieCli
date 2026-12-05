@@ -19,11 +19,10 @@ import org.example.project.AmieBuild
 object Banner {
     val ASCII: String =
         """
- ______     __    __     __     ______
-/\  __ \   /\ "-./  \   /\ \   /\  ___\
-\ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
- \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
-  \/_/\/_/   \/_/  \/_/   \/_/   \/_____/
+ ▗▄▖ ▗▖  ▗▖▗▄▄▄▖▗▄▄▄▖
+▐▌ ▐▌▐▛▚▞▜▌  █  ▐▌   
+▐▛▀▜▌▐▌  ▐▌  █  ▐▛▀▀▘
+▐▌ ▐▌▐▌  ▐▌▗▄█▄▖▐▙▄▄▖
 """.trimStart('\n').trimEnd()
 
     const val LICENSE_LINE = "License GPL-3.0-or-later: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>. This is free software: you are free to change and redistribute it. There is no warranty."

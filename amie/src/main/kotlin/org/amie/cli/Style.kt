@@ -39,7 +39,7 @@ object Style {
      * [text] in the pride flag's stripes, red to violet, as bands from left to right across its widest line: the banner
      * has five lines and the flag six stripes, so they run across rather than down
      */
-    fun pride(text: String): String {
+    fun pride(text: String, enabled: Boolean = false): String {
         if (!enabled) return text
         val lines = text.lines()
         val width = lines.maxOf { it.length }.coerceAtLeast(1)
@@ -58,6 +58,7 @@ object Style {
             }
         }
     }
+
 
     private fun paint(
         text: String,
