@@ -28,7 +28,7 @@ amie [options] [script.kts [args] | -c code | command ...]
 | `session` | `list`, `runs`, `terminate <name \| #id \| all>` |
 | `hf` | `search <query> [--format] [--task] [--limit]`, `info <repo>`, `import <repo> [--model-name]` |
 | `run` | `run <file> [args]` |
-| `docs` | The book, [Learn amie](learn.md), offline in the browser; `docs path` prints where it is |
+| `docs` | The book, [Learn amie](cli.md), offline in the browser; `docs path` prints where it is |
 
 ## The script API in brief
 
@@ -42,7 +42,7 @@ amie [options] [script.kts [args] | -c code | command ...]
 | `initMod`, `sessionMod` | A session of a model, a package or an imported model; one for a block |
 | `group` | The models of a group asked together |
 | `packages` | The package jars: what the repositories offer, a download, a jar's check, metadata and tests; `packages.config` and `packages.setConfig` read and set its config files |
-| `huggingFace`, `importModel` | A model of the Hub; one by its path. An encoder and decoder pair opens as `.encoder` and `.decoder` ([pairs](learn.md#pairs)) |
+| `huggingFace`, `importModel` | A model of the Hub; one by its path. An encoder and decoder pair opens as `.encoder` and `.decoder` ([pairs](cli.md#pairs)) |
 | `serve`, `stopServing` | A model over HTTP |
 | `ortClosable`, `ortStatic`, `ortRequired`, `ortLimited`, `ortAsync` | How long what a block opens lives |
 | `quietly` | A block without the console line of each model answer, to measure a model on thousands of texts |

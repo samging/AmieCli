@@ -2,7 +2,7 @@
 
 Complete scripts for every call below, ready to paste, are in the [Cookbook](cookbook.md).
 
-The same scripts run outside the app with the `amie` command line: [Learn amie](learn.md) goes through them chapter by chapter, and the [amie reference](amie-reference.md) has the commands and the API in brief.
+The same scripts run outside the app with the `amie` command line: [Learn amie](cli.md) goes through them chapter by chapter, and the [amie reference](amie-reference.md) has the commands and the API in brief.
 
 The sandbox is a Kotlin script editor (`main.kts`) with a console (how to use the editor, the completion dropdown and
 the console filters is in [The sandbox](sandbox.md)). The script runs inside the app with the sandbox API bound to

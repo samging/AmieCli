@@ -1,4 +1,4 @@
-# Builds the docs site from docs/ with mkdocs, the amie book (docs/learn.md) at learn/ included, and publishes it
+# Builds the docs site from docs/ with mkdocs, the amie book (docs/cli.md) at learn/ included, and publishes it
 # with GitHub Pages at https://samging.github.io/amieCli/
 name: Docs site
 
