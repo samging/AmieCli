@@ -30,21 +30,35 @@ import kotlin.math.sin
  * spectrogram of an audio file (`feature_extractor_type`), or the pixels of an image, resized and normalized
  * (`image_processor_type`). Every number comes from that file, so one implementation serves the models of a family.
  */
-class Preprocessor(val config: JsonObject) {
+class Preprocessor(
+    val config: JsonObject,
+) {
     enum class Kind { AUDIO, IMAGE }
 
-    val kind: Kind = when {
-        config["feature_extractor_type"] != null || config["feature_size"] != null -> Kind.AUDIO
-        config["image_processor_type"] != null || config["size"] != null -> Kind.IMAGE
-        else -> throw IllegalArgumentException("preprocessor_config.json names neither a feature extractor nor an image processor")
-    }
+    val kind: Kind =
+        when {
+            config["feature_extractor_type"] != null || config["feature_size"] != null -> Kind.AUDIO
+            config["image_processor_type"] != null || config["size"] != null -> Kind.IMAGE
+            else -> throw IllegalArgumentException("preprocessor_config.json names neither a feature extractor nor an image processor")
+        }
 
     /** The encoder's input name for this kind, as the Hub's exports name it */
     val inputName: String get() = if (kind == Kind.AUDIO) "input_features" else "pixel_values"
 
-    private fun int(key: String, default: Int) = config[key]?.jsonPrimitive?.intOrNull ?: default
-    private fun double(key: String, default: Double) = config[key]?.jsonPrimitive?.doubleOrNull ?: default
-    private fun bool(key: String, default: Boolean) = config[key]?.jsonPrimitive?.booleanOrNull ?: default
+    private fun int(
+        key: String,
+        default: Int,
+    ) = config[key]?.jsonPrimitive?.intOrNull ?: default
+
+    private fun double(
+        key: String,
+        default: Double,
+    ) = config[key]?.jsonPrimitive?.doubleOrNull ?: default
+
+    private fun bool(
+        key: String,
+        default: Boolean,
+    ) = config[key]?.jsonPrimitive?.booleanOrNull ?: default
 
     fun tensor(file: File): Tensor {
         require(file.isFile) { "no such file: ${file.path}" }
@@ -63,7 +77,7 @@ class Preprocessor(val config: JsonObject) {
     fun audio(file: File): Tensor {
         val samples = Audio.read(file, sampleRate)
         val wanted = chunkSeconds * sampleRate
-        val padded = if (samples.size >= wanted) samples.copyOf(wanted) else samples.copyOf(wanted) // copyOf pads with zeros
+        val padded = samples.copyOf(wanted)
         val features = LogMel(sampleRate, nFft, hop, melBins).of(padded)
         val frames = features.size / melBins
         return Tensor.of(features, 1, melBins.toLong(), frames.toLong())
@@ -75,36 +89,56 @@ class Preprocessor(val config: JsonObject) {
     fun image(file: File): Tensor {
         val source = ImageIO.read(file) ?: throw IllegalArgumentException("${file.name} is no image ImageIO reads (png, jpeg, gif, bmp)")
         val size = config["size"]
-        val (height, width) = when (size) {
-            is JsonObject -> {
-                val h = size["height"]?.jsonPrimitive?.intOrNull
-                val w = size["width"]?.jsonPrimitive?.intOrNull
-                val edge = size["shortest_edge"]?.jsonPrimitive?.intOrNull
-                if (h != null && w != null) h to w else (edge ?: 224).let { it to it }
+        val (height, width) =
+            when (size) {
+                is JsonObject -> {
+                    val h = size["height"]?.jsonPrimitive?.intOrNull
+                    val w = size["width"]?.jsonPrimitive?.intOrNull
+                    val edge = size["shortest_edge"]?.jsonPrimitive?.intOrNull
+                    if (h != null && w != null) h to w else (edge ?: 224).let { it to it }
+                }
+
+                is JsonPrimitive -> {
+                    size.intOrNull.let { (it ?: 224) to (it ?: 224) }
+                }
+
+                is JsonArray -> {
+                    size.jsonArray.let {
+                        (it[0].jsonPrimitive.intOrNull ?: 224) to
+                            (it.getOrNull(1)?.jsonPrimitive?.intOrNull ?: 224)
+                    }
+                }
+
+                else -> {
+                    224 to 224
+                }
             }
-            is JsonPrimitive -> size.intOrNull.let { (it ?: 224) to (it ?: 224) }
-            is JsonArray -> size.jsonArray.let { (it[0].jsonPrimitive.intOrNull ?: 224) to (it.getOrNull(1)?.jsonPrimitive?.intOrNull ?: 224) }
-            else -> 224 to 224
-        }
-        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).also { out ->
-            val g = out.createGraphics()
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-            g.drawImage(source, 0, 0, width, height, null)
-            g.dispose()
-        }
+        val image =
+            BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).also { out ->
+                val g = out.createGraphics()
+                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                g.drawImage(source, 0, 0, width, height, null)
+                g.dispose()
+            }
         val rescale = if (bool("do_rescale", true)) double("rescale_factor", 1.0 / 255) else 1.0
         val normalize = bool("do_normalize", true)
-        fun triple(key: String, default: Double) = (config[key] as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull ?: default }?.takeIf { it.size >= 3 } ?: List(3) { default }
+
+        fun triple(
+            key: String,
+            default: Double,
+        ) = (config[key] as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull ?: default }?.takeIf { it.size >= 3 } ?: List(3) { default }
         val mean = triple("image_mean", 0.5)
         val std = triple("image_std", 0.5)
         val values = FloatArray(3 * height * width)
-        for (y in 0 until height) for (x in 0 until width) {
-            val rgb = image.getRGB(x, y)
-            val channels = intArrayOf((rgb shr 16) and 0xff, (rgb shr 8) and 0xff, rgb and 0xff)
-            for (c in 0 until 3) {
-                var v = channels[c] * rescale
-                if (normalize) v = (v - mean[c]) / std[c]
-                values[c * height * width + y * width + x] = v.toFloat()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val rgb = image.getRGB(x, y)
+                val channels = intArrayOf((rgb shr 16) and 0xff, (rgb shr 8) and 0xff, rgb and 0xff)
+                for (c in 0 until 3) {
+                    var v = channels[c] * rescale
+                    if (normalize) v = (v - mean[c]) / std[c]
+                    values[c * height * width + y * width + x] = v.toFloat()
+                }
             }
         }
         return Tensor.of(values, 1, 3, height.toLong(), width.toLong())
@@ -112,17 +146,51 @@ class Preprocessor(val config: JsonObject) {
 
     companion object {
         /** The preprocessor of the nearest `preprocessor_config.json` in [homes]; null without one or when it names no kind */
-        fun of(homes: List<File>): Preprocessor? = homes.asSequence().map { File(it, "preprocessor_config.json") }.firstOrNull { it.isFile }
-            ?.let { runCatching { Preprocessor(kotlinx.serialization.json.Json.parseToJsonElement(it.readText()).jsonObject) }.getOrNull() }
+        fun of(homes: List<File>): Preprocessor? =
+            homes
+                .asSequence()
+                .map { File(it, "preprocessor_config.json") }
+                .firstOrNull { it.isFile }
+                ?.let {
+                    runCatching {
+                        Preprocessor(
+                            kotlinx.serialization.json.Json
+                                .parseToJsonElement(it.readText())
+                                .jsonObject,
+                        )
+                    }.getOrNull()
+                }
     }
 }
 
 /** Sound files as mono samples in -1..1 at one rate: wav, aiff, au and whatever else javax.sound reads, resampled when the rate differs */
 object Audio {
-    fun read(file: File, rate: Int): FloatArray {
-        val stream = try { AudioSystem.getAudioInputStream(file) } catch (e: Exception) { throw IllegalArgumentException("${file.name} is no sound file javax.sound reads (wav, aiff, au); an mp3 or m4a wants converting first: afconvert -f WAVE -d LEI16@16000 -c 1 in.m4a out.wav", e) }
+    fun read(
+        file: File,
+        rate: Int,
+    ): FloatArray {
+        val stream =
+            try {
+                AudioSystem.getAudioInputStream(file)
+            } catch (
+                e: Exception,
+            ) {
+                throw IllegalArgumentException(
+                    "${file.name} is no sound file javax.sound reads (wav, aiff, au); an mp3 or m4a wants converting first: afconvert -f WAVE -d LEI16@16000 -c 1 in.m4a out.wav",
+                    e,
+                )
+            }
         val source = stream.format
-        val pcm = AudioFormat(AudioFormat.Encoding.PCM_SIGNED, source.sampleRate, 16, source.channels, source.channels * 2, source.sampleRate, false)
+        val pcm =
+            AudioFormat(
+                AudioFormat.Encoding.PCM_SIGNED,
+                source.sampleRate,
+                16,
+                source.channels,
+                source.channels * 2,
+                source.sampleRate,
+                false,
+            )
         val converted = if (source.matches(pcm)) stream else AudioSystem.getAudioInputStream(pcm, stream)
         val bytes = converted.use { it.readBytes() }
         val channels = pcm.channels
@@ -142,7 +210,11 @@ object Audio {
     }
 
     /** Linear resampling, enough for speech going into a model */
-    fun resample(samples: FloatArray, from: Int, to: Int): FloatArray {
+    fun resample(
+        samples: FloatArray,
+        from: Int,
+        to: Int,
+    ): FloatArray {
         val count = (samples.size.toLong() * to / from).toInt()
         val out = FloatArray(count)
         val step = from.toDouble() / to
@@ -162,7 +234,12 @@ object Audio {
  * short-time Fourier transform (reflect padding, the last frame dropped), a Slaney mel filter bank of [melBins]
  * filters from 0 Hz to half the rate, log10 floored at 1e-10, clamped to 8 below the loudest, then (x + 4) / 4.
  */
-class LogMel(private val rate: Int, private val nFft: Int, private val hop: Int, private val melBins: Int) {
+class LogMel(
+    private val rate: Int,
+    private val nFft: Int,
+    private val hop: Int,
+    private val melBins: Int,
+) {
     private val bins = nFft / 2 + 1
     private val window = DoubleArray(nFft) { 0.5 - 0.5 * cos(2 * PI * it / nFft) }
     private val cosTable = Array(bins) { k -> DoubleArray(nFft) { n -> cos(2 * PI * k * n / nFft) } }
@@ -185,9 +262,14 @@ class LogMel(private val rate: Int, private val nFft: Int, private val hop: Int,
                 frame[n] = samples[i.coerceIn(0, samples.size - 1)] * window[n]
             }
             for (k in 0 until bins) {
-                var re = 0.0; var im = 0.0
-                val c = cosTable[k]; val s = sinTable[k]
-                for (n in 0 until nFft) { re += frame[n] * c[n]; im -= frame[n] * s[n] }
+                var re = 0.0
+                var im = 0.0
+                val c = cosTable[k]
+                val s = sinTable[k]
+                for (n in 0 until nFft) {
+                    re += frame[n] * c[n]
+                    im -= frame[n] * s[n]
+                }
                 power[k] = re * re + im * im
             }
             for (m in 0 until melBins) {
@@ -206,16 +288,20 @@ class LogMel(private val rate: Int, private val nFft: Int, private val hop: Int,
     }
 
     private fun hzToMel(hz: Double): Double = if (hz < 1000.0) hz * 3.0 / 200.0 else 15.0 + 27.0 * ln(hz / 1000.0) / ln(6.4)
+
     private fun melToHz(mel: Double): Double = if (mel < 15.0) mel * 200.0 / 3.0 else 1000.0 * Math.exp(ln(6.4) * (mel - 15.0) / 27.0)
 
     /** [melBins] triangular filters over the [bins] frequency bins, Slaney-normalized, as HF's mel_filter_bank(norm = "slaney", mel_scale = "slaney") */
     private fun melFilters(): Array<DoubleArray> {
         val maxHz = rate / 2.0
-        val melMin = hzToMel(0.0); val melMax = hzToMel(maxHz)
+        val melMin = hzToMel(0.0)
+        val melMax = hzToMel(maxHz)
         val points = DoubleArray(melBins + 2) { melToHz(melMin + (melMax - melMin) * it / (melBins + 1)) }
         val freqs = DoubleArray(bins) { maxHz * it / (bins - 1) }
         return Array(melBins) { m ->
-            val lo = points[m]; val mid = points[m + 1]; val hi = points[m + 2]
+            val lo = points[m]
+            val mid = points[m + 1]
+            val hi = points[m + 2]
             val norm = 2.0 / (hi - lo)
             DoubleArray(bins) { k ->
                 val f = freqs[k]

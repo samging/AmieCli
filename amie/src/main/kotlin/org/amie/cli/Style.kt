@@ -22,11 +22,16 @@ object Style {
     val enabled: Boolean = System.console() != null && System.getenv("NO_COLOR").isNullOrEmpty() && System.getenv("TERM") != "dumb"
 
     fun accent(text: String): String = paint(text, "36")
+
     fun prompt(text: String): String = paint(text, "38;5;129")
+
     fun error(text: String): String = paint(text, "31")
+
     fun dim(text: String): String = paint(text, "2")
+
     /** Green, for what holds: a check that passes, a file filled in */
     fun ok(text: String): String = paint(text, "32")
+
     /** Yellow, for what is fine but not done: an optional file still its template */
     fun warn(text: String): String = paint(text, "33")
 
@@ -54,7 +59,10 @@ object Style {
         }
     }
 
-    private fun paint(text: String, code: String): String = if (enabled && text.isNotEmpty()) "\u001b[${code}m$text\u001b[0m" else text
+    private fun paint(
+        text: String,
+        code: String,
+    ): String = if (enabled && text.isNotEmpty()) "\u001b[${code}m$text\u001b[0m" else text
 
     /** Red, orange, yellow, green, blue, violet, as the 256-color palette has them, which every terminal shows */
     private val PRIDE = listOf(196, 208, 226, 34, 27, 129)

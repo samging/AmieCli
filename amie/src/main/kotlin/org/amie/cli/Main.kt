@@ -49,14 +49,30 @@ object Amie {
         HeadlessAmie.readInputFromStandardInput()
         return try {
             when (parsed) {
-                is Invocation.Repl -> Repl(parsed.options).start()
+                is Invocation.Repl -> {
+                    Repl(parsed.options).start()
+                }
+
                 is Invocation.Script -> {
                     ScriptRun.passArguments(parsed.args)
-                    promptIfInteractive(ScriptRun.runFile(parsed.file, parsed.options.env) ?: return EXIT_ERROR, parsed.interactive, parsed.options)
+                    promptIfInteractive(
+                        ScriptRun.runFile(parsed.file, parsed.options.env) ?: return EXIT_ERROR,
+                        parsed.interactive,
+                        parsed.options,
+                    )
                 }
-                is Invocation.Code -> promptIfInteractive(ScriptRun.runCode(parsed.code, parsed.options.env, "-c"), parsed.interactive, parsed.options)
-                is Invocation.Command -> Commands.find(parsed.name)!!.run(parsed.args, parsed.options)
-                else -> EXIT_USAGE
+
+                is Invocation.Code -> {
+                    promptIfInteractive(ScriptRun.runCode(parsed.code, parsed.options.env, "-c"), parsed.interactive, parsed.options)
+                }
+
+                is Invocation.Command -> {
+                    Commands.find(parsed.name)!!.run(parsed.args, parsed.options)
+                }
+
+                else -> {
+                    EXIT_USAGE
+                }
             }
         } finally {
             HeadlessAmie.close()
@@ -64,6 +80,9 @@ object Amie {
     }
 
     // -i: the prompt after the script, with what it defined gone but its models and sessions still open
-    private fun promptIfInteractive(code: Int, interactive: Boolean, options: Options): Int =
-        if (interactive) Repl(options, banner = false).start() else code
+    private fun promptIfInteractive(
+        code: Int,
+        interactive: Boolean,
+        options: Options,
+    ): Int = if (interactive) Repl(options, banner = false).start() else code
 }

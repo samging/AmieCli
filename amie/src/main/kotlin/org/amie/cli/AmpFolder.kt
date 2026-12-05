@@ -27,7 +27,11 @@ object AmpFolder {
     fun resolve(chosen: String?): File {
         when {
             chosen != null -> System.setProperty("amie.amp.dir", File(chosen).absolutePath)
-            System.getenv("AMIE_AMP_DIR").isNullOrBlank() && System.getProperty("amie.amp.dir") == null -> System.setProperty("amie.amp.dir", appDataFolder.path)
+
+            System
+                .getenv(
+                    "AMIE_AMP_DIR",
+                ).isNullOrBlank() && System.getProperty("amie.amp.dir") == null -> System.setProperty("amie.amp.dir", appDataFolder.path)
         }
         val dir = File(getDirectory().toString())
         if (System.getenv("DJL_CACHE_DIR") == null) System.setProperty("DJL_CACHE_DIR", File(dir, "cache/djl").path)
@@ -39,11 +43,12 @@ object AmpFolder {
     val appDataFolder: File get() {
         val home = System.getProperty("user.home")
         val os = System.getProperty("os.name").lowercase()
-        val base = when {
-            os.contains("mac") -> File(home, "Library/Application Support/amie pilot")
-            os.contains("win") -> File(System.getenv("APPDATA") ?: "$home\\AppData\\Roaming", "amie pilot")
-            else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "amie-pilot")
-        }
+        val base =
+            when {
+                os.contains("mac") -> File(home, "Library/Application Support/amie pilot")
+                os.contains("win") -> File(System.getenv("APPDATA") ?: "$home\\AppData\\Roaming", "amie pilot")
+                else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "amie-pilot")
+            }
         return File(base, "AMP")
     }
 
