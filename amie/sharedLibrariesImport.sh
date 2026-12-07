@@ -9,26 +9,22 @@ else
 fi
 
 ADDON_BASE="${XDG_DATA_HOME:-$HOME/.local/share}/amie/addOn"
-ADDON_DIR="$ADDON_BASE/atoi4onnx"
-REPO_URL="https://github.com/samging/atoi4onnx.git"
+ADDON_DIR="$ADDON_BASE/amieConvertor"
+CONVERTORS_URL="https://github.com/samging/AmieConversion.git"
 
 run() {
     if ! command -v git >/dev/null 2>&1; then
         echo "git is not installed" >&2
         exit 1
     fi
-
     echo "git found at: $(command -v git)"
     mkdir -p "$ADDON_BASE"
-
     if [[ -d "$ADDON_DIR/.git" ]]; then
         git -C "$ADDON_DIR" pull --ff-only
     else
-        git clone "$REPO_URL" "$ADDON_DIR"
+        git clone --recurse-submodules -j8 "$CONVERTORS_URL"
     fi
-
     bash "$ADDON_DIR/dummy.sh" "$AMIE_ROOT"
-    #cat /tmp/aoti\-setup.log
 }
 
 run
