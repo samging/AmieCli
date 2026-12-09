@@ -10,8 +10,13 @@ BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$BASE/setupModules.sh"
 source "$BASE/config.sh"
 
-parseSetupScript(){
-  input=$1
+parseSetupScript() {
+  local input=$1
+  
+  if [[ "$input" != /* ]]; then
+    file_path="$PWD/$input"
+  fi
+  
   IFS=$'\n' read -r -d '' -a dependencies < "$PWD/$input" || true
   regex='^(\([a-zA-Z_-]+\)|installer|hardLinked|script)?[[:space:]]*<?([a-zA-Z0-9._-]+)>?(===?)?([0-9a-zA-Z._-]+)?$'
 
