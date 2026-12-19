@@ -9,7 +9,6 @@ import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.modules.registeredDir
-import org.example.project.components.terminal.window.controller.runtime.SpeechModels
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -87,7 +86,6 @@ object ModelChecks {
         val files = when {
             hasModule(n) -> registeredDir(n)
             TextModels.has(n) -> TextModels.folder(n)
-            SpeechModels.has(n) -> File(SpeechModels.dir, SpeechModels.find(n)!!)
             ImportedModels.has(n) -> ImportedModels.folder(n)
             ImportedModels.looksLikePath(n) -> ImportedModels.expand(n)
             else -> null
@@ -126,15 +124,17 @@ object ModelChecks {
 
     /**
      * [model], opened for [target], once it is known to pass: at once when it passed for these files, else after the
-     * check, which is recorded. A model that fails is closed and [ModelCheckFailedException] thrown. [say] hears the first pass
+     * check, which is recorded. A model that fails is closed and [ModelCheckFailedException] thrown. [say] hears the first pass.
+     * [before] is a check of the caller's own, run first and recorded with the rest (initModOptim compares a converted
+     * model with its source there): its steps go to the list, it returns the reason it failed, null when it passed
      */
-    fun checked(target: Target, model: InteractionModel, say: (String) -> Unit): InteractionModel {
+    fun checked(target: Target, model: InteractionModel, say: (String) -> Unit, before: ((MutableList<String>) -> String?)? = null): InteractionModel {
         val stamp = stampOf(target)
         if (recordOf(target)?.takeIf { it.stamp == stamp }?.passed == true) return model
         val started = System.nanoTime()
         val steps = ArrayList<String>()
         val reason = try {
-            probe(model, steps)
+            before?.invoke(steps) ?: probe(model, steps)
         } catch (e: Throwable) {
             if (e is VirtualMachineError && e !is OutOfMemoryError) throw e
             "the check stopped: ${e.message ?: e.javaClass.simpleName}"

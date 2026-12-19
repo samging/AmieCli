@@ -1,9 +1,8 @@
-// ORT against AOTI on one numeric-vector model, through the same initMod calls and the same predict and answer.
-// Run: AOTI_FFI_LIB=<libaoti_ffi> AOTI_PYTHON=<onnx2pt>/env/bin/python AOTI_COMPILER_SCRIPT=<onnx2pt>/onnx_aoti/onnx_aoti.py
-//      bin/amie examples/aoti-vector/compare.kts
+// ORT against ExecuTorch on one numeric-vector model: initMod and initModOptim, the same predict and answer.
+// Run: bin/amie examples/TMP-aoti-vector/compare.kts (AmieConversion at MODELRT_ROOT or ~/GitHubRepository/AmieConversion)
 // VEC_MODEL names the ONNX file (default: vecnet.onnx beside this script), VEC_INPUT the numbers of one text.
 
-val model = System.getenv("VEC_MODEL") ?: "examples/aoti-vector/vecnet.onnx"
+val model = System.getenv("VEC_MODEL") ?: "examples/TMP-aoti-vector/vecnet.onnx"
 val text = System.getenv("VEC_INPUT") ?: "0.1, 0.2, 0.3, 0.4, -0.1, -0.2, -0.3, -0.4"
 val calls = (System.getenv("VEC_CALLS") ?: "2000").toInt()
 val rounds = 5
@@ -19,8 +18,8 @@ fun perCallUs(block: () -> Unit): Double {
 }
 
 quietly {
-    initMod(model, "ort").use { ort ->
-        initMod(model, "aoti").use { aoti ->
+    initMod(model).use { ort ->
+        initModOptim(model).use { aoti ->
             val ortAnswer = ort.answer(text)
             val aotiAnswer = aoti.answer(text)
             log("ort  predict: ${ort.predict(text)}   answer: $ortAnswer")

@@ -47,7 +47,6 @@ import org.example.project.components.terminal.window.controller.pluginEngine.Ja
 import org.example.project.components.terminal.window.controller.pluginEngine.PackageConfigFiles
 import org.example.project.components.terminal.window.controller.pluginEngine.PackageMetadata
 import org.example.project.components.terminal.window.controller.runtime.ModelServer
-import org.example.project.components.terminal.window.controller.runtime.SpeechModels
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import org.example.project.components.terminal.window.controller.runtime.readServing
 import java.io.File
@@ -80,8 +79,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 val folders = ModelFolders.amp
                 val rows = builtModels().map { (name, m) -> listOf(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), labelsCell(m.labels), checkCell(name), File(intentDir(name), m.model).shown) } +
                     TextModels.names().map { listOf(it, "text", "", "", "", checkCell(it), TextModels.folder(it).shown) } +
-                    SpeechModels.names().map { listOf(it, "speech", "", "", "", checkCell(it), File(folders.speech, it).shown) } +
-                    ImportedList.list(folders).map { listOf(it.name, "imported", it.format?.label ?: "", it.source?.repo ?: "", labelsCell(it.labels), checkCell(it.name), importedFile(it).shown) }
+                    ImportedList.list(folders).map { listOf(it.name, it.type, it.format?.label ?: "", it.source?.repo ?: "", labelsCell(it.labels), checkCell(it.name), importedFile(it).shown) }
                 if (rows.isEmpty()) println("No models in ${ModelFolders.amp.root.shown}") else printTable(rows)
                 Amie.EXIT_OK
             }
@@ -102,12 +100,11 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
             "remove" -> {
                 val name = flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE
                 val folders = ModelFolders.amp
-                // What goes, by kind, the folder named for the message; a speech model by its exact folder, not the prefix find() allows
+                // What goes, by kind, the folder named for the message
                 val (kind, dir) = when {
                     hasModule(name) -> "intent" to (readRegistry().modules[name]?.let { File(modulesDir, it) } ?: File(modulesDir, name))
                     TextModels.has(name) -> "text" to TextModels.folder(name)
-                    name in SpeechModels.names() -> "speech" to File(folders.speech, name)
-                    ImportedModels.has(name) -> "imported" to File(folders.imported, name)
+                    ImportedModels.has(name) -> "imported" to folders.typedDir(name)!!
                     else -> return fail("No model '$name' in ${folders.root.shown}; model list names them")
                 }
                 HeadlessAmie.terminate(name)
@@ -118,7 +115,8 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                     else -> dir.deleteRecursively()
                 }
                 if (!gone) return fail("'$name' could not be removed entirely; what is left is in ${dir.shown}")
-                println("$kind model '$name' removed: ${dir.shown} is gone")
+                if (kind == "imported") println("model '$name' removed, with what was converted from it: ${ImportedList.lastDeleted.joinToString { it.shown }} gone")
+                else println("$kind model '$name' removed: ${dir.shown} is gone")
                 Amie.EXIT_OK
             }
             "build" -> {
@@ -170,7 +168,6 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 when {
                     m != null -> printInfo(name, m)
                     TextModels.has(name) -> println("$name: a text model of ${TextModels.folder(name).shown}; initMod(\"$name\").answer(text) asks it")
-                    SpeechModels.has(name) -> println("$name: a speech model of ${ModelFolders.amp.speech.shown}")
                     else -> ImportedList.list(ModelFolders.amp).firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { i -> printImported(i) }
                         ?: return fail("No model '$name'; model list names them")
                 }
@@ -472,12 +469,12 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
     }
 }
 
-object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here, and importing one into AMP/models/imported") {
+object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here, and importing one into AMP/models/<type>") {
     override val actions = listOf(
         "hf search <query> [--format f] [--task t] [--limit n]" to "the Hub's models matching the query, of every type by default, each format marked with whether initMod runs it; --format supported keeps only the ones that run here, or one format: onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras",
         "hf info <repo>" to "what a repo holds: its files that run here, the one import takes, its labels",
         "hf verify <name>" to "checks a model brought in from the Hub against its source.json: every file there, of the size and SHA-256 it came with (the import checked each against the Hub's own hashes); anything changed, missing or corrupted is named",
-        "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads the repo's model into AMP/models/imported/<name>; initMod(name) opens it. A repo with several files that run here is picked at the terminal with the arrow keys, the one import takes marked (a pair: its encoders and decoders, space takes or leaves one), Enter imports, n leaves; --take picks by number or file name for a pipe or a script. HF_TOKEN in the environment for a gated repo",
+        "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads the repo's model into AMP/models/<type>/<name>; initMod(name) opens it. A repo with several files that run here is picked at the terminal with the arrow keys, the one import takes marked (a pair: its encoders and decoders, space takes or leaves one), Enter imports, n leaves; --take picks by number or file name for a pipe or a script. HF_TOKEN in the environment for a gated repo",
     )
     override val valued = setOf("--format", "--task", "--limit", "--model-name", "--take")
 

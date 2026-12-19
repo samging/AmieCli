@@ -76,7 +76,7 @@ data class HfRef(
 
         private fun bad(input: String, why: String) = HfException(HfProblem.BAD_INPUT, "\"${input.trim()}\" is not a Hugging Face model: $why")
 
-        /** [raw] as a folder name under `AMP/models/imported`: letters, digits, `.`, `_` and `-`, anything else a dash; never empty */
+        /** [raw] as a folder name under `AMP/models/<type>`: letters, digits, `.`, `_` and `-`, anything else a dash; never empty */
         fun localName(raw: String): String = raw.trim()
             .map { if (it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "._-") it else '-' }.joinToString("")
             .replace(Regex("-{2,}"), "-")

@@ -24,7 +24,6 @@ import org.example.project.components.terminal.window.controller.modules.ModelGr
 import org.example.project.components.terminal.window.controller.modules.ModuleRegistry
 import org.example.project.components.terminal.window.controller.modules.SAMPLE_DATA
 import org.example.project.components.terminal.window.controller.modules.SCRIPT_ROWS
-import org.example.project.components.terminal.window.controller.runtime.SpeechModels
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.modules.ensureDummyModule
@@ -123,7 +122,7 @@ class ExportPlan(
 }
 
 /**
- * A model of AMP/models/imported that a script opens on the aoti runtime, as the cache has it: its ONNX file, the key its
+ * A model of AMP/models/<type> that a script opens on the aoti runtime, as the cache has it: its ONNX file, the key its
  * package is cached under, the package [pt2], the ExportedProgram [program] it was compiled from, and its config.json [labels]
  */
 class AotiModel(val name: String, val onnx: File, val key: String, val pt2: File, val program: File, val labels: File?)
@@ -367,11 +366,7 @@ object ScriptExporter {
         val templateNames = linkedMapOf<String, String>()
         val templateCode = linkedMapOf<String, String>()
         val templateImports = linkedSetOf<String>()
-        // A name initMod opens as a speech model (whisper, voice, a folder of AMP/models/speech) is no intent model: speech.jar
-        // runs it and carries the speech models along, so the bundle needs that jar instead. The same order as initMod's
-        val reached = reach(ScriptScan.scan(code))
-        val speechModels = reached.models.filter { !hasModule(it) && !TextModels.has(it) && SpeechModels.has(it) }.toSet()
-        val needs = if (speechModels.isEmpty()) reached else reached.copy(models = reached.models - speechModels, packages = reached.packages + "speech.jar")
+        val needs = reach(ScriptScan.scan(code))
 
         fun copy(from: File, to: String, keep: ((String) -> Boolean)? = null) { copies.putIfAbsent(to, BundleCopy(from, to, keep)) }
         fun inAmp(path: String) = "$AMP/$path"
@@ -552,7 +547,7 @@ object ScriptExporter {
             if (kept.isNotEmpty()) generated[inAmp("${modulesDir.relativeTo(amp).invariantSeparatorsPath}/modules.json")] = json.encodeToString(ModuleRegistry.serializer(), ModuleRegistry(kept))
         }
 
-        // A model of AMP/models/imported that the script opens on the aoti runtime goes in as its compiled package, the
+        // A model of AMP/models/<type> that the script opens on the aoti runtime goes in as its compiled package, the
         // ExportedProgram that package was compiled from, and its config.json (the labels), under AMP/aoti/<name>/. The package
         // is found by the key the runtime computes for its ONNX file here; the bundle's runner opens it through aoti.json instead
         fun aotiModel(name: String) {
@@ -603,7 +598,7 @@ object ScriptExporter {
         fun encoders(modelsInvolved: Boolean) {
             val root = options.modelsRoot
             // A text model has its own tokenizer, an imported model its own too (or none), and a speech model needs none, so a script that opens only those has no use for one
-            val ownTokenizers = (needs.models.isNotEmpty() || speechModels.isNotEmpty()) && needs.models.all { TextModels.has(it) || (ImportedModels.has(it) && !hasModule(it)) } && needs.builtModels.isEmpty()
+            val ownTokenizers = needs.models.isNotEmpty() && needs.models.all { TextModels.has(it) || (ImportedModels.has(it) && !hasModule(it)) } && needs.builtModels.isEmpty()
             if (needs.usesEncoder && encoders.isEmpty() && !ownTokenizers) encoders += File(root, BundledModels.ENCODER_NAME)
             encoders.forEach { encoder ->
                 if (!File(encoder, "model.onnx").isFile) problems += "the encoder ${encoder.name} isn't on this machine (looked in ${encoder.path})"

@@ -7,6 +7,8 @@ import org.example.project.components.terminal.window.controller.modelLoaders.bu
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.DjlModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormat
+import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelEngines
 import java.io.File
 
 /**
@@ -28,6 +30,7 @@ interface ModelSupport {
             ModelFormat.ONNX -> OnnxSupport
             // TFLite is refused before it gets here (ModelEngines.missing), as before
             ModelFormat.TORCHSCRIPT, ModelFormat.TENSORFLOW, ModelFormat.TFLITE -> EngineSupport(format)
+            ModelFormat.COREML, ModelFormat.AOTI -> NativeSupport(format)
             is ModelFormat.Foreign -> ForeignSupport(format)
         }
     }
@@ -42,6 +45,17 @@ object OnnxSupport : ModelSupport {
 /** TorchScript and TensorFlow, on a DJL engine whose natives come on first use */
 class EngineSupport(override val format: ModelFormat) : ModelSupport {
     override fun open(name: String, file: File, homes: List<File>, warn: (String) -> Unit): InteractionModel = DjlModel.open(name, format, file, homes)
+}
+
+/**
+ * CoreML and AOTInductor, the files convertMod writes, on AmieConversion's runtimes as they are: initMod converts
+ * nothing. Refused, with the reason, where the runtime isn't there (CoreML off macOS, AOTI without libaoti_runtime)
+ */
+class NativeSupport(override val format: ModelFormat) : ModelSupport {
+    override fun open(name: String, file: File, homes: List<File>, warn: (String) -> Unit): InteractionModel {
+        ModelEngines.missing(format)?.let { throw IllegalStateException("$name is ${format.label}, which can't run here: $it") }
+        return ModelConversions.open(name, file, homes)
+    }
 }
 
 /**

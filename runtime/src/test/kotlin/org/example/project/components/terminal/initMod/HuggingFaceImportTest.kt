@@ -48,9 +48,7 @@ class HuggingFaceImportTest {
 
     /** Takes away what an earlier run imported under [name], so it is downloaded again */
     private fun fresh(name: String) {
-        val dir = File(ModelFixtures.folders.imported, name)
-        if (dir.exists()) dir.walkTopDown().forEach { it.setWritable(true, true) }
-        dir.deleteRecursively()
+        ModelFixtures.forget(name)
         ImportedList.discard(ModelFixtures.folders, name)
     }
 

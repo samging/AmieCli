@@ -60,7 +60,7 @@ interface HuggingFaceHub {
 }
 
 /**
- * The Hugging Face Hub, asked over [http]: what a repo holds ([look]) and its files brought into `AMP/models/imported`
+ * The Hugging Face Hub, asked over [http]: what a repo holds ([look]) and its files brought into `AMP/models/<type>`
  * ([download]). [token] (from `HF_TOKEN`, see [HfImports.token]) goes only to [base]'s own host, never to the storage a
  * download is sent on to, and is never written to a message, a log or a file.
  *
@@ -149,7 +149,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
     }
 
     /**
-     * Brings [pick]'s files of [repo] into `AMP/models/imported/<name>` of [folders] (a text pick's into
+     * Brings [pick]'s files of [repo] into `AMP/models/<type>/<name>` of [folders] (a text pick's into
      * `AMP/models/text/<name>`, by file name) with a `source.json` beside them, and
      * returns that folder; [onProgress] hears how far it got, a few times a second. Failures are [HfException]s; a
      * cancel leaves `.incoming` as it is, for [ImportedList.discard] or a later download to go on from. [free] says
@@ -413,17 +413,20 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
     private inline fun <T> disk(name: String, block: () -> T): T = try {
         block()
     } catch (e: IOException) {
-        throw HfException(HfProblem.DISK, "$name could not be written in AMP/models/imported: ${e.message ?: e.javaClass.simpleName}", e)
+        throw HfException(HfProblem.DISK, "$name could not be written in AMP/models: ${e.message ?: e.javaClass.simpleName}", e)
     } catch (e: SecurityException) {
-        throw HfException(HfProblem.DISK, "$name could not be written in AMP/models/imported: ${e.message ?: e.javaClass.simpleName}", e)
+        throw HfException(HfProblem.DISK, "$name could not be written in AMP/models: ${e.message ?: e.javaClass.simpleName}", e)
     }
 
     companion object {
-        /** Where [pick] lands as [name]: a text model in `AMP/models/text`, a voice in `AMP/models/speech`, anything else in `AMP/models/imported` */
-        fun targetOf(folders: ModelFolders, pick: HfPick, name: String): File = File(if (pick.text) folders.text else if (pick.speech) folders.speech else folders.imported, name)
+        /** Where [pick] lands as [name]: a text model in `AMP/models/text`, a voice in `AMP/models/speech`, anything else in `AMP/models/<its type>` */
+        fun targetOf(folders: ModelFolders, pick: HfPick, name: String): File = File(if (pick.text) folders.text else if (pick.speech) folders.speech else folders.typeDir(typeOf(pick)), name)
 
-        /** "AMP/models/text/qwen3" or "AMP/models/imported/bert": the folder [targetOf] names, as the log and notices say it */
-        fun ampPath(pick: HfPick, name: String): String = "AMP/models/${if (pick.text) "text" else if (pick.speech) "speech" else "imported"}/$name"
+        /** "AMP/models/text/qwen3" or "AMP/models/onnx/bert": the folder [targetOf] names, as the log and notices say it */
+        fun ampPath(pick: HfPick, name: String): String = "AMP/models/${if (pick.text) "text" else if (pick.speech) "speech" else typeOf(pick).folder}/$name"
+
+        /** The type folder of what [pick] downloads; a format of no type of its own goes with ONNX's neighbours by its key */
+        fun typeOf(pick: HfPick): ModelFolders.ModelType = ModelFolders.ModelType.ofWord(pick.format.key) ?: ModelFolders.ModelType.ONNX
 
         /** A voice's file in its folder: by name, but a file of `espeak-ng-data/` or `voices/` keeps its place in that folder */
         fun speechPath(f: HfFile): String {

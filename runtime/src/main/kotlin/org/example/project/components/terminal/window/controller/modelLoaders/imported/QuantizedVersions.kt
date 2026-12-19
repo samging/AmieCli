@@ -10,7 +10,7 @@ import java.io.File
  * the model: it is what opens, and the old versions are discarded, so a folder never keeps two copies of one model
  * that disagree. The 8-bit versions come first (the CPU runs them best), then the 4-bit ones.
  *
- * Only a model folder the app manages is changed (`AMP/models/imported/<name>`); a model opened by its path outside AMP
+ * Only a model folder the app manages is changed (`AMP/models/<type>/<name>`); a model opened by its path outside AMP
  * is the person's, and is only read.
  */
 object QuantizedVersions {

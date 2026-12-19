@@ -25,8 +25,8 @@ val modelPath = "$onnx_file"
 val defaultMod = initMod(modelPath)
 println("Default runtime answer: " + defaultMod.answer("0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8"))
 
-val ortMod = initMod(modelPath, "ort")
-println("Explicit ORT answer:    " + ortMod.answer("0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8"))
+val pteMod = initModOptim(modelPath)
+println("ExecuTorch answer:      " + pteMod.answer("0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8"))
 EOF
 
     consoleLog bin/amie /tmp/test_aoti_default.kts

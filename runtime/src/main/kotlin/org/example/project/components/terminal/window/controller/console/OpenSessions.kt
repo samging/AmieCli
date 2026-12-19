@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.console
 
+import org.example.project.components.terminal.conversion.NativeSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.DjlSessions
 import org.example.project.components.terminal.window.controller.models.KIND_ASYNC
@@ -44,6 +45,8 @@ internal fun openSessions(): List<SessionInfo> =
         SessionInfo("ort:${s.id}", s.name, s.id, KIND_ONNX, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOfOrt(s), handle = s) { OrtSessions.cancel(s.id.toString()) }
     } + DjlSessions.all.map { s ->
         SessionInfo("djl:${s.id}", "${s.name} (${s.engine})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s) { DjlSessions.close(s.id) }
+    } + NativeSessions.all.map { s ->
+        SessionInfo("native:${s.id}", "${s.name} (${s.runtime})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s) { NativeSessions.close(s.id) }
     } + ModelGroups.openSwarms.map { s ->
         SessionInfo("group:${s.id}", s.group.name, s.id, KIND_GROUP, s.running > 0, s.runs, s.openedAt, s.log.lines, true, OrtScopes.scopeOf(s), handle = s) { ModelGroups.closeSwarm(s.id) }
     } + TemplateRuns.active.map { r ->

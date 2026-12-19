@@ -10,6 +10,10 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        // modelrt (AmieConversion's Kotlin library): `cd AmieConversion/kotlin && ./gradlew publishToMavenLocal`
+        mavenLocal {
+            content { includeGroup("modelrt") }
+        }
         google()
         mavenCentral()
         maven { url = uri("https://jitpack.io") }

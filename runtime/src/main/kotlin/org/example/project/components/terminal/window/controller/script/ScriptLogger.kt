@@ -1,5 +1,11 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.conversion.ConvertedModel
+import org.example.project.components.terminal.initModOptim.InitModOptim
+import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.conversion.OptimOptions
+import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.sandbox.NotOpened
 import org.example.project.components.terminal.window.controller.sandbox.ErrorHelp
@@ -19,7 +25,6 @@ import org.example.project.components.terminal.window.controller.modelLoaders.bu
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
-import org.example.project.components.terminal.window.controller.runtime.SpeechModels
 import org.example.project.components.terminal.window.controller.runtime.AccessLog
 import org.example.project.components.terminal.window.controller.modules.MetricsReport
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
@@ -97,7 +102,7 @@ interface ScriptLogger {
      * Whisper and the voices are models too: initMod("whisper") and initMod("voice") are the ones speech.properties
      * names, initMod("whisper-base.en") a folder of its models. .answer(wav) says what was said, .answer(text) where
      * the spoken text is; one session each, held by the block around it and ended by Terminate like any other.
-     * After those, a model brought in from outside: initMod("<name>") opens AMP/models/imported/<name>, a Hugging Face
+     * After those, a model brought in from outside: initMod("<name>") opens AMP/models/<type>/<name>, a Hugging Face
      * repo or a folder copied in, and initMod("/path/model.pt") a model file or folder by its path, as importModel does.
      * ONNX runs on the bundled runtime, TorchScript (.pt, .pth, .torchscript) on PyTorch and a TensorFlow SavedModel
      * folder on TensorFlow, whose natives are downloaded on their first use on a machine; a folder of several formats
@@ -112,12 +117,11 @@ interface ScriptLogger {
      * declares, a text of its kind, and an answer in the background. One that passes is recorded as checked in
      * AMP/models/checks.json and opens at once after; one that fails is closed and refused, now and on every initMod,
      * until its files change or `amie model check <name>` checks it again.
-     * [runtime] is "ort", ONNX Runtime, the default and the one runtime there is. Any other ("aoti" and the rest) is a
-     * third-party runtime, imported and configured later: it stops at its TODO()
+     * initMod converts nothing: ONNX runs on ONNX Runtime as it is, and what convertMod wrote that is no .pte on
+     * AmieConversion's runtimes: a CoreML .mlpackage (macOS) and an AOTInductor .pt2 (libtorch), checked like any
+     * other model. A .pte is initModOptim's, which converts to ExecuTorch and runs it
      */
-    fun initMod(modelName: String, runtime: String = "ort"): InteractionModel {
-        // TODO: third-party runtimes ("aoti" and others) are imported and configured later; until then only ort opens models
-        if (runtime.trim().lowercase() != "ort") TODO("initMod runtime \"$runtime\" is a third-party runtime, not configured yet; initMod(\"$modelName\") opens it on ort")
+    fun initMod(modelName: String): InteractionModel {
         val name = modelName.trim()
         // A package jar is code, not a model: opened as it is, not checked
         if (name.endsWith(".jar", ignoreCase = true)) return OrtScopes.opened(JarPackages.open(name)).also { ScriptRuns.opened("package:${it.id}") }
@@ -128,12 +132,6 @@ interface ScriptLogger {
         // A format initMod does not run yet is warned of in the script's own console before it stops at its TODO
         val warn: (String) -> Unit = { log(it, LogLevel.ERROR) }
         val model: InteractionModel = when {
-            !builtHere && SpeechModels.has(name) -> {
-                val (speech, new) = SpeechModels.acquire(name)
-                OrtScopes.opened(speech.session, new)
-                ScriptRuns.opened("package:${speech.session.id}")
-                speech
-            }
             !builtHere && ImportedModels.has(name) -> ImportedModels.held(ImportedModels.open(name = name, warn = warn))
             !builtHere && ImportedModels.looksLikePath(name) -> ImportedModels.held(ImportedModels.open(path = ImportedModels.expand(name), warn = warn))
             else -> {
@@ -142,13 +140,42 @@ interface ScriptLogger {
             }
         }
         // Opening can change its files (a quantized version takes the full one's place): the target is looked at again
-        return ModelChecks.checked(ModelChecks.targetOf(name) ?: target, model) { log(it) }
+        return ModelChecks.checked(ModelChecks.targetOf(name) ?: target, model, say = { log(it) })
     }
     /**
-     * Whether AMP has a model of that name, built, a text model, a speech model or one imported into
-     * AMP/models/imported: if (!hasModel("x")) modelBuilder("x", data)
+     * The model [modelName] names (an imported model, or an ONNX, ExportedProgram .pt2 or .pte file by its path) on
+     * ExecuTorch when it can be. AmieConversion digests it (the ONNX IR and opset, its inputs, outputs and operators) and
+     * its rules plan the route; a `when` on the plan converts it (ONNX -> .pt2 -> .pte + .ptd, .pt2 -> .pte + .ptd, a .pte
+     * as it is; kept in AMP/models/ptdPte/<name> and never converted again while its source is unchanged) or, for ONNX the rules or the converter rule out, opens it on ONNX
+     * Runtime as initMod does and says why. The first open of a program checks it: it must answer as its source does
+     * (ONNX on ONNX Runtime, a .pt2 in PyTorch), then pass the checks initMod runs (AMP/models/checks.json). It answers as
+     * initMod's models do; its shapes are fixed by the conversion: [inputShape] for the first input, else the rules' sizes
+     * for open dimensions (batch 1, [sequenceLength] tokens). [backend] is "xnnpack" or "portable", [dtype] "float32",
+     * "float16" or "bfloat16"
      */
-    fun hasModel(modelName: String): Boolean = TextModels.has(modelName) || hasModule(modelName) || SpeechModels.has(modelName) || ImportedModels.has(modelName)
+    fun initModOptim(
+        modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+    ): InteractionModel = when (val opened = InitModOptim.open(modelName, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log(it) }) {
+        is Optimized.OnExecuTorch -> opened.model
+        is Optimized.OnOnnxRuntime -> {
+            log("initModOptim: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
+            initMod(modelName)
+        }
+    }
+    /**
+     * [what] (an imported model or a model file by its path) converted by hand [to] "pt2" (an ExportedProgram), "pte"
+     * (ExecuTorch, with its weights in a .ptd beside it), "mlpackage" (CoreML) or "aoti" (an AOTInductor package), with
+     * AmieConversion. Written to [output], a file or a folder, else kept in AMP/models/<type>/<name> (ptdPte, pt2, mlpackage, aoti), converted only when its source really changed; checked before it is
+     * returned (a .pte runs and must answer as its ONNX does). initModOptim converts on its own: this is for the files
+     */
+    fun convertMod(
+        what: String, to: String, output: String? = null, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+    ): ConvertedModel = ModelConversions.convert(what, to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertMod: $it") }
+    /**
+     * Whether AMP has a model of that name, built, a text model, a speech model or one imported into
+     * AMP/models/<type>: if (!hasModel("x")) modelBuilder("x", data)
+     */
+    fun hasModel(modelName: String): Boolean = TextModels.has(modelName) || hasModule(modelName) || ImportedModels.has(modelName)
     /**
      * A model to ask and nothing more: a snapshot of the head it has now, which answers with .predict(text),
      * .scores(text), .run(text), .answer(text), .predictions(text). It trains nothing, changes nothing and can't be
@@ -190,7 +217,7 @@ interface ScriptLogger {
      */
     val groups: ModelGroups get() = ModelGroups
     /**
-     * A model of the Hugging Face Hub as AMP/models/imported/<name>, by its repo id (owner/name) or its huggingface.co
+     * A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or its huggingface.co
      * address; returns the name, so initMod(huggingFace("owner/repo")) opens it. The first call downloads what the
      * Models page would pick, a plain model.onnx when there is one, with the config and tokenizer files beside it; once
      * the folder is there a call asks nothing of the network. [name] is the folder's name, blank for the repo's last

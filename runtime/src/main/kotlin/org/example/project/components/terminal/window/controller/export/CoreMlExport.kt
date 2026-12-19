@@ -1,25 +1,21 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.components.terminal.conversion.ModelConversions
 import java.io.File
 
 /**
- * The CoreML model of a `.pt2`, for a bundle exported for macOS. It runs the conversion pipeline, seqPipeline.sh in the
- * AmieConversion folder unless `AMIE_COREML_PIPELINE` names another, with the source `.pt2` and the destination
- * `.mlpackage` (inside the bundle) as its two arguments. The pipeline prints the destination as its last line.
+ * The CoreML model of an ExportedProgram, for a bundle exported for macOS: AmieConversion's pt2ToMlmodel, called as a
+ * module through modelrt (cached by content), checked before it is copied into the bundle: it must answer as the
+ * ExportedProgram does in PyTorch, within CoreML's float16.
  */
 internal object CoreMlExport {
-    fun pipeline(): File = System.getenv("AMIE_COREML_PIPELINE")?.takeIf { it.isNotBlank() }?.let(::File)
-        ?: File(System.getProperty("user.home"), "Documents/AmieConversion/seqPipeline.sh")
-
     fun convert(pt2: File, into: File) {
-        val script = pipeline()
-        check(script.isFile) { "no CoreML pipeline at ${script.path}; set AMIE_COREML_PIPELINE to one" }
+        val pipeline = ModelConversions.pipeline
+        val mlpackage = pipeline.mlpackageFromProgram(pt2.toPath())
+        val check = pipeline.loadCoreML(mlpackage).use { pipeline.verify(pt2.toPath(), it) }
+        check(check.passed) { "the CoreML model of ${pt2.name} doesn't answer as its ExportedProgram does: ${check.reason}" }
         into.parentFile?.mkdirs()
-        val process = ProcessBuilder("bash", script.path, pt2.absolutePath, into.absolutePath)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
-            .start()
-        val code = process.waitFor()
-        check(code == 0 && into.isDirectory) { "the CoreML pipeline failed for ${pt2.name} (exit $code)" }
+        into.deleteRecursively()
+        mlpackage.toFile().copyRecursively(into, overwrite = true)
     }
 }

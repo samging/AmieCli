@@ -13,3 +13,5 @@ local.properties
 *.pt
 *.pt2
 *.pte
+
+__pycache__/

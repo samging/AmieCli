@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.MemoryWatch
@@ -161,6 +162,14 @@ object OrtScopes {
     /** A numeric-vector model on the AOTI runtime, new on every call; it holds no ORT session */
     internal fun opened(model: AotiVectorModel): AotiVectorModel = model.also {
         admit(true, it, "aoti ${it.name} #${it.id}", SessionControls(it::close, { it.closed }, runCount = { it.runs }, isBusy = { it.busy }))
+    }
+
+    /**
+     * A model on a native runtime (ExecuTorch from initModOptim, CoreML or AOTI from initMod); [new] is whether this
+     * call opened it, since a program is open once, as a model's session is. It holds no ORT session
+     */
+    internal fun opened(model: NativeModel, new: Boolean): NativeModel = model.also {
+        admit(new, it, "${it.runtime} ${it.name} #${it.id}", SessionControls(it::close, { it.closed }, runCount = { it.runs }, isBusy = { it.running > 0 }))
     }
 
     /** A model that is its one ONNX Runtime session, importModelOnnx's or the default model, new on every call */

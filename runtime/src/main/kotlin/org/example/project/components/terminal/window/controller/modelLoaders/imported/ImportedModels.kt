@@ -1,6 +1,7 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
 import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.initMod.ModelSupport
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
@@ -20,8 +21,10 @@ sealed interface Resolution {
 }
 
 /**
- * The models brought in from outside, one folder each under `AMP/models/imported/<name>` (a Hugging Face repo as it was
- * downloaded, or a folder copied in by hand), and any model file or folder given by its path. Either opens on the
+ * The models brought in from outside, one folder each under `AMP/models/<type>/<name>` ([ModelFolders.ModelType]: a
+ * Hugging Face repo as it was downloaded, a folder copied in by hand and sorted, what AmieConversion converted), and any
+ * model file or folder given by its path. A name in several types is the first of them: its ONNX before what was
+ * converted from it. Either opens on the
  * engine of its format ([ModelSupport]): ONNX on the app's own ONNX Runtime, TorchScript on PyTorch and a SavedModel on
  * TensorFlow, both DJL engines ([ModelEngines]); TFLite is refused, with the way to a format that runs. A foreign format
  * (Safetensors, PyTorch weights, GGUF, Keras H5) is found and taken when nothing else is there, then warned of and
@@ -31,31 +34,35 @@ sealed interface Resolution {
  * `source.json` names; then the first that runs here, and the console says which was taken.
  */
 object ImportedModels {
-    /** `AMP/models/imported` */
-    val dir: File get() = ModelFolders.amp.imported
+    /** Where they are said to be: `AMP/models/<type>` */
+    val dir: String get() = "${ModelFolders.amp.root}/<${ModelFolders.ModelType.entries.joinToString("|") { it.folder }}>"
 
-    /** The folder of [name] under [root]; null for a name that is a path or climbs out of it */
-    fun folder(name: String, root: File = dir): File? {
+    /**
+     * The folder of [name]: under [root] when one is given, else among the type folders ([ModelFolders.typedDir]), null
+     * when there is none; null too for a name that is a path or climbs out of it
+     */
+    fun folder(name: String, root: File? = null): File? {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || trimmed == "." || trimmed == ".." || '/' in trimmed || '\\' in trimmed) return null
-        return File(root, trimmed)
+        return if (root != null) File(root, trimmed) else ModelFolders.amp.typedDir(trimmed)
     }
 
-    /** Whether [name] is an imported model: a folder of that name under [root] with a model in it of a format the app knows */
-    fun has(name: String, root: File = dir): Boolean {
+    /** Whether [name] is an imported model: a folder of that name (under [root], else among the types) with a model in it of a format the app knows */
+    fun has(name: String, root: File? = null): Boolean {
         val folder = folder(name, root)?.takeIf { it.isDirectory } ?: return false
         val scan = ModelFormats.scan(folder)
         return scan.candidates.isNotEmpty() || scan.refused.isNotEmpty() || scan.weightsOnly.isNotEmpty()
     }
 
-    /** The names of the imported models under [root] */
-    fun names(root: File = dir): List<String> = root.listFiles().orEmpty().filter { it.isDirectory && has(it.name, root) }.map { it.name }.sorted()
+    /** The names of the imported models under [root], else in every type folder */
+    fun names(root: File? = null): List<String> = (root?.let(::listOf) ?: (ModelFolders.amp.typed + ModelFolders.amp.imported))
+        .flatMap { r -> r.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") && has(it.name, r) }.map { it.name } }.distinct().sorted()
 
     /** Whether initMod should read [name] as a path: it has a separator, starts at home, or ends in a model's extension */
     fun looksLikePath(name: String): Boolean {
         val trimmed = name.trim()
         return '/' in trimmed || '\\' in trimmed || trimmed.startsWith("~") ||
-            trimmed.substringAfterLast('.', "").lowercase() in setOf("onnx", "pt", "pth", "torchscript", "pb", "tflite", "safetensors", "bin", "gguf", "h5", "keras")
+            trimmed.substringAfterLast('.', "").lowercase() in setOf("onnx", "pt", "pth", "torchscript", "pb", "tflite", "safetensors", "bin", "gguf", "h5", "keras", "pt2", "pte", "mlpackage", "mlmodel", "mlmodelc")
     }
 
     /** [path] with a leading `~` at home */
@@ -126,6 +133,8 @@ object ImportedModels {
 
     /** What a file or folder given by its path is, as a scan: a folder is scanned, a file is that file alone */
     fun scanPath(file: File): FolderScan {
+        // A CoreML package is a folder that is one model, not a folder of them
+        if (file.isDirectory && file.extension.lowercase() in ModelFormats.coremlFolders) return FolderScan(file.absoluteFile.parentFile, listOf(ModelFormat.COREML.candidate(file)), emptyList(), emptyList(), null)
         if (file.isDirectory) return ModelFormats.scan(file)
         val home = file.absoluteFile.parentFile
         return when (val found = ModelFormats.detectModel(file)) {
@@ -141,10 +150,10 @@ object ImportedModels {
      * the console saying what was taken when there was a choice. A refusal throws with all of what is missing; a
      * foreign format is told to [warn] and stops at its TODO (a NotImplementedError)
      */
-    fun open(name: String? = null, path: File? = null, root: File = dir, warn: ((String) -> Unit)? = null): InteractionModel {
+    fun open(name: String? = null, path: File? = null, root: File? = null, warn: ((String) -> Unit)? = null): InteractionModel {
         val (what, target, folderRoot) = when {
             name != null -> {
-                val folder = folder(name, root)?.takeIf { it.isDirectory } ?: throw IllegalArgumentException("no imported model '$name' in $root")
+                val folder = folder(name, root)?.takeIf { it.isDirectory } ?: throw IllegalArgumentException("no imported model '$name' in ${root ?: dir}")
                 // A managed folder whose model was quantized keeps only that version; a path outside AMP is only read
                 QuantizedVersions.supersede(folder)
                 Triple("imported model '$name'", folder, folder)
@@ -153,7 +162,9 @@ object ImportedModels {
                 require(path.exists()) { "no model at $path" }
                 // A repo's onnx/model.onnx keeps its tokenizer and config one folder up
                 val parent = path.absoluteFile.parentFile
-                Triple(path.name, path, if (path.isDirectory) path else if (parent.name == "onnx") parent.parentFile else parent)
+                // A CoreML package keeps its config beside it, like a model file
+                val packageFolder = path.isDirectory && path.extension.lowercase() in ModelFormats.coremlFolders
+                Triple(path.name, path, if (path.isDirectory && !packageFolder) path else if (parent.name == "onnx") parent.parentFile else parent)
             }
             else -> throw IllegalArgumentException("a name or a path is needed")
         }
@@ -182,6 +193,7 @@ object ImportedModels {
     internal fun held(model: InteractionModel): InteractionModel = when (model) {
         is EncoderDecoderModel -> model.also { pair -> listOfNotNull(pair.encoder, pair.decoder, pair.decoderWithPast).forEach { held(it) } }
         is DjlModel -> OrtScopes.opened(model).also { ScriptRuns.opened("djl:${it.id}") }
+        is NativeModel -> OrtScopes.opened(model, model.handedOut()).also { ScriptRuns.opened("native:${it.id}") }
         is onnxModel -> {
             model.ortSession?.let { ScriptRuns.opened("ort:${it.id}") }
             OrtScopes.opened(model, "ONNX ${model.name}") { model.ortSession }

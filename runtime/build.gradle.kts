@@ -56,6 +56,10 @@ dependencies {
     // TensorFlow SavedModels on DJL's TensorFlow 2 engine, natives downloaded on first use (130 to 150 MB)
     api("ai.djl.tensorflow:tensorflow-engine:0.31.0")
 
+    // initModOptim and convertMod: AmieConversion's converters (ONNX -> .pt2 -> .pte + .ptd, CoreML, AOTInductor) and
+    // its ExecuTorch runtime, whose native library is bundled in the jar. From mavenLocal (see settings.gradle.kts)
+    api("modelrt:modelrt:0.3.0")
+
     testImplementation(kotlin("test"))
 }
 
@@ -64,12 +68,16 @@ tasks.withType<Test>().configureEach {
     // Only the test classes: their nested enums, fixtures and *Kt files are not tests
     include("**/*Test.class")
     maxHeapSize = "1g"
+    // modelrt's ExecuTorch runtime calls its native library through java.lang.foreign
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // Conversions of the tests are cached apart from the user's ~/.cache/modelrt
+    environment("MODELRT_CACHE_DIR", layout.buildDirectory.dir("test-modelrt-cache").get().asFile.path)
     // A folder of its own, never the user's AMP
     environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
     // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
     // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
     // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
-    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "HF_TOKEN").forEach { name ->
+    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
         System.getenv(name)?.let { environment(name, it) }
     }
 }

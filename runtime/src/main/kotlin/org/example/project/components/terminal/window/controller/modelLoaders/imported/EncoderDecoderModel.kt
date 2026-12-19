@@ -15,7 +15,7 @@ import kotlinx.serialization.json.intOrNull
 import org.example.project.components.terminal.integrations.amiePilot.Encoded
 
 /**
- * An encoder and decoder pair of `AMP/models/imported/<name>`, as optimum exports a sequence-to-sequence model (T5,
+ * An encoder and decoder pair of `AMP/models/<type>/<name>`, as optimum exports a sequence-to-sequence model (T5,
  * BART, Whisper's text side): two ONNX sessions a script wires itself. `encoder.run(mapOf("input_ids" to t.ids,
  * "attention_mask" to t.mask))` gives the hidden states; `decoder.run(...)` takes them with the ids so far and
  * answers the next token's logits, one step at a time, until the end token; `tokens(text)` and `text(ids)` are the

@@ -1,0 +1,168 @@
+package org.example.project.components.terminal.conversion
+
+import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initMod.ModelFixtures.IN
+import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
+import org.example.project.components.terminal.initMod.ModelFixtures.OUT
+import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
+import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelCandidate
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormat
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormats
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.RefusedFile
+import org.example.project.components.terminal.window.controller.script.ScriptLogger
+import org.junit.Assume.assumeTrue
+import java.io.File
+import java.nio.file.Files
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * What convertMod writes that is no .pte, and initMod runs as it is: a CoreML .mlpackage (on macOS) and an
+ * AOTInductor package, each on AmieConversion's own runtime. Each must have passed convertMod's check against its
+ * ONNX, then open on initMod, pass initMod's check and answer as the ONNX does on ONNX Runtime. A .pte and an
+ * ExportedProgram are refused by initMod, with the way to them.
+ *
+ * Converts for real: skipped when AmieConversion's environments aren't there (MODELRT_ROOT, else
+ * ~/GitHubRepository/AmieConversion), CoreML off macOS, and AOTI without libaoti_runtime.
+ */
+class ConvertedFormatsTest {
+    private val amie: ScriptLogger = ModelFixtures.script()
+
+    // ---- CoreML (.mlpackage) ----
+
+    @Test
+    fun anMlpackagePassesConvertModsCheckAndRunsOnInitMod() {
+        assumeRuntime(ModelFile.COREML)
+        ModelFixtures.importedFolder("conv-coreml", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 11)))
+        val converted = amie.convertMod("conv-coreml", "mlpackage")
+        assertEquals(ModelFile.COREML, converted.format)
+        assertEquals(File(ModelFixtures.folders.typeDir(ModelFolders.ModelType.MLPACKAGE), "conv-coreml/conv-coreml.mlpackage").canonicalPath, converted.file.canonicalPath)
+        assertTrue(converted.file.isDirectory && File(converted.file, "Manifest.json").isFile, "an .mlpackage folder: ${converted.file}")
+        assertTrue(converted.checks.any { it.contains("coreml matches onnxruntime") }, "checked against its ONNX: ${converted.checks}")
+        assertTrue(File(converted.file.parentFile, "config.json").isFile, "its labels go with it")
+        assertTrue(ModelFormats.detectModel(converted.file) is ModelCandidate, "initMod finds it as a model")
+
+        amie.initMod("conv-coreml").use { ort ->
+            val forget = ModelChecks.targetOf(converted.path)!!.also { ModelChecks.forget(it) }
+            val open = NativeSessions.all.size
+            amie.initMod(converted.path).use { coreml ->
+                assertIs<NativeModel>(coreml)
+                assertEquals("coreml", coreml.runtime)
+                assertEquals(open + 1, NativeSessions.all.size, "listed while open")
+                assertEquals(listOf(1L, IN.toLong()), coreml.inputs.single().shape)
+                assertEquals("float32", coreml.inputs.single().type)
+                assertEquals(ort.predict(TEXT), coreml.predict(TEXT))
+                val expected = ort.scores(TEXT)
+                val got = coreml.scores(TEXT)
+                assertEquals(LABELS.toSet(), got.keys, "labels from the config.json beside it")
+                // CoreML computes in float16
+                expected.forEach { (label, s) -> assertTrue(abs(s - got.getValue(label)) < 1e-2, "$label: ort $s, coreml ${got[label]}") }
+                // Tensors by its own input's name, or the one value of a single input under any name
+                val out = coreml.run(mapOf(coreml.inputs.single().name to FloatArray(IN) { 0.1f * it })).values.single()
+                assertEquals(listOf(1L, OUT.toLong()), out.shape)
+                assertEquals(out.shape, coreml.run(FloatArray(IN) { 0.1f * it }).values.single().shape)
+                // Its shapes are the converted ones
+                assertFailsWith<IllegalArgumentException> { coreml.run(mapOf("input" to Tensor.of(FloatArray(2 * IN), 2, IN.toLong()))) }
+
+                @Suppress("UNCHECKED_CAST")
+                assertEquals("coreml", (coreml.getStatus() as Map<String, Any>)["runtime"])
+                val record = ModelChecks.recordOf(forget)
+                assertNotNull(record, "initMod checked it")
+                assertTrue(record.passed, "${record.reason}")
+            }
+            assertEquals(open, NativeSessions.all.size, "closed with its block")
+        }
+    }
+
+    @Test
+    fun anImportedFolderWithAnMlpackageOpensOnInitMod() {
+        assumeRuntime(ModelFile.COREML)
+        ModelFixtures.importedFolder("conv-coreml-source", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 12)))
+        val converted = amie.convertMod("conv-coreml-source", "coreml")
+        // A folder with only the package and its config, as a Hub repo of CoreML would be
+        ModelFixtures.importedFolder("conv-coreml-only", emptyMap()) { converted.file.copyRecursively(File(it, "model.mlpackage"), overwrite = true) }
+        amie.initMod("conv-coreml-only").use { m ->
+            assertEquals("coreml", (m as NativeModel).runtime)
+            assertTrue(m.predict(TEXT) in LABELS)
+        }
+    }
+
+    @Test
+    fun compiledFormatsAreRefusedWhereTheyDontBelong() {
+        assumeRuntime(ModelFile.COREML)
+        ModelFixtures.importedFolder("conv-coreml-refused", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 13)))
+        val mlpackage = amie.convertMod("conv-coreml-refused", "mlpackage")
+        // initModOptim makes and runs .pte only; what convertMod wrote otherwise is initMod's
+        val optim = assertFailsWith<IllegalArgumentException> { amie.initModOptim(mlpackage.path) }
+        assertTrue(optim.message!!.contains("initMod(") && optim.message!!.contains("runs it as it is"), optim.message)
+        // Nothing converts out of a compiled model
+        listOf("pte", "pt2", "aoti", "mlpackage").forEach { to ->
+            val e = assertFailsWith<IllegalArgumentException>(to) { amie.convertMod(mlpackage.path, to) }
+            assertTrue(e.message!!.contains("compiled"), "$to: ${e.message}")
+        }
+    }
+
+    // ---- AOTInductor (.pt2) ----
+
+    @Test
+    fun anAotiPackagePassesConvertModsCheckAndRunsOnInitMod() {
+        assumeRuntime(ModelFile.AOTI)
+        ModelFixtures.importedFolder("conv-aoti", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 14)))
+        val converted = amie.convertMod("conv-aoti", "aoti")
+        assertEquals(ModelFile.AOTI, converted.format)
+        assertEquals("conv-aoti.pt2", converted.file.name)
+        assertEquals(ModelFile.AOTI, ModelFile.of(converted.file), "told from an ExportedProgram by its content")
+        assertTrue(converted.checks.any { it.contains("aoti matches onnxruntime") }, "checked against its ONNX: ${converted.checks}")
+        assertEquals(ModelFormat.AOTI, (ModelFormats.detectModel(converted.file) as ModelCandidate).format)
+
+        amie.initMod("conv-aoti").use { ort ->
+            amie.initMod(converted.path).use { aoti ->
+                assertEquals("aoti", (aoti as NativeModel).runtime)
+                assertEquals(listOf(1L, IN.toLong()), aoti.inputs.single().shape, "from the package's model_meta.json")
+                assertEquals(ort.predict(TEXT), aoti.predict(TEXT))
+                val expected = ort.scores(TEXT)
+                aoti.scores(TEXT).forEach { (label, s) -> assertTrue(abs(s - expected.getValue(label)) < 1e-4, "$label: ort ${expected[label]}, aoti $s") }
+            }
+        }
+    }
+
+    // ---- What initMod refuses ----
+
+    @Test
+    fun initModRefusesAPteAndAnExportedProgramWithTheWayToThem() {
+        assumeConverters()
+        ModelFixtures.importedFolder("conv-refused", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 15)))
+        val pte = amie.convertMod("conv-refused", "pte")
+        val program = amie.convertMod("conv-refused", "pt2")
+        assertIs<RefusedFile>(ModelFormats.detectModel(pte.file))
+        assertIs<RefusedFile>(ModelFormats.detectModel(program.file))
+        val open = NativeSessions.all.size
+        val onPte = assertFailsWith<IllegalStateException> { amie.initMod(pte.path) }
+        assertTrue(onPte.message!!.contains("initModOptim runs it"), onPte.message)
+        val onProgram = assertFailsWith<IllegalStateException> { amie.initMod(program.path) }
+        assertTrue(onProgram.message!!.contains("initModOptim converts it"), onProgram.message)
+        assertEquals(open, NativeSessions.all.size)
+    }
+
+    /** Skips the test when AmieConversion's converters, or the runtime [format] needs, aren't on this machine */
+    private fun assumeRuntime(format: ModelFile) {
+        assumeConverters()
+        val missing = ModelConversions.runtimeMissing(format)
+        assumeTrue("${format.label} can't run here: $missing", missing == null)
+    }
+
+    private fun assumeConverters() {
+        val layout = runCatching { ModelConversions.pipeline.layout }.getOrNull()
+        assumeTrue("AmieConversion not found: set MODELRT_ROOT or clone it to ${ModelConversions.checkout}", layout != null)
+        assumeTrue("AmieConversion's environments are missing: run its setupEnvs.sh",
+            Files.isExecutable(layout!!.onnxEnv.python) && Files.isExecutable(layout.pteEnv.python))
+    }
+}

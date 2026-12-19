@@ -103,7 +103,7 @@ sealed interface AotiAttempt {
 }
 
 /**
- * Opens the ONNX models of AMP/models/imported (by folder name) or by path on the AOTI runtime. A model is checked
+ * Opens the ONNX models of AMP/models/<type> (by folder name) or by path on the AOTI runtime. A model is checked
  * through ONNX Runtime's metadata first, so a text model with token ids is refused without a compile; the verdict of
  * each file, and a compile that failed, are kept for the process, so the next open of the same file doesn't repeat them.
  */

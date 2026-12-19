@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
+import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.conversion.ModelFile
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import java.net.ConnectException
@@ -52,7 +54,7 @@ object ModelEngines {
     fun djlEngine(format: ModelFormat): String? = when (format) {
         ModelFormat.TORCHSCRIPT -> "PyTorch"
         ModelFormat.TENSORFLOW -> "TensorFlow"
-        ModelFormat.ONNX, ModelFormat.TFLITE -> null
+        ModelFormat.ONNX, ModelFormat.TFLITE, ModelFormat.COREML, ModelFormat.AOTI -> null
         is ModelFormat.Foreign -> null
     }
 
@@ -62,6 +64,8 @@ object ModelEngines {
         ModelFormat.TORCHSCRIPT -> present("ai.djl.pytorch.engine.PtEngineProvider")
         ModelFormat.TENSORFLOW -> present("ai.djl.tensorflow.engine.TfEngineProvider")
         ModelFormat.TFLITE -> false
+        // AmieConversion's runtimes, through modelrt
+        ModelFormat.COREML, ModelFormat.AOTI -> present("modelrt.ModelPipeline")
         is ModelFormat.Foreign -> false
     }
 
@@ -77,6 +81,8 @@ object ModelEngines {
         is ModelFormat.Foreign -> "not supported yet: initMod has no loader for ${format.label}"
         ModelFormat.TFLITE -> "no TFLite engine: DJL, which runs PyTorch and TensorFlow here, dropped TFLite after 0.27, whose natives were for Linux x86-64 and Intel Macs only. " +
             "Convert it to ONNX (python -m tf2onnx.convert --tflite model.tflite --output model.onnx) and open that"
+        ModelFormat.COREML -> if (!inBuild(format)) "this build has no modelrt (AmieConversion's runtimes)" else ModelConversions.runtimeMissing(ModelFile.COREML)
+        ModelFormat.AOTI -> if (!inBuild(format)) "this build has no modelrt (AmieConversion's runtimes)" else ModelConversions.runtimeMissing(ModelFile.AOTI)
         ModelFormat.TORCHSCRIPT -> when {
             !inBuild(format) -> "this build has no PyTorch engine (ai.djl.pytorch:pytorch-engine); export the model to ONNX"
             platform !in pytorchOn -> "PyTorch $PYTORCH has no natives for $platform (DJL builds them for macOS arm64, Linux arm64 and x86-64, Windows x86-64); export the model to ONNX (torch.onnx.export) and open that"

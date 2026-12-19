@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.initMod
 
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelSort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.example.project.amp.ModelFolders
@@ -42,15 +43,24 @@ internal object ModelFixtures {
         return denseStackToOnnx(listOf(layer), "input", "output", "fixture")
     }
 
-    /** `AMP/models/imported/<name>` made anew with [files] and a config.json naming [labels] */
-    fun importedFolder(name: String, files: Map<String, ByteArray>, labels: List<String>? = LABELS): File {
+    /**
+     * `AMP/models/<type>/<name>` made anew with [files] and a config.json naming [labels]: written where a model comes
+     * in, then sorted into the folder of its type, as the app sorts one. Every folder of [name] from an earlier run goes
+     * first, what was converted from it too; a folder of no type stays in `imported/`
+     */
+    fun importedFolder(name: String, files: Map<String, ByteArray>, labels: List<String>? = LABELS, fill: (File) -> Unit = {}): File {
+        forget(name)
         val dir = File(folders.imported, name)
-        unseal(dir)
-        dir.deleteRecursively()
         dir.mkdirs()
         files.forEach { (path, bytes) -> File(dir, path).apply { parentFile.mkdirs(); writeBytes(bytes) } }
         labels?.let { l -> File(dir, "config.json").writeText("""{"id2label":{${l.mapIndexed { i, label -> "\"$i\":\"$label\"" }.joinToString(",")}}}""") }
-        return dir
+        fill(dir)
+        return (ModelSort.sort(folders, dir) as? ModelSort.Sorted.Moved)?.to ?: dir
+    }
+
+    /** Every folder of [name] among the types and in `imported/` deleted */
+    fun forget(name: String) {
+        (folders.typesOf(name).map { it.second } + File(folders.imported, name)).forEach { unseal(it); it.deleteRecursively() }
     }
 
     /** An ONNX file outside AMP, for initMod by path */

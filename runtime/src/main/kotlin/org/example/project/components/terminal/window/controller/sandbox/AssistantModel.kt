@@ -9,7 +9,6 @@ import org.example.project.components.terminal.window.controller.modules.modules
 import org.example.project.components.terminal.window.controller.modules.readRegistry
 import org.example.project.components.terminal.window.controller.runtime.ModelSession
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
-import org.example.project.components.terminal.window.controller.runtime.SpeechModels
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import org.example.project.components.terminal.window.controller.script.FreeMemory
 import org.example.project.components.terminal.window.controller.script.TemplateRuns
@@ -135,7 +134,6 @@ internal fun readScriptContext(script: String, errors: List<String>): ScriptCont
         envGroups = env?.let { runCatching { it.groups() }.getOrNull() }.orEmpty().map { g -> "${g.name}: ${g.models.ifEmpty { listOf("no models") }.joinToString()}" },
         intentModels = intents,
         textModels = runCatching { TextModels.names() }.getOrDefault(emptyList()),
-        speechModels = runCatching { SpeechModels.names() }.getOrDefault(emptyList()),
         errors = errors,
     )
 }

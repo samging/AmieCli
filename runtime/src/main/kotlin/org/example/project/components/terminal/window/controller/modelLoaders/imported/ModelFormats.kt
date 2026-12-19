@@ -2,6 +2,7 @@ package org.example.project.components.terminal.window.controller.modelLoaders.i
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import modelrt.runtime.AotiModel
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -58,6 +59,29 @@ sealed interface ModelFormat {
         override fun claims(name: String, extension: String) = extension == "tflite"
     }
 
+    /**
+     * CoreML: an `.mlpackage` folder (or an `.mlmodel`, or a compiled `.mlmodelc`), as convertMod writes it, on
+     * AmieConversion's CoreML runtime (macOS)
+     */
+    data object COREML : ModelFormat {
+        override val label = "CoreML"
+        override val engine = "CoreML"
+        override val word = "coreml"
+        override val order = 4
+        override fun claims(name: String, extension: String) = extension == "mlmodel"
+    }
+
+    /**
+     * An AOTInductor package, as convertMod writes it, on AmieConversion's AOTI runtime (libtorch). A `.pt2` is told by
+     * what is inside it: an ExportedProgram is a `.pt2` too, and runs on no runtime as it is
+     */
+    data object AOTI : ModelFormat {
+        override val label = "AOTInductor"
+        override val engine = "libtorch (AOTInductor)"
+        override val word = "aoti"
+        override val order = 5
+    }
+
     /** A format initMod knows of but does not run yet: found, imported and listed, then warned of and refused */
     sealed interface Foreign : ModelFormat {
         override val supported: Boolean get() = false
@@ -96,7 +120,7 @@ sealed interface ModelFormat {
 
     companion object {
         /** The formats initMod opens, in their order */
-        val supportedFormats: List<ModelFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE)
+        val supportedFormats: List<ModelFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE, COREML, AOTI)
 
         /**
          * The foreign formats, built (and their objects loaded) on the first call only: a scan asks for them when a
@@ -194,15 +218,28 @@ object ModelFormats {
     // Folders of a repo that hold no model of the repo's own
     private val skipped = setOf(".git", ".cache", ".huggingface", "__pycache__")
 
+    /** The folders that are one CoreML model each: found as a model, never walked into */
+    val coremlFolders = setOf("mlpackage", "mlmodelc")
+
+    const val PROGRAM = "an ExportedProgram (.pt2), which no runtime runs as it is: initModOptim converts it to a .pte and runs that, convertMod to CoreML"
+    const val PTE = "an ExecuTorch program (.pte): initModOptim runs it"
+
     /**
      * The format of one file or folder; a [RefusedFile] when it is a model no engine here runs, null when it isn't a
      * model at all (a tokenizer, a config, a README)
      */
     fun detectModel(file: File): FoundModel? {
-        if (file.isDirectory) return if (File(file, "saved_model.pb").isFile) ModelFormat.TENSORFLOW.candidate(file) else null
+        if (file.isDirectory) return when {
+            File(file, "saved_model.pb").isFile -> ModelFormat.TENSORFLOW.candidate(file)
+            file.extension.lowercase() in coremlFolders -> ModelFormat.COREML.candidate(file)
+            else -> null
+        }
         val name = file.name.lowercase()
         val extension = file.extension.lowercase()
         return when {
+            // A .pt2 is an AOTInductor package, which runs, or an ExportedProgram, which is converted first
+            extension == "pt2" -> if (AotiModel.isPackage(file.toPath())) ModelFormat.AOTI.candidate(file) else RefusedFile(file, PROGRAM)
+            extension == "pte" -> RefusedFile(file, PTE)
             name == "saved_model.pb" -> ModelFormat.TENSORFLOW.candidate(file.absoluteFile.parentFile)
             extension == "pb" -> RefusedFile(file, "a frozen TensorFlow graph: TensorFlow is opened as a SavedModel folder (saved_model.pb and variables/) only")
             extension in torchExtensions -> when (torchKind(file)) {
@@ -231,8 +268,13 @@ object ModelFormats {
                     null -> Unit
                 }
             }
+            // A CoreML package is a folder that is one model
+            children.filter { it.isDirectory && it.extension.lowercase() in coremlFolders }.forEach { dir ->
+                val found = ModelFormat.COREML.candidate(dir)
+                if (candidates.none { it.file == found.file }) candidates += found
+            }
             if (level >= depth) return
-            children.filter { it.isDirectory && it.name !in skipped && !File(folder, "saved_model.pb").isFile }.forEach { walk(it, level + 1) }
+            children.filter { it.isDirectory && it.name !in skipped && it.extension.lowercase() !in coremlFolders && !File(folder, "saved_model.pb").isFile }.forEach { walk(it, level + 1) }
         }
         walk(dir, 0)
         return FolderScan(dir, candidates.sortedWith(compareBy({ it.format.order }, { preference(dir, it.file) })), refused, weights, ModelSource.read(dir))

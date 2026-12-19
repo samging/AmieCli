@@ -58,7 +58,7 @@ internal const val KIND_SPEECH = "Speech model"
 
 internal const val KIND_ONNX = "ONNX session"
 
-/** A TorchScript or TensorFlow model from a file or AMP/models/imported, on its DJL engine; Terminate closes it */
+/** A TorchScript or TensorFlow model from a file or AMP/models/<type>, on its DJL engine; Terminate closes it */
 internal const val KIND_IMPORTED = "Imported model"
 
 internal const val KIND_GROUP = "Model group"

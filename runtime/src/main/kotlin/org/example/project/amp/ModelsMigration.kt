@@ -2,6 +2,7 @@ package org.example.project.amp
 
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelSort
 import org.example.project.components.terminal.window.controller.pluginEngine.PackageMetadata
 import java.io.File
 import java.nio.file.Files
@@ -56,7 +57,24 @@ object ModelsMigration {
             if (kind == ModelFolders.Kind.SPEECH) speechThere = newThere
         }
         if (speechThere) settleSpeechSetting(folders, ::tell)
+        sortByType(folders, ::tell)
         return said
+    }
+
+    /**
+     * The models of `AMP/models/imported` (brought in before they were sorted, or copied in by hand) and of
+     * `AMP/models/converted` (convertMod's before) renamed into `AMP/models/<type>/<name>` ([ModelSort]); each move is
+     * in `AMP/models/changes.log`. A folder of no type the app knows, or whose place is taken, stays, and is said
+     */
+    private fun sortByType(folders: ModelFolders, tell: (String, LogLevel) -> Unit) {
+        val waiting = listOf(folders.imported, File(folders.root, "converted"))
+            .flatMap { it.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().sortedBy { f -> f.name } }
+        for (folder in waiting) when (val sorted = ModelSort.sort(folders, folder)) {
+            is ModelSort.Sorted.Moved -> tell("models: ${folder.parentFile.name}/${folder.name} is ${sorted.type.label}, moved to ${sorted.to}", LogLevel.INTERNAL)
+            is ModelSort.Sorted.Taken -> tell("models: ${folder.parentFile.name}/${folder.name} stays, ${sorted.there} is there already; the app reads that one", LogLevel.INFO)
+            is ModelSort.Sorted.Unknown -> tell("models: ${folder.parentFile.name}/${folder.name} has no model of a type the app knows, it stays where it is", LogLevel.INFO)
+            is ModelSort.Sorted.Failed -> tell("models: couldn't move ${folder.parentFile.name}/${folder.name} to ${sorted.to} (${sorted.reason}); it is read where it is", LogLevel.INFO)
+        }
     }
 
     private fun there(folder: File): Boolean {

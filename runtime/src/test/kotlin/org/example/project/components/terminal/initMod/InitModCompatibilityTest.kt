@@ -11,6 +11,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelEngines
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormat
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.Platform
+import org.example.project.components.terminal.window.controller.script.ScriptLogger
 import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.Test
@@ -33,12 +34,14 @@ class InitModCompatibilityTest {
     private val amie = ModelFixtures.script()
 
     /** What each format is expected to do here; a format that runs on this platform opens, the others are refused */
-    private enum class Expected { RUNS, RUNS_OPT_IN, REFUSED, NOT_SUPPORTED_YET }
+    private enum class Expected { RUNS, RUNS_OPT_IN, RUNS_CONVERTED, REFUSED, NOT_SUPPORTED_YET }
 
     private fun expected(format: ModelFormat): Expected = when (format) {
         ModelFormat.ONNX -> Expected.RUNS
         ModelFormat.TORCHSCRIPT, ModelFormat.TENSORFLOW -> Expected.RUNS_OPT_IN
         ModelFormat.TFLITE -> Expected.REFUSED
+        // What convertMod writes, on AmieConversion's runtimes: ConvertedFormatsTest runs them
+        ModelFormat.COREML, ModelFormat.AOTI -> Expected.RUNS_CONVERTED
         is ModelFormat.Foreign -> Expected.NOT_SUPPORTED_YET
     }
 
@@ -53,6 +56,11 @@ class InitModCompatibilityTest {
                     assertTrue(ModelEngines.inBuild(format), "${format.label}'s DJL engine should be in the build")
                     if (platform.os == "mac" && platform.arch == "aarch64") assertNull(ModelEngines.missing(format), "${format.label} should run on $platform")
                 }
+                Expected.RUNS_CONVERTED -> {
+                    assertTrue(ModelEngines.inBuild(format), "modelrt, which runs ${format.label}, should be in the build")
+                    if (format == ModelFormat.COREML && platform.os == "mac") assertNull(ModelEngines.missing(format), "CoreML should run on $platform")
+                    if (format == ModelFormat.COREML && platform.os != "mac") assertNotNull(ModelEngines.missing(format))
+                }
                 Expected.REFUSED -> assertNotNull(ModelEngines.missing(format), "${format.label} should be refused with a reason")
                 Expected.NOT_SUPPORTED_YET -> {
                     assertTrue(!format.supported, "${format.label} is foreign")
@@ -65,28 +73,15 @@ class InitModCompatibilityTest {
     @Test
     fun onnxByNameOnTheDefaultRuntime() {
         ModelFixtures.importedFolder("compat-default", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
-        // The default runtime is ort, ONNX Runtime
+        // ONNX opens on ONNX Runtime, as it is
         amie.initMod("compat-default").use { m -> assertAnswers(m) }
     }
 
     @Test
-    fun onnxByNameOnOrt() {
-        ModelFixtures.importedFolder("compat-ort", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
-        amie.initMod("compat-ort", "ort").use { m -> assertAnswers(m) }
-    }
-
-    @Test
-    fun thirdPartyRuntimesAreTodoAndOpenNothing() {
-        ModelFixtures.importedFolder("compat-aoti", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
-        val before = ModelFixtures.held()
-        listOf("aoti", "AOTI", "tensorrt").forEach { runtime ->
-            val e = assertFailsWith<NotImplementedError> { amie.initMod("compat-aoti", runtime) }
-            assertTrue(e.message!!.contains("third-party runtime"), e.message)
-        }
-        val after = ModelFixtures.held()
-        assertEquals(before.ortSessions, after.ortSessions)
-        assertEquals(before.poolSessions, after.poolSessions)
-        assertNull(ModelChecks.recordOf(ModelChecks.targetOf("compat-aoti")!!), "nothing was opened, so nothing was checked")
+    fun initModTakesNoRuntimeFlag() {
+        // initMod runs every model as it is, ONNX on ONNX Runtime; converting to ExecuTorch is initModOptim's
+        val initMods = ScriptLogger::class.java.methods.filter { it.name == "initMod" }
+        assertEquals(setOf(0, 1), initMods.map { it.parameterCount }.toSet(), "initMod() and initMod(modelName) only: ${initMods.map { it.parameterTypes.toList() }}")
     }
 
     @Test

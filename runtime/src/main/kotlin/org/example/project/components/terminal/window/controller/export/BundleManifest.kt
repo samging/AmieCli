@@ -25,7 +25,7 @@ data class BundleManifest(
     val templateNames: Map<String, String> = emptyMap(),
     val env: BundleEnv,
     val models: List<BundleModel> = emptyList(),
-    // The models of AMP/models/imported that the script opens on the aoti runtime: each goes in as its compiled .pt2 under AMP/cache/onnx_aoti
+    // The models of AMP/models/<type> that the script opens on the aoti runtime: each goes in as its compiled .pt2 under AMP/cache/onnx_aoti
     val aoti: List<String> = emptyList(),
     // The aoti models that also carry an ExecuTorch .pte, at AMP/pte/<name>.pte (exported with --pte)
     val pte: List<String> = emptyList(),

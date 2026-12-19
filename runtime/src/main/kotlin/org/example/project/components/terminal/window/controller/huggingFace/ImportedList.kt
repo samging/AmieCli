@@ -28,7 +28,7 @@ import java.io.File
 data class ImportedFile(val path: String, val size: Long, val sha256: String? = null)
 
 /**
- * `AMP/models/imported/<name>/source.json`: where the model came from. The keys are a contract with initMod, which
+ * `AMP/models/<type>/<name>/source.json`: where the model came from. The keys are a contract with initMod, which
  * opens the folder in [format] (`onnx`, `torchscript`, `tensorflow` or `tflite`). [task] is the Hub's pipeline tag
  * (text-classification, text-to-speech…) and [labels] what its `config.json` says it answers with, so the page can
  * say both without opening the model; a `source.json` from before has neither.
@@ -45,8 +45,11 @@ data class ImportedSource(
     val labels: List<String> = emptyList(),
 )
 
-/** A model folder under `AMP/models/imported` as the Models page lists it; [source] is null for a folder put there by hand */
+/** A model folder under `AMP/models/<type>` as the Models page lists it; [source] is null for a folder put there by hand */
 data class ImportedModel(val name: String, val dir: File, val source: ImportedSource?, val format: HfFormat?, val bytes: Long) {
+    /** Its type's folder: `onnx`, `ptdPte`, ... (`imported` while it is not sorted) */
+    val type: String get() = dir.parentFile.name
+
     /** The Hub's task, as the page says it: "Text to speech"; null for a model whose source says none */
     val task: String? get() = HfSearchKind.labelForPipelineTag(source?.task)
     val labels: List<String> get() = source?.labels.orEmpty()
@@ -59,7 +62,7 @@ data class ImportedModel(val name: String, val dir: File, val source: ImportedSo
     }
 }
 
-/** The models of `AMP/models/imported`: listed, read, removed. Their folders are made by [HfHub.download] alone */
+/** The models of `AMP/models/<type>` (and `imported/`, before they are sorted): listed, read, removed. Their folders are made by [HfHub.download] and convertMod */
 object ImportedList {
     const val SOURCE = "source.json"
     private const val INCOMING = ".incoming"
@@ -67,7 +70,7 @@ object ImportedList {
 
     /** Every model folder, by name whatever its case; `.incoming` and other dot folders are downloads under way, not models */
     fun list(folders: ModelFolders): List<ImportedModel> =
-        (folders.imported.listFiles { f -> f.isDirectory && !f.name.startsWith(".") } ?: emptyArray())
+        (folders.typed + folders.imported).flatMap { it.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().toList() }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
             .map { dir ->
                 val source = read(dir)
@@ -104,11 +107,19 @@ object ImportedList {
         if (safe(name)) stagingOf(folders, name).deleteRecursively()
     }
 
-    /** Removes the model folder [name]; false when there is none or not all of it could go */
+    /** What the last [delete] removed */
+    @Volatile var lastDeleted: List<File> = emptyList()
+        private set
+
+    /** Removes every folder of [name] among the types (the model and what was converted from it); false when there is none or not all of it could go */
     fun delete(folders: ModelFolders, name: String): Boolean {
         if (!safe(name)) return false
-        val dir = File(folders.imported, name)
-        return dir.isDirectory && dir.deleteRecursively()
+        val dirs = folders.typesOf(name).map { it.second } + listOf(File(folders.imported, name)).filter { it.isDirectory }
+        if (dirs.isEmpty()) return false
+        val gone = dirs.filter { it.deleteRecursively() }
+        gone.forEach { folders.logChange("deleted  ${it.parentFile.name}/$name") }
+        lastDeleted = gone
+        return gone.size == dirs.size
     }
 
     private fun safe(name: String) = name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name
@@ -130,7 +141,7 @@ object HfImports {
         val repo: String
     }
     data class Running(override val name: String, override val repo: String, val progress: HfProgress? = null) : State
-    data class Done(override val name: String, override val repo: String, val format: HfFormat, val bytes: Long, val place: String = "AMP/models/imported/$name") : State
+    data class Done(override val name: String, override val repo: String, val format: HfFormat, val bytes: Long, val place: String = "AMP/models/$name") : State
     data class Failed(override val name: String, override val repo: String, val problem: HfProblem, val message: String) : State
     data class Cancelled(override val name: String, override val repo: String) : State
 
@@ -216,7 +227,7 @@ object HfImports {
 
     /**
      * For a script: the local name of [input]'s model, downloaded first (its default pick, as the page would choose)
-     * when `AMP/models/imported/<name>` (a text model's `AMP/models/text/<name>`, a voice's `AMP/models/speech/<name>`) isn't there yet. [name] is the folder's name, blank for the repo's last part.
+     * when `AMP/models/<type>/<name>` (a text model's `AMP/models/text/<name>`, a voice's `AMP/models/speech/<name>`) isn't there yet. [name] is the folder's name, blank for the repo's last part.
      * Blocking; [say] hears the start and the end, the console's internal level each quarter of a big download. A repo with
      * several files that run here is said first as a numbered menu with the default marked (a pair: its encoders and
      * decoders); [choose] then answers the pick (HfMenu.choose reads an answer), or null to decline, before the download.

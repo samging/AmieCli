@@ -47,8 +47,55 @@ exist. The BERT encoder every intent model trains on is read from `AMP/models/be
 
 ### Runtimes and model checks
 
-`initMod("name")` opens every model on ONNX Runtime (`"ort"`, the default). Other runtimes, `"aoti"` among them, are
-third-party imports configured later: `initMod("name", "aoti")` stops at a `TODO` until then.
+`initMod("name")` opens every model as it is, ONNX on ONNX Runtime; it takes no runtime and converts nothing. The
+files `convertMod` writes that are no `.pte` run on it too, on AmieConversion's runtimes: an `.mlpackage` on CoreML
+(macOS) and an AOTInductor `.pt2` on libtorch, by path or as an imported model's folder. A `.pte` is refused there
+(`initModOptim` runs it), and so is an ExportedProgram `.pt2`, which runs nowhere as it is.
+`initModOptim("name")` runs the model on ExecuTorch when it can be. [AmieConversion](../../AmieConversion/README.md)
+digests it first (the ONNX IR version and opsets, its inputs and outputs, its operators) and its rules plan the route;
+initModOptim decides with a `when` on that plan:
+
+```
+digest -> plan -> when (plan.route(PTE)) {
+    open   -> ONNX -> ExportedProgram .pt2 -> .pte + .ptd (a .pt2 -> .pte + .ptd, a .pte as it is), checked, on ExecuTorch
+    closed -> ONNX Runtime, as initMod opens it, with the reasons in the console
+}
+```
+
+A conversion or a check that fails also sends an ONNX model to ONNX Runtime, and is remembered, so the next open goes
+there at once. The program is kept in `AMP/models/ptdPte/<name>` (see "Where models are" below) and never converted
+again while its source is unchanged; only the ExportedProgram between is cached in `~/.cache/modelrt`. Shapes are fixed by the conversion: `inputShape` pins the first input, and the rules give every open
+dimension a size (batch 1, `sequenceLength` tokens, 128 by default, for a text model's ids and mask). A text model
+takes text through its `tokenizer.json`, padded or cut to that length. `backend` is `"xnnpack"` (default) or
+`"portable"`, `dtype` `"float32"`, `"float16"` or `"bfloat16"`. The first open of a program checks it: it must answer
+as its source does (ONNX on ONNX Runtime, a `.pt2` in PyTorch; relative to the output's scale when the source computes
+in float16), then pass the checks below; the record is kept in `AMP/models/checks.json` under the program.
+
+`convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
+package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
+`output`, with the model's `config.json` and tokenizer beside it. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
+its runtime and must answer as its source does (ONNX on ONNX Runtime, a `.pt2` in PyTorch) before it is returned
+(CoreML within its float16); one that doesn't is deleted and refused. An ExportedProgram runs nowhere, so it is only
+checked to be written.
+
+**Where models are.** Every model that is no intent, text or speech model has a folder of its type, `AMP/models/<type>/<name>`,
+looked in this order: `onnx`, `pt` (TorchScript), `pt2` (ExportedProgram), `ptdPte` (ExecuTorch `.pte` + `.ptd`),
+`mlpackage` (CoreML), `aoti`, `tensorflow`, `tflite`, then the formats nothing runs yet (`safetensors`, `ptWeights`,
+`gguf`, `keras`). A Hugging Face import lands in the folder of its format, and the app sorts a folder copied into
+`AMP/models/imported` (and what was there before) into its type when it starts. A name in several types is its first:
+`initMod("bert")` opens `onnx/bert`, `initModOptim("bert")` runs `ptdPte/bert`, made from it.
+
+A converted model carries a record of its source, `<file>.conversion.json`: every file it was made from (the ONNX
+and its external data) with size, time and SHA-256, and the options. It is never converted again while that holds. A
+source with another time is read whole and its SHA-256 compared first, so a copy or a touch converts nothing; only
+changed content, a file gone or added, converts it again, in place. Other options are kept beside it as files of their
+own (`bert-portable.pte`, `bert-seq256.pte`). A `.pte` put in `ptdPte/<name>` by hand has no record and is used as it
+is. Every sort, conversion, change, touch and removal is a line of `AMP/models/changes.log`.
+
+AmieConversion is found at `MODELRT_ROOT`, else `~/GitHubRepository/AmieConversion`; its `setupEnvs.sh` makes the
+converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.2.0`, which this
+build depends on. AOTInductor packages also need its `runtime/build.sh`, which builds `libaoti_runtime` against
+AOTI4onnx's libtorch.
 
 Every model is checked the first time `initMod` opens it with the files it has: zeros in the input shapes it declares,
 a text of its kind, and, last, an answer in the background. A model that passes is recorded as checked in
@@ -204,9 +251,10 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `initMod("name")` | A session of a model: `.predict(text)`, `.scores(text)`, `.answer(text)`; a package jar when the name ends in `.jar`; a text, speech or imported model by its name; an encoder and decoder pair as `.encoder` and `.decoder`, two sessions a script wires, with `.encode(text or file)` (audio and images through its `preprocessor_config.json`), `.decoderFeeds(encoded, ids)`, `.startTokens(encoded)`, `.endToken`, `.tokens(text)` and `.text(ids)` |
 | `sessionMod("name") { predict("hi") }` | A model to ask for one block |
 | `group("name")` | The models of a group asked together: `.each(text)`, `.vote(text)`, `.combined(text)` |
-| `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/imported`, and the search |
+| `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
 | `importModel("/path/model.onnx")` | An ONNX, TorchScript or TensorFlow model by its path |
-| `initMod("name", "aoti")` | A third-party runtime, configured later: it stops at a `TODO`; `initMod("name")` opens the model on ONNX Runtime |
+| `initModOptim("name")`, `initModOptim("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModOptim("bert", sequenceLength = 256)` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; it answers as `initMod`'s models do |
+| `convertMod("name", "pte")`, `convertMod("name", "coreml", "out/")` | The model converted by hand to `"pt2"`, `"pte"`, `"mlpackage"` or `"aoti"`, checked; `.path`, `.files`. `initMod(converted.path)` runs an `.mlpackage` or `"aoti"` package |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
 | `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background |
@@ -411,7 +459,7 @@ val files = initMod("files.jar")                                // found through
 ./amie hf search whisper --task asr --limit 5      narrowed to a task: text-classification, ner, tts, asr, embeddings, ...
 ./amie hf info onnx-community/whisper-tiny.en      its files that run here, the one import takes, its labels
 ./amie hf import onnx-community/whisper-tiny.en --model-name whisper-tiny
-                                                   downloads it into AMP/models/imported; several files that run here are
+                                                   downloads it into AMP/models/<type>; several files that run here are
                                                    picked with the arrow keys, the one taken marked (a pair: its encoders and
                                                    decoders, space takes or leaves one); --take 3 picks for a pipe or a
                                                    script; initMod("whisper-tiny") opens it
