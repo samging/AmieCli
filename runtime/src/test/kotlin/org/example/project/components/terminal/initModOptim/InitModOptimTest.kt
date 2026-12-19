@@ -349,9 +349,15 @@ class InitModOptimTest {
         val fallback = assertIs<Optimized.OnOnnxRuntime>(optimized, "a program that fails its check isn't used: $said")
         assertTrue(fallback.reasons.single().contains("NaN"), fallback.reasons.toString())
         assertEquals(open, NativeSessions.all.size, "the refused program was closed")
-        // The second time it goes to ONNX Runtime from the record, without opening the program again
+        // Its files are removed, not kept answering wrong; the folder too, with only the carried side files left in it
+        val home = ModelConversions.homeOf(ModelConversions.source("optim-nan", "test"), ModelFile.PTE)
+        assertTrue(home.listFiles().orEmpty().none { it.extension in setOf("pte", "ptd", "json") && it.name != "config.json" }, "removed: ${home.list()?.toList()}")
+        assertTrue(said.any { it.contains("was removed") }, said.toString())
+        // The second time it goes to ONNX Runtime from the note, converting nothing
+        val before = ModelConversions.pipeline.conversionsRun
         val again = assertIs<Optimized.OnOnnxRuntime>(InitModOptim.open("optim-nan"))
-        assertTrue(again.reasons.single().contains("failed its check before"), again.reasons.toString())
+        assertTrue(again.reasons.single().contains("was removed") && again.reasons.single().contains("NaN"), again.reasons.toString())
+        assertEquals(before, ModelConversions.pipeline.conversionsRun, "a program noted as failed is not converted again")
         // Through the script: on ONNX Runtime, initMod's own check refuses a model that answers NaN
         val e = assertFailsWith<ModelCheckFailedException> { amie.initModOptim("optim-nan") }
         assertTrue(e.reason.contains("NaN"), e.reason)

@@ -1,6 +1,7 @@
 package org.example.project.components.terminal.initModOptim
 
 import modelrt.plan.Route
+import modelrt.plan.Rules
 import modelrt.plan.Target
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
@@ -11,12 +12,17 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Mo
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.runtime.ScriptRuns
+import org.example.project.components.terminal.window.controller.runtime.ModelSession
+import org.example.project.components.terminal.window.controller.runtime.TextModels
 import java.io.File
 
 /** What initModOptim made of a model */
 sealed interface Optimized {
     /** It runs on ExecuTorch, converted and checked */
     data class OnExecuTorch(val model: NativeModel) : Optimized
+
+    /** A text model on its ExecuTorch program, exported from its Hugging Face weights ([TextOptim]); [new]: opened by this call */
+    data class TextOnExecuTorch(val session: ModelSession, val new: Boolean) : Optimized
 
     /** ExecuTorch was ruled out, by the digest or by the conversion: [reasons]. Its ONNX runs on ONNX Runtime instead */
     data class OnOnnxRuntime(val source: ModelSource, val reasons: List<String>) : Optimized
@@ -45,16 +51,27 @@ sealed interface Optimized {
  */
 object InitModOptim {
     /** [what] (an imported model's name or a model file's path) on ExecuTorch, or why not; [say] hears each step */
-    fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): Optimized {
+    fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized {
+        // A text model's ONNX is an ONNX Runtime GenAI build: its program comes from the weights it was built from
+        if (TextModels.has(what.trim())) return TextOptim.open(what.trim(), from, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
         val source = ModelConversions.source(what, "initModOptim")
         if (source.format == ModelFile.COREML || source.format == ModelFile.AOTI) throw IllegalArgumentException(
             "initModOptim(\"$what\"): ${source.name} is ${source.format.label}, compiled for its own runtime; initMod(\"${source.file.path}\") runs it as it is")
         val fallback = source.format == ModelFile.ONNX
+        val converted = source.format != ModelFile.PTE
+        var note: ModelChecks.Target? = null
 
         // A .pte is taken as it is; the others are digested and planned
-        if (source.format != ModelFile.PTE) {
+        if (converted) {
             val plan = ModelConversions.plan(source, options)
             say("initModOptim: ${source.name}: ${plan.digest}")
+            note = failureNote(source, options, Rules.tolerance(plan.digest, "executorch", options.dtype).toString())
+            ModelChecks.currentRecord(note)?.takeIf { !it.passed }?.let { failed ->
+                val reason = "its ExecuTorch program failed its check on ${failed.at.take(10)} (${failed.reason}) and was removed; " +
+                    "it is converted again when ${source.file.name} or the check changes"
+                if (fallback) return OnOnnxRuntime(source, listOf(reason))
+                throw ModelCheckFailedException(source.name, reason, recorded = true)
+            }
             when (val route = plan.route(Target.PTE)) {
                 is Route.Closed -> {
                     if (fallback) return OnOnnxRuntime(source, route.reasons)
@@ -72,12 +89,9 @@ object InitModOptim {
         }
         val files = listOf(pte.pte.toFile()) + pte.ptd.map { it.toFile() }
         val target = targetOf(source, files.first())
-        try {
-            ModelChecks.refuseIfFailed(target)
-        } catch (e: ModelCheckFailedException) {
-            if (fallback) return OnOnnxRuntime(source, listOf("its ExecuTorch program failed its check before: ${e.reason}"))
-            throw e
-        }
+        // A converted one is checked again whatever an older check said: what failed is noted against its source ([note])
+        if (!converted) ModelChecks.refuseIfFailed(target)
+        else if (ModelChecks.recordOf(target)?.passed == false) ModelChecks.forget(target)
         val model = ModelConversions.open(source.name, files.first(), source.homes, files, source, options)
         if (!held(model)) say("initModOptim: '${source.name}' is already open as #${model.id} (${model.runtime}), that one is used")
         try {
@@ -86,10 +100,26 @@ object InitModOptim {
             })
         } catch (e: ModelCheckFailedException) {
             model.close()
+            // A program that answers wrong is not kept: its files go, a note against its source keeps it from converting again
+            if (note != null) {
+                ModelChecks.failed(note, e.reason, ModelChecks.recordOf(target)?.steps.orEmpty())
+                ModelChecks.forget(target)
+                ModelConversions.discard(files + files.first().resolveSibling(files.first().nameWithoutExtension + ".meta.json"), "it failed its check, ${e.reason}")
+                say("initModOptim: ${source.name}: its program failed its check and was removed: ${e.reason}")
+            }
             if (fallback) return OnOnnxRuntime(source, listOf("its ExecuTorch program failed its check: ${e.reason}"))
             throw e
         }
         return OnExecuTorch(model)
+    }
+
+    /**
+     * Where a failed check of [source]'s program is noted once the program is removed: by the program's path, the
+     * tolerance it was held to and the options; stamped with the source's files, so a changed source or check tries again
+     */
+    internal fun failureNote(source: ModelSource, options: OptimOptions, tolerance: String): ModelChecks.Target {
+        val pte = File(ModelConversions.homeOf(source, ModelFile.PTE), ModelConversions.fileNameOf(source, ModelFile.PTE, options))
+        return ModelChecks.Target("${source.name} (pte)", "pte-failed:" + runCatching { pte.canonicalPath }.getOrDefault(pte.absolutePath) + "|" + tolerance, source.file)
     }
 
     private fun OnOnnxRuntime(source: ModelSource, reasons: List<String>) = Optimized.OnOnnxRuntime(source, reasons)

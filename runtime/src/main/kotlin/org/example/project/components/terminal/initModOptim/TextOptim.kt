@@ -1,0 +1,145 @@
+package org.example.project.components.terminal.initModOptim
+
+import modelrt.LanguageModels
+import modelrt.LlmSource
+import modelrt.runtime.Model
+import modelrt.runtime.Tensor
+import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.conversion.ConvertedHome
+import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.conversion.TaskProgress
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.runtime.Decoder
+import org.example.project.components.terminal.window.controller.runtime.ModelSession
+import org.example.project.components.terminal.window.controller.runtime.ModelSessions
+import org.example.project.components.terminal.window.controller.runtime.TextModel
+import org.example.project.components.terminal.window.controller.runtime.TextModels
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * initModOptim of a text model (AMP/models/text/<name>) on ExecuTorch. Its ONNX is an ONNX Runtime GenAI build that
+ * no converter reads, so the program is exported from the Hugging Face weights it was built from (its [origin]) by
+ * AmieConversion's llm2pte: a static KV cache inside the program, int4 linear layers on XNNPACK. Kept in
+ * AMP/models/ptdPte/<name>/<name>.pte with its record and never exported again while it is there; checked once against
+ * the original weights in float32 (AMP/models/checks.json), removed and noted when it fails. It answers as the text
+ * model initMod opens does (same tokenizer, chat format and sampling), only its [Decoder] differs.
+ */
+internal object TextOptim {
+    /** The repos the app's own text models were built from, when their folder doesn't say */
+    private val KNOWN = mapOf(
+        "qwen3-0.6b" to "Qwen/Qwen3-0.6B",
+        "llama3.2-3b" to "meta-llama/Llama-3.2-3B-Instruct",
+        "llama3.2-1b" to "meta-llama/Llama-3.2-1B-Instruct",
+    )
+
+    const val MAX_SEQ_LEN = 1024
+    private const val QLINEAR = "8da4w"
+
+    /** How a program is exported now: one exported another way (an older llm2pte) is exported again */
+    private const val EXPORT = "llm2pte: custom sdpa and kv cache, 8da4w linear, 8w embeddings"
+
+    fun open(name: String, origin: String?, say: (String) -> Unit): Pair<ModelSession, Boolean> =
+        ModelSessions.acquire("$name (executorch)", "text model on ExecuTorch", File(TextModels.folder(name), "sessions.log")) {
+            val pte = kept(name, origin, say)
+            TextModel(name, TextModels.folder(name)) { PteDecoder(name, pte, MAX_SEQ_LEN) }
+        }
+
+    /** The repo [name] was built from: [origin] when given, else its source.json's base model on the Hub, else [KNOWN] */
+    fun originOf(name: String, origin: String?): String = origin?.trim()?.takeIf { it.isNotEmpty() }
+        ?: KNOWN[name.lowercase()]
+        ?: throw IllegalArgumentException(
+            "initModOptim(\"$name\"): it is an ONNX Runtime GenAI build, exported to ExecuTorch from the Hugging Face weights it was built from, " +
+                "and which those are isn't known; name them: initModOptim(\"$name\", from = \"owner/repo\")")
+
+    private fun kept(name: String, origin: String?, say: (String) -> Unit): ProgramFiles {
+        val repo = originOf(name, origin)
+        val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name)
+        val pte = File(dir, "$name.pte")
+        val target = ModelChecks.Target("$name (pte)", "pte:" + runCatching { pte.canonicalPath }.getOrDefault(pte.absolutePath) + "|" + repo, pte)
+        val record = ConvertedHome.read(pte)
+        if (pte.isFile && record != null && record.source == "hf:$repo" && record.route.endsWith("($EXPORT)")) {
+            say("initModOptim: $name: AMP/models/ptdPte/$name/${pte.name}, exported ${record.convertedAt.take(10)} from $repo: not exported again")
+            return ProgramFiles(pte, record.files.drop(1).map { File(dir, it) })
+        }
+        val note = ModelChecks.Target("$name (pte)", "pte-failed:$repo|cosine ${LanguageModels.MIN_COSINE}, top ${LanguageModels.TOP}", null)
+        ModelChecks.recordOf(note)?.takeIf { !it.passed }?.let { throw ModelCheckFailedException(
+            name, "its ExecuTorch program from $repo failed its check on ${it.at.take(10)} (${it.reason}) and was removed; initMod(\"$name\") runs it on ONNX Runtime", recorded = true) }
+
+        val llm = ModelConversions.pipeline.languageModels
+        if (record != null) say("initModOptim: $name: its program was exported another way (${record.route}); exported again")
+        val steps = listOf("download $repo", "export to pte (int4, $MAX_SEQ_LEN tokens)", "check against $repo")
+        return TaskProgress.track("converting $name", steps) { step ->
+            step(0)
+            val source: LlmSource = llm.download(repo)
+            step(1)
+            dir.mkdirs()
+            val program = llm.export(source, pte.toPath(), MAX_SEQ_LEN, QLINEAR)
+            val files = ProgramFiles(pte, program.ptd.map { it.toFile() })
+            step(2)
+            val reference = llm.reference(source)
+            val check = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model ->
+                LanguageModels.check(lastLogits(model, reference.ids), reference)
+            }
+            val all = listOf(pte) + files.data
+            if (!check.passed) {
+                ModelChecks.failed(note, check.reason ?: "it failed", check.steps)
+                ModelConversions.discard(all, "it failed its check against $repo, ${check.reason}")
+                throw ModelCheckFailedException(name, "its ExecuTorch program from $repo fails its check: ${check.reason}; it was removed", recorded = false)
+            }
+            ConvertedHome.write(pte, ConvertedHome.Record(
+                "pte", all.map { it.name }, "hf:$repo", emptyList(),
+                ConvertedHome.Options(null, "xnnpack", QLINEAR, MAX_SEQ_LEN.toLong()),
+                "hf weights @ ${source.revision.take(12)} -> pte ($EXPORT)", ConvertedHome.now(), program.seconds,
+            ))
+            ModelChecks.forget(target)
+            ModelFolders.amp.logChange("converted hf:$repo@${source.revision.take(12)} -> AMP/models/ptdPte/$name/${pte.name} ($EXPORT; xnnpack, $MAX_SEQ_LEN tokens) in ${program.seconds} s" +
+                (if (record != null) ", in place of the one before" else "") + "; ${check.steps.joinToString("; ")}")
+            say("initModOptim: $name: exported from $repo in ${program.seconds} s and checked: ${check.steps.joinToString("; ")}")
+            files
+        }
+    }
+
+    /** The logits after the last of [ids], read in one run from position 0 */
+    private fun lastLogits(model: Model, ids: LongArray): FloatArray {
+        val out = model.run("forward", listOf(Tensor.of(ids, 1, ids.size.toLong()), Tensor.of(LongArray(ids.size) { it.toLong() }, ids.size.toLong())))
+        return try {
+            val all = out.first().toFloatArray()
+            val vocab = out.first().shape.last().toInt()
+            all.copyOfRange(all.size - vocab, all.size)
+        } finally {
+            out.forEach { it.close() }
+        }
+    }
+
+    data class ProgramFiles(val pte: File, val data: List<File>)
+
+    /** A text model's steps on its ExecuTorch program: the KV cache is the program's own, kept between runs */
+    private class PteDecoder(name: String, files: ProgramFiles, override val capacity: Int) : Decoder {
+        private val model: Model = ModelConversions.pipeline.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+        private val count = AtomicInteger()
+        override val runtime = "executorch"
+        override val runs: Int get() = count.get()
+
+        override fun step(tokens: LongArray, position: Int): FloatArray {
+            count.incrementAndGet()
+            val out = model.run("forward", listOf(
+                Tensor.of(tokens, 1, tokens.size.toLong()),
+                Tensor.of(LongArray(tokens.size) { position + it.toLong() }, tokens.size.toLong()),
+            ))
+            return try {
+                val all = out.first().toFloatArray()
+                val vocab = out.first().shape.last().toInt()
+                all.copyOfRange(all.size - vocab, all.size)
+            } finally {
+                out.forEach { it.close() }
+            }
+        }
+
+        // A static cache: what is past the position a new text starts at is masked by the positions it is given
+        override fun reset() {}
+
+        override fun close() = model.close()
+    }
+}

@@ -150,6 +150,10 @@ object ModelChecks {
         return model
     }
 
+    /** Records that [target] failed with [reason], as its files are now: what a check that ran elsewhere found */
+    fun failed(target: Target, reason: String, steps: List<String> = emptyList()) =
+        record(target, Record(target.name, FAILED, stampOf(target), Instant.now().toString(), reason, steps))
+
     /** Forgets [target]'s record, so the next initMod checks it again; whether there was one */
     fun forget(target: Target): Boolean = update { it - target.key }.let { (before, _) -> target.key in before }
 

@@ -176,7 +176,7 @@ object HfImports {
     }
 
     /** Models of the Hub matching [text] in [format] and of [kind]; [cursors] for the next page. Failures are [HfException]s */
-    suspend fun search(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT): HfSearchPage = hub().searchModels(text, format, kind, cursors, limit)
+    suspend fun search(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT, size: HfSize? = null): HfSearchPage = hub().searchModels(text, format, kind, cursors, limit, size)
 
     /** Starts the page's download of [pick] as [name]; false while one runs */
     fun start(repo: HfRepo, pick: HfPick, name: String): Boolean {

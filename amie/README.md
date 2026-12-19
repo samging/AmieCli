@@ -71,6 +71,15 @@ takes text through its `tokenizer.json`, padded or cut to that length. `backend`
 as its source does (ONNX on ONNX Runtime, a `.pt2` in PyTorch; relative to the output's scale when the source computes
 in float16), then pass the checks below; the record is kept in `AMP/models/checks.json` under the program.
 
+A text model of `AMP/models/text` (qwen3-0.6b, llama3.2-3b) is an ONNX Runtime GenAI build: 4-bit weights and ONNX
+Runtime's own operators, which no converter reads. `initModOptim("qwen3-0.6b")` exports its program from the Hugging
+Face weights it was built from instead (AmieConversion's `llm2pte`): the KV cache inside the program (1024 tokens,
+prompt and answer), int4 linear layers on XNNPACK. It is kept in `AMP/models/ptdPte/<name>`, checked once against the
+original weights in float32 (same next token, logits at cosine 0.95 or closer), and answers as `initMod`'s text model
+does: same tokenizer, chat format and sampling. A model whose weights the app doesn't know takes
+`initModOptim("name", from = "owner/repo")`; a gated repo (Llama) needs `HF_TOKEN` and its licence accepted on the Hub.
+A program that fails its check is removed and the model runs on ONNX Runtime.
+
 `convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
 `output`, with the model's `config.json` and tokenizer beside it. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
@@ -457,6 +466,7 @@ val files = initMod("files.jar")                                // found through
 ```
 ./amie hf search "sentiment" --format onnx         models of the Hub with an ONNX file, the most downloaded first
 ./amie hf search whisper --task asr --limit 5      narrowed to a task: text-classification, ner, tts, asr, embeddings, ...
+./amie hf search qwen --size 100M-1B              by parameters (1B: up to it, 1B-: from it), as the Hub counts them
 ./amie hf info onnx-community/whisper-tiny.en      its files that run here, the one import takes, its labels
 ./amie hf import onnx-community/whisper-tiny.en --model-name whisper-tiny
                                                    downloads it into AMP/models/<type>; several files that run here are

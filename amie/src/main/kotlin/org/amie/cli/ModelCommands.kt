@@ -14,6 +14,7 @@
 package org.amie.cli
 
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.huggingFace.HfSize
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.EncoderDecoderModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormats
@@ -471,12 +472,16 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
 
 object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here, and importing one into AMP/models/<type>") {
     override val actions = listOf(
-        "hf search <query> [--format f] [--task t] [--limit n]" to "the Hub's models matching the query, of every type by default, each format marked with whether initMod runs it; --format supported keeps only the ones that run here, or one format: onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras",
+        "hf search [query] [--format f] [--task t] [--size n] [--limit n]" to "the Hub's models matching the query (none: the most downloaded), each with its task, downloads, likes and formats, each format marked with whether initMod runs it. " +
+            "--format: supported (only what runs here), onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras; every format by default. " +
+            "--task: a Hugging Face task such as text-classification, feature-extraction, text-generation, automatic-speech-recognition, or a word for one (ner, tts); any by default. " +
+            "--size: by parameters, as the Hub counts them (safetensors' or GGUF's metadata): 1B up to a billion, 100M-1B between, 1B- from a billion; K, M, B, T; a repo whose count the Hub doesn't know is left out. " +
+            "--limit: how many, 20 by default",
         "hf info <repo>" to "what a repo holds: its files that run here, the one import takes, its labels",
         "hf verify <name>" to "checks a model brought in from the Hub against its source.json: every file there, of the size and SHA-256 it came with (the import checked each against the Hub's own hashes); anything changed, missing or corrupted is named",
         "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads the repo's model into AMP/models/<type>/<name>; initMod(name) opens it. A repo with several files that run here is picked at the terminal with the arrow keys, the one import takes marked (a pair: its encoders and decoders, space takes or leaves one), Enter imports, n leaves; --take picks by number or file name for a pipe or a script. HF_TOKEN in the environment for a gated repo",
     )
-    override val valued = setOf("--format", "--task", "--limit", "--model-name", "--take")
+    override val valued = setOf("--format", "--task", "--size", "--limit", "--model-name", "--take")
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return try {
@@ -485,11 +490,12 @@ object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here,
                     val query = flags.words.joinToString(" ")
                     val format = flags.valueOf("--format")?.let { HfSearchFormat.fromScriptName(it) ?: return failUsage("--format is one of ${HfSearchFormat.allSearchFormats.joinToString { f -> f.key }}") } ?: HfSearchFormat.AnyFormat
                     val kind = flags.valueOf("--task")?.let { HfSearchKind.fromTaskName(it) ?: return failUsage("--task is one of ${HfSearchKind.allSearchKinds.mapNotNull { k -> k.pipelineTag }.joinToString()}") } ?: HfSearchKind.ANY
-                    val limit = flags.valueOf("--limit")?.let { it.toIntOrNull() ?: return failUsage("--limit needs a number") } ?: 20
-                    val page = runBlocking { HfImports.search(query, format, kind, limit = limit) }
-                    if (page.results.isEmpty()) println("Nothing on the Hub matches '$query'" + if (format == HfSearchFormat.AnyFormat) "" else " with a ${format.label.lowercase()} file")
+                    val limit = flags.valueOf("--limit")?.let { it.toIntOrNull()?.takeIf { n -> n > 0 } ?: return failUsage("--limit needs a number above 0") } ?: 20
+                    val size = flags.valueOf("--size")?.let { HfSize.parse(it) ?: return failUsage("--size is ${HfSize.FORMS}, not '$it'") }
+                    val page = runBlocking { HfImports.search(query, format, kind, limit = limit, size = size) }
+                    if (page.results.isEmpty()) println("Nothing on the Hub matches '$query'" + (if (format == HfSearchFormat.AnyFormat) "" else " with a ${format.label.lowercase()} file") + (size?.let { " of $it" } ?: ""))
                     else printTable(page.results.take(limit).map { r ->
-                        listOf(r.id, HfSearchKind.labelForPipelineTag(r.task) ?: "", "${r.downloads} downloads", "${r.likes} likes", if (r.filesKnown) r.formats.sortedBy { it.importRank }.joinToString(", ") { it.shown } else "files not listed")
+                        listOfNotNull(r.id, HfSearchKind.labelForPipelineTag(r.task) ?: "", r.parameters?.let { "${HfSize.count(it)} params" }.takeIf { size != null }, "${r.downloads} downloads", "${r.likes} likes", if (r.filesKnown) r.formats.sortedBy { it.importRank }.joinToString(", ") { it.shown } else "files not listed")
                     })
                     Amie.EXIT_OK
                 }

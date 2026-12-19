@@ -135,7 +135,56 @@ data class HfPipelineTask(override val label: String, override val pipelineTag: 
  * run here. With [filesKnown] they are read off its files; without (the Hub did not list them) they come from its tags
  * alone, and the page says to check the files.
  */
-data class HfSearchResult(val id: String, val task: String?, val downloads: Long, val likes: Long, val formats: Set<HfFormat>, val filesKnown: Boolean)
+data class HfSearchResult(val id: String, val task: String?, val downloads: Long, val likes: Long, val formats: Set<HfFormat>, val filesKnown: Boolean, val parameters: Long? = null)
+
+/**
+ * How many parameters a search keeps, [min] to [max]: `1B` is up to a billion, `100M-1B` a range, `1B-` a billion and
+ * more. K, M, B and T count thousands to trillions; a plain number counts parameters
+ */
+data class HfSize(val min: Long, val max: Long) {
+    /** The Hub's `num_parameters` filter */
+    val query: String get() = "min:$min" + if (max == Long.MAX_VALUE) "" else ",max:$max"
+
+    /** Whether a repo of [parameters] is kept: one whose count the Hub doesn't know is not */
+    fun keeps(parameters: Long?): Boolean = parameters != null && parameters in min..max
+
+    override fun toString(): String = when {
+        max == Long.MAX_VALUE -> "${count(min)} and more"
+        min == 0L -> "up to ${count(max)}"
+        else -> "${count(min)} to ${count(max)}"
+    } + " parameters"
+
+    companion object {
+        const val FORMS = "a count such as 1B (up to it), 100M-1B (between) or 1B- (from it); K, M, B, T"
+
+        fun parse(text: String): HfSize? {
+            val t = text.trim().uppercase()
+            val dash = t.indexOf('-')
+            if (dash < 0) return amount(t)?.let { HfSize(0, it) }
+            if (t == "-") return null
+            val low = t.substring(0, dash).let { if (it.isEmpty()) 0L else amount(it) } ?: return null
+            val high = t.substring(dash + 1).let { if (it.isEmpty()) Long.MAX_VALUE else amount(it) } ?: return null
+            return if (low <= high) HfSize(low, high) else null
+        }
+
+        private fun amount(t: String): Long? {
+            val unit = when (t.lastOrNull()) { 'K' -> 1e3; 'M' -> 1e6; 'B' -> 1e9; 'T' -> 1e12; else -> 1.0 }
+            val number = (if (unit == 1.0) t else t.dropLast(1)).toDoubleOrNull()?.takeIf { it >= 0 } ?: return null
+            return (number * unit).toLong()
+        }
+
+        /** 137M, 1.5B: a parameter count as the Hub writes it */
+        fun count(n: Long): String = when {
+            n >= 1_000_000_000_000 -> trim(n / 1e12) + "T"
+            n >= 1_000_000_000 -> trim(n / 1e9) + "B"
+            n >= 1_000_000 -> trim(n / 1e6) + "M"
+            n >= 1_000 -> trim(n / 1e3) + "K"
+            else -> n.toString()
+        }
+
+        private fun trim(x: Double): String = if (x >= 100 || x == Math.floor(x)) "%.0f".format(java.util.Locale.US, x) else "%.1f".format(java.util.Locale.US, x).removeSuffix(".0")
+    }
+}
 
 /** A page of results, and where each tag's next page starts; [more] while any has one */
 data class HfSearchPage(val results: List<HfSearchResult>, val cursors: Map<String, String> = emptyMap()) {
@@ -157,13 +206,15 @@ object HfSearchJson {
             val formats = siblings?.let { s -> HfListing.fromRepoFiles(s.map { HfFile(it, null) }).candidates.map { it.format }.toSet() }
                 // From the tags alone, the ones that say a format by themselves (HfFormat.definingTag): tf and pytorch could be either kind, so they don't count
                 ?: (o["tags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.let(HfFormat::fromDefiningTag) }.toSet()
-            HfSearchResult(id, o.string("pipeline_tag"), o.long("downloads"), o.long("likes"), formats, filesKnown = siblings != null)
+            // Asked for with a size only: the count safetensors' metadata gives, else GGUF's
+            val parameters = listOf("safetensors", "gguf").firstNotNullOfOrNull { k -> ((o[k] as? JsonObject)?.get("total") as? JsonPrimitive)?.longOrNull }
+            HfSearchResult(id, o.string("pipeline_tag"), o.long("downloads"), o.long("likes"), formats, filesKnown = siblings != null, parameters = parameters)
         }
     }
 
     /** The answers of each tag as one list: each repo once, the most downloaded first */
-    fun merge(pages: List<List<HfSearchResult>>, format: HfSearchFormat): List<HfSearchResult> =
-        pages.flatten().filter(format::keeps).sortedByDescending { it.downloads }.distinctBy { it.id }
+    fun merge(pages: List<List<HfSearchResult>>, format: HfSearchFormat, size: HfSize? = null): List<HfSearchResult> =
+        pages.flatten().filter(format::keeps).filter { size == null || size.keeps(it.parameters) }.sortedByDescending { it.downloads }.distinctBy { it.id }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     private fun JsonObject.long(key: String): Long = (this[key] as? JsonPrimitive)?.longOrNull ?: 0
@@ -246,10 +297,11 @@ class HuggingFaceScript(private val say: (String) -> Unit) {
      * task, downloads and formats. Blank [text] lists the most downloaded of the format and task. Pass an id to
      * huggingFace("…") to bring it in
      */
-    fun search(text: String = "", format: String = "all", limit: Int = 20, task: String = "any"): List<String> {
+    fun search(text: String = "", format: String = "all", limit: Int = 20, task: String = "any", size: String? = null): List<String> {
+        val s = size?.let { HfSize.parse(it) ?: throw HfException(HfProblem.BAD_INPUT, "huggingFace.search: size is ${HfSize.FORMS}, not \"$it\"") }
         val f = HfSearchFormat.fromScriptName(format) ?: throw HfException(HfProblem.BAD_INPUT, "huggingFace.search: format is ${HfSearchFormat.allSearchFormats.joinToString { it.key }}, not \"$format\"")
         val k = HfSearchKind.fromTaskName(task) ?: throw HfException(HfProblem.BAD_INPUT, "huggingFace.search: task is a Hugging Face task, ${HfSearchKind.allSearchKinds.mapNotNull { it.pipelineTag }.joinToString()} or any, not \"$task\"")
-        val page = runBlocking { HfImports.search(text, f, k, null, limit.coerceIn(1, 100)) }
+        val page = runBlocking { HfImports.search(text, f, k, null, limit.coerceIn(1, 100), s) }
         val found = page.results.take(limit)
         if (found.isEmpty()) say("huggingFace.search: nothing on Hugging Face matches \"$text\" in ${f.label}" + (k.pipelineTag?.let { " for ${k.label.lowercase()}" } ?: ""))
         found.forEach { r -> say("${r.id} · ${describe(r)}") }
@@ -260,6 +312,7 @@ class HuggingFaceScript(private val say: (String) -> Unit) {
         /** "Text classification · 1.2M downloads · 34 likes · ONNX, TFLite"; a foreign format says it is not supported yet */
         fun describe(r: HfSearchResult): String = listOfNotNull(
             HfSearchKind.labelForPipelineTag(r.task),
+            r.parameters?.let { "${HfSize.count(it)} parameters" },
             "${count(r.downloads)} downloads",
             "${count(r.likes)} likes",
             if (r.filesKnown) r.formats.sortedBy { it.importRank }.joinToString { it.shown }.ifEmpty { null } else "Check the files",

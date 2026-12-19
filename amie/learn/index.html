@@ -526,6 +526,7 @@ $ curl 'http://127.0.0.1:8765/models/intents/predict?text=is+it+raining'</pre>
 <p>Models of the Hugging Face Hub that run here, ONNX among them, are searched, looked at and imported into <code>AMP/models/imported</code>:</p>
 <pre>$ amie hf search sentiment --format onnx
 $ amie hf search whisper --task asr --limit 5
+$ amie hf search qwen --size 100M-1B
 $ amie hf info onnx-community/whisper-tiny.en
 $ amie hf import onnx-community/whisper-tiny.en --model-name whisper-tiny</pre>
 <pre>&gt;&gt;&gt; val whisper = initMod("whisper-tiny")

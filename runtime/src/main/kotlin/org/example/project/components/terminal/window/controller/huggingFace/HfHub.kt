@@ -53,7 +53,7 @@ interface HuggingFaceHub {
     suspend fun fetchConfig(repo: HfRepo): HfConfig?
 
     /** Models matching [text] in [format] and of [kind], the most downloaded first; [cursors] for the next page */
-    suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT): HfSearchPage
+    suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT, size: HfSize? = null): HfSearchPage
 
     /** [pick]'s files of [repo] brought into AMP as [name], each checked against the Hub's hashes; returns the model's folder */
     suspend fun downloadModel(repo: HfRepo, pick: HfPick, name: String, folders: ModelFolders, onProgress: (HfProgress) -> Unit = {}, free: (File) -> Long = { it.usableSpace }): File
@@ -120,24 +120,29 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
      * so a format is told by the files it has, not by a tag. With [cursors] (a page's [HfSearchPage.cursors]) it is the
      * next page of each tag that has one.
      */
-    override suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind, cursors: Map<String, String>?, limit: Int): HfSearchPage {
+    override suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind, cursors: Map<String, String>?, limit: Int, size: HfSize?): HfSearchPage {
         val tags = cursors?.keys?.toList() ?: format.hubTags
         val pages = coroutineScope {
-            tags.map { tag -> async { tag to searchPage(cursors?.get(tag) ?: searchUrl(text, tag, kind, limit)) } }.awaitAll()
+            tags.map { tag -> async { tag to searchPage(cursors?.get(tag) ?: searchUrl(text, tag, kind, limit, size)) } }.awaitAll()
         }
-        return HfSearchPage(HfSearchJson.merge(pages.map { it.second.first }, format), pages.mapNotNull { (tag, page) -> page.second?.let { tag to it } }.toMap())
+        return HfSearchPage(HfSearchJson.merge(pages.map { it.second.first }, format, size), pages.mapNotNull { (tag, page) -> page.second?.let { tag to it } }.toMap())
     }
 
     /**
      * `/api/models?search=…&filter=<tag>&pipeline_tag=<task>&sort=downloads&direction=-1&limit=…&full=true`, the task
      * only when one is asked, the filter only when [tag] is not [HfSearchFormat.NO_FILTER]
      */
-    fun searchUrl(text: String, tag: String, kind: HfSearchKind = HfSearchKind.ANY, limit: Int = SEARCH_LIMIT): String =
+    fun searchUrl(text: String, tag: String, kind: HfSearchKind = HfSearchKind.ANY, limit: Int = SEARCH_LIMIT, size: HfSize? = null): String =
         "$base/api/models?" + listOfNotNull(
             text.trim().takeIf { it.isNotEmpty() }?.let { "search=${URLEncoder.encode(it, Charsets.UTF_8)}" },
             tag.takeIf { it != HfSearchFormat.NO_FILTER }?.let { "filter=${URLEncoder.encode(it, Charsets.UTF_8)}" },
             kind.pipelineTag?.let { "pipeline_tag=${URLEncoder.encode(it, Charsets.UTF_8)}" },
-            "sort=downloads", "direction=-1", "limit=$limit", "full=true",
+            size?.let { "num_parameters=${URLEncoder.encode(it.query, Charsets.UTF_8)}" },
+            "sort=downloads", "direction=-1", "limit=$limit",
+        ).plus(
+            // A size asks for the counts, which full=true doesn't give; what it does give is asked for by name with them
+            if (size == null) listOf("full=true")
+            else listOf("downloads", "likes", "pipeline_tag", "siblings", "tags", "safetensors", "gguf").map { "expand%5B%5D=$it" },
         ).joinToString("&")
 
     private suspend fun searchPage(url: String): Pair<List<HfSearchResult>, String?> = get(url, offline = ::unreachable) { response ->

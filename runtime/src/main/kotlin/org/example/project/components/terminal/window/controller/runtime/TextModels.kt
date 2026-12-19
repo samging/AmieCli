@@ -56,28 +56,111 @@ object TextModels {
 }
 
 /**
- * One text model: [inference] answers a text, or a chat completions request given as JSON. A model answers one
- * request at a time. A stopped script or a closed session ends the answer at the next token.
+ * What a text model runs, one step at a time: [step] reads tokens at a position into what it keeps (its KV cache) and
+ * gives the logits of the last of them. The chat format, the sampling and the tokenizer are [TextModel]'s, the same
+ * whatever runs under them: ONNX Runtime ([OrtDecoder], the GenAI export as it is) or ExecuTorch (a program with its
+ * cache inside, from initModOptim)
  */
-class TextModel internal constructor(val name: String, dir: File) : InteractionModel {
+interface Decoder : AutoCloseable {
+    /** "onnxruntime", "executorch" */
+    val runtime: String
+
+    /** How many tokens it keeps at most, prompt and answer; null when nothing fixes it */
+    val capacity: Int?
+
+    /** How many steps it ran */
+    val runs: Int
+
+    /** Reads [tokens], the first at [position], and returns the next token's logits after the last of them */
+    fun step(tokens: LongArray, position: Int): FloatArray
+
+    /** Forgets what it read: the next step starts a new text at position 0 */
+    fun reset()
+}
+
+/** The GenAI export on ONNX Runtime: its keys and values come back from each run and are handed to the next */
+internal class OrtDecoder(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) : Decoder {
+    // What the export's graph says of itself: the size of a layer's kept keys and values, and if it wants positions
+    private val session: ManagedSession = OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path)
+    private val layers = session.inputNames.filter { it.startsWith("past_key_values.") }
+    private val wantsPositions = "position_ids" in session.inputNames
+    private var previous: OrtSession.Result? = null
+
+    override val runtime = "onnxruntime"
+    override val capacity: Int? = null
+    override val runs: Int get() = session.runs
+
+    override fun step(tokens: LongArray, position: Int): FloatArray {
+        val env = OrtSessions.env
+        val total = position + tokens.size
+        val tensors = LinkedHashMap<String, OnnxTensor>()
+        tensors["input_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(tokens), longArrayOf(1, tokens.size.toLong()))
+        tensors["attention_mask"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(total) { 1 }), longArrayOf(1, total.toLong()))
+        if (wantsPositions) tensors["position_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(tokens.size) { position + it.toLong() }), longArrayOf(1, tokens.size.toLong()))
+        val kept = previous
+        val fresh = if (kept == null) layers.associateWith { emptyLayer(it) } else emptyMap()
+        layers.forEach { layer -> tensors[layer] = fresh[layer] ?: kept!!.get(layer.replace("past_key_values", "present")).get() as OnnxTensor }
+        val result = try {
+            session.run(tensors)
+        } finally {
+            tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
+        }
+        kept?.close()
+        previous = result
+        val logits = (result.get("logits").get() as OnnxTensor).floatBuffer
+        val size = logits.remaining() / tokens.size
+        return FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
+    }
+
+    override fun reset() {
+        previous?.close()
+        previous = null
+    }
+
+    /** A layer's keys or values before anything is kept: no rows, and the rest of its shape as the graph has it */
+    private fun emptyLayer(name: String): OnnxTensor {
+        val shape = (session.inputs.getValue(name).info as ai.onnxruntime.TensorInfo).shape
+        val first = shape.indexOfFirst { it < 0 }
+        return OnnxTensor.createTensor(
+            OrtSessions.env,
+            ByteBuffer.allocateDirect(0).asFloatBuffer(),
+            LongArray(shape.size) { i -> if (shape[i] >= 0) shape[i] else if (i == first) 1 else 0 },
+        )
+    }
+
+    override fun close() {
+        reset()
+        session.cancel()
+    }
+}
+
+/**
+ * One text model: [inference] answers a text, or a chat completions request given as JSON. A model answers one
+ * request at a time. A stopped script or a closed session ends the answer at the next token. What runs it is its
+ * [Decoder]: ONNX Runtime unless one is handed in
+ */
+class TextModel internal constructor(
+    val name: String,
+    dir: File,
+    decoder: ((kotlinx.serialization.json.JsonObject) -> Decoder)? = null,
+) : InteractionModel {
     private val config = Json.parseToJsonElement(File(dir, "genai_config.json").readText()).jsonObject
     private val model = config.getValue("model").jsonObject
-    private val decoderConfig = model.getValue("decoder").jsonObject
     private val family = model["type"]?.jsonPrimitive?.contentOrNull.orEmpty()
     private val stops: Set<Long> = model["eos_token_id"].let { id ->
         (id as? JsonArray)?.map { it.jsonPrimitive.int.toLong() } ?: listOfNotNull(id?.jsonPrimitive?.intOrNull?.toLong())
     }.toSet()
 
-    // What the export's graph says of itself: the size of a layer's kept keys and values, and if it wants positions
-    private val session: ManagedSession = OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path)
-    private val layers = session.inputNames.filter { it.startsWith("past_key_values.") }
-    private val wantsPositions = "position_ids" in session.inputNames
+    private val steps: Decoder = decoder?.invoke(model) ?: OrtDecoder(name, dir, model.getValue("decoder").jsonObject)
     private val tokenizer = HuggingFaceTokenizer.newInstance(
         Paths.get(dir.path, "tokenizer.json"),
         mapOf("addSpecialTokens" to "false", "truncation" to "false", "padding" to "false"),
     )
 
     private val answered = java.util.concurrent.atomic.AtomicLong()
+
+    /** "onnxruntime" or "executorch" */
+    val runtime: String get() = steps.runtime
 
     override val abilities = setOf("run", "chat", "generate")
 
@@ -102,62 +185,35 @@ class TextModel internal constructor(val name: String, dir: File) : InteractionM
 
     @Synchronized
     private fun generate(prompt: String, temperature: Double, most: Int): String {
-        val env = OrtSessions.env
         val given = tokenizer.encode(prompt).ids
+        val capacity = steps.capacity
+        if (capacity != null && given.size >= capacity) throw IllegalArgumentException(
+            "text model $name: the prompt is ${given.size} tokens, and its ${steps.runtime} program keeps $capacity at most, its answer included")
         val made = ArrayList<Long>()
         var input = given
         var seen = 0
-        var previous: OrtSession.Result? = null
+        steps.reset()
         try {
             while (made.size < most) {
                 if (Thread.currentThread().isInterrupted) throw CancellationException("the answer of $name was stopped")
                 // The prompt is read in parts into the kept keys and values, its last token alone: only that run's
                 // logits are read, one row
                 val step = if (input.size == 1) input else input.copyOfRange(0, minOf(TextModels.promptChunk, input.size - 1))
-                val total = seen + step.size
-                val tensors = LinkedHashMap<String, OnnxTensor>()
-                tensors["input_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(step), longArrayOf(1, step.size.toLong()))
-                tensors["attention_mask"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(total) { 1 }), longArrayOf(1, total.toLong()))
-                if (wantsPositions) tensors["position_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(step.size) { seen + it.toLong() }), longArrayOf(1, step.size.toLong()))
-                val fresh = layers.filter { previous == null }.associateWith { emptyLayer(it) }
-                layers.forEach { layer ->
-                    tensors[layer] = fresh[layer] ?: previous!!.get(layer.replace("past_key_values", "present")).get() as OnnxTensor
-                }
-                val result = try {
-                    session.run(tensors)
-                } finally {
-                    tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
-                }
-                previous?.close()
-                previous = result
-                seen = total
+                val logits = steps.step(step, seen)
+                seen += step.size
                 input = input.copyOfRange(step.size, input.size)
                 if (input.isNotEmpty()) continue
-
-                val logits = (result.get("logits").get() as OnnxTensor).floatBuffer
-                val size = logits.remaining() / step.size
-                val last = FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
-                val next = choose(last, temperature, made)
+                val next = choose(logits, temperature, made)
                 if (next in stops) break
                 made += next
+                if (capacity != null && seen >= capacity) break
                 input = longArrayOf(next)
             }
         } finally {
-            previous?.close()
+            steps.reset()
         }
         answered.addAndGet(made.size.toLong())
         return tokenizer.decode(made.toLongArray(), true).trim()
-    }
-
-    /** A layer's keys or values before anything is kept: no rows, and the rest of its shape as the graph has it */
-    private fun emptyLayer(name: String): OnnxTensor {
-        val shape = (session.inputs.getValue(name).info as ai.onnxruntime.TensorInfo).shape
-        val first = shape.indexOfFirst { it < 0 }
-        return OnnxTensor.createTensor(
-            OrtSessions.env,
-            ByteBuffer.allocateDirect(0).asFloatBuffer(),
-            LongArray(shape.size) { i -> if (shape[i] >= 0) shape[i] else if (i == first) 1 else 0 },
-        )
     }
 
     /** The next token: none but the best at temperature 0, else drawn from the best few, what was just said counting less */
@@ -180,12 +236,13 @@ class TextModel internal constructor(val name: String, dir: File) : InteractionM
     override fun getStatus(): Any = mapOf(
         "model" to name,
         "family" to family,
+        "runtime" to steps.runtime,
         "tokens answered" to answered.get(),
-        "runs" to session.runs,
+        "runs" to steps.runs,
     )
 
     override fun close() {
-        session.cancel()
+        steps.close()
         tokenizer.close()
         logInternal("text model $name: closed")
     }

@@ -194,6 +194,22 @@ object ModelSessions {
         return session to true
     }
 
+    /**
+     * The session of [key], a model run another way than initMod runs it ("qwen3-0.6b (executorch)"): the open one, or
+     * one on what [open] makes. One session a key, as one a model
+     */
+    fun acquire(key: String, kind: String, logFile: File, open: () -> InteractionModel): Pair<ModelSession, Boolean> {
+        synchronized(this) { sessions.values.firstOrNull { it.name == key && !it.closed } }?.let { existing ->
+            existing.log.add("open", "reused: a model has one session")
+            logInternal("initModOptim: '$key' is already open as session #${existing.id}, that one is used")
+            return existing to false
+        }
+        val session = ModelSession(ids.incrementAndGet(), key, open(), kind, logFile, keepTexts = false)
+        session.log.add("open", "opened as session #${session.id}")
+        synchronized(this) { sessions[session.id] = session }
+        return session to true
+    }
+
     fun close(id: Int): Boolean {
         val session = synchronized(this) { sessions[id] } ?: return false
         session.close()

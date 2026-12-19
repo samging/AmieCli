@@ -55,6 +55,7 @@ import org.example.project.components.terminal.window.controller.jetbrainDLBuild
 import org.example.project.components.terminal.window.controller.modules.ModelVersions
 import org.example.project.components.terminal.window.controller.modules.moduleExists
 import org.example.project.components.terminal.window.controller.runtime.TextModels
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.modules.readModule
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.planFineTune as workOutFineTune
@@ -155,8 +156,17 @@ interface ScriptLogger {
      */
     fun initModOptim(
         modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
-    ): InteractionModel = when (val opened = InitModOptim.open(modelName, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log(it) }) {
+        from: String? = null,
+    ): InteractionModel = when (val opened = try {
+        InitModOptim.open(modelName, OptimOptions.of(inputShape, backend, dtype, sequenceLength), say = { log(it) }, from = from)
+    } catch (e: ModelCheckFailedException) {
+        // A text model whose program fails its check runs as initMod runs it
+        if (!TextModels.has(modelName.trim())) throw e
+        log("initModOptim: ${modelName.trim()} runs on ONNX Runtime, not ExecuTorch: ${e.reason}")
+        return initMod(modelName)
+    }) {
         is Optimized.OnExecuTorch -> opened.model
+        is Optimized.TextOnExecuTorch -> OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") }
         is Optimized.OnOnnxRuntime -> {
             log("initModOptim: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
             initMod(modelName)

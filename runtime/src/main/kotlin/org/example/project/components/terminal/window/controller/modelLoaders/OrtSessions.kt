@@ -73,12 +73,27 @@ object OrtSessions {
         property?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
     private fun opened(name: String, path: String, create: () -> OrtSession): ManagedSession {
-        val session = background("open $name", unused = { it.close() }, block = create)
+        // A big model takes seconds to read from a cold disk with nothing said: shown as a step, with its size
+        val bytes = weightBytes(path)
+        val session = if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
+        else org.example.project.components.terminal.conversion.TaskProgress.track(
+            "loading ${name.substringAfter(':')} (%.1f GB)".format(java.util.Locale.US, bytes / 1e9), listOf("ONNX Runtime reads its weights"),
+        ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) }
         return ManagedSession(ids.incrementAndGet(), name, path, session).also {
             sessions[it.id] = it
             sessionsOpened.incrementAndGet()
             logInternal("ort: session #${it.id} '$name' opened from $path")
         }
+    }
+
+    /** Models from this size on show they are loading */
+    internal const val BIG_MODEL_BYTES = 500L * 1024 * 1024
+
+    /** [path] and the external data beside it (model.onnx.data, model.onnx_data, model.onnx.data_0 …) */
+    internal fun weightBytes(path: String): Long {
+        val f = java.io.File(path)
+        if (!f.isFile) return 0
+        return f.length() + f.absoluteFile.parentFile.listFiles { s -> s != f && s.isFile && s.name.startsWith(f.name) && !s.name.endsWith(".json") }.orEmpty().sumOf { it.length() }
     }
 
     fun find(name: String): List<ManagedSession> = all.filter { it.name == name || it.id.toString() == name }

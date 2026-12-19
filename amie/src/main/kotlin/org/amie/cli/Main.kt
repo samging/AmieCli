@@ -47,6 +47,7 @@ object Amie {
         Output.install(verbose = parsed.options.verbose)
         AmpFolder.resolve(parsed.options.amp)
         HeadlessAmie.readInputFromStandardInput()
+        ConversionBar.install()
         return try {
             when (parsed) {
                 is Invocation.Repl -> {

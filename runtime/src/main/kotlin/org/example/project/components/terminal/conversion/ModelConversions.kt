@@ -149,6 +149,22 @@ object ModelConversions {
      * folder) or a file or folder by its path. [caller] names the function in a refusal. What isn't one of those is
      * refused, with the way to it
      */
+    /**
+     * Why a text model (AMP/models/text) isn't converted, from its own digest: they are ONNX Runtime GenAI builds, a
+     * decoder with its KV cache as inputs, 4-bit weights and com.microsoft operators (GroupQueryAttention, MatMulNBits)
+     * that the ONNX-to-PyTorch converter has no handlers for
+     */
+    private fun textModelRefusal(name: String, caller: String): String {
+        val folder = TextModels.folder(name)
+        val onnx = folder?.let { File(it, "model.onnx") }?.takeIf { it.isFile }
+        val genai = folder?.let { File(it, "genai_config.json").isFile } == true
+        val reasons = onnx?.let { f -> runCatching { modelrt.plan.Rules.problems(pipeline.digest(f.toPath()), Target.PTE) }.getOrNull() }.orEmpty()
+        val what = if (genai) "an ONNX Runtime GenAI build (a decoder that takes its KV cache as inputs, with 4-bit weights)" else "a text model the app runs as a whole"
+        return "$caller(\"$name\"): it is $what, which isn't converted to ExecuTorch" +
+            (if (reasons.isEmpty()) "" else ": " + reasons.joinToString("; ")) +
+            ". initMod(\"$name\") runs it on ONNX Runtime, which is what it was built for"
+    }
+
     fun source(what: String, caller: String): ModelSource {
         val name = what.trim()
         require(name.isNotEmpty()) { "$caller needs a model's name or path" }
@@ -157,8 +173,9 @@ object ModelConversions {
         val (location, top) = when {
             imported != null -> imported to imported
             ImportedModels.looksLikePath(name) || ModelFile.of(File(name)) != null -> ImportedModels.expand(name).let { it to it.takeIf(File::isDirectory) }
-            hasModule(name) || TextModels.has(name) -> throw IllegalArgumentException(
-                "$caller(\"$name\"): it is a model the app built or runs as a whole (an intent or text model), not one ONNX file to convert; initMod(\"$name\") opens it")
+            TextModels.has(name) -> throw IllegalArgumentException(textModelRefusal(name, caller))
+            hasModule(name) -> throw IllegalArgumentException(
+                "$caller(\"$name\"): it is an intent model the app built, a head over a shared encoder, not one ONNX file to convert; initMod(\"$name\") opens it")
             else -> throw IllegalArgumentException("$caller(\"$name\"): no model of that name in ${ImportedModels.dir} and no file at that path")
         }
         require(location.exists()) { "$caller(\"$name\"): no model at ${location.path}" }
@@ -271,7 +288,7 @@ object ModelConversions {
                 }
                 when (val state = ConvertedHome.staleness(record, base, sourceFiles, asked)) {
                     ConvertedHome.Staleness.Current -> {
-                        say("${source.name}: $where, converted ${record.convertedAt.take(10)} from these files: not converted")
+                        say("${source.name}: $where, converted ${record.convertedAt.take(10)} from ${record.sourceFiles.joinToString { it.path }}, unchanged since: not converted")
                         return@locked Kept(record.files.map { File(dir, it) }, false)
                     }
                     is ConvertedHome.Staleness.Touched -> {
@@ -300,7 +317,20 @@ object ModelConversions {
             }
             val produced: List<File> = try {
                 val out = File(staging, fileName).toPath()
-                converting(source, route, say) { p ->
+                val onnx = source.format == ModelFile.ONNX
+                val steps = when (target) {
+                    ModelFile.PTE -> listOfNotNull("export onnx -> pt2".takeIf { onnx }, "lower pt2 -> pte + ptd")
+                    ModelFile.COREML -> listOfNotNull("export onnx -> pt2".takeIf { onnx }, "compile pt2 -> mlpackage")
+                    ModelFile.AOTI -> listOf("compile onnx -> aoti")
+                    else -> listOf("export onnx -> pt2")
+                }
+                converting(source, route, say) { p -> TaskProgress.track("converting ${source.name}", steps) { step ->
+                    // The export first on its own, so the bar shows it; the step after finds it in modelrt's cache
+                    if (onnx && steps.size == 2) {
+                        step(0)
+                        p.programFromOnnx(source.file.toPath(), options.shapes, options.dtype)
+                    }
+                    step(steps.size - 1)
                     when (target) {
                         ModelFile.PTE -> p.writePte(source.file.toPath(), out, options.shapes, options.backend, options.dtype).let { pte ->
                             // The .pte, its weights, and the names of its inputs (a .pte has none of its own)
@@ -312,9 +342,11 @@ object ModelConversions {
                         ModelFile.PROGRAM -> listOf(p.writeProgram(source.file.toPath(), out, options.shapes, options.dtype).toFile())
                         ModelFile.ONNX -> throw refusal(source, target)
                     }
-                }
+                } }
             } catch (e: Throwable) {
                 staging.deleteRecursively()
+                // A first conversion that failed leaves no empty folder behind
+                if (dir.list()?.isEmpty() == true) dir.delete()
                 throw e
             }
             val seconds = (System.nanoTime() - started) / 1e9
@@ -326,6 +358,20 @@ object ModelConversions {
             folders.logChange("converted ${shown(source.file)} -> $where ($route; $asked) in ${"%.1f".format(seconds)} s" + if (record != null) ", in place of the one before" else "")
             Kept(files, true)
         }
+
+    /**
+     * Removes a converted model: [files], its record, and its folder when only the side files carried into it are left.
+     * Logged in AMP/models/changes.log with [why]
+     */
+    fun discard(files: List<File>, why: String) {
+        val model = files.firstOrNull() ?: return
+        val dir = model.absoluteFile.parentFile
+        files.forEach { it.deleteRecursively() }
+        ConvertedHome.recordFile(model).delete()
+        val left = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") }
+        if (left.all { it.isFile && it.name in SIDE_FILES }) dir.deleteRecursively()
+        ModelFolders.amp.logChange("removed  ${shown(model)}: $why")
+    }
 
     /** The files of [source] a conversion reads, relative to its folder: the file itself, and an ONNX's external data */
     private fun sourceFilesOf(source: ModelSource): List<String> {
@@ -390,9 +436,7 @@ object ModelConversions {
                 "${target.label} could not be loaded: ${e.message}"
             }
             if (reason != null) {
-                files.forEach { it.deleteRecursively() }
-                ConvertedHome.recordFile(files.first()).delete()
-                ModelFolders.amp.logChange("removed  ${shown(files.first())}: it failed its check, $reason")
+                discard(files, "it failed its check, $reason")
                 throw IllegalStateException("convertMod(\"$what\", \"$to\"): the converted model is wrong, $reason; nothing was kept")
             }
         } else {
