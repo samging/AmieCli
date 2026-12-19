@@ -133,6 +133,7 @@
     <li><a href="#serving">Serve a model</a></li>
     <li><a href="#hub">Models from the Hub</a></li>
     <li><a href="#housekeeping">Sessions and housekeeping</a></li>
+    <li><a href="#style">Style guide: sessions and scopes</a></li>
     <li><a href="#errors">When something goes wrong</a></li>
     <li><a href="#reference">Reference</a></li>
     <li><a href="#inside">Inside amie</a></li>
@@ -619,6 +620,301 @@ Das Haus ist wunderbar.</pre>
 <pre>&gt;&gt;&gt; val db = database("main")
 &gt;&gt;&gt; db.print("select label, count(*) from answers group by label")
 &gt;&gt;&gt; shell("ls ~/data").out</pre>
+
+<h2 id="style">Style guide: sessions and scopes</h2>
+<p>How to write a script so that what it opens lives exactly as long as it is needed. Every example here is a template of the project <code>ort-scopes</code>, which runs in an env of its own, so you can read and run them without touching anything else:</p>
+<pre>$ amie project show ort-scopes
+$ amie template show "ort 2: lazy function in ortClosable"
+$ amie template run "ort 1: ortClosable"
+$ amie run ort-scopes                       all seven, in order; each leaves nothing open</pre>
+<table>
+  <tr><th>Template</th><th>Shows</th></tr>
+  <tr><td><code>ort 1: ortClosable</code></td><td>What the block opens is closed when it ends, however it ends; a handle kept past it fails as closed; a session open before the block is used and left open</td></tr>
+  <tr><td><code>ort 2: lazy function in ortClosable</code></td><td><code>val label by template("Function: label a text")</code>: nothing opens until the first call, every call after reuses the model, and the model is closed when the block ends</td></tr>
+  <tr><td><code>ort 3: sessionMod</code></td><td>A snapshot to ask, with no session of the model: gone with the run, with <code>close()</code>, or with its block</td></tr>
+  <tr><td><code>ort 4: ortStatic and ortLimited</code></td><td>Kept across runs under a name until <code>ortScopes.free</code>; at most n with <code>ortLimited</code></td></tr>
+  <tr><td><code>ort 5: ortRequired</code></td><td>Kept while an open model needs it, freed by itself after</td></tr>
+  <tr><td><code>ort 6: ortAsync</code></td><td><code>ortClosable</code> on a thread of its own, a job to <code>await()</code></td></tr>
+  <tr><td><code>ort 7: ExecuTorch in scopes</code></td><td>The same scopes hold <code>initModOptim</code> programs and converted CoreML / AOTI models</td></tr>
+  <tr><td><code>ort 8: models behind interfaces, a swarm</code></td><td>An interface, an abstract class holding a lazily opened model, and a swarm that is itself the interface; which scope closes them</td></tr>
+</table>
+
+<h3 id="style-memory">What a scope gives back, and when</h3>
+<p>Every scope that closes sessions (an <code>ortClosable</code> or <code>ortAsync</code> block ending, <code>ortScopes.free</code>, <code>freeAll</code>, <code>ortLimited</code> making room, <code>ortRequired</code> letting go) says so, with the memory read from the kernel right before and after each close and the time each close returned, to the millisecond:</p>
+<pre>closed when ortClosable 'swarm' ended: 3 sessions closed 21:15:15.200 -&gt; 21:15:15.243; resident 978.4 MB -&gt; 701.4 MB (-277.0 MB), footprint 936.4 MB -&gt; 659.0 MB (-277.4 MB)
+  21:15:15.227  model assistant-router #3, closed in 2.0 ms: resident +0.5 MB, footprint +0.5 MB, heap +2.9 MB
+  21:15:15.229  model amie-actions #2, closed in 0.5 ms: resident +0.2 MB, footprint +0.2 MB, heap -0.0 MB
+  21:15:15.243  model dummy #1, closed in 14.1 ms: resident -277.7 MB, footprint -278.1 MB, heap -0.0 MB</pre>
+<ul>
+  <li><strong>Footprint</strong> is what Activity Monitor calls Memory, and the figure to watch; resident can lag when macOS has compressed pages.</li>
+  <li><strong>Native memory goes inside the close.</strong> ONNX Runtime gives its session back at once. Intent models share one encoder (bge, about 275 MB): it goes on the line of the last model that used it.</li>
+  <li><strong>The JVM heap goes later.</strong> What the Java side made for a model (a tokenizer's parse, say) is garbage after the close and is given back at the next collection, which is not forced, so the heap figure doesn't fall at the close.</li>
+  <li><strong>ExecuTorch keeps about 120 MB</strong> of its XNNPACK state after the first program has run, for the whole process; a second program reuses it, so it doesn't grow. The program's weights are mapped from the <code>.ptd</code> file and are not in the footprint.</li>
+  <li>A model closed by your own <code>close()</code> or <code>use { }</code> is no scope's, and says only that it closed.</li>
+</ul>
+
+<h3>Which one</h3>
+<table>
+  <tr><th>You want</th><th>Write</th></tr>
+  <tr><td>Ask a model a few times and be done</td><td><code>ortClosable { val m = initMod("x"); ... }</code></td></tr>
+  <tr><td>Ask a model, never change it, and not hold its session</td><td><code>sessionMod("x") { predict(text) }</code></td></tr>
+  <tr><td>A model behind a function, opened only if the function is called</td><td><code>ortClosable { val f by template("name"); f(text) }</code></td></tr>
+  <tr><td>Open it once and keep it for every run of the script</td><td><code>ortStatic("name") { initMod("x") }</code>, freed with <code>ortScopes.free("name")</code></td></tr>
+  <tr><td>Several opened in a loop, only the newest kept</td><td><code>ortLimited("name", n) { ... }</code></td></tr>
+  <tr><td>Keep it only while a group or another model uses it</td><td><code>ortRequired("name") { ... }</code></td></tr>
+  <tr><td>Work in the background while the script goes on</td><td><code>ortAsync { ... }.await()</code></td></tr>
+</table>
+
+<h3>Rules</h3>
+<ul>
+  <li><strong>Open inside a block.</strong> A bare <code>initMod</code> outside every block stays open until the run ends or you terminate it; that is fine at the prompt and wasteful in a script that runs again and again.</li>
+  <li><strong>Return values, not handles.</strong> The block's last value is what it returns: return the answers. A model handle returned from <code>ortClosable</code> is closed by the time you hold it.</li>
+  <li><strong>The innermost block decides.</strong> <code>ortStatic</code> inside <code>ortClosable</code> keeps what it opens; <code>ortClosable</code> inside <code>ortStatic</code> closes what it opens.</li>
+  <li><strong>A model is open once.</strong> <code>initMod("x")</code> and <code>initModOptim("x")</code> give the session already open on <code>x</code>. A block closes only what it opened, so a model open before the block survives it. Closing a model closes it for everyone holding it.</li>
+  <li><strong>In a class, the scope is where the model opens.</strong> An object that opens its model lazily belongs to the block in force at its first use, not where the object was made. Make the object and ask it first inside the block that should own it; give the class a <code>close()</code> that closes only what it opened, and a swarm a <code>close()</code> that closes its members (<code>ort 8</code>).</li>
+  <li><strong>Lazy means by.</strong> <code>by template(...)</code> starts nothing until the first call. Inside <code>ortClosable</code>, the template ends with the block and what it opened is closed.</li>
+  <li><strong>Name kept scopes for what they hold</strong> (<code>"search"</code>, <code>"embeddings"</code>), and free them by that name: <code>ortScopes.print()</code> lists them, <code>ortScopes.free("name")</code> and <code>ortScopes.freeAll()</code> return how many sessions they closed.</li>
+  <li><strong>Leave nothing behind.</strong> A script that ends with <code>ortScopes.freeAll()</code>, or uses only <code>ortClosable</code> and <code>sessionMod</code>, leaves no session open; <code>:session</code> shows what is.</li>
+  <li><strong>Many answers, no noise.</strong> Wrap a loop of thousands of asks in <code>quietly { }</code>.</li>
+</ul>
+
+<h3 id="style-internals">Inside: how a model takes memory and gives it back</h3>
+<p>Measured on this machine (macOS, footprint read from the kernel after each step):</p>
+<table>
+  <tr><th>Step</th><th>Footprint</th><th>Where it lives</th></tr>
+  <tr><td>ONNX Runtime library and its environment (<code>OrtSessions.env</code>, once per process)</td><td>+8 MB, never freed</td><td>native</td></tr>
+  <tr><td>Tokenizer library (DJL, Rust; once per process)</td><td>+12 MB, never freed</td><td>native</td></tr>
+  <tr><td>First <code>initMod("dummy")</code>: the bge encoder (415 MB file) and the head</td><td>+570 MB</td><td>native, ORT</td></tr>
+  <tr><td>A second intent model on the same encoder</td><td>+0.2 MB</td><td>the encoder is shared</td></tr>
+  <tr><td>Answers: 1, then 50, then a 400-token text</td><td>+0.8, +5.3, +13.6 MB</td><td>ORT's arena, kept until the session closes</td></tr>
+  <tr><td>Close a model while another still uses the encoder</td><td>&plusmn;0 MB</td><td>only the small head goes</td></tr>
+  <tr><td>Close the last model on the encoder</td><td>&minus;277 MB, inside the close</td><td>the encoder session is freed</td></tr>
+  <tr><td>Open and close again, any number of times</td><td>+275 / &minus;275 MB</td><td>the same memory, reused</td></tr>
+  <tr><td>What the first open leaves after its close</td><td>~293 MB</td><td>held by ONNX Runtime from loading and optimizing the model, reused by the next open; the system allocator holds none of it (asked to give back: 0 MB)</td></tr>
+  <tr><td>ExecuTorch: first program run</td><td>+122 MB, kept</td><td>XNNPACK state for the process, reused; weights are mapped from the <code>.ptd</code></td></tr>
+  <tr><td>Opening a model with a 34 MB tokenizer.json (mmBERT)</td><td>+274 MB of Java garbage</td><td>JVM heap, given back at the next collection</td></tr>
+</table>
+<p>How it goes in the code, from the call to the native free:</p>
+<pre>initMod("x")
+  ModelSessions.acquire(x)          one session per model: the open one is returned (new = false)
+    onnxModel(head)                 OrtSessions.open: OrtEnvironment.createSession on an ORT thread
+    SharedEncoders.acquire(bge)     loads the encoder once, counts its holders; ModelPool lists it as providing "encoder bge"
+  OrtScopes.opened(session, new)    ModelPool.addSession; the block in force (ThreadLocal) owns it when it is new
+
+block ends / ortScopes.free / ortLimited makes room / ortRequired lets go
+  OrtScope.freeOwned -&gt; ModelPool.releaseOwned -&gt; ModelPool.closeSessions   (the report: kernel memory before/after each close)
+    SessionControls.close -&gt; ModelSession.close -&gt; onnxModel.close
+      ManagedSession.cancel         terminates runs in flight (RunOptions.setTerminate), waits for them, then OrtSession.close
+      SharedEncoders.release        holders - 1; the last holder closes the encoder's OrtSession: its memory goes here</pre>
+<ul>
+  <li><strong>Native memory goes at <code>OrtSession.close</code></strong>, synchronously, once no run is in flight; a run still going closes the session when it ends.</li>
+  <li><strong>Each session keeps an arena</strong> for its activations: it grows with the longest text asked and goes with the session.</li>
+  <li><strong>Tensors are native too</strong>: every <code>OnnxTensor</code> and <code>OrtSession.Result</code> is closed after its run (<code>use { }</code> in the code); one kept open holds its memory until then.</li>
+  <li><strong>The JVM side</strong> (strings, a tokenizer's parse) is given back only by a garbage collection, which nothing forces.</li>
+</ul>
+
+<h3 id="style-types">Classes and interfaces, as amie's own are written</h3>
+<table>
+  <tr><th>Type</th><th>Kind</th><th>What it is for</th></tr>
+  <tr><td><code>ModelAnswers</code></td><td>interface</td><td>What a model can be asked (<code>inference</code>; <code>predict</code>, <code>scores</code>, <code>answer</code> as default methods) and nothing that closes or changes it. <code>SessionMod</code> is only this</td></tr>
+  <tr><td><code>InteractionModel</code></td><td>interface: <code>ModelAnswers, AutoCloseable</code></td><td>A model that can be closed. <code>ModelSession</code>, <code>NativeModel</code>, <code>DjlModel</code>, <code>onnxModel</code>, <code>LiveModel</code> implement it: a function written against it takes any of them</td></tr>
+  <tr><td><code>ModelSwarm</code></td><td>class</td><td>A group asked as one (<code>group("name")</code>), holding the sessions it was opened over</td></tr>
+  <tr><td><code>SessionPool</code> / <code>ModelPool</code></td><td>interface / its one object</td><td>Every open session: what it provides and needs (<code>PoolKey</code>), how it closes (<code>SessionControls</code>), its owner</td></tr>
+  <tr><td><code>PoolOwner</code></td><td>interface</td><td>What can own sessions</td></tr>
+  <tr><td><code>OrtScope</code></td><td>sealed class: <code>PoolOwner</code></td><td><code>ClosableScope</code>, <code>StaticScope</code>, <code>RequiredScope</code>, <code>LimitedScope</code>, <code>TimedScope</code>, each overriding what it keeps (<code>keeps</code>), what it does on a timer (<code>onTimer</code>) or when it takes one more (<code>afterAdmit</code>)</td></tr>
+  <tr><td><code>SharedEncoders</code></td><td>object</td><td>One encoder per folder, counted by holders: the last <code>release</code> closes it</td></tr>
+</table>
+<p>Write your own the same way:</p>
+<ul>
+  <li><strong>The narrowest interface a caller needs.</strong> A function that only asks takes <code>ModelAnswers</code>; one that also closes takes <code>InteractionModel</code>. Your own interface (a <code>Classifier</code>) extends <code>AutoCloseable</code> when it holds a model.</li>
+  <li><strong>The abstract class holds the model, the interface says what is asked.</strong> Open the model lazily; <code>close()</code> closes only what was opened.</li>
+  <li><strong>A swarm is the interface it groups</strong> (a composite): it answers by asking its members and its <code>close()</code> closes them, as <code>ModelSwarm</code> does.</li>
+  <li><strong>A shared thing is counted, not owned</strong>: acquire and release with a holder count, as <code>SharedEncoders</code> does, so closing one user never pulls it from another.</li>
+  <li><strong>A kind with fixed variants is a sealed class</strong>, as <code>OrtScope</code>, so a <code>when</code> over it covers them all.</li>
+  <li><strong>The scope owns, the object doesn't.</strong> A lazily opened model belongs to the block in force when it opens: make the object and ask it first inside the block that should own it.</li>
+</ul>
+
+<h3 id="style-scripts">The scripts</h3>
+<p>The eight templates of the project <code>ort-scopes</code>, as they are in <code>AMP/templates</code>:</p>
+<h4 id="style-script-1">ort 1: ortClosable</h4>
+<pre>// ortClosable: what the block opens is closed when the block ends, however it ends (an exception too).
+// The block&#x27;s last value is what ortClosable returns.
+
+// A model open before a block is used in it and left open: start with dummy closed, so the block opens it.
+initMod(&quot;dummy&quot;).close()
+
+val (label, handle) = ortClosable(&quot;one question&quot;) {
+    val m = initMod(&quot;dummy&quot;)                 // opened here, so it belongs to this block
+    m.predict(&quot;turn the lights on&quot;) to m     // the answer, and the handle, kept past the block on purpose
+}
+log(&quot;the block answered $label&quot;)
+
+// The session is gone: a handle kept past its block fails as closed.
+try {
+    handle.predict(&quot;hello there&quot;)
+} catch (e: IllegalStateException) {
+    log(&quot;after the block: ${e.message}&quot;)
+}
+
+// Open before the block: used inside and left open after it.
+val outside = initMod(&quot;dummy&quot;)
+ortClosable { initMod(&quot;dummy&quot;).predict(&quot;good morning&quot;) }   // the same session: a model has one
+log(&quot;still open after the block: ${outside.predict(&quot;what is the weather&quot;)}&quot;)
+outside.close()</pre>
+<h4 id="style-script-2">ort 2: lazy function in ortClosable</h4>
+<pre>// The lazy one: a template called like a function. `by template(...)` opens nothing yet; the template starts on
+// the first call, opens its model then, and keeps it for every call after. In ortClosable the template ends with
+// the block, and the model it opened is closed with it.
+// &quot;Function: label a text&quot; is a saved template: it reads a line with input(), answers with output(model.predict(...)).
+
+val answers = ortClosable(&quot;lazy label&quot;) {
+    val label by template(&quot;Function: label a text&quot;)      // nothing runs and nothing is open yet
+    log(&quot;before the first call: ${templateRuns.active.size} template(s) running&quot;)
+    val first = label(&quot;turn the lights on&quot;)              // starts the template, which opens dummy
+    log(&quot;after the first call: ${templateRuns.active.size} template(s) running&quot;)
+    listOf(first) + listOf(&quot;good morning&quot;, &quot;what is the weather&quot;).map { label(it) }   // the same run, the same model
+}
+log(&quot;answers: $answers&quot;)
+log(&quot;after the block: ${templateRuns.active.size} template(s) running, and its model is closed&quot;)</pre>
+<h4 id="style-script-3">ort 3: sessionMod</h4>
+<pre>// sessionMod: a model to ask and nothing more, a snapshot of the head it has now. It needs no session of the model,
+// can&#x27;t train or change it, and a fine-tune after it doesn&#x27;t reach it. It goes when the run ends, or with close().
+
+val m = sessionMod(&quot;dummy&quot;)
+log(&quot;$m: ${m.predict(&quot;turn the lights on&quot;)}&quot;)
+
+// `by` works as well: a second one on the same head shares the snapshot.
+val same by sessionMod(&quot;dummy&quot;)
+log(same.answer(&quot;what is the weather&quot;).orEmpty())
+
+// As a block: the model&#x27;s functions with no name in front, gone when the block ends; the block&#x27;s value returns.
+val counts = sessionMod(&quot;dummy&quot;) {
+    listOf(&quot;hello there&quot;, &quot;lights off&quot;, &quot;hi&quot;).map { predict(it) }.groupingBy { it }.eachCount()
+}
+log(&quot;labels asked in the block: $counts&quot;)
+m.close()</pre>
+<h4 id="style-script-4">ort 4: ortStatic and ortLimited</h4>
+<pre>// Kept scopes: what the block opens outlives the block and the run, under the block&#x27;s name, until it is freed.
+//   ortStatic(&quot;name&quot;)      kept until ortScopes.free(&quot;name&quot;), freeAll() or terminate
+//   ortLimited(&quot;name&quot;, n)  kept like ortStatic, at most n sessions: one more closes the oldest
+// A run again of the same block gets what is kept, so only the first run pays for opening it.
+
+val search = ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }
+log(search.predict(&quot;what&#x27;s the weather&quot;))
+ortScopes.print().forEach { log(it) }   // search: model dummy #..
+
+// An ortClosable around it doesn&#x27;t close it: the innermost block decides, and it is ortStatic&#x27;s.
+ortClosable { ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }.predict(&quot;hello&quot;) }
+log(&quot;still kept: ${search.predict(&quot;lights on&quot;)}&quot;)
+
+// At most two under &quot;pool&quot;. A model has one session, so this takes dummy over from &quot;search&quot;;
+// packages and ONNX files are new on every call, so for them the pool fills up and the oldest goes.
+val pooled = ortLimited(&quot;pool&quot;, 2) { initMod(&quot;dummy&quot;) }
+ortScopes.print().forEach { log(it) }
+
+// Freeing: one name, or all of them; each returns how many sessions it closed.
+log(&quot;freed ${ortScopes.free(&quot;pool&quot;)} from pool&quot;)
+log(&quot;freed ${ortScopes.freeAll()} more; nothing is kept now&quot;)</pre>
+<h4 id="style-script-5">ort 5: ortRequired</h4>
+<pre>// ortRequired(&quot;name&quot;): kept like ortStatic only while an open model outside the required scopes needs what it holds
+// (a group over the model, say). Once none needs it, it is freed by itself, and its block opens it again when next run.
+
+val recent = ortRequired(&quot;recent&quot;) { initMod(&quot;dummy&quot;) }
+log(recent.predict(&quot;hello there&quot;))
+ortScopes.print().forEach { log(it) }
+log(&quot;freed ${ortScopes.free(&quot;recent&quot;)}&quot;)</pre>
+<h4 id="style-script-6">ort 6: ortAsync</h4>
+<pre>// ortAsync: ortClosable on a thread of its own. The call returns a job at once; what the block opens is closed when
+// the block ends. The job ends with the script, and with an ortClosable around the call.
+//   job.await()        the block&#x27;s value (rethrows its failure)
+//   job.await(millis)  null if it hasn&#x27;t ended by then
+//   job.done, job.state, job.cancel()
+
+val job = ortAsync {
+    val m = initMod(&quot;dummy&quot;)
+    listOf(&quot;turn the lights on&quot;, &quot;good morning&quot;).map { m.predict(it) }
+}
+log(&quot;the script goes on while the job runs: ${job.state}&quot;)
+log(&quot;the job answered ${job.await()}; its model is closed&quot;)</pre>
+<h4 id="style-script-7">ort 7: ExecuTorch in scopes</h4>
+<pre>// The same scopes hold ExecuTorch programs (initModOptim) and CoreML / AOTI models (initMod of a converted model).
+// A program is open once: asking again gives the open one. In ortClosable it is closed when the block ends,
+// unless it was open before the block.
+
+val embedding = ortClosable(&quot;executorch&quot;) {
+    val m = initModOptim(&quot;mmbert-embed-32k-2d-matryoshka&quot;)    // kept in AMP/models/ptdPte, not converted again
+    m.inference(&quot;hello world&quot;)
+}
+log(&quot;answered $embedding; the program is closed&quot;)
+
+// Kept across runs instead, then freed:
+val kept = ortStatic(&quot;embeddings&quot;) { initModOptim(&quot;mmbert-embed-32k-2d-matryoshka&quot;) }
+log(kept.inference(&quot;good morning&quot;).toString())
+log(&quot;freed ${ortScopes.free(&quot;embeddings&quot;)}&quot;)</pre>
+<h4 id="style-script-8">ort 8: models behind interfaces, a swarm</h4>
+<pre>import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+// Models behind your own types: an interface, an abstract class that holds the model, implementations, and a
+// swarm that is itself the interface, so code that takes a Classifier takes one model or many alike.
+//
+// Who closes a model held in an object: the scope in force when the model OPENS, not where the object was made.
+// The abstract class opens its model lazily (on the first label()), so the block around that first call owns it.
+
+interface Classifier : AutoCloseable {
+    val name: String
+    fun label(text: String): String
+    fun confidence(text: String): Float
+}
+
+abstract class ModelClassifier(final override val name: String) : Classifier {
+    private var opened: InteractionModel? = null
+    // Opened on first use, in whatever block is in force then
+    protected val model: InteractionModel get() = opened ?: initMod(name).also { opened = it }
+    override fun label(text: String) = model.predict(text)
+    override fun confidence(text: String) = model.scores(text).values.maxOrNull() ?: 0f
+    // Closes it only if it was opened: a lazy model never asked opens nothing to close
+    override fun close() { opened?.close(); opened = null }
+}
+
+class Intents : ModelClassifier(&quot;dummy&quot;)
+class Actions : ModelClassifier(&quot;amie-actions&quot;)
+class Router : ModelClassifier(&quot;assistant-router&quot;)
+
+// A swarm is a Classifier too: it answers with the member most sure of itself, and closes them all.
+class Swarm(private val members: List&lt;Classifier&gt;) : Classifier {
+    override val name = members.joinToString(&quot;+&quot;) { it.name }
+    private fun best(text: String) = members.maxBy { it.confidence(text) }
+    override fun label(text: String) = best(text).let { &quot;${it.name}:${it.label(text)}&quot; }
+    override fun confidence(text: String) = members.maxOf { it.confidence(text) }
+    override fun close() = members.forEach { it.close() }
+}
+
+// Code written against the interface: it neither knows nor cares whether c is one model or a swarm.
+fun report(c: Classifier, texts: List&lt;String&gt;) = texts.map { &quot;${c.name}: $it -&gt; ${c.label(it)}&quot; }
+
+val texts = listOf(&quot;turn the lights on&quot;, &quot;open the browser&quot;, &quot;what is the weather&quot;)
+
+// What the close report shows for intent models: their heads are small, the encoder under them (bert:bge, ~275 MB)
+// is shared, and it is given back the moment the last model using it closes, on that model&#x27;s line.
+
+// 1. In ortClosable: the members open on their first label() inside the block, so the block owns them and closes
+//    them when it ends; its report says when each went and what memory it gave back.
+val lines = ortClosable(&quot;swarm&quot;) {
+    val swarm: Classifier = Swarm(listOf(Intents(), Actions(), Router()))
+    report(swarm, texts)
+}
+lines.forEach { log(it) }
+
+// 2. Kept across runs: the swarm is made and first asked inside ortStatic, so its models are the scope&#x27;s until freed.
+val kept: Classifier = ortStatic(&quot;classifiers&quot;) { Swarm(listOf(Intents(), Router())).also { it.label(&quot;warm up&quot;) } }
+report(kept, texts.take(1)).forEach { log(it) }
+log(&quot;freed ${ortScopes.free(&quot;classifiers&quot;)}&quot;)
+
+// 3. use { }: the object closes its models itself, block or no block (a close of your own, so no scope report).
+Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
+
+// The trap: a lazy model asked for the first time OUTSIDE any block belongs to no block and stays open until
+// close() or the end of the run. Made inside a block but first asked after it ends is the same.</pre>
+
 
 <h2 id="errors">When something goes wrong</h2>
 <p><code>initMod</code> and <code>database</code> throw when what they name isn't there, so a script doesn't go on without data. Wrap what may be missing:</p>

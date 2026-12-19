@@ -35,12 +35,35 @@ internal object ModelText {
     /** The tokenizer of the nearest `tokenizer.json`, null when there is none */
     fun tokenizer(homes: List<File>): HuggingFaceTokenizer? = find(homes, "tokenizer.json")?.let { file ->
         DjlTelemetry.optOut()
-        val text = file.readText()
         // A "Precompiled" normalizer without its charsmap (some converted SentencePiece tokenizers, Marian's among them)
-        // aborts the native tokenizer, and the process with it; it normalizes nothing, so it goes before the load
-        val cleaned = runCatching { withoutEmptyPrecompiled(Json.parseToJsonElement(text).jsonObject) }.getOrNull()
+        // aborts the native tokenizer, and the process with it; it normalizes nothing, so it goes before the load. The
+        // file is read and parsed for it only when it names one: a 34 MB tokenizer.json read as text and parsed is
+        // about 390 MB of garbage on every open, the byte scan a 64 KB buffer
+        val cleaned = if (!mentions(file, "\"Precompiled\"")) null
+            else runCatching { withoutEmptyPrecompiled(Json.parseToJsonElement(file.readText()).jsonObject) }.getOrNull()
         if (cleaned == null) HuggingFaceTokenizer.newInstance(file.toPath())
         else HuggingFaceTokenizer.newInstance(cleaned.toString().byteInputStream(), emptyMap())
+    }
+
+    /** Whether [file]'s bytes contain [word] (ASCII), read through one small buffer, nothing decoded */
+    internal fun mentions(file: File, word: String): Boolean {
+        val pattern = word.toByteArray(Charsets.US_ASCII)
+        val buffer = ByteArray(64 * 1024 + pattern.size)
+        var kept = 0
+        file.inputStream().use { input ->
+            while (true) {
+                val read = input.read(buffer, kept, buffer.size - kept)
+                if (read <= 0) return false
+                val end = kept + read
+                outer@ for (i in 0..end - pattern.size) {
+                    for (j in pattern.indices) if (buffer[i + j] != pattern[j]) continue@outer
+                    return true
+                }
+                // The last bytes may hold the start of the word: they go to the front of the next read
+                kept = minOf(pattern.size - 1, end)
+                System.arraycopy(buffer, end - kept, buffer, 0, kept)
+            }
+        }
     }
 
     /** [tokenizer] without a `Precompiled` normalizer whose `precompiled_charsmap` is null; null when there is none to drop */

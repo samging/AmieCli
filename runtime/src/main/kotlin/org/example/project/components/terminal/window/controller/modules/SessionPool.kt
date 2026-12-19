@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.window.controller.util.MemoryNow
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
@@ -227,12 +228,31 @@ object ModelPool : SessionPool {
     override fun releaseOwned(owner: PoolOwner, which: (PooledSession) -> Boolean): List<PooledSession> =
         open().filter { it.owner === owner && which(it) }.sortedBy { it.ownedSince }.onEach { it.owner = null }
 
-    override fun closeSessions(sessions: List<PooledSession>, reason: String): Int = sessions.asReversed().count { s ->
-        val wasOpen = !s.isClosed
-        removeSession(s.handle, reason)
-        val done = runCatching { s.controls?.close?.invoke() }
-            .onFailure { logInternal("session pool: ${s.label} could not be closed: ${it.message}", LogLevel.ERROR) }
-        done.isSuccess && wasOpen
+    /**
+     * Closes [sessions], the last opened first, and says what each gave back and when: the memory of the process read
+     * from the kernel right before and right after each close ([MemoryNow]), the time the close returned to the
+     * millisecond, and how long it took; then the whole, under [reason] (which scope closed them). The native memory of
+     * ONNX Runtime and ExecuTorch is given back inside the close; the JVM objects around it go at the next collection,
+     * which is not forced, so the heap figure may still hold them
+     */
+    override fun closeSessions(sessions: List<PooledSession>, reason: String): Int {
+        if (sessions.isEmpty()) return 0
+        val first = MemoryNow.read()
+        var before = first
+        val released = ArrayList<String>()
+        val closed = sessions.asReversed().count { s ->
+            val wasOpen = !s.isClosed
+            val started = System.nanoTime()
+            removeSession(s.handle, reason)
+            val done = runCatching { s.controls?.close?.invoke() }
+                .onFailure { logInternal("session pool: ${s.label} could not be closed: ${it.message}", LogLevel.ERROR) }
+            val after = MemoryNow.read()
+            if (wasOpen) released += ReleaseReport.session(s.label, System.nanoTime() - started, before, after)
+            before = after
+            done.isSuccess && wasOpen
+        }
+        if (released.isNotEmpty()) logInternal(ReleaseReport.whole(reason, closed, first, before, released), LogLevel.INFO)
+        return closed
     }
 
     @Synchronized
@@ -251,5 +271,38 @@ object ModelPool : SessionPool {
         val all = open()
         val needs = find(handle)?.needs ?: return emptyMap()
         return needs.filter { key -> all.none { s -> s.handle !== handle && key in s.provides } }.associateWith { gone[it] }
+    }
+}
+
+/** The lines [ModelPool.closeSessions] says: when each session went, how long its close took, and what memory it gave back */
+internal object ReleaseReport {
+    private val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(java.time.ZoneId.systemDefault())
+
+    fun time(at: Long): String = clock.format(java.time.Instant.ofEpochMilli(at))
+
+    private fun mb(bytes: Long) = "%.1f MB".format(bytes / 1_048_576.0)
+
+    private fun change(before: Long, after: Long): String {
+        val d = after - before
+        return "${mb(before)} -> ${mb(after)} (${if (d <= 0) "-" else "+"}${mb(kotlin.math.abs(d))})"
+    }
+
+    /** One session: "  14:02:11.408  model dummy #1, closed in 3.1 ms: resident -590.2 MB, footprint -585.0 MB, heap -1.2 MB" */
+    fun session(label: String, nanos: Long, before: MemoryNow.Reading?, after: MemoryNow.Reading?): String {
+        val at = after?.atMillis ?: System.currentTimeMillis()
+        val took = "%.1f ms".format(nanos / 1e6)
+        if (before == null || after == null) return "  ${time(at)}  $label, closed in $took (memory not readable here)"
+        fun d(a: Long, b: Long) = (b - a).let { (if (it <= 0) "-" else "+") + mb(kotlin.math.abs(it)) }
+        val footprint = if (before.footprintBytes != null && after.footprintBytes != null) ", footprint ${d(before.footprintBytes, after.footprintBytes)}" else ""
+        return "  ${time(at)}  $label, closed in $took: resident ${d(before.residentBytes, after.residentBytes)}$footprint, heap ${d(before.heapUsedBytes, after.heapUsedBytes)}"
+    }
+
+    /** The whole: the reason first, then the process before the first close and after the last, then a line per session */
+    fun whole(reason: String, closed: Int, first: MemoryNow.Reading?, last: MemoryNow.Reading?, sessions: List<String>): String {
+        val head = "$reason: $closed session${if (closed == 1) "" else "s"} closed" + if (first != null && last != null) {
+            " ${time(first.atMillis)} -> ${time(last.atMillis)}; resident ${change(first.residentBytes, last.residentBytes)}" +
+                (if (first.footprintBytes != null && last.footprintBytes != null) ", footprint ${change(first.footprintBytes, last.footprintBytes)}" else "")
+        } else ""
+        return (listOf(head) + sessions).joinToString("\n")
     }
 }
