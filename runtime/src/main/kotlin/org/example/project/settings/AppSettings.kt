@@ -77,7 +77,5 @@ object AppSettings {
         val next = change(_current.value)
         _current.value = next
         runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(next)) }
-            // Saved here first; a logged-in person's settings go to the cloud a moment later, from a background coroutine
-            .onSuccess { CloudSave.saved("settings.json") }
     }
 }

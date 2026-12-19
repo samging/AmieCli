@@ -1,6 +1,5 @@
 package org.example.project.components.terminal.window.controller.console
 
-import org.example.project.backend.ErrorReporter
 import org.example.project.getDirectory
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.ResponseDto
@@ -11,7 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /*
- * Where every line goes: the sandbox's console, AMP/logs.txt and, for an error, the signed-in user's log on the backend.
+ * Where every line goes: the sandbox's console and AMP/logs.txt, both on this machine.
  * Nothing here touches Compose, so what logs through it runs without the UI: a bundle's runner sets [headlessConsole]
  * and the console, with its Compose state in TerminalWindow.kt, is never loaded.
  */
@@ -47,8 +46,6 @@ fun logToConsole(dto: ResponseDto) {
             logFileLogger.error("Error writing to log file: ${e.message}")
         }
     }
-    // Errors also go to the signed-in user's log on the backend; report() only queues, the request runs elsewhere
-    if (dto.level == LogLevel.ERROR) ErrorReporter.report(dto.source ?: "app", dto.message ?: "")
 }
 
 /** Waits until what was logged so far is in the log file, for a process about to end */

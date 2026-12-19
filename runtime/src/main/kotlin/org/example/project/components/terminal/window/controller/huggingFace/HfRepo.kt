@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,25 +12,20 @@ import kotlinx.serialization.json.longOrNull
 import org.example.project.components.terminal.window.controller.util.bytes
 
 /** What went wrong bringing a model in, so the page and a script can say it and a test can tell the cases apart */
-enum class HfProblem { BAD_INPUT, NOT_FOUND, OFFLINE, GATED, NOTHING_RUNNABLE, DISK, INCOMPLETE, SERVER, TAKEN, DECLINED }
+enum class HfProblem {
+    BAD_INPUT, NOT_FOUND, OFFLINE, GATED, NOTHING_RUNNABLE, DISK, INCOMPLETE, SERVER, TAKEN, DECLINED,
+    /** A file came in whole but its bytes are not the ones the Hub lists (its SHA-256 or git id differ), twice */
+    CORRUPT,
+}
 
 /** A failure with its [problem] and a message in the app's words, ready for a notice or a console line; it never holds the token */
 class HfException(val problem: HfProblem, message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The formats a model brought in can be opened in; [key] is what `source.json` says, [label] what the page shows */
-enum class HfFormat(val key: String, val label: String) {
-    ONNX("onnx", "ONNX"),
-    TORCHSCRIPT("torchscript", "TorchScript"),
-    TENSORFLOW("tensorflow", "TensorFlow SavedModel"),
-    TFLITE("tflite", "TFLite");
-
-    companion object {
-        fun ofKey(key: String?): HfFormat? = entries.firstOrNull { it.key == key }
-    }
-}
-
-/** A file of a repo, by its path in the repo; [size] is null when the Hub did not say */
-data class HfFile(val path: String, val size: Long?) {
+/**
+ * A file of a repo, by its path in the repo; [size] is null when the Hub did not say. [sha256] is an LFS file's (the
+ * weights), [oid] the git blob id every file has; null when the Hub's tree did not list them. A download is checked by them
+ */
+data class HfFile(val path: String, val size: Long?, val sha256: String? = null, val oid: String? = null) {
     val name: String get() = path.substringAfterLast('/')
     val dir: String get() = path.substringBeforeLast('/', "")
 }
@@ -57,11 +53,11 @@ data class HfRepo(
     /** The Hub asks for its terms to be accepted before the files can be read */
     val gated: Boolean = false,
     val private: Boolean = false,
-    val asked: HfRef = HfRef(id),
+    val asked: HfModelAddress = HfRef(id),
     val task: String? = null,
     val config: HfConfig? = null,
 ) {
-    val listing: HfListing get() = HfListing.of(files)
+    val listing: HfListing get() = HfListing.fromRepoFiles(files)
 }
 
 /**
@@ -122,7 +118,7 @@ class HfMenu(private val listing: HfListing, val items: List<HfCandidate>, val t
         else "$repo has ${items.size} files that run here; the import takes the one marked:"
 
     /** A row's text: the format (not in a pair, where every file is ONNX), the path and the size */
-    fun label(c: HfCandidate): String = "${if (pair == null) c.format.label + ": " else ""}${c.main.path} (${bytes(c.size)})"
+    fun label(c: HfCandidate): String = "${if (pair == null) c.format.shown + ": " else ""}${c.main.path} (${bytes(c.size)})"
 
     /** The lines beneath the rows: the companions and, for a pair, what initMod gives */
     fun footer(): List<String> = listOf("  with: " + companions.joinToString { it.path }.ifEmpty { "nothing else" }) +
@@ -162,7 +158,7 @@ class HfMenu(private val listing: HfListing, val items: List<HfCandidate>, val t
  * tokenizer files a model takes along. Only what to show and choose is decided here; opening a model is initMod's part.
  */
 data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeights>, val companions: List<HfFile>) {
-    val byFormat: Map<HfFormat, List<HfCandidate>> get() = HfFormat.entries.associateWith { f -> candidates.filter { it.format == f } }.filterValues { it.isNotEmpty() }
+    val byFormat: Map<HfFormat, List<HfCandidate>> get() = HfFormat.allFormats.associateWith { f -> candidates.filter { it.format == f } }.filterValues { it.isNotEmpty() }
 
     /**
      * The companions in [candidate]'s folder or a folder above it: `config.json` at the root goes with `onnx/model.onnx`,
@@ -193,7 +189,7 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
      * The menu an import of [ref] offers over its default [pick]: a pair's encoders and decoders, else every candidate
      * when there are several; null when there is nothing to choose, or the address named a file or folder itself
      */
-    fun menu(ref: HfRef?, pick: HfPick, repo: String, local: String): HfMenu? {
+    fun menu(ref: HfModelAddress?, pick: HfPick, repo: String, local: String): HfMenu? {
         pairOf(pick.candidate)?.let { pair -> return HfMenu(this, pair.all, pair.taken, pair, repo, local, pick.companions) }
         if (ref?.path != null || candidates.size < 2) return null
         return HfMenu(this, candidates, listOf(pick.candidate), null, repo, local, pick.companions)
@@ -222,11 +218,10 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
     /**
      * The model to download when nobody chose: the file an address named, else one in the folder it named (null when
      * nothing runs there), else ONNX
-     * first, a plain `model.onnx` before any other (the root's before `onnx/`'s), a full one before a variant and an
-     * 8-bit variant before fp16 or 4-bit ones ([VARIANTS]), then the other formats; the shallowest and shortest path
-     * breaks a tie.
+     * first, a quantized version before the full model and that before another data type (an 8-bit one first, then a
+     * 4-bit one, [QuantizedVersions.rank]), then the other formats; the shallowest and shortest path breaks a tie.
      */
-    fun defaultPick(ref: HfRef? = null): HfCandidate? {
+    fun defaultPick(ref: HfModelAddress? = null): HfCandidate? {
         val path = ref?.path?.trimEnd('/')
         val pool = when {
             path == null -> candidates
@@ -236,18 +231,19 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
         // An address that names a file or a folder means that one: with nothing runnable there, nothing is picked in its place
         if (pool.isEmpty()) return null
         return pool.minWithOrNull(
-            compareBy<HfCandidate> { it.format.ordinal }
-                .thenBy { if (it.main.name == "model.onnx" || it.main.name == "saved_model.pb") 0 else 1 + VARIANTS.indexOf(it.variant).let { i -> if (i < 0) VARIANTS.size else i } }
+            compareBy<HfCandidate> { it.format.importRank }
+                .thenBy { QuantizedVersions.rank(it.variant) }
+                .thenBy { if (it.main.name == "model.onnx" || it.main.name == "saved_model.pb" || it.main.name.startsWith("model_")) 0 else 1 }
                 .thenBy { it.main.path.count { c -> c == '/' } }
                 .thenBy { it.main.path.length }
                 .thenBy { it.main.path }
         )
     }
 
-    /** What a repo with no runnable file is told, naming the weights it has instead */
+    /** What a repo with no model file at all is told (a foreign format is a candidate, so it never comes to this), naming what it has instead */
     fun nothingRunnable(repo: String): HfException = HfException(
         HfProblem.NOTHING_RUNNABLE,
-        "$repo has nothing that runs here: no ONNX, TorchScript, TensorFlow SavedModel or TFLite file" +
+        "$repo has no model file: no ONNX, TorchScript, TensorFlow SavedModel or TFLite file, nor Safetensors, PyTorch weights, GGUF or Keras H5" +
             (weights.firstOrNull()?.let { w -> ", only weights (${w.label}${if (weights.size > 1) " and ${weights.size - 1} more" else ""})" } ?: "") +
             ". An ONNX export of a model often has a repo of its own, such as onnx-community's or Xenova's",
     )
@@ -275,41 +271,30 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
             val at = parts.indexOfFirst { it in COMPANION_DIRS }
             return if (at < 0) f.dir else parts.take(at).joinToString("/")
         }
-        /** The ONNX variants in the order a default prefers them: none, then 8-bit, which the CPU runs well, then the rest */
-        val VARIANTS = listOf(null, "quantized", "quant", "int8", "uint8", "q8", "fp16", "q4", "q4f16", "int4", "bnb4")
-        private val onnxVariant = Regex("_(quantized|quant|int8|uint8|int4|fp16|q4f16|q4|q8|bnb4|o[1-4])$", RegexOption.IGNORE_CASE)
-        private val shard = Regex("^(.*)-\\d{5}-of-(\\d{5})(\\.[^/]+)$")
+        /** What runs instead of a foreign format, today */
+        const val FOREIGN_ADVICE = "An ONNX export of a model often has a repo of its own, such as onnx-community's or Xenova's"
+        /** The ONNX variants in the order a default prefers them: the quantized ones (8-bit first), then none, then the rest */
+        val VARIANTS: List<String?> = QuantizedVersions.QUANTIZED + listOf(null) + QuantizedVersions.OTHER_DTYPES
+        /** The shards of one file: `model-00001-of-00004.safetensors` is `model`, `00004` and `.safetensors` */
+        val SHARD = Regex("^(.*)-\\d{5}-of-(\\d{5})(\\.[^/]+)$")
         private val trainerState = Regex("^(optimizer|scheduler|scaler|rng_state[^/]*)\\.(pt|pth)$")
 
-        fun of(files: List<HfFile>): HfListing {
-            val candidates = mutableListOf<HfCandidate>()
+        /**
+         * The files of a repo sorted for the page: each format claims its own and makes its models of them
+         * ([HfFormat.claims], [HfFormat.candidatesFrom]), the trainer's state is set aside as weights, and the config and
+         * tokenizer files are the companions
+         */
+        fun fromRepoFiles(files: List<HfFile>): HfListing {
             val stray = mutableListOf<Pair<HfFile, String>>()
+            val claimed = LinkedHashMap<HfFormat, MutableList<HfFile>>()
             for (f in files) {
-                val lower = f.name.lowercase()
-                when {
-                    // Its external data, and the `.onnx.json` a Piper voice keeps its settings in
-                    lower.endsWith(".onnx") -> candidates += HfCandidate(
-                        HfFormat.ONNX, f,
-                        files.filter { o -> o.path != f.path && (o.path == "${f.path}.data" || o.path.startsWith("${f.path}_data") || o.path == "${f.path}.json") },
-                        onnxVariant.find(f.name.dropLast(5))?.groupValues?.get(1)?.lowercase(),
-                    )
-                    trainerState.matches(lower) -> stray += f to "The trainer's state for going on with training, not a model"
-                    lower.endsWith(".pt") || lower.endsWith(".pth") -> candidates += HfCandidate(HfFormat.TORCHSCRIPT, f)
-                    lower == "saved_model.pb" -> {
-                        val dir = if (f.dir.isEmpty()) "" else "${f.dir}/"
-                        candidates += HfCandidate(HfFormat.TENSORFLOW, f, files.filter { o ->
-                            o.path.startsWith("${dir}variables/") || o.path.startsWith("${dir}assets/") || o.path == "${dir}fingerprint.pb" || o.path == "${dir}keras_metadata.pb"
-                        })
-                    }
-                    lower.endsWith(".tflite") -> candidates += HfCandidate(HfFormat.TFLITE, f)
-                    lower.endsWith(".safetensors") -> stray += f to "Weights only: the code that runs them is a Python model class"
-                    lower.endsWith(".bin") && lower.startsWith("pytorch_model") -> stray += f to "PyTorch weights for Python's transformers, not a model that runs by itself"
-                    lower.endsWith(".gguf") -> stray += f to "For llama.cpp; text models here are ONNX Runtime GenAI exports"
-                    lower.endsWith(".h5") -> stray += f to "Keras weights; a SavedModel or TFLite export of them would run"
-                }
+                if (trainerState.matches(f.name.lowercase())) { stray += f to "The trainer's state for going on with training, not a model"; continue }
+                val format = HfFormat.allFormats.firstOrNull { it.claims(f) } ?: continue
+                claimed.getOrPut(format) { mutableListOf() } += f
             }
+            val candidates = claimed.flatMap { (format, own) -> format.candidatesFrom(own, files) }
             // Shards of one file are one row: model-00001-of-00004.safetensors to model-00004-of-00004.safetensors
-            val weights = stray.groupBy { (f, reason) -> (shard.find(f.path)?.let { m -> "${m.groupValues[1]}-*-of-${m.groupValues[2]}${m.groupValues[3]}" } ?: f.path) to reason }
+            val weights = stray.groupBy { (f, reason) -> (SHARD.find(f.path)?.let { m -> "${m.groupValues[1]}-*-of-${m.groupValues[2]}${m.groupValues[3]}" } ?: f.path) to reason }
                 .map { (key, list) -> HfWeights(key.first, list.map { it.first }, key.second) }
                 .sortedBy { it.label }
             val companions = files.filter { it.name in COMPANIONS || it.dir.split('/').any { d -> d in COMPANION_DIRS } }
@@ -352,22 +337,23 @@ object HfJson {
         return HfConfig(root.string("model_type"), architectures, labels)
     }
 
-    /** The files of one page of `/tree/{rev}?recursive=true`, with sizes: an LFS file's real size, not its pointer's */
+    /** The files of one page of `/tree/{rev}?recursive=true`, with sizes (an LFS file's real size, not its pointer's) and hashes */
     fun tree(text: String): List<HfFile> {
         val entries = parse(text) as? JsonArray ?: throw unreadable("a list of files")
         return entries.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             if (o.string("type") != "file") return@mapNotNull null
             val path = o.string("path") ?: return@mapNotNull null
-            val lfs = (o["lfs"] as? JsonObject)?.let { (it["size"] as? JsonPrimitive)?.longOrNull }
-            HfFile(path, lfs ?: (o["size"] as? JsonPrimitive)?.longOrNull)
+            val lfs = o["lfs"] as? JsonObject
+            val lfsSize = lfs?.let { (it["size"] as? JsonPrimitive)?.longOrNull }
+            HfFile(path, lfsSize ?: (o["size"] as? JsonPrimitive)?.longOrNull, sha256 = lfs?.string("oid"), oid = o.string("oid"))
         }
     }
 
-    /** The repo's files: the info's list with the tree's sizes, and what the tree has that the list hasn't */
+    /** The repo's files: the info's list with the tree's sizes and hashes, and what the tree has that the list hasn't */
     fun files(info: Info, tree: List<HfFile>): List<HfFile> {
-        val sizes = tree.associate { it.path to it.size }
-        return (info.siblings.map { HfFile(it, sizes[it]) } + tree.filter { it.path !in info.siblings }).distinctBy { it.path }
+        val listed = tree.associateBy { it.path }
+        return (info.siblings.map { listed[it] ?: HfFile(it, null) } + tree.filter { it.path !in info.siblings }).distinctBy { it.path }
     }
 
     /** The next page of a paged answer, from its `Link: <…>; rel="next"` header */

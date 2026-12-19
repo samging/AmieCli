@@ -15,12 +15,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.example.project.amp.ModelFolders
+import org.example.project.amp.ModelSeal
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.util.bytes
@@ -40,6 +42,24 @@ data class HfProgress(val path: String, val index: Int, val count: Int, val file
 }
 
 /**
+ * What the app asks of the Hugging Face Hub: a repo's files, its config, a search, a download. [HfHub] asks it over
+ * HTTP; a test, a mirror or a local cache can be another implementation behind the same calls.
+ */
+interface HuggingFaceHub {
+    /** What [address] names: the repo's own id, the commit of its revision (the default branch when none was named), its files, sizes and hashes */
+    suspend fun fetchRepo(address: HfModelAddress): HfRepo
+
+    /** The repo's `config.json` read for its kind and labels; null when it has none or it can't be read now */
+    suspend fun fetchConfig(repo: HfRepo): HfConfig?
+
+    /** Models matching [text] in [format] and of [kind], the most downloaded first; [cursors] for the next page */
+    suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT): HfSearchPage
+
+    /** [pick]'s files of [repo] brought into AMP as [name], each checked against the Hub's hashes; returns the model's folder */
+    suspend fun downloadModel(repo: HfRepo, pick: HfPick, name: String, folders: ModelFolders, onProgress: (HfProgress) -> Unit = {}, free: (File) -> Long = { it.usableSpace }): File
+}
+
+/**
  * The Hugging Face Hub, asked over [http]: what a repo holds ([look]) and its files brought into `AMP/models/imported`
  * ([download]). [token] (from `HF_TOKEN`, see [HfImports.token]) goes only to [base]'s own host, never to the storage a
  * download is sent on to, and is never written to a message, a log or a file.
@@ -49,15 +69,20 @@ data class HfProgress(val path: String, val index: Int, val count: Int, val file
  * folder move to `imported/<name>` in one rename. So a model folder is whole or not there, and a closed app, a lost
  * connection or a full disk leaves at most `.incoming`, which the next download of the same commit goes on from: a
  * file already in is kept, and a `.part` is resumed with a `Range` request.
+ *
+ * Every file is checked before it takes its name, as `hf cache verify` checks a cache: by the SHA-256 the Hub lists for
+ * an LFS file, by the git blob id for any other ([HfVerify]). A file whose bytes are not those (a connection that broke
+ * mid-file and resumed onto bad bytes, a disk error) is thrown away and downloaded once more from the start, then
+ * refused as [HfProblem.CORRUPT]. The finished folder records each file's SHA-256 in `source.json`, and its files are
+ * made read-only ([ModelSeal]), so a change to them later is noticed by `amie hf verify`.
  */
-class HfHub(private val http: HttpClient, val base: String = BASE, private val token: String? = null) {
+class HfHub(private val http: HttpClient, val base: String = BASE, private val token: String? = null) : HuggingFaceHub {
     private val host = URI(base).host
 
-    /** What [ref] names: the repo's own id, the commit of its revision (the default branch when none was named), its files and sizes */
-    suspend fun look(ref: HfRef): HfRepo {
-        val repo = ref.repo
-        val infoUrl = "$base/api/models/$repo" + (ref.revision?.let { "/revision/${segment(it)}" } ?: "")
-        val info = HfJson.info(text(infoUrl, repo, ref.revision, null))
+    override suspend fun fetchRepo(address: HfModelAddress): HfRepo {
+        val repo = address.repo
+        val infoUrl = "$base/api/models/$repo" + (address.revision?.let { "/revision/${segment(it)}" } ?: "")
+        val info = HfJson.info(text(infoUrl, repo, address.revision, null))
         val tree = mutableListOf<HfFile>()
         var page: String? = "$base/api/models/${info.id}/tree/${segment(info.sha)}?recursive=true"
         var pages = 0
@@ -69,7 +94,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
             tree += HfJson.tree(body)
             page = next?.let { URI(page!!).resolve(it).toString() }
         }
-        return HfRepo(info.id, info.sha, HfJson.files(info, tree), info.gated, info.private, ref, info.task)
+        return HfRepo(info.id, info.sha, HfJson.files(info, tree), info.gated, info.private, address, info.task)
     }
 
     /**
@@ -77,7 +102,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
      * and labels before anything is downloaded; null when the repo has none, it is too big to be one, or it can't be
      * read now (a config is a convenience, never what stops a look-up)
      */
-    suspend fun config(repo: HfRepo): HfConfig? {
+    override suspend fun fetchConfig(repo: HfRepo): HfConfig? {
         val file = repo.files.filter { it.name == "config.json" && (it.size ?: 0) <= CONFIG_MOST }.minByOrNull { it.path.count { c -> c == '/' } } ?: return null
         val url = "$base/${repo.id}/resolve/${segment(repo.sha)}/${file.path.split('/').joinToString("/") { segment(it) }}"
         return try {
@@ -91,24 +116,27 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
 
     /**
      * Models of the Hub matching [text] (blank: any) in [format], the most downloaded first: one request per tag the
-     * format asks for (all four for "All supported"), at once, merged. Each asks for the repos' files too (`full=true`),
+     * format asks for (none for "All formats", every supported format's for "Supported only"), at once, merged. Each asks for the repos' files too (`full=true`),
      * so a format is told by the files it has, not by a tag. With [cursors] (a page's [HfSearchPage.cursors]) it is the
      * next page of each tag that has one.
      */
-    suspend fun search(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = SEARCH_LIMIT): HfSearchPage {
-        val tags = cursors?.keys?.toList() ?: format.tags
+    override suspend fun searchModels(text: String, format: HfSearchFormat, kind: HfSearchKind, cursors: Map<String, String>?, limit: Int): HfSearchPage {
+        val tags = cursors?.keys?.toList() ?: format.hubTags
         val pages = coroutineScope {
             tags.map { tag -> async { tag to searchPage(cursors?.get(tag) ?: searchUrl(text, tag, kind, limit)) } }.awaitAll()
         }
         return HfSearchPage(HfSearchJson.merge(pages.map { it.second.first }, format), pages.mapNotNull { (tag, page) -> page.second?.let { tag to it } }.toMap())
     }
 
-    /** `/api/models?search=…&filter=<tag>&pipeline_tag=<task>&sort=downloads&direction=-1&limit=…&full=true`, the task only when one is asked */
+    /**
+     * `/api/models?search=…&filter=<tag>&pipeline_tag=<task>&sort=downloads&direction=-1&limit=…&full=true`, the task
+     * only when one is asked, the filter only when [tag] is not [HfSearchFormat.NO_FILTER]
+     */
     fun searchUrl(text: String, tag: String, kind: HfSearchKind = HfSearchKind.ANY, limit: Int = SEARCH_LIMIT): String =
         "$base/api/models?" + listOfNotNull(
             text.trim().takeIf { it.isNotEmpty() }?.let { "search=${URLEncoder.encode(it, Charsets.UTF_8)}" },
-            "filter=${URLEncoder.encode(tag, Charsets.UTF_8)}",
-            kind.query?.let { "pipeline_tag=${URLEncoder.encode(it, Charsets.UTF_8)}" },
+            tag.takeIf { it != HfSearchFormat.NO_FILTER }?.let { "filter=${URLEncoder.encode(it, Charsets.UTF_8)}" },
+            kind.pipelineTag?.let { "pipeline_tag=${URLEncoder.encode(it, Charsets.UTF_8)}" },
             "sort=downloads", "direction=-1", "limit=$limit", "full=true",
         ).joinToString("&")
 
@@ -127,16 +155,19 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
      * cancel leaves `.incoming` as it is, for [ImportedList.discard] or a later download to go on from. [free] says
      * how many bytes a folder's disk has free (tests hand in their own).
      */
-    suspend fun download(
+    override suspend fun downloadModel(
         repo: HfRepo,
         pick: HfPick,
         name: String,
         folders: ModelFolders,
-        onProgress: (HfProgress) -> Unit = {},
-        free: (File) -> Long = { it.usableSpace },
+        onProgress: (HfProgress) -> Unit,
+        free: (File) -> Long,
     ): File {
         val target = targetOf(folders, pick, name)
-        if (target.exists()) throw HfException(HfProblem.TAKEN, "${ampPath(pick, name)} is there already: give this one another name")
+        // Any model of the name in AMP, not only one of this kind: initMod finds names across kinds, so a second one would be hidden
+        folders.modelDir(name)?.let { taken ->
+            throw HfException(HfProblem.TAKEN, "AMP/models/${taken.parentFile.name}/$name is there already: give this one another name")
+        }
         val at: (HfFile) -> String = { f -> if (pick.text) f.name else if (pick.speech) speechPath(f) else f.path }
         val staging = ImportedList.stagingOf(folders, name)
         val mark = File(staging, PENDING)
@@ -155,6 +186,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         val total = files.sumOf { it.size ?: 0 }
         var before = 0L
         var last = 0L
+        val digests = HashMap<String, HfDigest>()
         files.forEachIndexed { i, f ->
             fun report(fileDone: Long, force: Boolean = false) {
                 val now = System.nanoTime()
@@ -163,20 +195,16 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
                     onProgress(HfProgress(f.path, i, files.size, fileDone, f.size, before + fileDone, total))
                 }
             }
-            fetch(repo, f, staging, name, at(f)) { report(it) }
+            digests[f.path] = fetch(repo, f, staging, name, at(f)) { report(it) }
             report(f.size ?: File(staging, at(f)).length(), force = true)
             before += f.size ?: File(staging, at(f)).length()
         }
 
-        if (pick.speech) {
-            val lacking = disk(name) { PiperVoice.prepare(staging, File(staging, at(pick.candidate.main)), folders.speech) }
-            lacking.forEach { logInternal("huggingFace: $name: $it", LogLevel.ERROR) }
-        }
         val source = ImportedSource(
             repo = repo.id,
             revision = repo.sha,
             format = pick.format.key,
-            files = files.map { ImportedFile(at(it), File(staging, at(it)).length()) },
+            files = files.map { ImportedFile(at(it), File(staging, at(it)).length(), digests[it.path]?.sha256) },
             downloadedAt = Instant.now().toString(),
             task = repo.task,
             labels = labelsOf(staging, pick),
@@ -190,6 +218,8 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(staging.toPath(), target.toPath())
             }
+            // Only the app writes a model in AMP: its files are read-only from here on, and source.json says what they hash to
+            if (!ModelSeal.seal(target)) logInternal("huggingFace: $name: this file system has no POSIX permissions, so its files are left writable; amie hf verify $name still checks them")
         }
         return target
     }
@@ -208,25 +238,67 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         return File(staging, at + PART).takeIf { it.isFile }?.length()?.coerceAtMost(f.size ?: Long.MAX_VALUE) ?: 0
     }
 
-    /** One file into [staging]: as `<path>.part`, resumed when one is there, checked, then given its name */
-    private suspend fun fetch(repo: HfRepo, f: HfFile, staging: File, name: String, at: String, onBytes: (Long) -> Unit) {
+    /**
+     * One file into [staging]: as `<path>.part`, resumed when one is there, checked by its size and its hash, then given
+     * its name; returns what it hashes to. A file a download before left whole is checked the same way, not trusted. A
+     * connection that drops is [HfProblem.OFFLINE] and keeps the part to go on from; bytes that are not the Hub's are
+     * thrown away and fetched once more from the start before [HfProblem.CORRUPT]
+     */
+    private suspend fun fetch(repo: HfRepo, f: HfFile, staging: File, name: String, at: String, onBytes: (Long) -> Unit): HfDigest {
         val dest = File(staging, at)
         if (!dest.canonicalPath.startsWith(staging.canonicalPath + File.separator)) throw HfException(HfProblem.SERVER, "Hugging Face listed a file outside the repo, ${f.path}; nothing was written")
-        if (dest.isFile && (f.size == null || dest.length() == f.size)) return
+        val job = currentCoroutineContext()[Job]
+        // Hashing a big file is long: a cancel stops it between chunks
+        fun digest(file: File) = disk(name) { HfVerify.digest(file) { job?.ensureActive() } }
+        if (dest.isFile && (f.size == null || dest.length() == f.size)) {
+            val kept = digest(dest)
+            val why = HfVerify.mismatch(f, kept) ?: return kept
+            logInternal("huggingFace: ${f.path}, kept from an earlier download, is not the Hub's ($why); downloading it again", LogLevel.ERROR)
+            disk(name) { dest.delete() }
+        }
         val part = File(dest.path + PART)
-        disk(name) { dest.parentFile.mkdirs() }
+        var tries = 0
+        while (true) {
+            fetchBytes(repo, f, part, name, onBytes)
+            val got = digest(part)
+            val why = HfVerify.mismatch(f, got)
+            if (why == null) {
+                disk(name) { Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+                return got
+            }
+            disk(name) { part.delete() }
+            if (++tries >= VERIFY_TRIES) throw HfException(
+                HfProblem.CORRUPT,
+                "${f.path} came in corrupted $tries times ($why); it was thrown away and nothing took its name. Check the connection and the disk, then import again",
+            )
+            logInternal("huggingFace: ${f.path} came in corrupted ($why); it was thrown away and comes again from the start", LogLevel.ERROR)
+        }
+    }
+
+    /** The bytes of [f] into [part], from where it stops when it is there; its size checked, its hash not yet */
+    private suspend fun fetchBytes(repo: HfRepo, f: HfFile, part: File, name: String, onBytes: (Long) -> Unit) {
+        disk(name) { part.parentFile.mkdirs() }
         if (f.size != null && part.isFile && part.length() > f.size) disk(name) { part.delete() }
         val url = "$base/${repo.id}/resolve/${segment(repo.sha)}/${f.path.split('/').joinToString("/") { segment(it) }}"
         var restarted = false
         while (true) {
             val from = if (part.isFile) part.length() else 0L
-            val complete = get(url, from, offline = { brokeOff(f.path, it) }) { response ->
-                when {
-                    response.status.value == 416 -> false
-                    response.status == HttpStatusCode.PartialContent -> { stream(response, part, append = true, name, onBytes); true }
-                    response.status.isSuccess() -> { stream(response, part, append = false, name, onBytes); true }
-                    else -> throw failure(response.status, response.headers, repo.id, repo.sha, f.path)
+            val complete = try {
+                get(url, from, offline = { brokeOff(f.path, it) }) { response ->
+                    when {
+                        response.status.value == 416 -> false
+                        response.status == HttpStatusCode.PartialContent -> { stream(response, part, append = true, name, onBytes); true }
+                        response.status.isSuccess() -> { stream(response, part, append = false, name, onBytes); true }
+                        else -> throw failure(response.status, response.headers, repo.id, repo.sha, f.path)
+                    }
                 }
+            } catch (e: HfException) {
+                throw e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // An outage the client reports as other than an IOException (a closed channel, a timeout of its own): the part is kept to go on from, and checked by its hash once whole
+                throw HfException(HfProblem.OFFLINE, "The download of ${f.path} broke off (${e.javaClass.simpleName}${e.message?.let { ": $it" } ?: ""}); the next download goes on from where it stopped", e)
             }
             if (complete) break
             // 416: the part asked past its end. Already whole, it is kept; otherwise it starts over, once
@@ -240,7 +312,6 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
             HfProblem.INCOMPLETE,
             "${f.path} came in at ${bytes(got)} where Hugging Face lists ${bytes(f.size)}; nothing took its name, and the next download goes on from what came",
         )
-        disk(name) { Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING) }
     }
 
     private suspend fun stream(response: HttpResponse, part: File, append: Boolean, name: String, onBytes: (Long) -> Unit) {
@@ -372,6 +443,8 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         private const val MAX_PAGES = 100
         private const val API_TIMEOUT_MS = 30_000L
         private const val REPORT_NANOS = 100_000_000L
+        /** How many times a file whose bytes are not the Hub's is downloaded before the import gives up */
+        private const val VERIFY_TRIES = 2
         const val SEARCH_LIMIT = 20
         /** A `config.json` bigger than this is not read for its labels */
         private const val CONFIG_MOST = 1L shl 20

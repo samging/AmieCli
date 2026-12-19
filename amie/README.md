@@ -10,7 +10,7 @@
 
 An interpreter for Kotlin scripts that train, ask, group and serve intent models. It works like the Python
 interpreter: a prompt, script files, `-c`, and a command for every feature. The script's functions (`initMod`,
-`modelBuilder`, `group`, `database`, `log`, ...) are in scope with nothing to import, and everything a script makes,
+`modelBuilder`, `group`, `log`, ...) are in scope with nothing to import, and everything a script makes,
 a model, a group, a package, an env, lives in one folder, the AMP, for the next script to use.
 
 amie is free software under the GNU General Public License, version 3 or later: [COPYING](COPYING), and the full
@@ -45,23 +45,16 @@ The AMP folder is `~/Library/Application Support/amie pilot/AMP` on macOS, `%APP
 exist. The BERT encoder every intent model trains on is read from `AMP/models/bert`, or from the folder
 `AMIE_MODELS_DIR` names.
 
-### The AOTI runtime
+### Runtimes and model checks
 
-`initMod("name", "aoti")` runs a numeric-vector ONNX model on the AOTInductor runtime of onnx2pt instead of ONNX
-Runtime. The model has one float32 input and one float32 output; the text is its numbers, comma or space separated, and
-the answer is the labels of its `config.json` with their scores, as `predict`, `answer` and `scores` give them on any
-model. The first call compiles the ONNX file into a `.pt2` package with onnx2pt's Python compiler; later calls, in new
-processes too, load the cached package. Three environment variables are needed:
+`initMod("name")` opens every model on ONNX Runtime (`"ort"`, the default). Other runtimes, `"aoti"` among them, are
+third-party imports configured later: `initMod("name", "aoti")` stops at a `TODO` until then.
 
-| Variable | What it names |
-|---|---|
-| `AOTI_FFI_LIB` | The native library, `libaoti_ffi.dylib` (macOS) or `libaoti_ffi.so`, built by onnx2pt's `onnx_aoti/build.sh`. Not bundled in amie, so it must be set |
-| `AOTI_PYTHON` | The Python of onnx2pt's environment that has torch and onnx, such as `<onnx2pt>/env/bin/python` |
-| `AOTI_COMPILER_SCRIPT` | onnx2pt's compiler, `<onnx2pt>/onnx_aoti/onnx_aoti.py` |
-
-The compiled packages are cached in `~/.cache/onnx_aoti`, or `AOTI_CACHE_DIR`. A model that needs more than one float
-input, or int64 token ids, is refused with the reason; open it with `initMod("name")` instead. Opening a model on
-`"aoti"` holds it like any other session: the Sessions tab lists it, and the block around the call closes it.
+Every model is checked the first time `initMod` opens it with the files it has: zeros in the input shapes it declares,
+a text of its kind, and, last, an answer in the background. A model that passes is recorded as checked in
+`AMP/models/checks.json` and opens at once after that. A model that fails is closed and refused, then and on every
+later `initMod`, until its files change (a rebuild, a new import, its quantized version) or `amie model check <name>`
+checks it again. `amie model list` shows each model's check.
 
 ## Try it
 
@@ -213,11 +206,10 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `group("name")` | The models of a group asked together: `.each(text)`, `.vote(text)`, `.combined(text)` |
 | `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/imported`, and the search |
 | `importModel("/path/model.onnx")` | An ONNX, TorchScript or TensorFlow model by its path |
-| `initMod("name", "aoti")` | A numeric-vector ONNX model (one float32 input, one float32 output) on the AOTInductor runtime of onnx2pt, from `AMP/models/imported/<name>` or a path; `.predict(text)`, `.answer(text)` and `.scores(text)` take the numbers of the text, `"0.1, 0.2, …"`. `initMod("name", "ort")` is `initMod("name")`. A text model with token ids stays on ONNX Runtime. See [The AOTI runtime](#the-aoti-runtime) |
+| `initMod("name", "aoti")` | A third-party runtime, configured later: it stops at a `TODO`; `initMod("name")` opens the model on ONNX Runtime |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
-| `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while anything else is in session, capped, or run in the background |
-| `database("main")` | A Postgres database of `AMP/databases.json`: `.query(sql)`, `.execute(sql)`, `.print(sql)` |
+| `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background |
 | `shell("ls")`, `shellScript("x.sh", args)` | A command in the login shell: `.out`, `.err`, `.exit` |
 | `implementation("group:module:version")`, `environment(SettingsEnv("name"))` | A Maven package into the env; the env the script runs in (read before it compiles) |
 | `coroutineTemplate("name")`, `template("name")` | A saved template run in the background: `.send`, `.receive`, `.await` |
@@ -354,8 +346,8 @@ val files = initMod("files.jar")                                // found through
 ```
 
 - **Where a plain name is looked for.** The env, then `AMP/pluginDir`, then a path, and last the repositories listed
-  in `AMP/github.json`. That file is written on first use with `samging/jar-jar`. The amie server is not asked: it is
-  off, like accounts and Keycloak, until `AMIE_ACCOUNTS=1` turns them on.
+  in `AMP/github.json`. That file is written on first use with `samging/jar-jar`. Nothing else is asked: the runtime
+  runs locally, with no accounts, server or database.
 - **Folders and releases.** `github:owner/repo/libs/x.jar` names a folder. A name that is not a file of the repository
   is looked for among the assets of its latest release, or of the release the `@ref` tags. A github.com file address
   works too.
@@ -482,7 +474,7 @@ amie is a module of this repository, `amie`. The script engine, the models, the 
 the envs, the templates, the Hub imports and the model server live in the engine module it depends on
 (`runtime`), reached through one facade there, `HeadlessAmie`: the script runtime for a program with no
 window. Nothing of the app's window is on its class path: it holds the Kotlin scripting host and compiler, coroutines
-and serialization, ktor's client (the Hub, the package store, the backend), ONNX Runtime, DJL's tokenizers and engines,
+and serialization, ktor's client (the Hugging Face Hub and GitHub), ONNX Runtime, DJL's tokenizers and engines,
 JLine and slf4j-simple. Sources are under `src/main/kotlin/org/amie/cli`:
 
 | File | What it holds |

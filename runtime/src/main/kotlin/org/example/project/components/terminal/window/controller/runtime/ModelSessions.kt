@@ -1,7 +1,10 @@
 package org.example.project.components.terminal.window.controller.runtime
 
+import org.example.project.components.terminal.window.controller.modules.ModelPool
+import org.example.project.components.terminal.window.controller.modules.PoolKey
 import org.example.project.components.terminal.integrations.amiePilot.Ask
-import org.example.project.components.terminal.integrations.amiePilot.InitMod
+import org.example.project.components.terminal.initMod.InitMod
+import org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
@@ -61,6 +64,11 @@ class ModelSession internal constructor(
     /** Closed, or being closed: such a session is never handed out again */
     val closed: Boolean get() = closing.get()
 
+    // In the pool as what it is: a swarm over it needs this very session
+    init {
+        ModelPool.addSession(this, "model $name #$id", provides = setOf(PoolKey.modelSession(name, id)), isClosed = { closed })
+    }
+
     override fun inference(text: String): List<String> = inference(text, Ask.INFERENCE)
 
     override fun inference(text: String, ask: Ask): List<String> {
@@ -114,6 +122,7 @@ class ModelSession internal constructor(
             runCatching { live.close() }.onFailure { logInternal("model $name (#$id): close failed: ${it.message}", LogLevel.ERROR) }
         }
         ModelSessions.unregister(this)
+        ModelPool.removeSession(this)
         log.add("close", "closed after $runs runs")
         logInternal("model $name (#$id): closed after $runs runs")
     }
@@ -129,7 +138,7 @@ object ModelSessions {
     val all: List<ModelSession> @Synchronized get() = sessions.values.toList()
 
     /** Opens the model a session answers with, from the module as it is on disk; the tests hand in their own */
-    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitMod(it).create() }
+    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitMod(it, AmiePilotOpeners.all).create() }
 
     /**
      * The open sessions of [name] answer with the model as it is on disk now: for each, a new model is opened on

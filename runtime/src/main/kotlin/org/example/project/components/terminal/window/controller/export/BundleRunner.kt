@@ -1,6 +1,5 @@
 package org.example.project.components.terminal.window.controller.export
 
-import org.example.project.auth.AuthState
 import org.example.project.components.terminal.integrations.amiePilot.BundledModels
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.ResponseDto
@@ -8,7 +7,6 @@ import org.example.project.components.terminal.window.controller.sandbox.SANDBOX
 import org.example.project.components.terminal.window.controller.script.ScriptEngineCache
 import org.example.project.components.terminal.window.controller.script.ScriptInput
 import org.example.project.components.terminal.window.controller.script.ScriptRunner
-import org.example.project.components.terminal.window.controller.databases.Databases
 import org.example.project.components.terminal.window.controller.script.TemplateRun
 import org.example.project.components.terminal.window.controller.script.TemplateRuns
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
@@ -113,7 +111,6 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
         ModelsMigration.runOnce()
         if (System.getenv("DJL_CACHE_DIR") == null) System.setProperty("DJL_CACHE_DIR", File(amp, "cache/djl").path)
         Secrets.load(File(root, ScriptExporter.SECRETS_FILE))
-        AuthState.useTokens(Secrets.get("AMIE_ACCESS_TOKEN"), Secrets.get("AMIE_REFRESH_TOKEN"))
         writeRelations(amp, manifest)
         pointTemplates(amp, manifest)
         BundledAoti.install(File(root, ScriptExporter.AMP))
@@ -304,7 +301,6 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
     }
 
     private fun close(failed: Boolean) {
-        runCatching { Databases.closeAll() }
         runCatching { JarPackages.closeAll() }
         flushLogFile()
         exitProcess(if (failed) 1 else 0)

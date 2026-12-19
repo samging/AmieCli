@@ -13,14 +13,17 @@
  */
 package org.amie.cli
 
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.EncoderDecoderModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormats
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.Resolution
 import org.example.project.components.terminal.window.controller.modules.deleteModule
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import kotlinx.coroutines.runBlocking
+import org.example.project.amp.AmpModelName
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.window.controller.envBuilder.DEFAULT_ENV
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
@@ -58,7 +61,8 @@ internal fun labelsCell(labels: List<String>, shown: Int = 6): String =
 
 object ModelsCommand : Command("model", "The models of the AMP folder: built intent models, text and speech models, and those imported from Hugging Face") {
     override val actions = listOf(
-        "model list" to "every model: its kind, version, date and first labels",
+        "model list" to "every model: its kind, version, date, first labels, whether it passed its check and the file the app manages for it (what initMod opens)",
+        "model check <name>" to "checks the model again as initMod does the first time (zeros in its shapes, a text of its kind, an answer in the background) and records it in AMP/models/checks.json: checked, or failed with the reason, which initMod then refuses",
         "model build <data.csv> [--name <name>] [--test <test.csv>]" to "trains an intent model on the labeled rows, as modelBuilder does; the name is the file's unless given",
         "model validate <name>" to "the model's last stored validation: accuracy, macro F1 and each label's figures",
         "model serve <name> [--port <n>] [--host <h>] [--path <p>]" to "serves the model over HTTP until stopped",
@@ -71,13 +75,29 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {
             "list" -> {
-                // The labels last and shortened, so a model with forty of them doesn't push every column off the screen; model info names them all
-                val rows = builtModels().map { (name, m) -> listOf(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), labelsCell(m.labels)) } +
-                    TextModels.names().map { listOf(it, "text", "", "", "") } +
-                    SpeechModels.names().map { listOf(it, "speech", "", "", "") } +
-                    ImportedList.list(ModelFolders.amp).map { listOf(it.name, "imported", it.format?.label ?: "", it.source?.repo ?: "", labelsCell(it.labels)) }
+                // The labels shortened, so a model with forty of them doesn't push every column off the screen; model info names
+                // them all. The managed file last: the one initMod opens, or the folder of a model that is a folder of files
+                val folders = ModelFolders.amp
+                val rows = builtModels().map { (name, m) -> listOf(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), labelsCell(m.labels), checkCell(name), File(intentDir(name), m.model).shown) } +
+                    TextModels.names().map { listOf(it, "text", "", "", "", checkCell(it), TextModels.folder(it).shown) } +
+                    SpeechModels.names().map { listOf(it, "speech", "", "", "", checkCell(it), File(folders.speech, it).shown) } +
+                    ImportedList.list(folders).map { listOf(it.name, "imported", it.format?.label ?: "", it.source?.repo ?: "", labelsCell(it.labels), checkCell(it.name), importedFile(it).shown) }
                 if (rows.isEmpty()) println("No models in ${ModelFolders.amp.root.shown}") else printTable(rows)
                 Amie.EXIT_OK
+            }
+            "check" -> {
+                val name = flags.requireWord(0, "the model's name, or a model file's path") ?: return Amie.EXIT_USAGE
+                val target = ModelChecks.targetOf(name) ?: return fail("$name is a package jar: packages are code, not models, and are not checked")
+                if (target.files == null) return fail("No model '$name' in ${ModelFolders.amp.root.shown}; model list names them")
+                ModelChecks.forget(target)
+                val code = "initMod(${name.quoted()}).close()\n"
+                Output.withInternalShown { ScriptRun.runCode(code, options.env, "check") }
+                val record = ModelChecks.recordOf(target)
+                when {
+                    record == null -> fail("'$name' did not open, so it was not checked; the lines above say why")
+                    record.passed -> { println("'$name' passed its check in ${record.millis} ms: ${record.steps.joinToString("; ")}"); Amie.EXIT_OK }
+                    else -> fail("'$name' failed its check: ${record.reason}. initMod refuses it until its files change")
+                }
             }
             "remove" -> {
                 val name = flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE
@@ -201,6 +221,16 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
     }
 
     /** The built intent models by name, their manifests read as stored */
+    /** The folder an intent model is kept in: the one the registry names, else its own name's */
+    /** Whether the model passed its check for the files it has now: checked, failed, or blank when it wasn't checked since */
+    private fun checkCell(name: String): String = ModelChecks.targetOf(name)?.let(ModelChecks::currentRecord)?.state ?: ""
+
+    private fun intentDir(name: String): File = readRegistry().modules[name]?.let { File(modulesDir, it) } ?: File(modulesDir, name)
+
+    /** The file initMod opens of an imported model, as it would pick it; the folder when nothing in it opens */
+    private fun importedFile(model: ImportedModel): File =
+        (ImportedModels.resolve(ModelFormats.scan(model.dir), "imported model '${model.name}'") { null } as? Resolution.Chosen)?.candidate?.file ?: model.dir
+
     private fun builtModels(): List<Pair<String, ModuleManifest>> {
         val registered = readRegistry().modules.entries.associate { (name, folder) -> folder to name }
         return modulesDir.listFiles { f -> f.isDirectory && File(f, "module.json").isFile }.orEmpty().sortedBy { it.name }
@@ -444,8 +474,9 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
 
 object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here, and importing one into AMP/models/imported") {
     override val actions = listOf(
-        "hf search <query> [--format f] [--task t] [--limit n]" to "the Hub's models matching the query with a file that runs here: onnx, torchscript, tensorflow (the tf-keras tag) or tflite; the task narrows (text-classification, tts, ner...)",
+        "hf search <query> [--format f] [--task t] [--limit n]" to "the Hub's models matching the query, of every type by default, each format marked with whether initMod runs it; --format supported keeps only the ones that run here, or one format: onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras",
         "hf info <repo>" to "what a repo holds: its files that run here, the one import takes, its labels",
+        "hf verify <name>" to "checks a model brought in from the Hub against its source.json: every file there, of the size and SHA-256 it came with (the import checked each against the Hub's own hashes); anything changed, missing or corrupted is named",
         "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads the repo's model into AMP/models/imported/<name>; initMod(name) opens it. A repo with several files that run here is picked at the terminal with the arrow keys, the one import takes marked (a pair: its encoders and decoders, space takes or leaves one), Enter imports, n leaves; --take picks by number or file name for a pipe or a script. HF_TOKEN in the environment for a gated repo",
     )
     override val valued = setOf("--format", "--task", "--limit", "--model-name", "--take")
@@ -455,13 +486,13 @@ object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here,
             when (action) {
                 "search" -> {
                     val query = flags.words.joinToString(" ")
-                    val format = flags.valueOf("--format")?.let { HfSearchFormat.of(it) ?: return failUsage("--format is one of ${HfSearchFormat.entries.joinToString { f -> f.key }}") } ?: HfSearchFormat.ALL
-                    val kind = flags.valueOf("--task")?.let { HfSearchKind.of(it) ?: return failUsage("--task is one of ${HfSearchKind.entries.mapNotNull { k -> k.tag }.joinToString()}") } ?: HfSearchKind.ANY
+                    val format = flags.valueOf("--format")?.let { HfSearchFormat.fromScriptName(it) ?: return failUsage("--format is one of ${HfSearchFormat.allSearchFormats.joinToString { f -> f.key }}") } ?: HfSearchFormat.AnyFormat
+                    val kind = flags.valueOf("--task")?.let { HfSearchKind.fromTaskName(it) ?: return failUsage("--task is one of ${HfSearchKind.allSearchKinds.mapNotNull { k -> k.pipelineTag }.joinToString()}") } ?: HfSearchKind.ANY
                     val limit = flags.valueOf("--limit")?.let { it.toIntOrNull() ?: return failUsage("--limit needs a number") } ?: 20
                     val page = runBlocking { HfImports.search(query, format, kind, limit = limit) }
-                    if (page.results.isEmpty()) println("Nothing on the Hub matches '$query' with a ${format.label.lowercase()} file")
+                    if (page.results.isEmpty()) println("Nothing on the Hub matches '$query'" + if (format == HfSearchFormat.AnyFormat) "" else " with a ${format.label.lowercase()} file")
                     else printTable(page.results.take(limit).map { r ->
-                        listOf(r.id, HfSearchKind.describe(r.task) ?: "", "${r.downloads} downloads", "${r.likes} likes", if (r.filesKnown) r.formats.joinToString(", ") { it.label } else "files not listed")
+                        listOf(r.id, HfSearchKind.labelForPipelineTag(r.task) ?: "", "${r.downloads} downloads", "${r.likes} likes", if (r.filesKnown) r.formats.sortedBy { it.importRank }.joinToString(", ") { it.shown } else "files not listed")
                     })
                     Amie.EXIT_OK
                 }
@@ -469,14 +500,26 @@ object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here,
                     val input = flags.requireWord(0, "the repo, owner/name or its address") ?: return Amie.EXIT_USAGE
                     val repo = runBlocking { HfImports.lookUp(input) }
                     val listing = repo.listing
-                    println("${repo.id} (${repo.sha.take(8)})" + (repo.task?.let { ", ${HfSearchKind.describe(it)}" } ?: "") + if (repo.gated) ", gated" else "")
+                    println("${repo.id} (${repo.sha.take(8)})" + (repo.task?.let { ", ${HfSearchKind.labelForPipelineTag(it)}" } ?: "") + if (repo.gated) ", gated" else "")
                     val pick = listing.defaultPick(repo.asked)?.let(listing::pick)
                     listing.candidates.forEach { c ->
                         val mark = when (c) { pick?.candidate -> "  <- what import takes"; in pick?.also.orEmpty() -> "  <- with it, as its pair"; else -> "" }
-                        println("  ${c.format.label}: ${c.main.path}" + (c.main.size?.let { " (${it shr 20} MB)" } ?: "") + mark)
+                        println("  ${c.format.shown}: ${c.main.path}" + (c.main.size?.let { " (${it shr 20} MB)" } ?: "") + mark)
                     }
-                    if (listing.candidates.isEmpty()) println("  nothing that runs here among its ${repo.files.size} files")
+                    if (listing.candidates.isEmpty()) println("  no model file among its ${repo.files.size} files")
+                    else if (pick != null && !pick.format.supported) println("  warning: ${pick.format.label} is not supported yet: it imports, but initMod refuses it until it has a loader")
                     repo.config?.describeLabels()?.let { println("  labels: $it") }
+                    Amie.EXIT_OK
+                }
+                "verify" -> {
+                    val name = flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE
+                    val problems = ImportedList.verify(AmpModelName(name))
+                        ?: return fail("No model '$name' from the Hub in ${ModelFolders.amp.root.shown}: none of that name, or it has no source.json to check by")
+                    if (problems.isNotEmpty()) {
+                        problems.forEach { println("  $it") }
+                        return fail("'$name' is not as it was imported: remove it (amie model remove $name) and import it again")
+                    }
+                    println("'$name' is as it was imported: every file of its source.json is there, of the size and SHA-256 it came with")
                     Amie.EXIT_OK
                 }
                 "import" -> {

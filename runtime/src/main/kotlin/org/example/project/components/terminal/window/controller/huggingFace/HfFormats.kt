@@ -1,0 +1,162 @@
+package org.example.project.components.terminal.window.controller.huggingFace
+
+/**
+ * A format a model is brought in from the Hub as. Each format says everything about itself here: which of a repo's
+ * files are its own ([claims]), how those make models ([candidatesFrom]), how the Hub is searched for it ([searchTags],
+ * [definingTag]) and where an import ranks it ([importRank]). Nothing else in the import or the search names a format,
+ * so a new one is one object implementing this, added to [supportedFormats] or [foreignFormats]:
+ *
+ * ```
+ * object CoreMl : HfFormat {
+ *     override val key = "coreml"; override val label = "Core ML"; override val importRank = 4
+ *     override val searchTags = listOf("coreml")
+ *     override fun claims(file: HfFile) = file.name.lowercase().endsWith(".mlmodel")
+ * }
+ * ```
+ *
+ * [key] is what `source.json` says (ModelFormat's word), [label] what the page shows. A foreign format
+ * ([HfForeignFormat]) is found and imported all the same, and initMod warns of it and refuses until it has a loader.
+ */
+interface HfFormat {
+    val key: String
+    val label: String
+
+    /** Where an import ranks it when nobody chose: the lowest is taken, so the supported formats rank below the foreign ones */
+    val importRank: Int
+
+    /** Whether initMod opens it */
+    val supported: Boolean get() = true
+
+    /** The Hub tags a search for it asks for, merged */
+    val searchTags: List<String>
+
+    /** A Hub tag that by itself says a repo has a file of this format; null when its tags may mean another kind of file too */
+    val definingTag: String? get() = null
+
+    /** Other words a script or the command line may write for it, besides [key] and [label] */
+    val aliases: Set<String> get() = emptySet()
+
+    /** The label, and for a format initMod does not run yet that it doesn't: "Safetensors (not supported yet)" */
+    val shown: String get() = if (supported) label else "$label (not supported yet)"
+
+    /** Whether [file], by its path as the Hub lists it, is a model file of this format */
+    fun claims(file: HfFile): Boolean
+
+    /** The models the files it [claimed] make, each with the files of [all] it can't run without; one per file unless a format says otherwise */
+    fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>): List<HfCandidate> = claimed.map { HfCandidate(this, it) }
+
+    /** ONNX, with its external data and the `.onnx.json` a Piper voice keeps its settings in; the variant its name says */
+    object ONNX : HfFormat {
+        override val key = "onnx"
+        override val label = "ONNX"
+        override val importRank = 0
+        override val searchTags = listOf("onnx")
+        override val definingTag = "onnx"
+        private val variantSuffix = Regex("_(quantized|quant|int8|uint8|int4|fp16|q4f16|q4|q8|bnb4|o[1-4])$", RegexOption.IGNORE_CASE)
+
+        override fun claims(file: HfFile) = file.name.lowercase().endsWith(".onnx")
+
+        override fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>) = claimed.map { f ->
+            HfCandidate(
+                this, f,
+                all.filter { o -> o.path != f.path && (o.path == "${f.path}.data" || o.path.startsWith("${f.path}_data") || o.path == "${f.path}.json") },
+                variantSuffix.find(f.name.dropLast(5))?.groupValues?.get(1)?.lowercase(),
+            )
+        }
+    }
+
+    /** A `.pt` or `.pth` the Hub lists: TorchScript or weights, which only its contents tell, so it is taken for TorchScript here */
+    object TORCHSCRIPT : HfFormat {
+        override val key = "torchscript"
+        override val label = "TorchScript"
+        override val importRank = 1
+        override val searchTags = listOf("pytorch")
+        override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".pt") || it.endsWith(".pth") }
+    }
+
+    /** A SavedModel: `saved_model.pb` with its `variables/` and `assets/` */
+    object TENSORFLOW : HfFormat {
+        override val key = "tensorflow"
+        override val label = "TensorFlow SavedModel"
+        override val importRank = 2
+        // The Hub's `tf` repos are nearly all tf_model.h5 Keras weights; the SavedModels are tagged tf-keras
+        override val searchTags = listOf("tf-keras", "tf")
+        override val aliases = setOf("tf")
+        override fun claims(file: HfFile) = file.name.lowercase() == "saved_model.pb"
+
+        override fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>) = claimed.map { f ->
+            val dir = if (f.dir.isEmpty()) "" else "${f.dir}/"
+            HfCandidate(this, f, all.filter { o ->
+                o.path.startsWith("${dir}variables/") || o.path.startsWith("${dir}assets/") || o.path == "${dir}fingerprint.pb" || o.path == "${dir}keras_metadata.pb"
+            })
+        }
+    }
+
+    object TFLITE : HfFormat {
+        override val key = "tflite"
+        override val label = "TFLite"
+        override val importRank = 3
+        override val searchTags = listOf("tflite")
+        override val definingTag = "tflite"
+        // Imported, but refused by initMod: DJL has no TFLite engine here (ModelEngines), so a search says so
+        override val shown = "TFLite (no runtime here, convert to ONNX)"
+        override fun claims(file: HfFile) = file.name.lowercase().endsWith(".tflite")
+    }
+
+    object SAFETENSORS : HfForeignFormat("safetensors", "Safetensors", 10, listOf("safetensors"), definingTag = "safetensors") {
+        override fun claims(file: HfFile) = file.name.lowercase().endsWith(".safetensors")
+    }
+
+    object PYTORCH_WEIGHTS : HfForeignFormat("pytorch-weights", "PyTorch weights", 11, listOf("pytorch")) {
+        override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".bin") && (it.startsWith("pytorch_model") || it.startsWith("diffusion_pytorch_model")) }
+    }
+
+    object GGUF : HfForeignFormat("gguf", "GGUF", 12, listOf("gguf"), definingTag = "gguf") {
+        override fun claims(file: HfFile) = file.name.lowercase().endsWith(".gguf")
+    }
+
+    object KERAS : HfForeignFormat("keras", "Keras H5", 13, listOf("keras", "tf"), definingTag = "keras") {
+        override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".h5") || it.endsWith(".keras") }
+    }
+
+    companion object {
+        /** The formats initMod opens, in the order an import prefers them */
+        val supportedFormats: List<HfFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE)
+
+        /** The formats found and imported that initMod does not run yet; built on the first call */
+        val foreignFormats: List<HfFormat> by lazy { listOf(SAFETENSORS, PYTORCH_WEIGHTS, GGUF, KERAS) }
+
+        /** Every format, supported first */
+        val allFormats: List<HfFormat> get() = supportedFormats + foreignFormats
+
+        /** The format `source.json` names by its key; null for one the app does not know */
+        fun fromSourceKey(key: String?): HfFormat? = key?.let { k -> allFormats.firstOrNull { it.key == k } }
+
+        /** The format a repo's [tag] by itself says it has; null when the tag may mean more than one */
+        fun fromDefiningTag(tag: String): HfFormat? = allFormats.firstOrNull { it.definingTag == tag }
+    }
+}
+
+/**
+ * A format initMod knows of but does not run yet: imported and listed, then warned of and refused. The shards of one
+ * file (`model-00001-of-00004.safetensors` …) make one model, with the index that maps them.
+ */
+abstract class HfForeignFormat(
+    override val key: String,
+    override val label: String,
+    override val importRank: Int,
+    override val searchTags: List<String>,
+    override val definingTag: String? = null,
+) : HfFormat {
+    override val supported: Boolean get() = false
+
+    override fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>): List<HfCandidate> =
+        claimed.groupBy { f -> HfListing.SHARD.find(f.path)?.let { m -> "${m.groupValues[1]}${m.groupValues[3]}" } ?: f.path }
+            .map { (base, files) ->
+                val shards = files.sortedBy { it.path }
+                val index = all.filter { it.path == "$base.index.json" && shards.size > 1 }
+                HfCandidate(this, shards.first(), shards.drop(1) + index)
+            }
+
+    override fun toString(): String = label
+}

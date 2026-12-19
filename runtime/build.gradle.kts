@@ -22,24 +22,10 @@ kotlin {
     }
 }
 
-// The lightweight build: no TensorFlow 1.15, KotlinDL or its JavaCPP (~700 MB of jars, mostly natives for other
-// systems). Training and serving are the engine's own Kotlin heads on ONNX Runtime and need none of it. It has DJL's
-// TensorFlow 2 engine instead, which opens SavedModels with importModel and initMod and whose jar brings
-// org.tensorflow classes of its own, so the full build, which keeps TensorFlow 1.15, can't have it. The default on
-// arm64 Linux and on an Apple Silicon Mac, where TensorFlow 1.15 has no natives anyway; -Pamie.lightweight=true|false
-// chooses on any machine. The desktop module reads the same property for its launcher.
-val linuxArm64 = System.getProperty("os.name").lowercase().contains("linux") && System.getProperty("os.arch") in setOf("aarch64", "arm64")
-val macArm64 = System.getProperty("os.name").lowercase().contains("mac") && System.getProperty("os.arch") in setOf("aarch64", "arm64")
-val lightweight = (findProperty("amie.lightweight") as String?)?.toBoolean() ?: (linuxArm64 || macArm64)
-
-kotlin {
-    sourceSets.named("main") {
-        if (lightweight) {
-            // The one file that needs TensorFlow 1.15
-            kotlin.exclude("**/amiePilot/NNHelpers.kt")
-        }
-    }
-}
+// One build. modelBuilder trains on ONNX Runtime alone: the BERT encoder runs there and the heads are the engine's own
+// Kotlin dense layers, exported as ONNX. TensorFlow 1.15, KotlinDL and JavaCPP are gone (~700 MB of jars, mostly
+// natives for other systems). DJL's PyTorch and TensorFlow 2 engines stay as the compatibility loaders: they open and
+// run the TorchScript and SavedModel files initMod and importModel are given, and train nothing.
 
 // What scripts and the modules on top see (a Tensor, an ONNX session, a coroutine scope) is api; the rest is the engine's own
 dependencies {
@@ -55,7 +41,7 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     api(libs.okio)
     api("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
-    // The Hugging Face Hub, the package store and the backend are asked over HTTP
+    // The Hugging Face Hub and GitHub (package jars) are asked over HTTP
     api(libs.ktor.client.core)
     api(libs.ktor.client.java)
     api(libs.ktor.client.content.negotiation)
@@ -67,16 +53,23 @@ dependencies {
     api("ai.djl.huggingface:tokenizers:0.31.0")
     api("ai.djl:api:0.31.0")
     api("ai.djl.pytorch:pytorch-engine:0.31.0")
-    if (lightweight) {
-        // TensorFlow SavedModels on DJL's TensorFlow 2 engine, natives downloaded on first use (130 to 150 MB)
-        api("ai.djl.tensorflow:tensorflow-engine:0.31.0")
-    } else {
-        api(libs.tensorflow.core)
-        api(libs.tensorflow.platform) {
-            exclude(group = "org.bytedeco", module = "javacpp")
-        }
-        api("org.jetbrains.kotlinx:kotlin-deeplearning-api:0.5.0")
-        api("org.jetbrains.kotlinx:kotlin-deeplearning-tensorflow:0.5.0")
-        api("org.bytedeco:javacpp:1.5.8")
+    // TensorFlow SavedModels on DJL's TensorFlow 2 engine, natives downloaded on first use (130 to 150 MB)
+    api("ai.djl.tensorflow:tensorflow-engine:0.31.0")
+
+    testImplementation(kotlin("test"))
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnit()
+    // Only the test classes: their nested enums, fixtures and *Kt files are not tests
+    include("**/*Test.class")
+    maxHeapSize = "1g"
+    // A folder of its own, never the user's AMP
+    environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
+    // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
+    // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
+    // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
+    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "HF_TOKEN").forEach { name ->
+        System.getenv(name)?.let { environment(name, it) }
     }
 }

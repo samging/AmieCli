@@ -289,6 +289,11 @@ class ModelSwarm internal constructor(
     /** Closed, or being closed */
     val closed: Boolean get() = closing.get()
 
+    // In the pool as needing the very sessions it was opened over: one of them closed is an error when it is asked
+    init {
+        ModelPool.addSession(this, "group ${group.name} #$id", needs = members.mapTo(HashSet()) { (s, _) -> PoolKey.modelSession(s.name, s.id) }, isClosed = { closed })
+    }
+
     /** Every model's raw answer (`label:score` lines, best first), by model name; a model that fails is left out with an error line */
     fun ask(text: String): Map<String, List<String>> = run(text, Ask.INFERENCE).mapValues { (_, p) -> p.map { it.toString() } }
 
@@ -309,6 +314,7 @@ class ModelSwarm internal constructor(
     // Every model asked in turn (the encoder takes one text at a time anyway); the merged answer is logged and kept
     private fun run(text: String, ask: Ask): Map<String, List<Prediction>> {
         check(!closed) { "Group $name (swarm #$id) is closed" }
+        ModelPool.ensureRequirements(this)
         runningCount.incrementAndGet()
         val begun = System.nanoTime()
         try {
@@ -352,6 +358,7 @@ class ModelSwarm internal constructor(
     internal fun retire(): Set<Int> {
         if (!closing.compareAndSet(false, true)) return emptySet()
         ModelGroups.unregister(this)
+        ModelPool.removeSession(this)
         log.add("close", "replaced after $runs runs: a model of it was closed")
         return members.filter { (session, opened) -> opened && !session.closed }.mapTo(HashSet()) { it.first.id }
     }
@@ -362,6 +369,7 @@ class ModelSwarm internal constructor(
         ModelJobs.endOn(this)
         members.filter { it.second }.forEach { (session, _) -> runCatching { session.close() } }
         ModelGroups.unregister(this)
+        ModelPool.removeSession(this)
         log.add("close", "closed after $runs runs")
         logInternal("group '$name' (swarm #$id): closed after $runs runs")
     }

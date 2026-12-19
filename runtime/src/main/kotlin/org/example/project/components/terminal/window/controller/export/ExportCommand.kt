@@ -96,7 +96,6 @@ object ExportCommand {
         line("groups", m.groups)
         line("packages", m.packages)
         line("templates", m.templates.map { m.templateNames[it] ?: it })
-        line("databases", m.databases.map { it.name })
         line("data", m.data)
         line("secrets to supply", m.secrets.filter { it.required }.map { it.name })
         m.leftOut.forEach { println("  left out: $it") }

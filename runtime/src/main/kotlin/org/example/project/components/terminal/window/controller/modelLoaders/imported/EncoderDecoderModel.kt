@@ -167,7 +167,7 @@ class EncoderDecoderModel internal constructor(
     companion object {
         /** The pair among [scan]'s ONNX files, the plain `encoder_model.onnx` and `decoder_model.onnx` of one folder before a variant; null without both */
         fun of(scan: FolderScan): Triple<File, File, File?>? {
-            val onnx = scan.of(ModelFormat.ONNX).map { it.file }.sortedBy { it.name.length }
+            val onnx = scan.candidatesInFormat(ModelFormat.ONNX).map { it.file }.sortedBy { it.name.length }
             val encoder = onnx.firstOrNull { it.name.lowercase().startsWith("encoder_model") } ?: return null
             val siblings = onnx.filter { it.parentFile == encoder.parentFile }
             val decoder = siblings.firstOrNull { it.name.lowercase().startsWith("decoder_model") && !it.name.lowercase().contains("merged") }

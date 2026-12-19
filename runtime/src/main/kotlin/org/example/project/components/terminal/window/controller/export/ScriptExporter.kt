@@ -13,8 +13,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.example.project.components.terminal.integrations.amiePilot.BundledModels
 import org.example.project.components.terminal.window.controller.script.ScriptTemplates
-import org.example.project.components.terminal.window.controller.databases.DatabaseConfig
-import org.example.project.components.terminal.window.controller.databases.Databases
 import org.example.project.components.terminal.window.controller.envBuilder.EnvLock
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
@@ -163,11 +161,10 @@ object ScriptExporter {
     private val packagedHash = Regex("""-[0-9a-f]{32}(?=\.jar$)""")
     private val versionPart = Regex("""-\d.*$""")
 
-    // The UI, TensorFlow and Gradle: the jars of the app no script's run reaches, about 800 MB of it
+    // The UI and Gradle: the jars of the app no script's run reaches. DJL's engines go along: they open imported models
     private val notInBundle = Regex(
         "^(" + listOf(
             "gradle-.*", "groovy(-.*)?", "javaparser-.*",
-            "tensorflow(-.*)?", "libtensorflow.*", "mkl-dnn.*", "javacpp.*", "kotlin-deeplearning-.*", "dataset-jvm-.*", "impl-jvm-.*",
             "jewel-.*", "kodeview-.*", "highlights-.*", "skiko-.*", "desktop-jvm-.*", "library-desktop-.*",
             "ui-.*-desktop-.*", "ui-desktop-.*", "foundation-.*desktop-.*", "material.*-desktop-.*", "animation-.*desktop-.*",
             "runtime-desktop-.*", "runtime-saveable-desktop-.*", "navigation-.*", "lifecycle-.*", "savedstate-.*",
@@ -363,12 +360,9 @@ object ScriptExporter {
         val encoders = linkedSetOf<File>()
         val models = mutableListOf<BundleModel>()
         val aotiModels = linkedMapOf<String, AotiModel>()
-        // The names the script opens on the aoti runtime: initMod("name") and initMod("name", "aoti"), not initMod("name", "ort")
-        val aotiNames: Set<String> by lazy {
-            listOf(code).plus(templateCode.values).flatMap { text ->
-                Regex("""\binitMod\(\s*"([^"]+)"\s*(?:,\s*"(aoti|ort)"\s*)?\)""").findAll(text).filter { it.groupValues[2] != "ort" }.map { it.groupValues[1].trim() }
-            }.toSet()
-        }
+        // The names the script opens on the aoti runtime: none, initMod opens every model on ort.
+        // TODO: aoti is a third-party runtime, configured later; its models are found here again once initMod opens on it
+        val aotiNames: Set<String> = emptySet()
         val templates = linkedSetOf<String>()
         val templateNames = linkedMapOf<String, String>()
         val templateCode = linkedMapOf<String, String>()
@@ -394,10 +388,8 @@ object ScriptExporter {
             encoders(modelNames.isNotEmpty() || needs.builtModels.isNotEmpty())
             val env = env()
             packages()
-            val databases = databases()
             files()
             trainingFiles(modelNames.toSet())
-            backend()
             if (needs.shellCommands.isNotEmpty()) notes += "it runs shell commands, which aren't carried: ${needs.shellCommands.joinToString { "`$it`" }}. What they call has to be on the machine it runs on"
             val classPath = options.classPath.ifEmpty { System.getProperty("java.class.path").split(File.pathSeparator).map(::File) }
             val compiled = options.mode == ExportMode.COMPILED
@@ -407,8 +399,7 @@ object ScriptExporter {
             val (jars, folders) = if (compiled) CompiledRuntime.runtimeJars(classPath, needs) else runtimeJars(classPath)
             if (compiled) {
                 if (jars.none { CompiledRuntime.baseName(it) == "kotlin-stdlib" }) problems += "the app's jars are not on this class path, so the runner has nothing to run on"
-                if (needs.usesBackend) notes += "it saves state on the Amie server, so the Ktor client goes along"
-                if (needs.databases.isNotEmpty() || needs.allDatabases) notes += "the Postgres driver goes along for its databases"
+                if (needs.usesNetwork) notes += "it fetches packages from GitHub, so the Ktor client goes along"
             } else {
                 if (jars.none { it.name.startsWith("kotlin-compiler-embeddable") }) problems += "the app's jars are not on this class path, so the runner has nothing to run on"
             }
@@ -445,7 +436,6 @@ object ScriptExporter {
                 nerModel = needs.usesNer,
                 groups = groups.map { it.name },
                 data = data.toList(),
-                databases = databases,
                 packages = needs.packages.map { File(it).name }.toList(),
                 templates = templates.toList(),
                 secrets = secrets.values.toList(),
@@ -567,7 +557,7 @@ object ScriptExporter {
         // is found by the key the runtime computes for its ONNX file here; the bundle's runner opens it through aoti.json instead
         fun aotiModel(name: String) {
             val folder = ImportedModels.folder(name) ?: return
-            val onnx = ModelFormats.scan(folder).of(ModelFormat.ONNX).firstOrNull()?.file
+            val onnx = ModelFormats.scan(folder).candidatesInFormat(ModelFormat.ONNX).firstOrNull()?.file
             if (onnx == null) {
                 problems += "model '$name' is imported, but not as ONNX; only ONNX models run on aoti, and a bundle carries no other kind"
                 return
@@ -700,33 +690,6 @@ object ScriptExporter {
             }
         }
 
-        fun databases(): List<BundleDatabase> {
-            if (needs.databases.isEmpty() && !needs.allDatabases) return emptyList()
-            val configured = Databases.configs()
-            needs.databases.filter { it !in configured }.forEach { problems += "database '$it' isn't in AMP/databases.json" }
-            // A script that lists the connections sees only these in the bundle, unless it names none
-            val used = if (needs.allDatabases && needs.databases.isEmpty()) configured else configured.filterKeys { it in needs.databases }
-            val safe = used.mapValues { (name, config) -> safeConnection(name, config) }
-            generated[inAmp(Databases.file.name)] = json.encodeToString(MapSerializer(String.serializer(), DatabaseConfig.serializer()), safe)
-            return safe.map { (name, config) ->
-                if (!config.url.startsWith("jdbc:postgresql:") && !config.url.startsWith(Secrets.PREFIX)) notes += "database '$name': a bundle carries the Postgres driver only, and ${config.url.substringBefore("//")} needs its own"
-                if (config.url.contains("localhost") || config.url.contains("127.0.0.1")) notes += "database '$name' is at ${config.url}: on another machine, change that in AMP/databases.json"
-                BundleDatabase(name, config.url, config.user, listOf(config.url, config.user, config.password).filter { it.startsWith(Secrets.PREFIX) }.map { it.removePrefix(Secrets.PREFIX) })
-            }
-        }
-
-        // A password never goes in the bundle, whether in its own field or in the url
-        fun safeConnection(name: String, config: DatabaseConfig): DatabaseConfig {
-            val passwordVariable = if (config.password.startsWith(Secrets.PREFIX)) config.password.removePrefix(Secrets.PREFIX) else "AMIE_DB_${envName(name)}_PASSWORD"
-            if (config.password.isNotEmpty()) secret(passwordVariable, "the password of database '$name'")
-            listOf(config.url, config.user).filter { it.startsWith(Secrets.PREFIX) }.forEach { secret(it.removePrefix(Secrets.PREFIX), "the connection of database '$name'") }
-            val url = config.url
-                .replace(Regex("""([?&])password=[^&]*&?""")) { m -> if (m.value.endsWith("&")) m.groupValues[1] else "" }
-                .replace(Regex("""(://[^/@:]+):[^/@]+@"""), "$1@")
-            if (url != config.url) notes += "database '$name': the password in its url was taken out"
-            return config.copy(url = url, password = if (config.password.isEmpty()) "" else Secrets.PREFIX + passwordVariable)
-        }
-
         fun files() {
             needs.files.forEach { file(it, strict = true) }
             needs.literals.forEach { file(it, strict = false) }
@@ -798,18 +761,6 @@ object ScriptExporter {
             }
         }
 
-        fun backend() {
-            if (!needs.usesBackend) return
-            File(amp, "backend.json").takeIf { it.isFile }?.let { copy(it, inAmp(it.name)) }
-            val keycloak = File(amp, "keycloak.json")
-            if (keycloak.isFile) runCatching {
-                val config = json.parseToJsonElement(keycloak.readText()).jsonObject
-                if (!config["clientSecret"]?.jsonPrimitive?.contentOrNull.isNullOrEmpty()) secret("KEYCLOAK_CLIENT_SECRET", "the secret of the amie client, to refresh a token")
-                generated[inAmp(keycloak.name)] = json.encodeToString(JsonElement.serializer(), JsonObject(config + ("clientSecret" to JsonPrimitive(""))))
-            }.onFailure { problems += "keycloak.json can't be read: ${it.message}" }
-            secret("AMIE_REFRESH_TOKEN", "an offline token of the account the script saves its state under (or AMIE_ACCESS_TOKEN, used until it expires)")
-            secret("AMIE_ACCESS_TOKEN", "a signed-in token, instead of AMIE_REFRESH_TOKEN", required = false)
-        }
 
         fun envName(name: String) = name.uppercase().replace(Regex("""[^A-Z0-9]+"""), "_").trim('_')
     }

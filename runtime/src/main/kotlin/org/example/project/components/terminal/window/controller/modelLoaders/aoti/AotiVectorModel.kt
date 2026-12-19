@@ -148,7 +148,7 @@ object AotiModels {
         }
         if (!location.exists()) return null
         val scan = if (location.isDirectory) ModelFormats.scan(location) else ImportedModels.scanPath(location)
-        val onnx = scan.of(ModelFormat.ONNX).firstOrNull()?.file ?: return null
+        val onnx = scan.candidatesInFormat(ModelFormat.ONNX).firstOrNull()?.file ?: return null
         return onnx to top
     }
 

@@ -1,17 +1,7 @@
 package org.example.project.components.terminal.window.controller.pluginEngine
 
-import org.example.project.auth.Accounts
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.java.Java
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.example.project.backend.AmieBackend
-import org.example.project.backend.BackendConfig
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.integrations.amiePilot.Prediction
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -33,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.jar.JarFile
 
-/** One jar the Amie server offers: what the website's `/api/jars` (or the S3 service's `/api/aws/jars`) lists */
+/** One package jar a GitHub repository of AMP/github.json offers */
 @Serializable
 data class ServerJar(
     val name: String,
@@ -41,9 +31,9 @@ data class ServerJar(
     val version: String? = null,
     val kind: String = "package",
     val lastModified: String? = null,
-    /** "downloads" for the site's downloads page, "store" for a jar someone published under their account */
-    val where: String = "downloads",
-    /** Who published it, for a store jar */
+    /** Where it is offered: "github" */
+    val where: String = "github",
+    /** The repository it is released in */
     val author: String? = null,
     /** The exact address the bytes come from, when the listing says */
     val downloadUrl: String? = null,
@@ -52,32 +42,21 @@ data class ServerJar(
 )
 
 /**
- * What the Amie server offers, as [JarPackages.listing] found it: the jars, and when the server's lists could not be
- * read, why not, with the jars of the lists that could. An empty [jars] with no [problem] means it offers nothing.
+ * What the GitHub repositories of AMP/github.json offer, as [JarPackages.listing] found it: the jars, and when a list
+ * could not be read, why not. An empty [jars] with no [problem] means they offer nothing.
  */
 data class JarListing(val jars: List<ServerJar>, val problem: String? = null)
 
-/** One row of the website's `/api/all-packages`: every file of the store with its author */
-@Serializable
-private data class StoreFile(
-    val name: String = "",
-    val path: String = "",
-    val author: String = "",
-    val size: Double = 0.0,
-    val download_url: String = "",
-    val html_url: String = "",
-)
-
 /**
  * Where a package jar came from, kept next to it as `AMP/pluginDir/<name>.source.json` when it was fetched from
- * the Amie server, so its owner can go back to the page that lists it and find out how to use it.
+ * a GitHub repository, so its owner can go back to the page that lists it and find out how to use it.
  */
 @Serializable
 data class JarOrigin(
     val name: String,
     /** The exact URL the bytes were downloaded from */
     val url: String,
-    /** The website page that lists the jar, where its description lives */
+    /** The page that lists the jar (its GitHub release), where its description lives */
     val page: String,
     val version: String? = null,
     val size: Long = 0,
@@ -100,7 +79,7 @@ data class JarCheck(val entryClass: String? = null, val amiePackage: Boolean = f
 
 /**
  * One open package: a jar loaded into its own class loader with one instance of its package class, the
- * class that has `run(String): List` and `close()` (the contract `POST /upload` checks on the server).
+ * class that has `run(String): List` and `close()` (the contract [JarPackages.check] checks).
  *
  * Every `initMod("x.jar")` makes a new one, like `initMod("model")` opens a new ONNX session: packages are
  * self-contained bottles, each session owns its instance and its loader, and `close()` releases both.
@@ -110,7 +89,7 @@ class JarPackageSession internal constructor(
     val jarName: String,
     val file: File,
     val className: String,
-    /** Where the jar came from: env, pluginDir, path or server */
+    /** Where the jar came from: env, pluginDir, path or github */
     val source: String,
     /** What the jar says it needs, when it says anything */
     val meta: PackageMeta?,
@@ -255,10 +234,10 @@ class JarPackageSession internal constructor(
 
 /**
  * Opens package jars as sessions: `initMod("x.jar")` resolves the jar (the active env, then `AMP/pluginDir`,
- * then a path, then the Amie server, which stores it in `AMP/pluginDir`), finds the class that satisfies
+ * then a path, then the GitHub repositories of AMP/github.json, stored in `AMP/pluginDir`), finds the class that satisfies
  * the package contract, instantiates it and returns it behind the `inference / getStatus / close` interface.
  *
- * Scripts also reach this as `amie.packages`: `packages.available()` lists what the server offers,
+ * Scripts also reach this as `amie.packages`: `packages.available()` lists what those repositories offer,
  * `packages.fetch("x.jar")` downloads one, `packages.print()` shows the open sessions, `packages.closeAll()`.
  */
 object JarPackages {
@@ -266,16 +245,6 @@ object JarPackages {
     private val ids = AtomicInteger()
     private val sessions = linkedMapOf<Int, JarPackageSession>()
     private val json = Json { ignoreUnknownKeys = true }
-    @Volatile private var client: HttpClient? = null
-    /**
-     * The client the server is asked through, tests hand in one on a mock engine. Made the first time the server is
-     * asked, not with the object: an exported bundle carries no ktor and finds its jars in AMP/pluginDir, so opening
-     * one there failed with NoClassDefFoundError when the object made it
-     */
-    internal var http: HttpClient
-        get() = client ?: synchronized(this) { client ?: AmieBackend.client(Java.create()).also { client = it } }
-        set(value) { client = value }
-
     @Volatile private var cached: Pair<Long, JarListing>? = null
 
     /** The open package sessions, oldest first */
@@ -294,7 +263,7 @@ object JarPackages {
     fun open(name: String): JarPackageSession {
         val (file, source) = resolve(name) ?: throw IllegalArgumentException(
             "Package $name not found: not in the env, AMP/pluginDir, as a path, " +
-                (if (Accounts.enabled) "on the server (${BackendConfig.load().site}) " else "") + "or in the GitHub repositories of AMP/github.json"
+                "or in the GitHub repositories of AMP/github.json"
         )
         val meta = PackageMetadata.read(file)
         val configDir = PackageMetadata.configDir(file.name)
@@ -440,8 +409,8 @@ object JarPackages {
     }
 
     /**
-     * The jar as a file with where it was found, downloading it from the server, else from the GitHub repositories
-     * of AMP/github.json, when it is nowhere local. A `github:owner/repo/x.jar` name (or a github.com address)
+     * The jar as a file with where it was found, downloading it from the GitHub repositories of AMP/github.json
+     * when it is nowhere local. A `github:owner/repo/x.jar` name (or a github.com address)
      * always means that repository's jar; it throws with the reason when that cannot be had.
      */
     fun resolve(name: String): Pair<File, String>? {
@@ -452,44 +421,16 @@ object JarPackages {
         File(pluginDir, File(name).name).takeIf { it.isFile }?.let { return it to "pluginDir" }
         (env?.jarSearchPath(name) ?: emptyList()).firstOrNull { it.isFile }?.let { return it to "path" }
         File(name).takeIf { it.isFile }?.let { return it to "path" }
-        return fetch(name)?.let { it to (if (origin(it.name)?.repo != null) "github" else "server") }
+        return fetch(name)?.let { it to "github" }
     }
 
     /**
-     * Downloads a jar from the Amie server into `AMP/pluginDir`: the website's `/api/jar-download` first,
-     * then the S3 service's `/api/aws/jars/<name>`. Null when neither has it, with what each address answered added
-     * to [problems] for a page that shows the reason.
+     * Downloads a jar from the GitHub repositories of AMP/github.json into `AMP/pluginDir`. Null when none has it;
+     * a name that is no jar is added to [problems] for a page that shows the reason.
      */
     fun fetch(name: String, problems: MutableList<String> = mutableListOf()): File? {
         val fileName = File(name).name
         if (!fileName.endsWith(".jar", ignoreCase = true)) { problems += "$fileName is not a jar"; return null }
-        // The Amie server isn't there yet: without accounts a jar comes only from GitHub
-        if (!Accounts.enabled) return GitHubJars.fetch(fileName)
-        val config = BackendConfig.load()
-        // A store jar is fetched from the address its listing gives; the downloads page's jars from the site, then the S3 service
-        val listed = available().firstOrNull { it.name == fileName }
-        if (listed?.where == "github") return GitHubJars.fetch(fileName)
-        val urls = listOfNotNull(
-            listed?.downloadUrl?.takeIf { it.isNotBlank() },
-            "${config.site}/api/jar-download?name=${java.net.URLEncoder.encode(fileName, Charsets.UTF_8)}",
-            "${config.s3}/api/aws/jars/${java.net.URLEncoder.encode(fileName, Charsets.UTF_8)}",
-        )
-        for (url in urls) {
-            val bytes = runCatching {
-                runBlocking {
-                    val response = http.get(url)
-                    if (!response.status.isSuccess()) { problems += "$url answered ${response.status.value}"; null } else response.bodyAsBytes()
-                }
-            }.onFailure {
-                problems += "$url is unreachable (${it.message ?: it.javaClass.simpleName})"
-                logInternal("package $fileName: $url unreachable: ${it.message}", LogLevel.ERROR)
-            }.getOrNull() ?: continue
-            val origin = JarOrigin(fileName, url, listed?.page ?: downloadsPage(), listed?.version, bytes.size.toLong(), listed?.lastModified)
-            return runCatching { receive(fileName, bytes, origin) }.onFailure {
-                problems += it.message ?: it.javaClass.simpleName
-                logInternal("package $fileName: ${it.message}", LogLevel.ERROR)
-            }.getOrNull() ?: continue
-        }
         return GitHubJars.fetch(fileName)
     }
 
@@ -543,77 +484,23 @@ object JarPackages {
         return JarCheck(entry.first, entry.second)
     }
 
-    /**
-     * The package jars the website offers, cached for a minute (an unreachable server is remembered as empty
-     * for as long): the downloads page's jars (`/api/jars`, else the S3 service's listing) and every jar in the
-     * store, the packages people published under their accounts (`/api/all-packages`, each with its author and
-     * the address its bytes come from). A jar both places is listed once, as a download.
-     */
+    /** The package jars the GitHub repositories of AMP/github.json offer, cached for a minute */
     fun available(refresh: Boolean = false): List<ServerJar> = listing(refresh).jars
 
-    /**
-     * [available] with the reason a list could not be read, cached with it for as long: what a page that must not
-     * show an unreachable server as an empty list asks.
-     */
+    /** [available] as a listing, cached for as long */
     fun listing(refresh: Boolean = false): JarListing {
         val now = System.currentTimeMillis()
         cached?.let { (at, found) -> if (!refresh && now - at < LISTING_TTL_MS) return found }
-        if (!Accounts.enabled) return JarListing(githubJars(refresh), null).also { cached = now to it }
-        val config = BackendConfig.load()
-        val urls = listOf("${config.site}/api/jars", "${config.s3}/api/aws/jars")
-        var jars = emptyList<ServerJar>()
-        // The second address is the first's fallback: its problems only count when neither gave a list
-        val downloadProblems = mutableListOf<String>()
-        for (url in urls) {
-            val text = get(url, downloadProblems) ?: continue
-            jars = runCatching { json.decodeFromString<List<ServerJar>>(text) }
-                .onFailure { downloadProblems += "$url did not answer with a list of packages" }
-                .getOrNull()?.filter { it.kind != "application" && it.name.endsWith(".jar", ignoreCase = true) }
-                ?.map { it.copy(where = "downloads", page = downloadsPage()) } ?: continue
-            downloadProblems.clear()
-            break
-        }
-        val storeProblems = mutableListOf<String>()
-        val store = get("${config.site}/api/all-packages", storeProblems)?.let { text ->
-            runCatching { json.decodeFromString<List<StoreFile>>(text) }
-                .onFailure { storeProblems += "${config.site}/api/all-packages did not answer with a list of packages" }
-                .getOrDefault(emptyList())
-                .filter { it.name.endsWith(".jar", ignoreCase = true) && it.download_url.isNotBlank() }
-                .map { f -> ServerJar(f.name, f.size.toLong(), where = "store", author = f.author.ifBlank { null }, downloadUrl = f.download_url, page = f.html_url.ifBlank { null } ?: storePage(f.author)) }
-        }.orEmpty()
-        val github = githubJars(refresh)
-        val server = jars + store.filter { s -> jars.none { it.name == s.name } }.distinctBy { it.name }
-        val all = server + github.filter { g -> server.none { it.name == g.name } }.distinctBy { it.name }
-        val problems = downloadProblems + storeProblems
-        val problem = if (problems.isEmpty()) null else "Couldn't read the Amie package repository: ${problems.joinToString("; ")}. " +
-            "Check the addresses in ${BackendConfig.file.path} (AMIE_SITE_URL and AMIE_S3_URL override them)"
-        return JarListing(all, problem).also { cached = now to it }
+        return JarListing(githubJars(refresh), null).also { cached = now to it }
     }
 
     private fun githubJars(refresh: Boolean): List<ServerJar> = GitHubJars.available(refresh).map { g ->
         ServerJar(g.name, g.size, version = g.release, where = "github", author = g.repo, downloadUrl = g.download, page = g.page)
     }
 
-    private fun get(url: String, problems: MutableList<String>): String? = runCatching {
-        runBlocking {
-            val response = http.get(url)
-            if (response.status.isSuccess()) response.bodyAsText() else { problems += "$url answered ${response.status.value}"; null }
-        }
-    }.getOrElse { problems += "$url is unreachable (${it.message ?: it.javaClass.simpleName})"; null }
-
-    /** The website page of someone's published packages */
-    fun storePage(author: String): String = "${BackendConfig.load().site}/dashboard?username=${java.net.URLEncoder.encode(author, Charsets.UTF_8)}"
-
-    /** Where the jar was fetched from, when it was fetched from the server; null for a jar that was added locally */
+    /** Where the jar was fetched from, when it was fetched from GitHub; null for a jar that was added locally */
     fun origin(name: String): JarOrigin? =
         runCatching { json.decodeFromString(JarOrigin.serializer(), originFile(File(name).name).readText()) }.getOrNull()
-
-    /** The URL a jar of that name is fetched from first (the website), for a jar that is still only on the server */
-    fun downloadUrl(name: String): String =
-        "${BackendConfig.load().site}/api/jar-download?name=${java.net.URLEncoder.encode(File(name).name, Charsets.UTF_8)}"
-
-    /** The website page that lists every package jar with its description */
-    fun downloadsPage(): String = "${BackendConfig.load().site}/downloads"
 
     private fun originFile(fileName: String): File = File(pluginDir(), "$fileName.source.json")
 

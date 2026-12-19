@@ -14,7 +14,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.example.project.components.terminal.integrations.amiePilot.InitMod
+import org.example.project.components.terminal.initMod.InitMod
+import org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.Embedder
@@ -257,7 +258,7 @@ object ModelServer {
     fun lastRequestAt(name: String): Instant? = listeners[name]?.lastRequestAt?.get()?.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
 
     /** Opens the module's session and starts listening; the setting is saved so it resumes on the next start */
-    fun start(name: String, settings: ServingSettings = readServing(name)): Boolean = start(name, settings) { InitMod(name).create() }
+    fun start(name: String, settings: ServingSettings = readServing(name)): Boolean = start(name, settings) { InitMod(name, AmiePilotOpeners.all).create() }
 
     // [open] makes the model that answers, now and again after every new head; the tests hand in one of their own
     @Synchronized

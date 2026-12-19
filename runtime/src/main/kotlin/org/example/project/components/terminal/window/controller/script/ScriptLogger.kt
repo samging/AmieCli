@@ -1,9 +1,9 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.sandbox.NotOpened
 import org.example.project.components.terminal.window.controller.sandbox.ErrorHelp
 import kotlinx.coroutines.runBlocking
-import org.example.project.backend.AmieBackend
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import java.nio.file.Path
 import org.example.project.components.terminal.window.controller.console.logToConsole
@@ -17,9 +17,6 @@ import org.example.project.components.terminal.window.controller.sourceFile.info
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.openOnnxModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
-import org.example.project.components.terminal.window.controller.modelLoaders.aoti.AotiAttempt
-import org.example.project.components.terminal.window.controller.modelLoaders.aoti.AotiModels
-import org.example.project.components.terminal.window.controller.modelLoaders.aoti.AotiVectorModel
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.runtime.SpeechModels
@@ -38,8 +35,6 @@ import org.example.project.components.terminal.window.controller.runtime.ScriptR
 import org.example.project.components.terminal.window.controller.modules.SessionMod
 import org.example.project.components.terminal.window.controller.modules.SharedModels
 import org.example.project.components.terminal.window.controller.runtime.readServing
-import org.example.project.components.terminal.window.controller.databases.Database
-import org.example.project.components.terminal.window.controller.databases.Databases
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.Architecture
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.BuildOptions
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.EmbeddingCache
@@ -109,53 +104,45 @@ interface ScriptLogger {
      * opens its ONNX, else the format its source.json names, else the first that runs here, and says which. Such a
      * model takes text when a tokenizer.json is next to it, answers the labels of its config.json, and takes tensors:
      * .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)), .run(mapOf("name" to values)). Each call opens a
-     * new one. TFLite, frozen graphs and weights alone (safetensors, pytorch_model.bin, gguf, h5) are refused, with
-     * what would work.
+     * new one. TFLite and frozen graphs are refused, with what would work. Foreign formats brought in from the Hub
+     * (Safetensors, PyTorch weights, GGUF, Keras H5) are not supported yet: initMod warns of them and stops (a TODO).
      * Every kind is listed on the Models page, where any session can be terminated. One that lacks something it
-     * needs is refused, with everything it lacks in the message: nothing of it is opened
+     * needs is refused, with everything it lacks in the message: nothing of it is opened.
+     * Every model is checked the first time it opens with the files it has (ModelChecks): zeros in the shapes it
+     * declares, a text of its kind, and an answer in the background. One that passes is recorded as checked in
+     * AMP/models/checks.json and opens at once after; one that fails is closed and refused, now and on every initMod,
+     * until its files change or `amie model check <name>` checks it again.
+     * [runtime] is "ort", ONNX Runtime, the default and the one runtime there is. Any other ("aoti" and the rest) is a
+     * third-party runtime, imported and configured later: it stops at its TODO()
      */
-    private fun initModOrt(modelName: String): InteractionModel {
+    fun initMod(modelName: String, runtime: String = "ort"): InteractionModel {
+        // TODO: third-party runtimes ("aoti" and others) are imported and configured later; until then only ort opens models
+        if (runtime.trim().lowercase() != "ort") TODO("initMod runtime \"$runtime\" is a third-party runtime, not configured yet; initMod(\"$modelName\") opens it on ort")
         val name = modelName.trim()
+        // A package jar is code, not a model: opened as it is, not checked
         if (name.endsWith(".jar", ignoreCase = true)) return OrtScopes.opened(JarPackages.open(name)).also { ScriptRuns.opened("package:${it.id}") }
-        if (!hasModule(name) && !TextModels.has(name) && SpeechModels.has(name)) {
-            val (model, new) = SpeechModels.acquire(name)
-            OrtScopes.opened(model.session, new)
-            ScriptRuns.opened("package:${model.session.id}")
-            return model
-        }
-        if (!hasModule(name) && !TextModels.has(name)) {
-            if (ImportedModels.has(name)) return ImportedModels.held(ImportedModels.open(name = name))
-            if (ImportedModels.looksLikePath(name)) return ImportedModels.held(ImportedModels.open(path = ImportedModels.expand(name)))
-        }
-        val (session, opened) = ModelSessions.acquire(name)
-        return OrtScopes.opened(session, opened).also { ScriptRuns.opened("model:${it.id}") }
-    }
-    /**
-     * The session of a model by name, on the default runtime "aoti": a numeric-vector ONNX model (one float32 input, one
-     * float32 output, a [1, n] vector in and a [1, classes] answer out) runs on the AOTInductor runtime of onnx2pt, the
-     * numbers of the text in ("0.1, 0.2, …") and the labels with their scores out. Every other name, and an ONNX model
-     * aoti can't take (a text model with token ids, several inputs, AOTI not set up), is opened on "ort" exactly as
-     * initMod(modelName) opened it before, with a console line saying why. "ort" never tries aoti: pass it for the models
-     * that need ONNX Runtime. Needs the AOTI native library (AOTI_FFI_LIB or -Daoti.ffi.lib) and onnx2pt's compiler
-     * (AOTI_PYTHON, AOTI_COMPILER_SCRIPT); see the AOTI runtime page
-     */
-    fun initMod(modelName: String, runtime: String = "aoti"): InteractionModel = when (runtime.trim().lowercase()) {
-        "ort" -> initModOrt(modelName)
-        "aoti" -> initModAoti(modelName)
-        else -> throw IllegalArgumentException("runtime is \"ort\" or \"aoti\", not \"$runtime\"")
-    }
-
-    private fun initModAoti(modelName: String): InteractionModel {
-        val name = modelName.trim()
-        if (name.endsWith(".jar", ignoreCase = true) || hasModule(name) || TextModels.has(name) || SpeechModels.has(name)) return initModOrt(name)
-        return when (val attempt = AotiModels.tryOpen(name)) {
-            is AotiAttempt.Opened -> OrtScopes.opened(attempt.model).also { ScriptRuns.opened("aoti:${it.id}") }
-            AotiAttempt.NotOnnx -> initModOrt(name)
-            is AotiAttempt.Refused -> {
-                log("initMod(\"$name\") opened on ort: aoti can't run it, ${attempt.reason}. Pass \"ort\" to open it there without this line")
-                initModOrt(name)
+        // Every model is checked once for the files it has (ModelChecks): one that failed isn't opened again
+        val target = ModelChecks.targetOf(name) ?: kotlin.error("no check target for $name")
+        ModelChecks.refuseIfFailed(target)
+        val builtHere = hasModule(name) || TextModels.has(name)
+        // A format initMod does not run yet is warned of in the script's own console before it stops at its TODO
+        val warn: (String) -> Unit = { log(it, LogLevel.ERROR) }
+        val model: InteractionModel = when {
+            !builtHere && SpeechModels.has(name) -> {
+                val (speech, new) = SpeechModels.acquire(name)
+                OrtScopes.opened(speech.session, new)
+                ScriptRuns.opened("package:${speech.session.id}")
+                speech
+            }
+            !builtHere && ImportedModels.has(name) -> ImportedModels.held(ImportedModels.open(name = name, warn = warn))
+            !builtHere && ImportedModels.looksLikePath(name) -> ImportedModels.held(ImportedModels.open(path = ImportedModels.expand(name), warn = warn))
+            else -> {
+                val (session, opened) = ModelSessions.acquire(name)
+                OrtScopes.opened(session, opened).also { ScriptRuns.opened("model:${it.id}") }
             }
         }
+        // Opening can change its files (a quantized version takes the full one's place): the target is looked at again
+        return ModelChecks.checked(ModelChecks.targetOf(name) ?: target, model) { log(it) }
     }
     /**
      * Whether AMP has a model of that name, built, a text model, a speech model or one imported into
@@ -218,22 +205,22 @@ interface ScriptLogger {
      */
     val huggingFace: HuggingFaceScript get() = HuggingFaceScript { log(it) }
     /**
-     * Saved states of the signed-in user on the Amie backend (uploads/<user>/state/<name>.json): any JSON text under
-     * a name matching [A-Za-z0-9._-]{1,64}. Blocking calls like a package fetch; a failure is one ERROR line
+     * Saved states on this machine, `AMP/states/<name>.json`: any JSON text under a name matching
+     * [A-Za-z0-9._-]{1,64}. A failure is one ERROR line, never an exception
      */
     fun saveState(name: String, json: String) {
-        runCatching { runBlocking { AmieBackend.saveState(name, json) } }
-            .onSuccess { log("saveState: '$name' stored on the backend (${json.length} chars)") }
+        runCatching { ScriptStates.save(name, json) }
+            .onSuccess { log("saveState: '$name' stored (${json.length} chars)") }
             .onFailure { log("saveState: '$name' not stored: ${it.message}", LogLevel.ERROR) }
     }
     fun loadState(name: String): String? =
-        runCatching { runBlocking { AmieBackend.loadState(name) } }
-            .onSuccess { log(if (it == null) "loadState: no state '$name' on the backend" else "loadState: '$name' read from the backend (${it.length} chars)") }
+        runCatching { ScriptStates.load(name) }
+            .onSuccess { log(if (it == null) "loadState: no state '$name'" else "loadState: '$name' read (${it.length} chars)") }
             .onFailure { log("loadState: '$name' not read: ${it.message}", LogLevel.ERROR) }
             .getOrNull()
     fun listStates(): List<String> =
-        runCatching { runBlocking { AmieBackend.listStates() } }
-            .onSuccess { log("listStates: ${it.size} saved state(s) on the backend" + (if (it.isEmpty()) "" else ": " + it.joinToString(", "))) }
+        runCatching { ScriptStates.names() }
+            .onSuccess { log("listStates: ${it.size} saved state(s)" + (if (it.isEmpty()) "" else ": " + it.joinToString(", "))) }
             .onFailure { log("listStates: not read: ${it.message}", LogLevel.ERROR) }
             .getOrDefault(emptyList())
 
@@ -287,9 +274,10 @@ interface ScriptLogger {
      */
     fun <T> ortStatic(name: String = "static", block: () -> T): T = OrtScopes.static(name, block)
     /**
-     * Kept like ortStatic while anything else is in session: a model, package, group, template or background job the
-     * required scopes don't hold themselves, the encoders models share not counted. Once nothing else is open, what it holds is freed, and the block opens it again when next run: for what
-     * other models need beside them, an encoder they share, say. Returns the block's value
+     * Kept like ortStatic while an open model outside the required scopes needs what it holds, such as a group over a
+     * model opened in the block; any other session open beside it, a package say, neither keeps nor frees it. Once no
+     * model needs it, what it holds is freed, and the block opens it again when next run. A model asked after what it
+     * needs was freed or terminated fails with an error that names what is missing and why. Returns the block's value
      */
     fun <T> ortRequired(name: String = "required", block: () -> T): T = OrtScopes.required(name, block)
     /**
@@ -562,10 +550,6 @@ interface ScriptLogger {
         return result.ok
     }
 
-    /** A database from AMP/databases.json: database("main").query("select …"); the same object while the app runs */
-    fun database(name: String = "main"): Database = Databases.open(name)
-    /** The configured databases: databases.print(), databases.names(), databases.closeAll() */
-    val databases: Databases get() = Databases
     /**
      * Runs a command through the person's login shell ($SHELL -lc, so their PATH and tools work; /bin/sh -c without
      * SHELL, cmd /c on Windows) and waits for it. The console shows the command, then what it prints as it comes:

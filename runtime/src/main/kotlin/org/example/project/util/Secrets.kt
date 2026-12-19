@@ -4,8 +4,8 @@ import java.io.File
 
 /**
  * A secret by name: the environment variable of that name, else the line of that name in a bundle's `secrets.env`,
- * which the runner reads at the start. An empty value counts as none. A setting written `$ENV:NAME` (a password in
- * AMP/databases.json, an API key in serving.json) is read through here when it is used, so the files stay free of them.
+ * which the runner reads at the start. An empty value counts as none. A setting written `$ENV:NAME` (such as
+ * an API key in serving.json) is read through here when it is used, so the files stay free of them.
  */
 object Secrets {
     const val PREFIX = "\$ENV:"

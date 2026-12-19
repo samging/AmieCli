@@ -6,7 +6,6 @@ import org.example.project.components.terminal.window.controller.console.flushLo
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.console.openSessions
 import org.example.project.components.terminal.window.controller.console.terminateAllSessions
-import org.example.project.components.terminal.window.controller.databases.Databases
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.sandbox.SandboxRuns
 import org.example.project.getDirectory
@@ -113,9 +112,8 @@ object HeadlessAmie {
         "${r.at}  ${r.millis} ms  $how"
     }
 
-    /** What a process does before it ends: the databases and packages closed, the log file written */
+    /** What a process does before it ends: the packages closed, the log file written */
     fun close() {
-        runCatching { Databases.closeAll() }
         runCatching { JarPackages.closeAll() }
         flushLogFile()
     }

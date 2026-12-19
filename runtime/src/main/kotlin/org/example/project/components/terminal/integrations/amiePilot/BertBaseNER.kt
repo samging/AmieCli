@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.integrations.amiePilot
 
+import org.example.project.components.terminal.window.controller.modules.ModelPool
 import ai.djl.huggingface.tokenizers.Encoding
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.onnxruntime.OnnxTensor
@@ -14,11 +15,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Ma
 import org.example.project.components.terminal.window.controller.modelLoaders.DjlTelemetry
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.meanPooling
-import org.example.project.components.terminal.window.controller.metrics.ModelRequirements
-import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.modules.ModuleManifest
-import org.example.project.components.terminal.window.controller.modules.modulesDir
-import org.example.project.components.terminal.window.controller.modules.readModule
 import org.example.project.components.terminal.window.controller.runtime.textForLog
 import org.example.project.components.terminal.window.controller.runtime.AnswersQuiet
 import java.io.File
@@ -243,50 +240,7 @@ fun initAmie(text: String): List<String> {
     }
 }
 
-// No name: the bundled BERT NER model. With a name: the module modelBuilder exported to AMP/models/intents/<name>
-class InitMod(private val moduleName: String? = null) {
-
-    fun create() : InteractionModel = if (moduleName == null) nerModel() else moduleModel(moduleName)
-
-    // Only a script reaches this, so a block around the call answers for it; a bare initMod() is its own to close
-    private fun nerModel(): InteractionModel {
-        val inst = BertOnnxModel(BundledModels.ner)
-        val model = object : InteractionModel {
-
-            override val abilities = setOf("run", "tag")
-
-            override fun getStatus(): Any {
-                return inst.metadata()
-            }
-
-            override fun inference(text: String): List<String> {
-                // One text at a time: each keeps its outputs until the next, and close waits on the same lock
-                val res = synchronized(inst) { inst.sayHello(text) }
-                logInternal("amie ${textForLog(text, keep = true)} -> ${res.joinToString(" ")}", LogLevel.DATA)
-                return res
-            }
-
-            override fun close() {
-                inst.close()
-            }
-
-        }
-        return OrtScopes.opened(model, "default model") { inst.session }
-    }
-
-    private fun moduleModel(name: String): InteractionModel {
-        val (dir, manifest) = readModule(name) ?: throw IllegalArgumentException("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text, speech or imported model; amie model list shows what is there, amie hf import <repo> brings one from Hugging Face")
-        require(manifest.format == "onnx") { "Module '$name' has unsupported format ${manifest.format}" }
-        val missing = ModelRequirements.blockers(dir, manifest)
-        check(missing.isEmpty()) { "Module '$name' can't run: ${missing.joinToString("; ") { "${it.name}: ${it.detail}" }}" }
-
-        val headPath = File(dir, manifest.model).absolutePath
-        return headModel(name, manifest) { OrtSessions.open("module:$name", headPath) }.also {
-            logInternal("initMod: '$name' session ready (${manifest.input} [${manifest.inputDim}] -> ${manifest.output} [${manifest.outputDim}])")
-        }
-    }
-
-}
+// initMod itself is in the initMod package; the models it opens on BERT are AmiePilotOpeners'
 
 /**
  * The model [manifest] describes, on the head [openHead] opens: text -> shared encoder -> pooling -> head. The head is
@@ -305,7 +259,12 @@ internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> M
 
     return object : InteractionModel {
         private var head = firstHead
-        private var closed = false
+        @Volatile private var closed = false
+
+        // In the pool as needing its encoder, which it checks is still there before every text
+        init {
+            ModelPool.addSession(this, "intent model $name", needs = setOf(SharedEncoders.poolKey(manifest.encoder)), isClosed = { closed })
+        }
 
         override val abilities = setOf("run", "classify", "fineTune")
 
@@ -330,6 +289,7 @@ internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> M
         override fun inference(text: String, ask: Ask): List<String> {
             // A blank text has nothing to answer, as a listener and initContext say too
             if (text.isBlank()) return emptyList<String>().also { logInternal("$name: the text is empty, so there is nothing to answer", LogLevel.ERROR) }
+            ModelPool.ensureRequirements(this)
             val head = liveHead()
             // The encoder keeps its last hidden state, so one text at a time goes through it
             val pooled = synchronized(encoder) {
@@ -369,6 +329,7 @@ internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> M
         override fun close() {
             if (closed) return
             closed = true
+            ModelPool.removeSession(this)
             try {
                 head.close()
             } finally {

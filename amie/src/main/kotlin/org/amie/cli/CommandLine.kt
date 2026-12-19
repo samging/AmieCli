@@ -56,7 +56,7 @@ object CommandLine {
     val USAGE: String = """usage: amie [options] [-c code | script.kts [args] | command [args]]
 
 An interpreter for Kotlin scripts that train, ask, group and serve intent models, with the script's
-functions in scope (initMod, group, database, modelBuilder, log, ...).
+functions in scope (initMod, group, modelBuilder, log, ...).
 
   amie                 the prompt: lines of script, kept from one to the next; :help lists its commands
   amie script.kts      runs the file as main.kts

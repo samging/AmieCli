@@ -19,13 +19,12 @@ internal fun sandboxWelcome(
     builtAt: Instant? = AmieBuild.builtAt,
     javaVersion: String = System.getProperty("java.version").orEmpty(),
     osName: String = System.getProperty("os.name").orEmpty(),
-    lightweight: Boolean = AmieBuild.lightweight,
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
     // Python's own form: the month's day padded to two, "Aug  5 2026, 10:29:49"
     val built = builtAt?.let { ", " + DateTimeFormatter.ofPattern("MMM ppd yyyy, HH:mm:ss", Locale.ENGLISH).withZone(zone).format(it) }.orEmpty()
     return listOf(
-        "Amie pilot $version (${if (lightweight) "lightweight" else "default"}$built) [Kotlin ${KotlinVersion.CURRENT}, JDK $javaVersion] on ${platform(osName)}",
+        "Amie pilot $version (default$built) [Kotlin ${KotlinVersion.CURRENT}, JDK $javaVersion] on ${platform(osName)}",
         "Type \"help\", \"sessions\", \"terminate all\" or log(\"hi\") for more information.",
     ).joinToString("\n")
 }

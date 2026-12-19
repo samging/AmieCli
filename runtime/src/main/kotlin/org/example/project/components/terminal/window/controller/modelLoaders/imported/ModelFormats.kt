@@ -7,21 +7,134 @@ import java.util.zip.ZipFile
 
 /**
  * The kinds of model file the app can be handed, each with the engine that runs it and the word `source.json` uses
- * for it. ONNX runs on the app's own ONNX Runtime; the others on a DJL engine whose natives come on first use.
+ * for it (the same as HfFormat's key). ONNX runs on the app's own ONNX Runtime; the others on a DJL engine whose
+ * natives come on first use.
+ *
+ * A format says itself which files are its own ([claims]), and [order] places it: a scan takes the lowest first, so the
+ * supported formats come before the [Foreign] ones. Those are found and imported, but initMod has no loader for them
+ * yet, so it warns and stops at their TODO (ModelSupport). Each is an object of its own, loaded on its first use: the
+ * foreign ones only when a file of theirs turns up or a source.json names one, see [Companion.foreign].
  */
-enum class ModelFormat(val label: String, val engine: String, val word: String) {
-    ONNX("ONNX", "ONNX Runtime", "onnx"),
-    TORCHSCRIPT("TorchScript", "PyTorch", "torchscript"),
-    TENSORFLOW("TensorFlow SavedModel", "TensorFlow", "tensorflow"),
-    TFLITE("TFLite", "TFLite", "tflite");
+sealed interface ModelFormat {
+    val label: String
+    val engine: String
+    val word: String
+    val order: Int
+    val supported: Boolean get() = true
+
+    /**
+     * Whether a file named [name] with [extension] (both lower case) is a model of this format, told by its name alone.
+     * TorchScript and a SavedModel are told by what is inside them, so they claim nothing here and detectModel tells them
+     */
+    fun claims(name: String, extension: String): Boolean = false
+
+    data object ONNX : ModelFormat {
+        override val label = "ONNX"
+        override val engine = "ONNX Runtime"
+        override val word = "onnx"
+        override val order = 0
+        override fun claims(name: String, extension: String) = extension == "onnx"
+    }
+
+    data object TORCHSCRIPT : ModelFormat {
+        override val label = "TorchScript"
+        override val engine = "PyTorch"
+        override val word = "torchscript"
+        override val order = 1
+    }
+
+    data object TENSORFLOW : ModelFormat {
+        override val label = "TensorFlow SavedModel"
+        override val engine = "TensorFlow"
+        override val word = "tensorflow"
+        override val order = 2
+    }
+
+    data object TFLITE : ModelFormat {
+        override val label = "TFLite"
+        override val engine = "TFLite"
+        override val word = "tflite"
+        override val order = 3
+        override fun claims(name: String, extension: String) = extension == "tflite"
+    }
+
+    /** A format initMod knows of but does not run yet: found, imported and listed, then warned of and refused */
+    sealed interface Foreign : ModelFormat {
+        override val supported: Boolean get() = false
+        override val engine: String get() = "no engine yet"
+    }
+
+    data object SAFETENSORS : Foreign {
+        override val label = "Safetensors"
+        override val word = "safetensors"
+        override val order = 10
+        override fun claims(name: String, extension: String) = extension == "safetensors"
+    }
+
+    /** torch.save pickles: `pytorch_model.bin` and its shards here, a `.pt` or `.pth` that is no TorchScript in detectModel */
+    data object PYTORCH_WEIGHTS : Foreign {
+        override val label = "PyTorch weights"
+        override val word = "pytorch-weights"
+        override val order = 11
+        private val names by lazy { Regex("""(diffusion_)?pytorch_model(-\d+-of-\d+)?\.bin""") }
+        override fun claims(name: String, extension: String) = extension == "bin" && names.matches(name)
+    }
+
+    data object GGUF : Foreign {
+        override val label = "GGUF"
+        override val word = "gguf"
+        override val order = 12
+        override fun claims(name: String, extension: String) = extension == "gguf"
+    }
+
+    data object KERAS : Foreign {
+        override val label = "Keras H5"
+        override val word = "keras"
+        override val order = 13
+        override fun claims(name: String, extension: String) = extension == "h5" || extension == "hdf5" || extension == "keras"
+    }
 
     companion object {
+        /** The formats initMod opens, in their order */
+        val supportedFormats: List<ModelFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE)
+
+        /**
+         * The foreign formats, built (and their objects loaded) on the first call only: a scan asks for them when a
+         * file has one of [foreignExtensions], and parse when a word is no supported format's
+         */
+        val foreign: List<Foreign> by lazy { listOf(SAFETENSORS, PYTORCH_WEIGHTS, GGUF, KERAS) }
+
+        /** Every format, supported first; asking for it loads the foreign ones */
+        val entries: List<ModelFormat> get() = supportedFormats + foreign
+
+        /** The extensions a foreign format may claim: a file without one never loads them */
+        internal val foreignExtensions = setOf("safetensors", "bin", "gguf", "h5", "hdf5", "keras")
+
+        init {
+            // Runs on the first call of the companion, not before: the supported formats' places must not clash, or a scan's order would be a toss-up
+            check(supportedFormats.map { it.order }.toSet().size == supportedFormats.size) { "two supported model formats share an order" }
+        }
+
         /** The format `source.json` names, by its word or its name in any case; null for anything else */
-        fun parse(word: String?): ModelFormat? = word?.trim()?.let { w -> entries.firstOrNull { it.word.equals(w, true) || it.name.equals(w, true) } }
+        fun parse(word: String?): ModelFormat? = word?.trim()?.let { w ->
+            fun ModelFormat.named() = this.word.equals(w, true) || toString().equals(w, true)
+            supportedFormats.firstOrNull { it.named() } ?: foreign.firstOrNull { it.named() }
+        }
     }
 }
 
-/** What a file or folder is to [ModelFormats.ofPath]: a model an engine may run, or one it refuses */
+/** A model of this format at [file] */
+fun ModelFormat.candidate(file: File): ModelCandidate = ModelCandidate(this, file)
+
+/**
+ * The format whose name claims [name] with [extension] (both lower case): the supported ones are asked first, the
+ * foreign ones only for an extension one of them may claim, so any other file never loads them
+ */
+fun ModelFormat.Companion.claiming(name: String, extension: String): ModelFormat? =
+    supportedFormats.firstOrNull { it.claims(name, extension) }
+        ?: if (extension in foreignExtensions) foreign.firstOrNull { it.claims(name, extension) } else null
+
+/** What a file or folder is to [ModelFormats.detectModel]: a model an engine may run, or one it refuses */
 sealed interface FoundModel
 
 /** One model in a folder: a file, or for a SavedModel the folder that holds `saved_model.pb` */
@@ -66,7 +179,7 @@ data class FolderScan(
     val weightsOnly: List<File>,
     val source: ModelSource?,
 ) {
-    fun of(format: ModelFormat): List<ModelCandidate> = candidates.filter { it.format == format }
+    fun candidatesInFormat(format: ModelFormat): List<ModelCandidate> = candidates.filter { it.format == format }
 }
 
 /**
@@ -85,22 +198,22 @@ object ModelFormats {
      * The format of one file or folder; a [RefusedFile] when it is a model no engine here runs, null when it isn't a
      * model at all (a tokenizer, a config, a README)
      */
-    fun ofPath(file: File): FoundModel? {
-        if (file.isDirectory) return if (File(file, "saved_model.pb").isFile) ModelCandidate(ModelFormat.TENSORFLOW, file) else null
+    fun detectModel(file: File): FoundModel? {
+        if (file.isDirectory) return if (File(file, "saved_model.pb").isFile) ModelFormat.TENSORFLOW.candidate(file) else null
         val name = file.name.lowercase()
         val extension = file.extension.lowercase()
         return when {
-            extension == "onnx" -> ModelCandidate(ModelFormat.ONNX, file)
-            name == "saved_model.pb" -> ModelCandidate(ModelFormat.TENSORFLOW, file.absoluteFile.parentFile)
+            name == "saved_model.pb" -> ModelFormat.TENSORFLOW.candidate(file.absoluteFile.parentFile)
             extension == "pb" -> RefusedFile(file, "a frozen TensorFlow graph: TensorFlow is opened as a SavedModel folder (saved_model.pb and variables/) only")
-            extension == "tflite" -> ModelCandidate(ModelFormat.TFLITE, file)
             extension in torchExtensions -> when (torchKind(file)) {
-                TorchKind.SCRIPT -> ModelCandidate(ModelFormat.TORCHSCRIPT, file)
-                TorchKind.WEIGHTS -> RefusedFile(file, "PyTorch weights saved with torch.save, not a TorchScript model: they need the model's Python code to run")
+                TorchKind.SCRIPT -> ModelFormat.TORCHSCRIPT.candidate(file)
+                // Weights saved with torch.save, not a TorchScript model: foreign, initMod warns of them
+                TorchKind.WEIGHTS -> ModelFormat.PYTORCH_WEIGHTS.candidate(file)
                 TorchKind.UNREADABLE -> RefusedFile(file, "not a TorchScript archive (a TorchScript file is a zip with the model's code in it)")
             }
-            extension in weightExtensions || weightNames.matches(name) -> RefusedFile(file, WEIGHTS)
-            else -> null
+            // ONNX and TFLite by their extension, then a foreign format, then weights no format here names
+            else -> ModelFormat.claiming(name, extension)?.candidate(file)
+                ?: if (extension in weightExtensions || weightNames.matches(name)) RefusedFile(file, WEIGHTS) else null
         }
     }
 
@@ -112,7 +225,7 @@ object ModelFormats {
         fun walk(folder: File, level: Int) {
             val children = folder.listFiles().orEmpty().filter { !it.name.startsWith(".") }.sortedBy { it.name }
             children.filter { it.isFile }.forEach { file ->
-                when (val found = ofPath(file)) {
+                when (val found = detectModel(file)) {
                     is ModelCandidate -> if (candidates.none { it.file == found.file }) candidates += found
                     is RefusedFile -> if (found.reason == WEIGHTS) weights += file else refused += found
                     null -> Unit
@@ -122,19 +235,21 @@ object ModelFormats {
             children.filter { it.isDirectory && it.name !in skipped && !File(folder, "saved_model.pb").isFile }.forEach { walk(it, level + 1) }
         }
         walk(dir, 0)
-        return FolderScan(dir, candidates.sortedWith(compareBy({ it.format.ordinal }, { preference(dir, it.file) })), refused, weights, ModelSource.read(dir))
+        return FolderScan(dir, candidates.sortedWith(compareBy({ it.format.order }, { preference(dir, it.file) })), refused, weights, ModelSource.read(dir))
     }
 
     /**
-     * Which of several models of one format comes first: `model.onnx` at the top before `onnx/model.onnx`, a full model
-     * before a quantized or reduced one, then the shallower and the shorter name
+     * Which of several models of one format comes first: a quantized version before the full model and that before
+     * another data type ([QuantizedVersions.rank]), `model.onnx` at the top before `onnx/model.onnx`, then the shallower
+     * and the shorter name
      */
     private fun preference(dir: File, file: File): String {
         val relative = file.relativeToOrSelf(dir).invariantSeparatorsPath
         val depth = relative.count { it == '/' }
         val plain = file.nameWithoutExtension.lowercase() in setOf("model", "saved_model", "traced", "scripted")
-        val reduced = Regex("""quant|int8|uint8|_q4|fp16|bnb4|_o\d""").containsMatchIn(file.nameWithoutExtension.lowercase())
-        return "${if (reduced) 1 else 0}${if (plain) 0 else 1}$depth${relative.length.toString().padStart(4, '0')}$relative"
+        val version = if (file.name.endsWith(".onnx", ignoreCase = true)) QuantizedVersions.rank(QuantizedVersions.versionOf(file).second) else QuantizedVersions.QUANTIZED.size
+        val plainName = plain || QuantizedVersions.versionOf(file).first.lowercase() == "model"
+        return "${version.toString().padStart(2, '0')}${if (plainName) 0 else 1}$depth${relative.length.toString().padStart(4, '0')}$relative"
     }
 
     internal enum class TorchKind { SCRIPT, WEIGHTS, UNREADABLE }

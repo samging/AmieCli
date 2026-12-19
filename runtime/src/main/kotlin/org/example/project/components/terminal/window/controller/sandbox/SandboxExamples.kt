@@ -194,6 +194,25 @@ object SandboxExamples {
             |swarm.close()                                            // closes the sessions it opened
             |""".trimMargin()),
 
+        Example("Dry run: validate a model in the background", "Models", """
+            |// A dry run opens a model, asks it in the background as the last step and checks the answer, while
+            |// the script goes on. Nothing is trained or written: it tells that the model opens here, takes the
+            |// input and answers on another thread, as a listener or a template would ask it.
+            |val expected = listOf("greeting", "lights", "weather")
+            |val m = initMod("dummy")
+            |log("takes ${'$'}{m.inputs}, gives ${'$'}{m.outputs}")             // the shapes it declares
+            |
+            |val job = m.inBackground("turn the lights on")              // runs on its own thread
+            |log("asked; the script goes on meanwhile")
+            |val answers = job.await(30_000)                            // null when it took longer than 30 s
+            |when {
+            |    answers == null -> log("dry run: no answer within 30 s", LogLevel.ERROR)
+            |    answers.firstOrNull()?.substringBeforeLast(':') in expected -> log("dry run passed: ${'$'}{answers.first()}")
+            |    else -> log("dry run: an answer it wasn't trained on: ${'$'}answers", LogLevel.ERROR)
+            |}
+            |m.close()
+            |""".trimMargin(), since = 9),
+
         Example("A model to ask, nothing more", "Models", """
             |// sessionMod gives a snapshot of the head dummy has now, kept in memory. It can't train or change the model,
             |// writes nothing to its log and needs nothing else open. Type m. for what it can do.
@@ -249,7 +268,7 @@ object SandboxExamples {
         Example("Scope functions: ortClosable and ortStatic", "Housekeeping", """
             |// ortClosable frees what its block opens when the block ends, so a handle is good for that one block.
             |// ortStatic keeps what its block opens across runs, until ortScopes frees it or it is terminated.
-            |// ortRequired keeps it while anything else is in session; ortLimited keeps at most so many.
+            |// ortRequired keeps it while an open model needs it (a group over it, say); ortLimited keeps at most so many.
             |
             |// A session open before a block is left as it is, so this starts with dummy closed.
             |initMod("dummy").close()
@@ -276,7 +295,8 @@ object SandboxExamples {
             |// Closes what search holds and says how many.
             |log("freed ${'$'}{ortScopes.free("search")} session(s)")
             |
-            |// Kept while anything else is in session: once nothing else is open it is freed by itself, and opened again when next run.
+            |// Kept while an open model needs it, a group over dummy say; other sessions don't count. Once none does it is
+            |// freed by itself, and opened again when next run; a group asked after that fails with an error that says why.
             |val recent = ortRequired("recent") { initMod("dummy") }
             |log(recent.predict("hello there"))
             |
@@ -353,25 +373,6 @@ object SandboxExamples {
             |log("the reader ended: ${'$'}{reader.run.state}")
             |""".trimMargin(), since = 5),
 
-        Example("Postgres: query and update", "Data", """
-            |// Connections live in AMP/databases.json, written with a "main" entry the first time this runs:
-            |// edit its url, user and password (${'$'}ENV:PGPASSWORD reads an environment variable), then run again.
-            |databases.print()
-            |val db = database("main")
-            |try {
-            |    db.tables().forEach { log(it) }
-            |    db.execute("create table if not exists predictions (text text, label text, score real, at timestamptz default now())")
-            |    val m = initMod("dummy")
-            |    listOf("turn the lights on", "good morning").forEach { text ->
-            |        db.execute("insert into predictions (text, label, score) values (?, ?, ?)", text, m.predict(text), m.scores(text).values.first())
-            |    }
-            |    db.print("select text, label, score, at from predictions order by at desc limit 10")
-            |    log("rows: ${'$'}{db.scalar("select count(*) from predictions")}")
-            |} catch (e: Exception) {
-            |    error("database: ${'$'}{e.message}")       // wrong host or password, a typo in the SQL: all land here
-            |}
-            |""".trimMargin()),
-
         Example("Serve a model and call it", "Serving", """
             |// Serves dummy over HTTP (like Listen on the Models page), asks it from this script, stops it.
             |import java.net.URI
@@ -408,7 +409,7 @@ object SandboxExamples {
             |""".trimMargin()),
 
         Example("When something goes wrong", "Housekeeping", """
-            |// initMod and database calls throw, so a script does not go on without data; wrap what may be missing.
+            |// initMod throws, so a script does not go on without data; wrap what may be missing.
             |val m = runCatching { initMod("intents") }.getOrElse { e ->
             |    error("no 'intents' model yet (${'$'}{e.message}); building one from the sample data")
             |    modelBuilder("intents", source("sample-intents.csv"))

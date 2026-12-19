@@ -6,7 +6,7 @@ import org.example.project.components.terminal.window.controller.envBuilder.EnvP
  * What a script reaches, read from its text before anything of it runs: what the export has to carry. Literal names
  * are found through the calls of the script API; a name the text can't tell (`initMod(pick())`) is a [Dynamic], which
  * the export refuses until a `// export: model intents` line names what it will be. The directive lines are
- * `// export: model|group|package|database|file|template <name>`.
+ * `// export: model|group|package|file|template <name>`.
  */
 data class ScriptNeeds(
     val env: EnvPlan,
@@ -16,7 +16,6 @@ data class ScriptNeeds(
     val createdGroups: Set<String> = emptySet(),
     val groups: Set<String> = emptySet(),
     val packages: Set<String> = emptySet(),
-    val databases: Set<String> = emptySet(),
     // Started with coroutineTemplate or template: named as it was saved or by its id
     val templates: Set<String> = emptySet(),
     // What it runs through shell and shellScript, as the script says it
@@ -32,9 +31,8 @@ data class ScriptNeeds(
     val secretLines: List<Int> = emptyList(),
     val usesEncoder: Boolean = false,
     val usesNer: Boolean = false,
-    val usesBackend: Boolean = false,
-    // Every configured connection is in view (databases.print(), a name the text can't tell)
-    val allDatabases: Boolean = false,
+    // packages.fetch or packages.available: GitHub is asked over HTTP, so the Ktor client goes along
+    val usesNetwork: Boolean = false,
     val usesQueue: Boolean = false,
     val usesTrainingData: Boolean = false,
     val usesCorePlugins: Boolean = false,
@@ -46,7 +44,6 @@ data class ScriptNeeds(
         createdGroups = createdGroups + started.createdGroups,
         groups = groups + started.groups,
         packages = packages + started.packages,
-        databases = databases + started.databases,
         shellCommands = shellCommands + started.shellCommands,
         files = files + started.files,
         literals = literals + started.literals,
@@ -56,15 +53,14 @@ data class ScriptNeeds(
         properties = properties + started.properties,
         usesEncoder = usesEncoder || started.usesEncoder,
         usesNer = usesNer || started.usesNer,
-        usesBackend = usesBackend || started.usesBackend,
-        allDatabases = allDatabases || started.allDatabases,
+        usesNetwork = usesNetwork || started.usesNetwork,
         usesQueue = usesQueue || started.usesQueue,
         usesTrainingData = usesTrainingData || started.usesTrainingData,
         usesCorePlugins = usesCorePlugins || started.usesCorePlugins,
     )
 }
 
-/** A name only known when the script runs: [kind] is model, group, package, database, template or file */
+/** A name only known when the script runs: [kind] is model, group, package, template or file */
 data class Dynamic(val kind: String, val call: String, val line: Int)
 
 object ScriptScan {
@@ -83,7 +79,6 @@ object ScriptScan {
 
     private val queueCalls = setOf("teach", "queue", "regradeQueue", "planFineTune", "fineTune")
     private val trainingDataCalls = setOf("fineTune", "planFineTune", "calibrate")
-    private val backendCalls = setOf("saveState", "loadState", "listStates")
 
     // Path first; relate(train, "test.csv") and data.relate("test.csv") take it second and first, sorted out below
     private val fileCalls = setOf("source", "sourceFile", "importModelOnnx")
@@ -91,13 +86,13 @@ object ScriptScan {
     // Classes a bundle doesn't carry, since nothing in a script's run needs them unless the script imports them itself
     private val leftOutPackages = listOf(
         "androidx." to "Compose", "org.jetbrains.compose" to "Compose", "org.jetbrains.skia" to "Compose", "org.jetbrains.jewel" to "Compose",
-        "org.tensorflow" to "TensorFlow", "org.jetbrains.kotlinx.dl" to "KotlinDL", "org.gradle" to "the Gradle API", "groovy." to "Groovy",
+        "org.tensorflow" to "TensorFlow", "org.gradle" to "the Gradle API", "groovy." to "Groovy",
     )
 
-    private val call = Regex("""(?<![\w.])((?:amie\.)?(?:(packages|groups|databases|sessions|embeddingCache)\.)?)([A-Za-z_]\w*)\s*\(""")
+    private val call = Regex("""(?<![\w.])((?:amie\.)?(?:(packages|groups|sessions|embeddingCache)\.)?)([A-Za-z_]\w*)\s*\(""")
     private val relateCall = Regex("""\.relate\s*\(""")
     private val constant = Regex("""\b(?:val|const\s+val)\s+([A-Za-z_]\w*)\s*(?::\s*String\s*)?=\s*"""")
-    private val directive = Regex("""^//\s*export:\s*(model|group|package|database|file|template)\s+(.+?)\s*$""")
+    private val directive = Regex("""^//\s*export:\s*(model|group|package|file|template)\s+(.+?)\s*$""")
     private val importLine = Regex("""^\s*import\s+([\w.]+)""", RegexOption.MULTILINE)
     private val getenv = Regex("""System\s*\.\s*getenv\s*\(""")
     private val getProperty = Regex("""System\s*\.\s*getProperty\s*\(""")
@@ -120,7 +115,6 @@ object ScriptScan {
         val createdGroups = linkedSetOf<String>()
         val groups = linkedSetOf<String>()
         val packages = linkedSetOf<String>()
-        val databases = linkedSetOf<String>()
         val templates = linkedSetOf<String>()
         val shellCommands = linkedSetOf<String>()
         val files = linkedSetOf<String>()
@@ -130,8 +124,7 @@ object ScriptScan {
         val properties = linkedSetOf<String>()
         var usesEncoder = false
         var usesNer = false
-        var usesBackend = false
-        var allDatabases = false
+        var usesNetwork = false
         var usesQueue = false
         var usesTrainingData = false
         var usesCorePlugins = false
@@ -158,9 +151,9 @@ object ScriptScan {
                 receiver == "packages" -> when (name) {
                     "open", "meta", "test", "fetch", "check", "resolve" -> {
                         if (first != null) packages += first else if (args.isNotEmpty()) dynamicName("package")
-                        if (name == "fetch") usesBackend = true
+                        if (name == "fetch") usesNetwork = true
                     }
-                    "available" -> usesBackend = true
+                    "available" -> usesNetwork = true
                 }
                 receiver == "groups" -> when (name) {
                     "create", "add" -> {
@@ -177,17 +170,7 @@ object ScriptScan {
                     }
                     "open" -> if (first != null) groups += first else dynamicName("group")
                 }
-                receiver == "databases" -> when {
-                    name == "open" && first != null -> databases += first
-                    name == "open" && args.isEmpty() -> databases += "main"
-                    else -> allDatabases = true
-                }
                 receiver.isNotEmpty() -> Unit
-                name == "database" -> when {
-                    args.isEmpty() -> databases += "main"
-                    first != null -> databases += first
-                    else -> { allDatabases = true; dynamicName("database") }
-                }
                 name == "group" -> if (first != null) groups += first else dynamicName("group")
                 name == "initMod" && args.isEmpty() -> usesNer = true
                 name == "initAmie" -> usesNer = true
@@ -217,7 +200,6 @@ object ScriptScan {
                         args.getOrNull(1)?.let { arg -> text.argumentName(arg, constants)?.let { files += it } }
                     }
                 }
-                name in backendCalls -> usesBackend = true
             }
         }
         relateCall.findAll(masked).forEach { found ->
@@ -246,7 +228,6 @@ object ScriptScan {
                 "model" -> { models += value; usesEncoder = true }
                 "group" -> groups += value
                 "package" -> packages += value
-                "database" -> databases += value
                 "file" -> files += value
                 "template" -> templates += value
             }
@@ -258,7 +239,7 @@ object ScriptScan {
         }.map { text.lineOf(it.range.first) } + text.literals.filter { credentialShape.matches(it.value) }.map { it.line })
             .distinct().sorted().toList()
 
-        val names = models + built + createdGroups + groups + packages + databases + templates + envVars + properties
+        val names = models + built + createdGroups + groups + packages + templates + envVars + properties
         return ScriptNeeds(
             env = EnvPlan.scan(code),
             models = models,
@@ -266,7 +247,6 @@ object ScriptScan {
             createdGroups = createdGroups,
             groups = groups,
             packages = packages,
-            databases = databases,
             templates = templates,
             shellCommands = shellCommands,
             files = files,
@@ -279,8 +259,7 @@ object ScriptScan {
             // A model named when it runs has an encoder as any other has
             usesEncoder = usesEncoder || dynamic.any { it.kind == "model" },
             usesNer = usesNer,
-            usesBackend = usesBackend,
-            allDatabases = allDatabases,
+            usesNetwork = usesNetwork,
             usesQueue = usesQueue,
             usesTrainingData = usesTrainingData,
             usesCorePlugins = usesCorePlugins,

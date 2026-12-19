@@ -1,6 +1,7 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
 import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.initMod.ModelSupport
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.onnxModel
@@ -21,8 +22,10 @@ sealed interface Resolution {
 /**
  * The models brought in from outside, one folder each under `AMP/models/imported/<name>` (a Hugging Face repo as it was
  * downloaded, or a folder copied in by hand), and any model file or folder given by its path. Either opens on the
- * engine of its format: ONNX on the app's own ONNX Runtime, TorchScript on PyTorch and a SavedModel on TensorFlow,
- * both DJL engines ([ModelEngines]); TFLite and weights alone are refused, with the way to a format that runs.
+ * engine of its format ([ModelSupport]): ONNX on the app's own ONNX Runtime, TorchScript on PyTorch and a SavedModel on
+ * TensorFlow, both DJL engines ([ModelEngines]); TFLite is refused, with the way to a format that runs. A foreign format
+ * (Safetensors, PyTorch weights, GGUF, Keras H5) is found and taken when nothing else is there, then warned of and
+ * stopped at its TODO: initMod has no loader for it yet.
  *
  * In a folder of several formats ONNX comes first, since it runs on the bundled runtime; then the format its
  * `source.json` names; then the first that runs here, and the console says which was taken.
@@ -68,10 +71,10 @@ object ImportedModels {
     fun resolve(scan: FolderScan, what: String, missing: (ModelFormat) -> String? = { ModelEngines.missing(it) }): Resolution {
         val formats = scan.candidates.map { it.format }.distinct()
         val runnable = scan.candidates.filter { missing(it.format) == null }
-        fun several(format: ModelFormat) = scan.of(format).size > 1
-        fun pickedOf(candidate: ModelCandidate) = if (several(candidate.format)) ", ${candidate.file.relativeToOrSelf(scan.dir).invariantSeparatorsPath} of ${scan.of(candidate.format).size}" else ""
+        fun several(format: ModelFormat) = scan.candidatesInFormat(format).size > 1
+        fun pickedOf(candidate: ModelCandidate) = if (several(candidate.format)) ", ${candidate.file.relativeToOrSelf(scan.dir).invariantSeparatorsPath} of ${scan.candidatesInFormat(candidate.format).size}" else ""
 
-        scan.of(ModelFormat.ONNX).firstOrNull()?.let { onnx ->
+        scan.candidatesInFormat(ModelFormat.ONNX).firstOrNull()?.let { onnx ->
             val others = formats - ModelFormat.ONNX
             val note = if (others.isEmpty() && !several(ModelFormat.ONNX)) null
                 else "$what has ${(listOf(ModelFormat.ONNX) + others).joinToString { it.label }}; ONNX taken, which runs on the bundled runtime${pickedOf(onnx)}"
@@ -80,7 +83,7 @@ object ImportedModels {
         val named = scan.source?.modelFormat
         var namedNote = ""
         if (named != null) {
-            val ofNamed = scan.of(named)
+            val ofNamed = scan.candidatesInFormat(named)
             val why = if (ofNamed.isEmpty()) "it has no ${named.label} file" else missing(named)
             if (why == null) {
                 val note = if (formats.size > 1 || several(named)) "$what has ${formats.joinToString { it.label }}; ${named.label} taken, as its source.json says${pickedOf(ofNamed.first())}" else null
@@ -93,6 +96,11 @@ object ImportedModels {
                 "$what has ${formats.joinToString { it.label }}; ${namedNote}${first.format.label} taken, the first that runs here${pickedOf(first)}" else null
             return Resolution.Chosen(first, note)
         }
+        // Only foreign formats: taken, so that ModelSupport warns and stops at its TODO, rather than refused as if there were no model
+        if (scan.candidates.isNotEmpty() && scan.candidates.none { it.format.supported }) {
+            val first = scan.candidates.first()
+            return Resolution.Chosen(first, "$what has ${formats.joinToString { it.label }}, none of which initMod runs yet; ${first.format.label} taken${pickedOf(first)}")
+        }
         return Resolution.Refused(refusal(scan, what, missing))
     }
 
@@ -100,7 +108,7 @@ object ImportedModels {
     internal fun refusal(scan: FolderScan, what: String, missing: (ModelFormat) -> String?): String {
         val reasons = buildList {
             scan.candidates.map { it.format }.distinct().forEach { format ->
-                val files = scan.of(format).joinToString { it.file.relativeToOrSelf(scan.dir).invariantSeparatorsPath.ifEmpty { it.file.name } }
+                val files = scan.candidatesInFormat(format).joinToString { it.file.relativeToOrSelf(scan.dir).invariantSeparatorsPath.ifEmpty { it.file.name } }
                 add("$files (${format.label}): ${missing(format)}")
             }
             scan.refused.forEach { add("${it.file.relativeToOrSelf(scan.dir).invariantSeparatorsPath.ifEmpty { it.file.name }}: ${it.reason}") }
@@ -108,7 +116,7 @@ object ImportedModels {
         }
         val head = if (reasons.isEmpty()) "$what has no model the app knows (ONNX, TorchScript, a TensorFlow SavedModel or TFLite)"
             else "$what can't be opened: ${reasons.joinToString("; ")}"
-        val advice = if (scan.weightsOnly.isNotEmpty() || scan.refused.isNotEmpty() || reasons.isEmpty()) ". $WORKS" else ""
+        val advice = if (scan.weightsOnly.isNotEmpty() || scan.refused.isNotEmpty() || reasons.isEmpty() || scan.candidates.any { !it.format.supported }) ". $WORKS" else ""
         return head + advice
     }
 
@@ -120,7 +128,7 @@ object ImportedModels {
     fun scanPath(file: File): FolderScan {
         if (file.isDirectory) return ModelFormats.scan(file)
         val home = file.absoluteFile.parentFile
-        return when (val found = ModelFormats.ofPath(file)) {
+        return when (val found = ModelFormats.detectModel(file)) {
             is ModelCandidate -> FolderScan(home, listOf(found), emptyList(), emptyList(), null)
             is RefusedFile -> if (found.reason == ModelFormats.WEIGHTS) FolderScan(home, emptyList(), emptyList(), listOf(file), null)
                 else FolderScan(home, emptyList(), listOf(found), emptyList(), null)
@@ -130,12 +138,15 @@ object ImportedModels {
 
     /**
      * Opens the imported model [name], or the model at [path] when [name] is null: the resolved model on its engine,
-     * the console saying what was taken when there was a choice. A refusal throws with all of what is missing
+     * the console saying what was taken when there was a choice. A refusal throws with all of what is missing; a
+     * foreign format is told to [warn] and stops at its TODO (a NotImplementedError)
      */
-    fun open(name: String? = null, path: File? = null, root: File = dir): InteractionModel {
+    fun open(name: String? = null, path: File? = null, root: File = dir, warn: ((String) -> Unit)? = null): InteractionModel {
         val (what, target, folderRoot) = when {
             name != null -> {
                 val folder = folder(name, root)?.takeIf { it.isDirectory } ?: throw IllegalArgumentException("no imported model '$name' in $root")
+                // A managed folder whose model was quantized keeps only that version; a path outside AMP is only read
+                QuantizedVersions.supersede(folder)
                 Triple("imported model '$name'", folder, folder)
             }
             path != null -> {
@@ -160,10 +171,8 @@ object ImportedModels {
         val shown = name ?: chosen.file.nameWithoutExtension.ifEmpty { chosen.file.name }
         // The tokenizer and the labels: next to the model, else up to the folder the model was asked for
         val homes = homesOf(chosen.file, folderRoot)
-        return when (chosen.format) {
-            ModelFormat.ONNX -> openOnnxModel(chosen.file.toPath(), homes)
-            else -> DjlModel.open(shown, chosen.format, chosen.file, homes)
-        }
+        val support = ModelSupport.forFormat(chosen.format)
+        return if (warn == null) support.open(shown, chosen.file, homes) else support.open(shown, chosen.file, homes, warn)
     }
 
     /**

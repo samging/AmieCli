@@ -2,6 +2,8 @@ package org.example.project.components.terminal.integrations.amiePilot
 
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
+import org.example.project.components.terminal.window.controller.modules.ModelPool
+import org.example.project.components.terminal.window.controller.modules.PoolKey
 import org.example.project.components.terminal.window.controller.util.FileSizes
 import org.example.project.components.terminal.window.controller.util.SystemStats
 import org.example.project.components.terminal.window.controller.util.bytes
@@ -31,12 +33,16 @@ object SharedEncoders {
     // The folder a caller names may be another machine's; the bundled encoder of that name stands in for it
     private fun key(path: String) = runCatching { File(BundledModels.resolveEncoder(path)).canonicalPath }.getOrDefault(path)
 
+    /** What the pool knows the encoder of [path] by: what a model on it needs, and what it provides while loaded */
+    fun poolKey(path: String): PoolKey = PoolKey.encoder(key(path))
+
     /** The encoder of that folder, loaded on the first call and shared after it */
     @Synchronized
     fun acquire(path: String): BertOnnxModel {
         val k = path.let(::key)
         val entry = entries[k] ?: Entry(k, load(k, File(path).name)).also {
             entries[k] = it
+            ModelPool.addSession(it.encoder, "encoder ${File(k).name}", provides = setOf(PoolKey.encoder(k)))
             logInternal("encoder: loaded ${File(path).name} (${bytes(FileSizes.folder(File(k)))} on disk)")
         }
         entry.holders++
@@ -71,6 +77,7 @@ object SharedEncoders {
         entry.holders--
         if (entry.holders <= 0) {
             entries.remove(entry.key)
+            ModelPool.removeSession(entry.encoder, "its last holder gave it back, so it was closed")
             runCatching { entry.encoder.close() }.onFailure { logInternal("encoder: close of ${File(entry.key).name} failed: ${it.message}", LogLevel.ERROR) }
             logInternal("encoder: ${File(entry.key).name} released and closed")
         }

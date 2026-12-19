@@ -39,8 +39,7 @@ data class Platform(val os: String, val arch: String) {
  * | TensorFlow 2.16.1 | yes | yes | yes | yes | yes |
  * | TFLite | no | no | no | no | no |
  *
- * The TensorFlow engine is in the lightweight build only: its jar brings TensorFlow Java's own `org.tensorflow` classes,
- * which the full build already has from TensorFlow 1.15 for KotlinDL, and the two can't share a class path.
+ * Both DJL engines are in every build: they are the compatibility loaders for models from outside, and nothing trains on them.
  */
 object ModelEngines {
     private const val PYTORCH = "2.5.1"
@@ -54,6 +53,7 @@ object ModelEngines {
         ModelFormat.TORCHSCRIPT -> "PyTorch"
         ModelFormat.TENSORFLOW -> "TensorFlow"
         ModelFormat.ONNX, ModelFormat.TFLITE -> null
+        is ModelFormat.Foreign -> null
     }
 
     /** Whether this build carries the engine's jar: the class DJL finds it by is there */
@@ -62,6 +62,7 @@ object ModelEngines {
         ModelFormat.TORCHSCRIPT -> present("ai.djl.pytorch.engine.PtEngineProvider")
         ModelFormat.TENSORFLOW -> present("ai.djl.tensorflow.engine.TfEngineProvider")
         ModelFormat.TFLITE -> false
+        is ModelFormat.Foreign -> false
     }
 
     private fun present(className: String): Boolean = runCatching { Class.forName(className, false, ModelEngines::class.java.classLoader) }.isSuccess
@@ -72,6 +73,8 @@ object ModelEngines {
      */
     fun missing(format: ModelFormat, platform: Platform = Platform.current, inBuild: (ModelFormat) -> Boolean = ::inBuild): String? = when (format) {
         ModelFormat.ONNX -> null
+        // TODO(foreign formats): no loader yet; ModelSupport warns and stops on them
+        is ModelFormat.Foreign -> "not supported yet: initMod has no loader for ${format.label}"
         ModelFormat.TFLITE -> "no TFLite engine: DJL, which runs PyTorch and TensorFlow here, dropped TFLite after 0.27, whose natives were for Linux x86-64 and Intel Macs only. " +
             "Convert it to ONNX (python -m tf2onnx.convert --tflite model.tflite --output model.onnx) and open that"
         ModelFormat.TORCHSCRIPT -> when {
@@ -80,8 +83,7 @@ object ModelEngines {
             else -> null
         }
         ModelFormat.TENSORFLOW -> when {
-            !inBuild(format) -> "this build has no TensorFlow 2 engine: the full build carries TensorFlow 1.15 for KotlinDL, whose classes clash with it. " +
-                "The lightweight build (-Pamie.lightweight=true, the default on an Apple Silicon Mac and arm64 Linux) opens SavedModels; or convert to ONNX (python -m tf2onnx.convert --saved-model <folder> --output model.onnx)"
+            !inBuild(format) -> "this build has no TensorFlow 2 engine (ai.djl.tensorflow:tensorflow-engine); convert the model to ONNX (python -m tf2onnx.convert --saved-model <folder> --output model.onnx)"
             platform !in tensorflowOn -> "TensorFlow $TENSORFLOW has no natives for $platform; convert the model to ONNX (python -m tf2onnx.convert --saved-model <folder> --output model.onnx)"
             else -> null
         }

@@ -112,17 +112,6 @@ exec "${'$'}java" ${'$'}JAVA_OPTS -jar "${'$'}here/run.jar" "${'$'}@"
             appendLine()
             appendLine("The script also reads: ${m.envVars.joinToString { "`$it`" }}.")
         }
-        if (m.databases.isNotEmpty()) {
-            appendLine()
-            appendLine("## Databases")
-            appendLine()
-            appendLine("`AMP/databases.json` holds the connections with their passwords taken out. Change a url there if the database")
-            appendLine("is somewhere else from here; a value written `\$ENV:NAME` is read from NAME, and that works in the url too.")
-            appendLine()
-            appendLine("| Connection | Url | User |")
-            appendLine("|---|---|---|")
-            m.databases.forEach { appendLine("| ${it.name} | `${it.url}` | `${it.user}` |") }
-        }
         appendLine()
         appendLine("## What is in here")
         appendLine()
@@ -131,7 +120,7 @@ exec "${'$'}java" ${'$'}JAVA_OPTS -jar "${'$'}here/run.jar" "${'$'}@"
         if (m.compiled) {
             appendLine("| `run.sh`, `run.bat`, `run.jar` | Start it; `run.jar` names everything in `lib/` but the scripts |")
             appendLine("| `lib/scripts.jar` | The script and its templates as classes: ${m.classes.entries.joinToString { (entry, cls) -> "`$cls` (${if (entry == BundleRunner.MAIN) "main.kts" else m.templateNames[entry] ?: entry})" }} |")
-            appendLine("| `lib/` | The Kotlin runtime, coroutines, serialization, ONNX Runtime and the tokenizers for ${m.platforms.joinToString()}, the amie runtime's own classes${if (m.packages.isNotEmpty()) ", the package jars" else ""}${if (m.databases.isNotEmpty()) ", the Postgres driver" else ""}; no compiler, no UI |")
+            appendLine("| `lib/` | The Kotlin runtime, coroutines, serialization, ONNX Runtime and the tokenizers for ${m.platforms.joinToString()}, the amie runtime's own classes${if (m.packages.isNotEmpty()) ", the package jars" else ""}; no compiler, no UI |")
             appendLine("| `AMP/pluginDir/main.kts` | The script's text, for reading; the bundle runs its classes, so a change here changes nothing until it is exported again |")
         } else {
             appendLine("| `run.sh`, `run.bat`, `run.jar` | Start it; `run.jar` names everything in `lib/` |")

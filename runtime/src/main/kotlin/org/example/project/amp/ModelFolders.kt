@@ -18,7 +18,7 @@ import java.io.File
  * Before November 2026 the three moving kinds lived in `AMP/modules/`, `AMP/textModels/` and
  * `AMP/pluginDir/config/speech/models/`. [ModelsMigration] renames them into place when the app starts; until it has
  * (a read-only folder, a bundle made before the move), a kind whose new folder is not there is read from its old one.
- * That fallback is kept for one release: in the release after 2026-11, drop the old branch of [of] and [Kind.old].
+ * That fallback is kept for one release: in the release after 2026-11, drop the old branch of [folderFor] and [Kind.old].
  */
 class ModelFolders(val amp: File) {
     /** A kind of model that moved: its folder under `models/` and the one it was in before */
@@ -35,13 +35,13 @@ class ModelFolders(val amp: File) {
     val bert: File get() = File(root, "bert")
 
     /** The trained intent models and their registry */
-    val intents: File get() = of(Kind.INTENTS)
+    val intents: File get() = folderFor(Kind.INTENTS)
 
     /** The text models */
-    val text: File get() = of(Kind.TEXT)
+    val text: File get() = folderFor(Kind.TEXT)
 
     /** The speech models, where speech.jar reads them unless its `models=` setting says otherwise */
-    val speech: File get() = of(Kind.SPEECH)
+    val speech: File get() = folderFor(Kind.SPEECH)
 
     /** Models brought in from outside, such as a Hugging Face repo: one folder each, `AMP/models/imported/<name>` */
     val imported: File get() = File(root, "imported")
@@ -56,10 +56,27 @@ class ModelFolders(val amp: File) {
      * The folder to read and write for [kind]: the new one, or the old one while only the old one is there. Neither
      * there: the new one, so a fresh folder starts in the new layout. The old branch is the one-release fallback.
      */
-    fun of(kind: Kind): File {
+    fun folderFor(kind: Kind): File {
         val new = newOf(kind)
         return if (new.isDirectory || !oldOf(kind).isDirectory) new else oldOf(kind)
     }
+
+    /**
+     * The folder of the model [name] in this AMP, whatever its kind: `models/imported`, `models/text`, `models/speech`
+     * or `models/intents`, looked for in that order. Null when there is none, or [name] is no plain folder name (a
+     * path, `..`). An intent model is found by its folder's name; one the registry keeps under another folder is not
+     */
+    fun modelDir(name: String): File? {
+        val n = name.trim()
+        if (n.isEmpty() || n == "." || n == ".." || '/' in n || '\\' in n) return null
+        return folderList.map { File(it, n) }.firstOrNull { it.exists() }
+    }
+
+    /** The folder of each kind of model, in the order [modelDir] looks a name up: imported, text, speech, intents */
+    val folderList: List<File> get() = listOf(imported, text, speech, intents)
+
+    /** Whether this AMP holds a model named [name], of any kind: what an import checks before it takes the name */
+    fun modelExists(name: String): Boolean = modelDir(name) != null
 
     companion object {
         /**
@@ -68,4 +85,13 @@ class ModelFolders(val amp: File) {
          */
         val amp: ModelFolders by lazy { ModelFolders(File(getDirectory().toString())).also { ModelsMigration.runOnce(it) } }
     }
+}
+
+/**
+ * A model named in an AMP: its [name] and the AMP it is looked up in, the app's own unless a test or a bundle hands
+ * in another. What `ImportedList.has` and `ImportedList.verify` take
+ */
+data class AmpModelName(val name: String, val folders: ModelFolders = ModelFolders.amp) {
+    /** Its folder, whatever its kind; null when the AMP has none of that name */
+    val dir: File? get() = folders.modelDir(name)
 }

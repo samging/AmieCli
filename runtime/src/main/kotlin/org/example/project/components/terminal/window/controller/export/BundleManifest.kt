@@ -37,7 +37,6 @@ data class BundleManifest(
     val nerModel: Boolean = false,
     val groups: List<String> = emptyList(),
     val data: List<String> = emptyList(),
-    val databases: List<BundleDatabase> = emptyList(),
     val packages: List<String> = emptyList(),
     // The ids of the templates it starts, in AMP/templates/
     val templates: List<String> = emptyList(),
@@ -85,10 +84,6 @@ data class BundleEnv(val name: String, val profile: String, val declared: List<S
 
 @Serializable
 data class BundleModel(val name: String, val version: Int? = null, val encoder: String? = null, val labels: Int = 0)
-
-/** Metadata only: a password is a `$ENV:NAME` by now, and [secrets] names what it reads */
-@Serializable
-data class BundleDatabase(val name: String, val url: String, val user: String, val secrets: List<String> = emptyList())
 
 /** Something the deployer supplies: an environment variable, or a line of secrets.env */
 @Serializable

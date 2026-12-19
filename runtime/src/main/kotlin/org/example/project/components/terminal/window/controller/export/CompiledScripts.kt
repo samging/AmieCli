@@ -134,8 +134,7 @@ internal object CompiledRuntime {
     // Always: the Kotlin runtime, coroutines, serialization and okio (the AMP folder is an okio path), the two
     // loggers, ONNX Runtime, the tokenizers with the DJL API they are part of, and the app's own jars (amie.jar and runtime.jar of the CLI)
     private val always = Regex("^(kotlin-stdlib(-jdk[78])?|kotlinx-coroutines-core(-jvm)?|kotlinx-serialization-(core|json)(-jvm)?|annotations|slf4j-api|slf4j-simple|okio(-jvm)?|onnxruntime|tokenizers|api|gson|jna|desktopApp.*|shared.*|amie|runtime)$")
-    private val withDatabases = Regex("^postgresql$")
-    private val withBackend = Regex("^(ktor-.*|kotlinx-io-.*)$")
+    private val withNetwork = Regex("^(ktor-.*|kotlinx-io-.*)$")
 
     /** The app's own classes: a class folder of a Gradle run, or the app's jars in a packaged one */
     private val appJar = Regex("^(desktopApp|shared|amie|runtime)(-.*)?$")
@@ -147,14 +146,13 @@ internal object CompiledRuntime {
 
     /**
      * The jars of [classPath] a compiled bundle carries, the first of two versions of one, and the class folders and
-     * app jars its classes are read from. The scan's [needs] bring the Postgres driver and Ktor when the script reaches them.
+     * app jars its classes are read from. The scan's [needs] bring Ktor when the script fetches packages.
      */
     fun runtimeJars(classPath: List<File>, needs: ScriptNeeds): Pair<List<File>, List<File>> {
         val (folders, jars) = classPath.filter { it.exists() }.partition { it.isDirectory }
         val wanted = listOfNotNull(
             always,
-            withDatabases.takeIf { needs.databases.isNotEmpty() || needs.allDatabases },
-            withBackend.takeIf { needs.usesBackend },
+            withNetwork.takeIf { needs.usesNetwork },
         )
         val seen = mutableSetOf<String>()
         val kept = jars.filter { it.extension == "jar" }.filter { jar -> wanted.any { it.matches(baseName(jar)) } }.filter { jar -> seen.add(baseName(jar)) }

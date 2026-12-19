@@ -1,7 +1,6 @@
 package org.example.project.components.terminal.window.controller.script
 
 import kotlinx.coroutines.flow.update
-import org.example.project.backend.ErrorReporter
 import org.example.project.components.terminal.window.controller.sourceFile.DataSource
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.text
@@ -56,8 +55,7 @@ data class ShellResult(
 /**
  * Runs commands and script files on this computer for shell() and shellScript(). The command goes to the console
  * first, so the person always sees what ran, then its output as it arrives, through the logger it was called on so a
- * background template's lines get their prefix: the command and stdout at the internal level, stderr at the error level. None of it is
- * sent to the backend's error log ([ErrorReporter.keepLocal]): what a command prints is the person's, not the app's.
+ * background template's lines get their prefix: the command and stdout at the internal level, stderr at the error level.
  *
  * The script's own thread does all of it. It takes what is ready from both pipes in turn and never waits on either,
  * so neither can fill up and block the command, and a child left in the background, which keeps a pipe open after
@@ -206,7 +204,7 @@ object ShellCommands {
 
         // The command and what it prints are the internal level's, shown when that level is on, so a script that runs
         // commands keeps the console for what it says itself; a failure is an error line, which turns its level on
-        private fun say(message: String, level: LogLevel = LogLevel.INTERNAL) = ErrorReporter.keepLocal { log(message, level) }
+        private fun say(message: String, level: LogLevel = LogLevel.INTERNAL) = log(message, level)
 
         // Only info is on at start, so a command that fails turns the error level on, as a failed run does
         private fun fail(message: String) {

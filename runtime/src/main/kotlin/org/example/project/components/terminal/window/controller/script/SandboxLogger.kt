@@ -45,7 +45,7 @@ internal class SandboxLogger(
         return result
     }
     override  fun initMod() : InteractionModel {
-        return org.example.project.components.terminal.integrations.amiePilot.InitMod().create()
+        return org.example.project.components.terminal.initMod.InitMod(null, org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners.all).create()
     }
     override fun forwardContext(text: String, tokens: (matrix: LongArray) -> Unit): Array<Array<FloatArray>>? =
         org.example.project.components.terminal.integrations.amiePilot.initContext(text, tokens)

@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
 import kotlinx.coroutines.CancellationException
@@ -15,15 +16,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.example.project.amp.AmpModelName
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.util.bytes
 import java.io.File
 
-/** A file of an imported model, by its path in the repo, and its size on disk */
+/** A file of an imported model, by its path in the repo, its size on disk and its SHA-256 (null in an import from before they were kept) */
 @Serializable
-data class ImportedFile(val path: String, val size: Long)
+data class ImportedFile(val path: String, val size: Long, val sha256: String? = null)
 
 /**
  * `AMP/models/imported/<name>/source.json`: where the model came from. The keys are a contract with initMod, which
@@ -46,7 +48,7 @@ data class ImportedSource(
 /** A model folder under `AMP/models/imported` as the Models page lists it; [source] is null for a folder put there by hand */
 data class ImportedModel(val name: String, val dir: File, val source: ImportedSource?, val format: HfFormat?, val bytes: Long) {
     /** The Hub's task, as the page says it: "Text to speech"; null for a model whose source says none */
-    val task: String? get() = HfSearchKind.describe(source?.task)
+    val task: String? get() = HfSearchKind.labelForPipelineTag(source?.task)
     val labels: List<String> get() = source?.labels.orEmpty()
 
     /** Found by its name, repo, format, task or one of its labels */
@@ -69,7 +71,7 @@ object ImportedList {
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
             .map { dir ->
                 val source = read(dir)
-                val format = HfFormat.ofKey(source?.format) ?: guessFormat(dir)
+                val format = HfFormat.fromSourceKey(source?.format) ?: guessFormat(dir)
                 ImportedModel(dir.name, dir, source, format, source?.files?.sumOf { it.size } ?: dir.walkTopDown().filter { it.isFile }.sumOf { it.length() })
             }
 
@@ -80,8 +82,19 @@ object ImportedList {
         File(dir, SOURCE).writeText(json.encodeToString(ImportedSource.serializer(), source))
     }
 
-    /** Whether [name] is a model folder (or anything else) under `AMP/models/imported` */
-    fun has(folders: ModelFolders, name: String): Boolean = File(folders.imported, name).exists()
+    /** Whether [model]'s name is taken in its AMP: a model of any kind of that name, see [ModelFolders.modelExists] */
+    fun has(model: AmpModelName): Boolean = model.folders.modelExists(model.name)
+
+    /**
+     * The model [model] names, brought in from the Hub (imported, text or speech), checked against its `source.json`: every
+     * file there, of the size and SHA-256 it came with. Empty when it is whole; else one line per file that is not.
+     * Null when AMP has no such model or it has no `source.json` (a folder put there by hand) to check by
+     */
+    fun verify(model: AmpModelName): List<String>? {
+        val dir = model.folders.modelDir(model.name)?.takeIf { it.isDirectory } ?: return null
+        val source = read(dir) ?: return null
+        return HfVerify.verify(dir, source)
+    }
 
     /** Where [name] comes in while it downloads */
     fun stagingOf(folders: ModelFolders, name: String): File = File(File(folders.imported, INCOMING), name)
@@ -102,7 +115,7 @@ object ImportedList {
 
     private fun guessFormat(dir: File): HfFormat? {
         val files = dir.walkTopDown().filter { it.isFile }.map { HfFile(it.relativeTo(dir).invariantSeparatorsPath, it.length()) }.toList()
-        return HfListing.of(files).defaultPick()?.format
+        return HfListing.fromRepoFiles(files).defaultPick()?.format
     }
 }
 
@@ -142,17 +155,17 @@ object HfImports {
     /** `HF_TOKEN` from the environment, the one place a token comes from; never logged, printed or stored */
     fun token(): String? = System.getenv("HF_TOKEN")?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun hub(): HfHub = HfHub(http, base, token())
+    fun hub(): HuggingFaceHub = HfHub(http, base, token())
 
     /** What [input] (a repo id or a huggingface.co address) names on the Hub, with its `config.json` read for its kind and labels; failures are [HfException]s */
     suspend fun lookUp(input: String): HfRepo {
         val hub = hub()
-        val repo = hub.look(HfRef.parse(input))
-        return repo.copy(config = hub.config(repo))
+        val repo = hub.fetchRepo(HfRef.parse(input))
+        return repo.copy(config = hub.fetchConfig(repo))
     }
 
     /** Models of the Hub matching [text] in [format] and of [kind]; [cursors] for the next page. Failures are [HfException]s */
-    suspend fun search(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT): HfSearchPage = hub().search(text, format, kind, cursors, limit)
+    suspend fun search(text: String, format: HfSearchFormat, kind: HfSearchKind = HfSearchKind.ANY, cursors: Map<String, String>? = null, limit: Int = HfHub.SEARCH_LIMIT): HfSearchPage = hub().searchModels(text, format, kind, cursors, limit)
 
     /** Starts the page's download of [pick] as [name]; false while one runs */
     fun start(repo: HfRepo, pick: HfPick, name: String): Boolean {
@@ -162,9 +175,11 @@ object HfImports {
             return true
         }
         state.value = Running(name, repo.id)
+        if (!pick.format.supported) logInternal(foreignWarning(repo.id, pick, name), LogLevel.ERROR)
         job = scope.launch {
             try {
-                val dir = hub().download(repo, pick, name, folders(), onProgress = { p -> if (state.value is Running) state.value = Running(name, repo.id, p) })
+                val dir = hub().downloadModel(repo, pick, name, folders(), onProgress = { p -> if (state.value is Running) state.value = Running(name, repo.id, p) })
+                QuantizedVersions.supersede(dir)
                 val place = HfHub.ampPath(pick, dir.name)
                 logInternal("huggingFace: ${repo.id} (${pick.describe()}) is in $place")
                 state.value = Done(name, repo.id, pick.format, pick.size, place)
@@ -210,10 +225,10 @@ object HfImports {
         val ref = HfRef.parse(input)
         val local = if (name.isBlank()) ref.defaultName else HfRef.localName(name)
         val folders = folders()
-        val text = File(folders.text, local)
-        val speech = File(folders.speech, local)
-        val dir = if (File(text, HfListing.GENAI_CONFIG).isFile) text else if (File(speech, ImportedList.SOURCE).isFile) speech else File(folders.imported, local)
-        if (dir.isDirectory) {
+        // Looked for in AMP whatever its kind, as initMod looks names up
+        val dir = folders.modelDir(local)
+        if (dir != null && dir.parentFile == folders.intents) throw HfException(HfProblem.TAKEN, "AMP/models/intents/$local is an intent model: give this one another name, huggingFace(\"${ref.repo}\", \"other-name\")")
+        if (dir != null && dir.isDirectory) {
             val had = ImportedList.read(dir) ?: return local
             val same = had.repo.equals(ref.repo, ignoreCase = true) || ('/' !in ref.repo && had.repo.substringAfterLast('/').equals(ref.repo, ignoreCase = true))
             if (same) return local
@@ -223,19 +238,21 @@ object HfImports {
         try {
             return runBlocking {
                 val hub = hub()
-                val repo = hub.look(ref)
+                val repo = hub.fetchRepo(ref)
                 val listing = repo.listing
                 val pick = listing.defaultPick(ref)?.let(listing::pick)
                     ?.let { pick -> listing.menu(ref, pick, repo.id, local)?.let { menu -> menuPick(pick, menu, say, choose) } ?: pick }
-                    ?: throw if (ref.path != null && listing.candidates.isNotEmpty()) HfException(HfProblem.NOTHING_RUNNABLE, "${repo.id} has nothing that runs here under ${ref.path}: no such ${if (ref.file) "file" else "folder"}, or no ONNX, TorchScript, SavedModel or TFLite file in it; the address's path should name one")
+                    ?: throw if (ref.path != null && listing.candidates.isNotEmpty()) HfException(HfProblem.NOTHING_RUNNABLE, "${repo.id} has no model file under ${ref.path}: no such ${if (ref.file) "file" else "folder"}, or no model of a format the app knows in it; the address's path should name one")
                     else listing.nothingRunnable(repo.id)
+                if (!pick.format.supported) say(foreignWarning(repo.id, pick, local))
                 say("huggingFace: downloading ${repo.id} (${pick.describe()}) into ${HfHub.ampPath(pick, local)}")
                 var quarter = 0
-                hub.download(repo, pick, local, folders, onProgress = { p ->
+                val dir = hub.downloadModel(repo, pick, local, folders, onProgress = { p ->
                     val now = (p.fraction * 4).toInt()
                     if (now > quarter && p.total > BIG) { quarter = now; logInternal("huggingFace: $local ${now * 25}% of ${bytes(p.total)}") }
                 })
-                say("huggingFace: ${repo.id} is in ${HfHub.ampPath(pick, local)}; initMod(\"$local\") opens it")
+                QuantizedVersions.supersede(dir, say)
+                say("huggingFace: ${repo.id} is in ${HfHub.ampPath(pick, local)}; " + if (pick.format.supported) "initMod(\"$local\") opens it" else "initMod(\"$local\") warns and refuses it until ${pick.format.label} is supported")
                 local
             }
         } finally {
@@ -251,6 +268,11 @@ object HfImports {
         }
         return choose(menu) ?: throw HfException(HfProblem.DECLINED, "${menu.repo} not imported")
     }
+
+    /** What an import of a foreign format is told before it downloads: it comes in, but initMod does not run it yet */
+    fun foreignWarning(repo: String, pick: HfPick, name: String): String =
+        "huggingFace: warning: $repo comes in as ${pick.format.label} (${pick.candidate.main.path}), which initMod does not run yet; " +
+            "it is imported as $name all the same, and initMod(\"$name\") warns and refuses it until there is a loader. ${HfListing.FOREIGN_ADVICE}"
 
     private fun claim(name: String) = synchronized(busy) { busy.add(name) }
     private fun release(name: String) = synchronized(busy) { busy.remove(name) }

@@ -4,13 +4,30 @@ import java.net.URI
 import java.net.URLDecoder
 
 /**
- * A model on the Hugging Face Hub as it was typed: its repo id (`owner/name`, or a bare `name` the Hub still knows,
- * such as `gpt2`), and the revision and path a huggingface.co address named. [path] is a folder for a `/tree/` address
- * and a file for a `/blob/` or `/resolve/` one ([file] says which); both are null for a plain repo id.
+ * Where a model is on the Hugging Face Hub: what [HuggingFaceHub.fetchRepo] reads and an import picks a file by. Its
+ * repo id (`owner/name`, or a bare `name` the Hub still knows, such as `gpt2`), and the revision and path an address
+ * named. [path] is a folder, or a file when [file]; both are null for a plain repo id.
  */
-data class HfRef(val repo: String, val revision: String? = null, val path: String? = null, val file: Boolean = false) {
+interface HfModelAddress {
+    val repo: String
+    val revision: String?
+    val path: String?
+    val file: Boolean
+
     /** The name an imported model gets by default: the repo's last part, with what a folder name can't hold made a dash */
-    val defaultName: String get() = localName(repo.substringAfterLast('/'))
+    val defaultName: String get() = HfRef.localName(repo.substringAfterLast('/'))
+}
+
+/**
+ * A model on the Hugging Face Hub as it was typed: a repo id, or a huggingface.co address read by [parse]. [path] is a
+ * folder for a `/tree/` address and a file for a `/blob/` or `/resolve/` one ([file] says which).
+ */
+data class HfRef(
+    override val repo: String,
+    override val revision: String? = null,
+    override val path: String? = null,
+    override val file: Boolean = false,
+) : HfModelAddress {
 
     companion object {
         private val part = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,95}")
