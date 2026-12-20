@@ -13,7 +13,9 @@
  */
 package org.amie.cli
 
+import org.example.project.components.terminal.window.controller.console.LiveSessions
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
+import java.io.File
 import kotlin.system.exitProcess
 
 /** `amie`: the entry point of the interpreter; what it was asked decides the exit code, as python's does */
@@ -48,6 +50,13 @@ object Amie {
         AmpFolder.resolve(parsed.options.amp)
         HeadlessAmie.readInputFromStandardInput()
         ConversionBar.install()
+        // The interpreter's own runs answer the others' amie session list, as a program through the library does
+        when (parsed) {
+            is Invocation.Repl -> LiveSessions.start("amie prompt")
+            is Invocation.Script -> LiveSessions.start("amie run ${File(parsed.file).name}")
+            is Invocation.Code -> LiveSessions.start("amie -c")
+            else -> {}
+        }
         return try {
             when (parsed) {
                 is Invocation.Repl -> {

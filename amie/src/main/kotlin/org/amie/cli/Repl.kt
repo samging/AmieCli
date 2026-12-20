@@ -127,7 +127,7 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
         ":api [word]"         to "the script's functions, those with the word in their name or description",
         ":env [name]"         to "the env the lines run in; with a name, that env from now on (what was defined is forgotten)",
         ":load file.kts"      to "runs the file's lines here, so what it defines stays",
-        ":session"            to "every open session: models, groups, packages, templates in the background",
+        ":session"            to "every open session: models, groups, packages, templates in the background, here and in the other processes that use this AMP folder",
         ":config [x.jar]"     to "package config files: every jar's and whether each is filled in, or one jar's keys; key=value sets keys; :config --help for all of it",
         ":setup x.jar"        to "asks for each config key of the jar, with its hint; Enter keeps a value",
         ":docs"               to "opens the learn book in the browser: amie chapter by chapter, from the first line to a model served",
@@ -275,12 +275,15 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
 
     fun listSessions(): List<String> {
         val open = HeadlessAmie.listSessions()
-        if (open.isEmpty()) return listOf("No open sessions")
-        return listOf("${open.size} open:") + open.map { s -> "  ${s.owner} #${s.id} · ${s.kind}" + (s.scope?.let { " · $it" } ?: "") + (if (s.running) " · running" else "") }
+        val here = if (open.isEmpty()) listOf("No open sessions here")
+            else listOf("${open.size} open here:") + open.map { s -> "  ${s.owner} #${s.id} · ${s.kind}" + (s.scope?.let { " · $it" } ?: "") + (if (s.running) " · running" else "") }
+        val others = LiveView.lines()
+        return here + if (others.isEmpty()) emptyList() else listOf("In the other processes that use this AMP folder:") + others
     }
 
     fun terminate(what: String): String = when {
-        what.isEmpty() -> ":terminate <name or #id>, or :terminate all; :session lists what is open"
+        what.isEmpty() -> ":terminate <name or #id>, or :terminate all; <pid>#<id> in another process; :session lists what is open"
+        LiveView.names(what) -> LiveView.terminate(what)
         what.equals("all", ignoreCase = true) -> "${HeadlessAmie.terminateAll()} sessions closed"
         else -> HeadlessAmie.terminate(what).let { n -> if (n == 0) "No open session is named '$what'; :session lists them" else "$n session${if (n == 1) "" else "s"} closed" }
     }

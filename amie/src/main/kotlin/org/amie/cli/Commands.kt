@@ -88,7 +88,7 @@ abstract class Command(val name: String, val summary: String) {
 }
 
 object Commands {
-    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, LearnCommand) }
+    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, LearnCommand, LibCommand) }
 
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }
@@ -169,24 +169,27 @@ object ExamplesCommand : Command("example", "The starter scripts, by group: what
     }
 }
 
-object SessionsCommand : Command("session", "The sessions open in this process, and the recorded runs of main.kts") {
+object SessionsCommand : Command("session", "The sessions open now in every process that uses this AMP folder (programs through the library, amie run, prompts), and the recorded runs of main.kts") {
     override val actions = listOf(
-        "session list" to "every session open in this process (a model, a group, a package, a template in the background)",
+        "session list" to "every session open now, in every process that uses this AMP folder: a program through the library, an amie run, a prompt; each with its pid (a model, a group, a package, a template in the background)",
         "session runs" to "the recorded runs of main.kts, AMP/pluginDir/runs.jsonl",
-        "session terminate <name or #id>" to "closes that session; terminate all closes every one",
+        "session terminate <pid>#<id>" to "closes that session in the process <pid>, which keeps running; <pid>:<name> and <pid>:all too",
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {
             "list" -> {
                 val open = HeadlessAmie.listSessions()
-                if (open.isEmpty()) println("No open sessions in this process: sessions live in the process that opened them, so :session at the prompt lists the prompt's")
-                else printTable(open.map { s -> listOf("#${s.id}", s.owner, s.kind, s.scope ?: "", if (s.running) "running" else "") })
+                val others = LiveView.lines()
+                if (open.isEmpty() && others.isEmpty()) println("No open sessions: no process that uses this AMP folder has one (a program through the library, an amie run or a prompt shows here while it runs)")
+                if (open.isNotEmpty()) printTable(open.map { s -> listOf("#${s.id}", s.owner, s.kind, s.scope ?: "", if (s.running) "running" else "") })
+                others.forEach(::println)
                 Amie.EXIT_OK
             }
             "runs" -> HeadlessAmie.readRecentRuns().ifEmpty { listOf("No runs of main.kts yet") }.forEach(::println).let { Amie.EXIT_OK }
             "terminate" -> {
-                val what = flags.requireWord(0, "the session's name or #id, or all") ?: return Amie.EXIT_USAGE
+                val what = flags.requireWord(0, "<pid>#<id>, <pid>:<name> or <pid>:all") ?: return Amie.EXIT_USAGE
+                if (LiveView.names(what)) return println(LiveView.terminate(what)).let { Amie.EXIT_OK }
                 val n = if (what.equals("all", ignoreCase = true)) HeadlessAmie.terminateAll() else HeadlessAmie.terminate(what)
                 println("$n session${if (n == 1) "" else "s"} closed")
                 Amie.EXIT_OK
@@ -418,6 +421,26 @@ object TemplatesCommand : Command("template", "The script templates of AMP/templ
             rows.isEmpty() -> ""
             names.size + 1 in rows -> "all"
             else -> rows.sorted().joinToString(",") { names[it - 1] }
+        }
+    }
+}
+
+/** The installed interpreter's jars, for a program that uses amie as a library: they are its classpath */
+object LibCommand : Command("lib", "The folder of the installed interpreter's jars: a program that uses amie as a library puts them on its classpath, so it runs the same amie as this command") {
+    override val defaultAction = "path"
+    override val actions = listOf(
+        "lib path" to "the folder of the jars (also plain amie lib)",
+        "lib classpath" to "every jar of it, joined with the path separator, for java -cp",
+    )
+
+    override fun perform(action: String, flags: Flags, options: Options): Int? {
+        val lib = runCatching { java.io.File(Amie::class.java.protectionDomain.codeSource.location.toURI()).parentFile }.getOrNull()
+            ?.takeIf { it.name == "lib" && java.io.File(it.parentFile, "bin/amie").isFile }
+            ?: return fail("This amie doesn't run from an install, so it has no lib folder to give: install it with amie/install.sh")
+        return when (action) {
+            "path" -> println(lib.path).let { Amie.EXIT_OK }
+            "classpath" -> println(lib.listFiles { f -> f.name.endsWith(".jar") }.orEmpty().sortedBy { it.name }.joinToString(java.io.File.pathSeparator) { it.path }).let { Amie.EXIT_OK }
+            else -> null
         }
     }
 }

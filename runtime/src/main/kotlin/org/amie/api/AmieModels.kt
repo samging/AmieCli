@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import org.example.project.amp.AmpFolder
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.window.controller.ResponseDto
+import org.example.project.components.terminal.window.controller.console.LiveSessions
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.envBuilder.DEFAULT_ENV
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
@@ -35,6 +36,11 @@ fun interface AmieBlock<T> {
  * runs, in the env asked for, and what it opened closed when it ends, as an ortClosable block's is. [script] is the
  * same API with nothing managed.
  *
+ * It runs only from an installed interpreter: its classes must come from the install's lib folder (`amie lib` prints
+ * it), so a program and the `amie` beside it are one version. From its first use the process answers the
+ * interpreter on a socket of its own (LiveSessions): `amie session list` shows its sessions while it runs, and
+ * `amie session terminate <pid>#<id>` closes one in it.
+ *
  * ```java
  * import org.amie.api.AmieModels;
  * import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
@@ -49,6 +55,7 @@ fun interface AmieBlock<T> {
  */
 object AmieModels {
     @Volatile private var settled: File? = null
+    @Volatile private var live = false
 
     private val script: ScriptLogger by lazy {
         amp()
@@ -59,6 +66,7 @@ object AmieModels {
     @JvmStatic
     @Synchronized
     fun useAmp(folder: File) {
+        requireInstalled()
         settled?.let { check(it.absoluteFile == folder.absoluteFile) { "the AMP folder is already $it: useAmp goes before anything else" } }
         settled = AmpFolder.resolve(folder.path)
     }
@@ -66,7 +74,30 @@ object AmieModels {
     /** The AMP folder in use: the one [useAmp] gave, else AMIE_AMP_DIR, else the app's (as the amie interpreter's) */
     @JvmStatic
     @Synchronized
-    fun amp(): File = settled ?: AmpFolder.resolve(null).also { settled = it }
+    fun amp(): File {
+        requireInstalled()
+        val folder = settled ?: AmpFolder.resolve(null).also { settled = it }
+        if (!live) {
+            live = true
+            LiveSessions.start("library ${System.getProperty("sun.java.command").orEmpty().substringBefore(' ').ifEmpty { "program" }}")
+        }
+        return folder
+    }
+
+    /** Where the install is that these classes came from: the folder with bin/amie and lib/; null outside an install */
+    @JvmStatic
+    fun home(): File? = runCatching { File(AmieModels::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull()
+        ?.takeIf { it.isFile && it.parentFile?.name == "lib" }?.parentFile?.parentFile?.takeIf { File(it, "bin/amie").isFile }
+
+    /** Refuses a program whose amie classes aren't the installed interpreter's; the runtime's own tests say they may */
+    private fun requireInstalled() {
+        if (System.getProperty("amie.library.anywhere") == "true") return
+        checkNotNull(home()) {
+            "amie's library runs from the installed interpreter, and these classes come from " +
+                (runCatching { AmieModels::class.java.protectionDomain.codeSource.location.toString() }.getOrNull() ?: "elsewhere") +
+                ": install amie (amie/install.sh), then put the jars of `amie lib` on the program's classpath"
+        }
+    }
 
     /** The model [name] names (in AMP/models, or an ONNX, .pt2 or .pte file by its path) as a script's initMod opens it */
     @JvmStatic
