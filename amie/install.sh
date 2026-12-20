@@ -40,13 +40,15 @@ fi
 # A JDK 25, found by jdk.sh (sourced in a subshell first, since it exits when there is none) or installed now
 has_jdk() { (. "$here/jdk.sh") >/dev/null 2>&1; }
 
+# The converters (AmieConversion) into the add-on folder: a process of its own, whose failure is a warning, since
+# amie runs without them
 addOn() {
-    local script="$here/sharedLibrariesImport.sh"
-    if [[ ! -r "$script" ]]; then
-        printf '[ERROR] Missing addon script: %s\n' "$script" >&2
-        return 1
+    script="$here/sharedLibrariesImport.sh"
+    if [ ! -r "$script" ]; then
+        echo "install.sh: $script is missing, so the converters weren't fetched." >&2
+        return 0
     fi
-    source "$script"
+    bash "$script" || echo "install.sh: amie is installed; the converters aren't complete (above), so initModOptim runs models on ONNX Runtime until they are." >&2
 }
 # Temurin's JDK 25 for this machine, unpacked under PREFIX/lib/jdk-25: no root needed, and jdk.sh looks there
 temurin() {

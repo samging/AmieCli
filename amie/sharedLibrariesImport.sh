@@ -1,50 +1,43 @@
 #!/usr/bin/env bash
-#set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-if [[ -x "$SCRIPT_DIR/bin/amie" ]]; then
-    AMIE_ROOT="$SCRIPT_DIR"
-else
-    AMIE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
-fi
+# Puts AmieConversion, the converters initModOptim and convertMod use, into amie's add-on folder:
+# ${XDG_DATA_HOME:-~/.local/share}/amie/addOn/amieConvertor. Cloned the first time, brought up to date after, with
+# its submodules (AOTI4onnx, pt2Topte, pt2ToMlmodel). AMIE_CONVERTORS_URL clones from elsewhere, a local checkout too.
+#
+# install.sh runs it as a process of its own, and a failure here is a warning only: amie runs without the
+# converters (initModOptim then runs a model on ONNX Runtime and says why). The converters' Python environments
+# are not made here: setupEnvs.sh in the add-on folder makes them, which downloads several GB.
+set -u
 
 ADDON_BASE="${XDG_DATA_HOME:-$HOME/.local/share}/amie/addOn"
 ADDON_DIR="$ADDON_BASE/amieConvertor"
-CONVERTORS_URL="https://github.com/samging/AmieConversion.git"
+CONVERTORS_URL="${AMIE_CONVERTORS_URL:-https://github.com/samging/AmieConversion.git}"
 
-post_call() {
-  cd $ADDON_DIR
-  git submodule update --init --recursive
-}
+if ! command -v git >/dev/null 2>&1; then
+    echo "sharedLibrariesImport: git isn't installed, so the converters weren't fetched into $ADDON_DIR" >&2
+    exit 1
+fi
+mkdir -p "$ADDON_BASE"
 
-run() {
-    if ! command -v git >/dev/null 2>&1; then
-        echo "git is not installed" >&2
+if [ -d "$ADDON_DIR/.git" ]; then
+    echo "Updating the converters in $ADDON_DIR..." >&2
+    if ! git -C "$ADDON_DIR" pull --ff-only --quiet; then
+        echo "sharedLibrariesImport: $ADDON_DIR wasn't updated: it has changes of its own, or its branch went another way" >&2
+    fi
+elif [ -e "$ADDON_DIR" ]; then
+    echo "sharedLibrariesImport: $ADDON_DIR exists and isn't a clone of the converters; move it away and run install.sh again" >&2
+    exit 1
+else
+    echo "Fetching the converters into $ADDON_DIR..." >&2
+    if ! git clone --quiet "$CONVERTORS_URL" "$ADDON_DIR"; then
+        echo "sharedLibrariesImport: the converters couldn't be cloned from $CONVERTORS_URL" >&2
+        rm -rf "$ADDON_DIR"
         exit 1
     fi
-    echo "git found at: $(command -v git)"
-    mkdir -p "$ADDON_BASE"
-    git_ver=$(git --version 2>/dev/null | grep -oE "[0-9]{1,3}\.[0-9]{1,3}")
-    IFS="." read -r majorGhv minorGhv _ <<< "$git_ver"
+fi
 
-    echo "HERE: $majorGhv | $minorGhv | $git_ver  "
-
-    ver_num=$(( 10#${majorGhv:-0} * 100 + 10#${minorGhv:-0} ))
-
-    if [[ -d "$ADDON_DIR/.git" ]]; then
-        case "$ver_num" in #checks if git_ver was computed
-          $(( ver_num >= 213 )) ) git -C "$ADDON_DIR" pull --ff-only ;;
-          $(( ver_num <  212 )) ) (cd "$ADDON_DIR" && git pull) ;;
-        esac
-    else
-        case $(( ver_num > 0 ? 1 : 0 ))  in
-          0) echo "[ERROR]: No git --version found" >&2 \ return 1 ;;
-          $(( ver_num >= 213  )) ) git clone --recurse-submodules -j8 "$CONVERTORS_URL" && post_call ;;
-          $(( ver_num <  212 )) ) git clone --recursive -j8 "$CONVERTORS_URL" && post_call ;;
-          $(( ver_num > 165 )) ) git clone --recursive "$CONVERTORS_URL" && post_call ;;
-          $(( ver_num < 165)) ) git clone "$CONVERTORS_URL" && post_call ;;
-        esac
-    fi
-}
-
-run
+if ! git -C "$ADDON_DIR" submodule update --init --recursive --quiet; then
+    echo "sharedLibrariesImport: a submodule of the converters couldn't be fetched (its commit may not be pushed yet):" >&2
+    git -C "$ADDON_DIR" submodule status >&2 || true
+    exit 1
+fi
+echo "The converters are in $ADDON_DIR; setupEnvs.sh there makes their Python environments." >&2
