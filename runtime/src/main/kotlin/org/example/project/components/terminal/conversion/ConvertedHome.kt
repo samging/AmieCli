@@ -50,6 +50,8 @@ object ConvertedHome {
         val route: String,
         val convertedAt: String,
         val seconds: Double,
+        /** What its user should know each time it opens: it runs, less like its source (it failed the strict check) */
+        val warning: String? = null,
     )
 
     /** Whether a kept model still is its source's */

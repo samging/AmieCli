@@ -173,12 +173,37 @@ class TextModel internal constructor(
         return listOf(generate(prompt(messages), temperature, most))
     }
 
-    /** The chat format of the model's family; a Llama and a Qwen mark the turns of a chat each their own way */
-    private fun prompt(messages: List<Pair<String, String>>): String = when {
-        family.startsWith("llama") -> "<|begin_of_text|>" +
+    /**
+     * How its chat template marks turns, read from the template itself (tokenizer_config.json or chat_template.jinja),
+     * since a family doesn't say it: TinyLlama is a llama that chats as Zephyr does
+     */
+    private val chat: String = run {
+        val template = listOf("chat_template.jinja", "tokenizer_config.json").map { File(dir, it) }.filter { it.isFile }.joinToString("\n") { it.readText() }
+        when {
+            "<|start_header_id|>" in template -> "llama3"
+            "<|im_start|>" in template -> "chatml"
+            "<start_of_turn>" in template -> "gemma"
+            "<|user|>" in template && "<|end|>" in template -> "phi3"
+            "<|user|>" in template -> "zephyr"
+            "<|start_of_role|>" in template -> "granite"
+            template.isBlank() && family.startsWith("llama") -> "llama3"
+            template.isBlank() -> "chatml"
+            else -> "plain"
+        }
+    }
+
+    /** The chat format of the model's template; each family marks the turns of a chat its own way */
+    private fun prompt(messages: List<Pair<String, String>>): String = when (chat) {
+        "gemma" -> messages.joinToString("") { (role, content) -> "<start_of_turn>${if (role == "assistant") "model" else role}\n$content<end_of_turn>\n" } + "<start_of_turn>model\n"
+        "phi3" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content<|end|>\n" } + "<|assistant|>\n"
+        "zephyr" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content</s>\n" } + "<|assistant|>\n"
+        "granite" -> messages.joinToString("") { (role, content) -> "<|start_of_role|>$role<|end_of_role|>$content<|end_of_text|>\n" } + "<|start_of_role|>assistant<|end_of_role|>"
+        // A base model with no chat template continues the text
+        "plain" -> messages.joinToString("\n") { it.second }
+        "llama3" -> "<|begin_of_text|>" +
             messages.joinToString("") { (role, content) -> "<|start_header_id|>$role<|end_header_id|>\n\n$content<|eot_id|>" } +
             "<|start_header_id|>assistant<|end_header_id|>\n\n"
-        // Qwen3 thinks aloud first unless its think block comes already empty
+        // ChatML; Qwen3 thinks aloud first unless its think block comes already empty
         else -> messages.joinToString("") { (role, content) -> "<|im_start|>$role\n$content<|im_end|>\n" } + "<|im_start|>assistant\n" +
             if (family == "qwen3") "<think>\n\n</think>\n\n" else ""
     }

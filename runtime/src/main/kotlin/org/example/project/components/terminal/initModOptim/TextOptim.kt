@@ -23,7 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * no converter reads, so the program is exported from the Hugging Face weights it was built from (its [origin]) by
  * AmieConversion's llm2pte: a static KV cache inside the program, int4 linear layers on XNNPACK. Kept in
  * AMP/models/ptdPte/<name>/<name>.pte with its record and never exported again while it is there; checked once against
- * the original weights in float32 (AMP/models/checks.json), removed and noted when it fails. It answers as the text
+ * the original weights in float32. A broken program (another vocabulary, NaN, logits that no longer resemble the
+ * original's) is removed and noted in AMP/models/checks.json; one that works but answers less like the original (a
+ * small model loses more to int4 weights) is kept and runs, with a warning each time it opens. It answers as the text
  * model initMod opens does (same tokenizer, chat format and sampling), only its [Decoder] differs.
  */
 internal object TextOptim {
@@ -61,9 +63,10 @@ internal object TextOptim {
         val record = ConvertedHome.read(pte)
         if (pte.isFile && record != null && record.source == "hf:$repo" && record.route.endsWith("($EXPORT)")) {
             say("initModOptim: $name: AMP/models/ptdPte/$name/${pte.name}, exported ${record.convertedAt.take(10)} from $repo: not exported again")
+            record.warning?.let { say("initModOptim: warning: $name: $it") }
             return ProgramFiles(pte, record.files.drop(1).map { File(dir, it) })
         }
-        val note = ModelChecks.Target("$name (pte)", "pte-failed:$repo|cosine ${LanguageModels.MIN_COSINE}, top ${LanguageModels.TOP}", null)
+        val note = ModelChecks.Target("$name (pte)", "pte-failed:$repo|works at cosine ${LanguageModels.MIN_WORKING_COSINE}", null)
         ModelChecks.recordOf(note)?.takeIf { !it.passed }?.let { throw ModelCheckFailedException(
             name, "its ExecuTorch program from $repo failed its check on ${it.at.take(10)} (${it.reason}) and was removed; initMod(\"$name\") runs it on ONNX Runtime", recorded = true) }
 
@@ -79,24 +82,27 @@ internal object TextOptim {
             val files = ProgramFiles(pte, program.ptd.map { it.toFile() })
             step(2)
             val reference = llm.reference(source)
-            val check = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model ->
-                LanguageModels.check(lastLogits(model, reference.ids), reference)
-            }
+            val logits = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model -> lastLogits(model, reference.ids) }
+            val works = LanguageModels.works(logits, reference)
+            val check = LanguageModels.check(logits, reference)
             val all = listOf(pte) + files.data
-            if (!check.passed) {
-                ModelChecks.failed(note, check.reason ?: "it failed", check.steps)
-                ModelConversions.discard(all, "it failed its check against $repo, ${check.reason}")
-                throw ModelCheckFailedException(name, "its ExecuTorch program from $repo fails its check: ${check.reason}; it was removed", recorded = false)
+            if (!works.passed) {
+                ModelChecks.failed(note, works.reason ?: "it failed", works.steps)
+                ModelConversions.discard(all, "it is broken against $repo, ${works.reason}")
+                throw ModelCheckFailedException(name, "its ExecuTorch program from $repo is broken: ${works.reason}; it was removed", recorded = false)
             }
+            // It runs: what it loses to int4 weights is the model's, said each time it opens, not a reason to refuse it
+            val warning = check.reason?.let { "its int4 program answers less like the original $repo ($it): expect answers that differ from the original's" }
             ConvertedHome.write(pte, ConvertedHome.Record(
                 "pte", all.map { it.name }, "hf:$repo", emptyList(),
                 ConvertedHome.Options(null, "xnnpack", QLINEAR, MAX_SEQ_LEN.toLong()),
-                "hf weights @ ${source.revision.take(12)} -> pte ($EXPORT)", ConvertedHome.now(), program.seconds,
+                "hf weights @ ${source.revision.take(12)} -> pte ($EXPORT)", ConvertedHome.now(), program.seconds, warning,
             ))
             ModelChecks.forget(target)
             ModelFolders.amp.logChange("converted hf:$repo@${source.revision.take(12)} -> AMP/models/ptdPte/$name/${pte.name} ($EXPORT; xnnpack, $MAX_SEQ_LEN tokens) in ${program.seconds} s" +
                 (if (record != null) ", in place of the one before" else "") + "; ${check.steps.joinToString("; ")}")
             say("initModOptim: $name: exported from $repo in ${program.seconds} s and checked: ${check.steps.joinToString("; ")}")
+            warning?.let { say("initModOptim: warning: $name: $it") }
             files
         }
     }

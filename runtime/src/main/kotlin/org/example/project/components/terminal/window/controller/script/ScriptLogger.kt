@@ -160,7 +160,7 @@ interface ScriptLogger {
     ): InteractionModel = when (val opened = try {
         InitModOptim.open(modelName, OptimOptions.of(inputShape, backend, dtype, sequenceLength), say = { log(it) }, from = from)
     } catch (e: ModelCheckFailedException) {
-        // A text model whose program fails its check runs as initMod runs it
+        // A text model whose program is broken runs as initMod runs it (one only less exact runs, with a warning)
         if (!TextModels.has(modelName.trim())) throw e
         log("initModOptim: ${modelName.trim()} runs on ONNX Runtime, not ExecuTorch: ${e.reason}")
         return initMod(modelName)
