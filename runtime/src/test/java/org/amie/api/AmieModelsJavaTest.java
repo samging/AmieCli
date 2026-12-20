@@ -23,6 +23,19 @@ public class AmieModelsJavaTest {
         }
     }
 
+    @Test
+    public void aRunBlockHasTheWholeApiAndClosesWhatItOpened() throws Exception {
+        JavaFixtures.model("java-run");
+        String label = AmieModels.run("java-run", amie -> {
+            InteractionModel m = amie.initMod("java-run");
+            assertTrue("open during the block, in its scope: " + AmieModels.sessions(), AmieModels.sessions().stream().anyMatch(s -> s.endsWith("closable library:java-run")));
+            assertTrue("the interpreter's other calls are there", amie.hasModel("java-run"));
+            return m.predict("0.1 0.2 0.3 0.4");
+        });
+        assertTrue(label + " is one of its labels", JavaFixtures.getLabels().contains(label));
+        assertTrue("closed when the block ended: " + AmieModels.sessions(), AmieModels.sessions().stream().noneMatch(s -> s.contains("library:java-run")));
+    }
+
     @Test(expected = IllegalStateException.class)
     public void anotherAmpFolderOnceOneIsInUseIsRefused() {
         AmieModels.amp();

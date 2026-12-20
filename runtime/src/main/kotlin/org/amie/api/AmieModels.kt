@@ -4,17 +4,36 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.example.project.amp.AmpFolder
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.window.controller.ResponseDto
+import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.envBuilder.DEFAULT_ENV
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.huggingFace.HfImports
+import org.example.project.components.terminal.window.controller.modules.OrtScopes
+import org.example.project.components.terminal.window.controller.runtime.ScriptRuns
+import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import org.example.project.components.terminal.window.controller.script.SandboxLogger
 import org.example.project.components.terminal.window.controller.script.ScriptLogger
 import java.io.File
+import java.util.function.Consumer
+
+/**
+ * A block of a program that asks amie, for Java: it is given the interpreter's whole API, the [ScriptLogger] a
+ * main.kts calls (initMod, initModOptim, sessionMod, group, huggingFace, ortClosable, modelBuilder, serve, ...)
+ */
+fun interface AmieBlock<T> {
+    @Throws(Exception::class)
+    fun run(amie: ScriptLogger): T
+}
 
 /**
  * amie from Java, or any JVM language, without a script: the models of an AMP folder opened as a script's initMod and
  * initModOptim open them (checked on their first open, refused while they fail), and a Hub repo imported into it. A
  * model is an [InteractionModel], AutoCloseable: `predict(text)`, `scores(text)`, `run(text)`, `run(feeds)`, `inputs`.
+ *
+ * The whole API of a script is [run]'s block, as the interpreter runs a main.kts: one run, `library:<name>` among the
+ * runs, in the env asked for, and what it opened closed when it ends, as an ortClosable block's is. [script] is the
+ * same API with nothing managed.
  *
  * ```java
  * import org.amie.api.AmieModels;
@@ -25,6 +44,7 @@ import java.io.File
  * try (InteractionModel m = AmieModels.open(name)) {
  *     System.out.println(m.predict("I love it"));   // POSITIVE
  * }
+ * String label = AmieModels.run("sentiment", amie -> amie.initMod("sst2").predict("I love it"));
  * ```
  */
 object AmieModels {
@@ -65,4 +85,73 @@ object AmieModels {
         amp()
         return HfImports.ensure(repo, name)
     }
+
+    /**
+     * The interpreter's whole API, as a main.kts has it, with nothing managed: what it opens stays open until it is
+     * closed or terminated, as at the prompt. [run] is the managed way
+     */
+    @JvmStatic
+    fun script(): ScriptLogger = script
+
+    /** [block] with the whole API, in the default env: see the other [run] */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun <T> run(name: String, block: AmieBlock<T>): T = within(name, DEFAULT_ENV) { block.run(it) }
+
+    /**
+     * [block] with the interpreter's whole API, run as a main.kts is: one run, `library:<name>`, which owns what it
+     * opens; the env [env] opened for it (its packages and groups, AMP/env/<env>), and the env in force before
+     * put back after; what it opened (models, groups, packages, the templates and jobs it started in the background)
+     * closed when it ends, however it ends, as an ortClosable block's is. What it answers must not be a model it
+     * opened: that is closed by then. A run in another env than the default needs its own [ScriptLogger]
+     */
+    @JvmStatic
+    @Throws(Exception::class)
+    fun <T> run(name: String, env: String, block: AmieBlock<T>): T = within(name, env) { block.run(it) }
+
+    /**
+     * The same for Kotlin, the API as the block's receiver: `AmieModels.run("job") { initMod("sst2").predict(text) }`.
+     * No defaults, so that Kotlin takes these over the [AmieBlock] ones, which it would for a call needing none
+     */
+    @JvmSynthetic
+    @JvmName("runBlock")
+    fun <T> run(name: String, block: ScriptLogger.() -> T): T = within(name, DEFAULT_ENV) { it.block() }
+
+    /** The same in the env [env] */
+    @JvmSynthetic
+    @JvmName("runBlockIn")
+    fun <T> run(name: String, env: String, block: ScriptLogger.() -> T): T = within(name, env) { it.block() }
+
+    private fun <T> within(name: String, env: String, body: (ScriptLogger) -> T): T {
+        amp()
+        val label = "library:${name.trim().ifEmpty { "library" }}"
+        val before = ScriptEnvironments.current
+        val logger = if (env == DEFAULT_ENV) script.also { ScriptEnvironments.open(DEFAULT_ENV) }
+            else SandboxLogger(ScriptEnvironments.open(env), null, CoroutineScope(Dispatchers.IO))
+        try {
+            return ScriptRuns.trackAs(label) { OrtScopes.closable(label) { body(logger) } }
+        } finally {
+            if (before != null && before.name != env) ScriptEnvironments.open(before.name)
+        }
+    }
+
+    /**
+     * Where the lines a script logs go (log, info, error, data, output, and the models' answers): [lines] takes each
+     * one's text; null puts them back to AMP/logs.txt only, where they always go as well
+     */
+    @JvmStatic
+    fun onLog(lines: Consumer<String>?) {
+        headlessConsole = lines?.let { take -> { dto: ResponseDto -> dto.message?.let(take::accept) } }
+    }
+
+    /** The sessions open in this process, one line each, as `amie session list` shows them: `#id  name  kind  scope` */
+    @JvmStatic
+    fun sessions(): List<String> = HeadlessAmie.listSessions().map { s ->
+        listOf("#${s.id}", s.owner, s.kind, s.scope.orEmpty()).joinToString("  ").trimEnd()
+    }
+
+    /** Closes the session of [what] (its name or #id), or every one for `all`; how many closed, as `amie session terminate` */
+    @JvmStatic
+    fun terminate(what: String): Int =
+        if (what.equals("all", ignoreCase = true)) HeadlessAmie.terminateAll() else HeadlessAmie.terminate(what)
 }
