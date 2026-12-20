@@ -8,7 +8,7 @@ def read(f):
     try: return [l.rstrip("\n").split("\t") for l in open(f) if l.strip()]
     except FileNotFoundError: return []
 res, order = {}, []
-for f in ["onnx100", "rerun", "rerun2", "onnx200", "rerun3", "rerun4"]:
+for f in ["onnx100", "rerun", "rerun2", "onnx200", "rerun3", "rerun4", "rerun5", "rerun6"]:
     for r in read(f"{S}/{f}/results.tsv"):
         if r[0] not in res: order.append(r[0])
         res[r[0]] = r

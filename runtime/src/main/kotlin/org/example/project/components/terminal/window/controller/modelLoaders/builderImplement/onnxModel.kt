@@ -12,6 +12,8 @@ import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modelLoaders.modelProps
 import java.io.File
@@ -38,6 +40,9 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     @Volatile private var managed: ManagedSession? = null
     private var tokenizer: HuggingFaceTokenizer? = null
 
+    /** A decoder-only text model (a KV cache, or position_ids): its generation loop over this model's own session */
+    @Volatile private var generator: TextModel? = null
+
     // A close waits for the texts in flight: the native tokenizer can't go from under one
     private val closing = ReentrantReadWriteLock()
     private val labels: Map<Int, String> by lazy { ModelText.labels(homes) }
@@ -56,7 +61,20 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         if (managed != null) return
         require(path.toFile().isFile) { "ONNX model not found: $path" }
         val session = OrtSessions.open("onnx:$name", path.toFile().absolutePath)
-        if ("input_ids" in session.inputNames) {
+        // A decoder answers a text or a chat by generating, on this same session (not opened twice). One whose inputs
+        // a generation loop can't fill (an input of its own) stays a model of tensors, as before
+        if (generates(session)) {
+            if (ModelText.find(homes, "tokenizer.json") == null) { session.cancel(); throw IllegalArgumentException(ModelText.noTokenizer(shownName, homes)) }
+            generator = try {
+                TextModel.hub(shownName, session, homes)
+            } catch (e: IllegalArgumentException) {
+                logInternal("importModelOnnx: '$name' is a decoder, but ${e.message}")
+                null
+            } catch (e: Throwable) {
+                session.cancel(); throw e
+            }
+        }
+        if (generator == null && "input_ids" in session.inputNames) {
             // A model that can't be used doesn't keep its session open
             tokenizer = runCatching {
                 requireNotNull(ModelText.tokenizer(homes)) { ModelText.noTokenizer(shownName, homes) }
@@ -72,11 +90,24 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         return managed!!
     }
 
-    override fun inference(text: String): List<String> = closing.read { answered(text) }
+    /** A decoder: it takes input_ids with a KV cache (past_key_values.*) or position_ids, and gives logits */
+    private fun generates(session: ManagedSession): Boolean = "input_ids" in session.inputNames &&
+        session.inputNames.any { it.startsWith("past_key_values") || it == "position_ids" } && "decoder_input_ids" !in session.inputNames
+
+    override val abilities: Set<String> get() = if (generator != null) setOf("run", "chat", "generate") else setOf("run")
+
+    override fun inference(text: String): List<String> = closing.read {
+        session()
+        generator?.inference(text)?.also { logInternal("importModelOnnx: '$name' -> ${it.firstOrNull()?.take(80)}") } ?: answered(text)
+    }
 
     private fun answered(text: String): List<String> {
         val session = session()
-        val res = if (tokenizer != null) textInference(session, text) else vectorInference(session, text)
+        val res = when {
+            tokenizer != null && "decoder_input_ids" in session.inputNames -> seq2seq(session, text)
+            tokenizer != null -> textInference(session, text)
+            else -> vectorInference(session, text)
+        }
         logInternal("importModelOnnx: '$name' -> ${res.take(10).joinToString()}${if (res.size > 10) " …" else ""}")
         return res
     }
@@ -94,7 +125,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
                     "token_type_ids" -> encoded.typeIds ?: LongArray(ids.size)
                     else -> throw IllegalArgumentException("$name has an input '$input' that text can't fill")
                 }
-                feeds[input] = OnnxTensor.createTensor(OrtSessions.env, LongBuffer.wrap(values), longArrayOf(1, values.size.toLong()))
+                feeds[input] = OrtFeeds.tensor(values, longArrayOf(1, values.size.toLong()), OrtFeeds.declared(session.inputs, input), input)
             }
             session.run(feeds).use { result ->
                 val out = result.get(0).value
@@ -117,6 +148,54 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         } finally {
             feeds.values.forEach { it.close() }
         }
+    }
+
+    /**
+     * An encoder and decoder in ONE session (long-t5's export: input_ids and decoder_input_ids in, logits out): the
+     * text's ids stay, the decoder's grow from `decoder_start_token_id` one greedy token a run, until the end token or
+     * [SEQ2SEQ_TOKENS]. Without a cache each run reads it all again: simple, not fast
+     */
+    private fun seq2seq(session: ManagedSession, text: String): List<String> {
+        val encoded = tokenizer!!.encode(text)
+        val config = ModelText.find(homes, "config.json")?.let { f -> runCatching { kotlinx.serialization.json.Json.parseToJsonElement(f.readText()) as kotlinx.serialization.json.JsonObject }.getOrNull() }
+        fun id(key: String) = (config?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
+        val start = id("decoder_start_token_id") ?: id("pad_token_id") ?: 0L
+        val end = id("eos_token_id") ?: 1L
+        // LongT5's transient-global attention reads the text in blocks: padded to a whole number of them, masked out
+        val block = id("global_block_size")?.toInt()?.takeIf { it > 1 }
+        val size = encoded.ids.size.let { n -> if (block == null || n % block == 0) n else n + block - n % block }
+        val pad = id("pad_token_id") ?: 0L
+        val ids = LongArray(size) { if (it < encoded.ids.size) encoded.ids[it] else pad }
+        val mask = LongArray(size) { if (it < encoded.ids.size) encoded.attentionMask[it] else 0L }
+        val made = mutableListOf(start)
+        repeat(SEQ2SEQ_TOKENS) {
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException("the answer of $name was stopped")
+            val feeds = LinkedHashMap<String, OnnxTensor>()
+            try {
+                session.inputNames.forEach { input ->
+                    val values = when (input) {
+                        "input_ids" -> ids
+                        "attention_mask" -> mask
+                        "decoder_input_ids" -> made.toLongArray()
+                        "decoder_attention_mask" -> LongArray(made.size) { 1 }
+                        else -> throw IllegalArgumentException("$name has an input '$input' that text can't fill; run(mapOf(…)) gives it tensors")
+                    }
+                    feeds[input] = OrtFeeds.tensor(values, longArrayOf(1, values.size.toLong()), OrtFeeds.declared(session.inputs, input), input)
+                }
+                session.run(feeds).use { result ->
+                    val logits = ((result.get("logits").orElse(null) ?: result.get(0)) as OnnxTensor).floatBuffer
+                    val vocab = logits.remaining() / made.size
+                    logits.position(logits.position() + logits.remaining() - vocab)
+                    var best = 0; var top = Float.NEGATIVE_INFINITY
+                    for (i in 0 until vocab) { val v = logits.get(); if (v > top) { top = v; best = i } }
+                    if (best.toLong() == end) return listOf(tokenizer!!.decode(made.drop(1).toLongArray(), true).trim())
+                    made += best.toLong()
+                }
+            } finally {
+                feeds.values.forEach { it.close() }
+            }
+        }
+        return listOf(tokenizer!!.decode(made.drop(1).toLongArray(), true).trim())
     }
 
     /** The logits of the last place for token [ids], a run of their own; null when an input can't be filled from ids */
@@ -194,13 +273,8 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
             feeds.forEach { (input, value) ->
                 val (data, shape) = value
                 val dims = shape.toLongArray()
-                tensors[input] = when (data) {
-                    is FloatArray -> OnnxTensor.createTensor(OrtSessions.env, FloatBuffer.wrap(data), dims)
-                    is LongArray -> OnnxTensor.createTensor(OrtSessions.env, LongBuffer.wrap(data), dims)
-                    is IntArray -> OnnxTensor.createTensor(OrtSessions.env, IntBuffer.wrap(data), dims)
-                    is DoubleArray -> OnnxTensor.createTensor(OrtSessions.env, DoubleBuffer.wrap(data), dims)
-                    else -> throw IllegalArgumentException("$input: a ${data.javaClass.simpleName} can't be a tensor")
-                }
+                // In the type the session declares: a float given to a float16 input is converted, not refused
+                tensors[input] = OrtFeeds.tensor(data, dims, OrtFeeds.declared(session.inputs, input), input)
             }
             session.run(tensors).use { result ->
                 val out = LinkedHashMap<String, Tensor>()
@@ -221,7 +295,8 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         val info = tensor.info
         val shape = info.shape.toList()
         return when (info.type) {
-            OnnxJavaType.FLOAT -> Tensor(name, shape, "float32", tensor.floatBuffer.let { b -> FloatArray(b.remaining()).also { b.get(it) } })
+            // float16 and bfloat16 come back as float32: ONNX Runtime's getFloatBuffer upcasts them
+            OnnxJavaType.FLOAT, OnnxJavaType.FLOAT16, OnnxJavaType.BFLOAT16 -> Tensor(name, shape, "float32", tensor.floatBuffer.let { b -> FloatArray(b.remaining()).also { b.get(it) } })
             OnnxJavaType.DOUBLE -> Tensor(name, shape, "float64", tensor.doubleBuffer.let { b -> DoubleArray(b.remaining()).also { b.get(it) } })
             OnnxJavaType.INT64 -> Tensor(name, shape, "int64", tensor.longBuffer.let { b -> LongArray(b.remaining()).also { b.get(it) } })
             OnnxJavaType.INT32 -> Tensor(name, shape, "int32", tensor.intBuffer.let { b -> IntArray(b.remaining()).also { b.get(it) } })
@@ -256,7 +331,8 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
             "outputs" to session.outputs.mapValues { it.value.info.toString() },
             "labels" to labels.toSortedMap().values.toList(),
             "producer" to runCatching { session.metadata.producerName }.getOrNull(),
-            "text" to (tokenizer != null),
+            "text" to (tokenizer != null || generator != null),
+            "generates" to (generator != null),
         )
     }
 
@@ -264,12 +340,17 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     override fun close() {
         managed?.cancel()
         closing.write {
+            generator?.close()
+            generator = null
             managed = null
             tokenizer?.close()
             tokenizer = null
         }
     }
 }
+
+/** How many tokens a one-session encoder and decoder writes at most */
+private const val SEQ2SEQ_TOKENS = 64
 
 // importModelOnnx's and importModel's way in; an unreadable path surfaces when the session is opened
 fun openOnnxModel(path: Path, homes: List<File> = emptyList()): onnxModel = onnxModel(path, homes).also {

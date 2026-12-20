@@ -264,7 +264,7 @@ object ModelChecks {
     }
 
     /**
-     * An input for every input the model declares, one row of each: zeros (ones for a mask) in its declared shape, the
+     * An input for every input the model declares, one row of each: zeros (ones for a mask, a speed or a scale) in its declared shape, the
      * sizes it leaves open filled as [openSizes] says. Null when one is of a type a probe can't make (a string, a bool)
      * or would be over [MAX_PROBE] values.
      */
@@ -275,10 +275,12 @@ object ModelChecks {
             val dims = openSizes(spec.name, spec.shape ?: return null, image)
             val count = dims.fold(1L) { a, b -> a * b }
             if (count > MAX_PROBE) return null
-            val one = "mask" in spec.name.lowercase()
+            // Ones for a mask, and for a factor a model divides by (a TTS's speed, a length scale): zero would be no answer
+            val one = spec.name.lowercase().let { n -> "mask" in n || "speed" in n || "scale" in n }
             val n = count.toInt()
             spec.name to when (spec.type) {
-                "float32" -> Tensor.of(FloatArray(n) { if (one) 1f else 0f }, *dims)
+                // float16 and bfloat16 too: zeros as floats, which the model converts to the type it declares
+                "float32", "float16", "bfloat16" -> Tensor.of(FloatArray(n) { if (one) 1f else 0f }, *dims)
                 "int64" -> Tensor.of(LongArray(n) { if (one) 1L else 0L }, *dims)
                 "int32" -> Tensor.of(IntArray(n) { if (one) 1 else 0 }, *dims)
                 else -> return null

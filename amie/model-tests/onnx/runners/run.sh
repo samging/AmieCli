@@ -1,8 +1,8 @@
 #!/bin/bash
 # Each ONNX model: a fresh scratch AMP, import, initMod (its check) and an answer of its kind, then everything deleted.
 # Guarded: the process tree is killed at 6 GB of RAM or under 3 GB of free disk; its peak RAM is recorded
-D=scratch/rerun4
-AMIE=scratch/cli3/bin/amie
+D=${D:-scratch/rerun4}
+AMIE=${AMIE:-scratch/cli3/bin/amie}
 LIMIT_KB=$((6*1024*1024)); MINDISK_KB=$((3*1024*1024)); MAX_MB=2662
 tree() { local p=$1; echo $p; for c in $(pgrep -P $p); do tree $c; done; }
 rss() { local t=$(tree $1 | paste -sd, -); [ -n "$t" ] && ps -o rss= -p $t 2>/dev/null | awk '{s+=$1} END {print s+0}' || echo 0; }

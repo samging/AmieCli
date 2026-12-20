@@ -16,6 +16,7 @@ import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
+import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.modelLoaders.DjlTelemetry
 import java.io.File
 import java.time.Instant
@@ -114,7 +115,18 @@ class DjlModel private constructor(
     /** What its files weigh: the file, or every file of the SavedModel folder */
     val bytes: Long by lazy { if (path.isFile) path.length() else path.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
-    override val abilities: Set<String> get() = if (tokenizer != null && labels.isNotEmpty()) setOf("run", "classify") else setOf("run")
+    /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
+    private val generatorOnce = lazy {
+        if (!TextModel.isDecoder(inputSpecs.map { it.name })) null
+        else runCatching { TextModel.hub(name, this, homes) }.onFailure { logInternal("importModel: '$name' is a decoder, but ${it.message}") }.getOrNull()
+    }
+    private val generator: TextModel? by generatorOnce
+
+    override val abilities: Set<String> get() = when {
+        TextModel.isDecoder(inputSpecs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null -> setOf("run", "chat", "generate")
+        tokenizer != null && labels.isNotEmpty() -> setOf("run", "classify")
+        else -> setOf("run")
+    }
 
     override val inputs: List<TensorSpec> get() = inputSpecs
     override val outputs: List<TensorSpec> get() = outputSpecs
@@ -127,6 +139,7 @@ class DjlModel private constructor(
     }
 
     override fun inference(text: String): List<String> {
+        generator?.let { return it.inference(text) }
         val answer = if (tokenizer != null) {
             val encoded = tokenizer.encode(text)
             val known = inputSpecs
@@ -268,6 +281,7 @@ class DjlModel private constructor(
     /** Gives back the engine's model, the predictor and the tokenizer once the runs in flight are done; a run past the wait does it when it ends */
     override fun close() {
         if (!closing.compareAndSet(false, true)) return
+        if (generatorOnce.isInitialized()) runCatching { generator?.close() }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         var interrupted = false
         while (runningCount.get() > 0 && System.nanoTime() < deadline) {

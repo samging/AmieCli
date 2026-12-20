@@ -23,13 +23,20 @@ fun white(): File = File(work, "white.png").also { f ->
 
 val m = try { initMod(name) } catch (e: Throwable) { out("check", false, e.message ?: e.javaClass.simpleName); null }
 if (m != null) try {
-    val answer = when (group) {
-        "pair" -> {
+    // What initMod opened decides the answer, not the task: a pair is wired as a script wires it, one session that
+    // generates is asked a chat, any other one session a text of its kind, else its tensors are said
+    val pair = m.can("encoder") && m.can("decoder")
+    val text = when (task) {
+        "summarization" -> "The city council met on Tuesday to discuss the new park. After a long debate, members voted to fund it, and work will start in spring."
+        "translation" -> "The house is wonderful."
+        else -> "I love this, it works great."
+    }
+    val answer = when {
+        pair -> {
             val e = when (task) {
                 "automatic-speech-recognition" -> m.encode(tone())
                 "image-to-text" -> m.encode(white())
-                "summarization" -> m.encode("The city council met on Tuesday to discuss the new park. After a long debate, members voted to fund it, and work will start in spring.")
-                else -> m.encode("The house is wonderful.")
+                else -> m.encode(text)
             }
             val starts = m.startTokens(e); val ids = starts.toMutableList()
             for (i in 1..20) {
@@ -41,9 +48,13 @@ if (m != null) try {
             }
             "decoded: " + m.text(ids.drop(starts.size).toLongArray())
         }
-        "genai", "decoder" -> m.inference("""{"messages":[{"role":"user","content":"Name three colors."}],"temperature":0,"max_tokens":20}""").first()
-        "tensor", "speech" -> "runs on tensors: " + m.inputs.joinToString { "${it.name} ${it.shape}" } + " -> " + m.outputs.joinToString { "${it.name} ${it.shape}" }
-        else -> m.inference("I love this, it works great.").take(3).joinToString(" | ")
+        m.can("generate") -> m.inference("""{"messages":[{"role":"user","content":"Name three colors."}],"temperature":0,"max_tokens":20}""").first()
+        group == "tensor" || group == "speech" || group == "pair" -> try {
+            if (group == "pair") "one session: " + m.inference(text).take(3).joinToString(" | ") else throw IllegalArgumentException()
+        } catch (e: IllegalArgumentException) {
+            "runs on tensors: " + m.inputs.joinToString { "${it.name} ${it.shape}" } + " -> " + m.outputs.joinToString { "${it.name} ${it.shape}" }
+        }
+        else -> m.inference(text).take(3).joinToString(" | ")
     }
     out("answer", true, answer)
 } catch (e: Throwable) {

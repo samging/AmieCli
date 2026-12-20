@@ -77,8 +77,8 @@ ENCODER AND DECODER PAIRS: two ONNX files, opened together, the decoding loop wi
     [x] Xenova/nllb-200-distilled-600M                             m2m_100                  pair  
     [x] Xenova/opus-mt-en-ar                                       marian                   pair  
   summarization
-    [!] pszemraj/long-t5-tglobal-base-sci-simplify                 longt5                   single
-    [!] Wespeaker/wespeaker-voxceleb-resnet34-LM                   ?                        single no tokenizer.json
+    [x] pszemraj/long-t5-tglobal-base-sci-simplify                 longt5                   single
+    [x] Wespeaker/wespeaker-voxceleb-resnet34-LM                   ?                        single no tokenizer.json
     [x] Falconsai/text_summarization                               t5                       pair  
     [x] Xenova/distilbart-cnn-6-6                                  bart                     pair  
     [ ] Cyronius/titler                                            t5                       pair  
@@ -87,8 +87,8 @@ ENCODER AND DECODER PAIRS: two ONNX files, opened together, the decoding loop wi
     [x] distil-whisper/distil-large-v3                             whisper                  pair  
     [x] onnx-community/whisper-base                                whisper                  pair  
   image-to-text
-    [!] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      ?                        single no tokenizer.json
-    [!] PaddlePaddle/PP-OCRv6_small_rec_onnx                       ?                        single no tokenizer.json
+    [x] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      ?                        single no tokenizer.json
+    [x] PaddlePaddle/PP-OCRv6_small_rec_onnx                       ?                        single no tokenizer.json
     [x] PaddlePaddle/PP-OCRv6_small_det_onnx                       ?                        single no tokenizer.json
     [x] rtr46/meiki.txt.recognition.v0                             ?                        single no tokenizer.json
     [x] llamaindex/OCRia-nano                                      ?                        single no tokenizer.json
@@ -98,23 +98,23 @@ ENCODER AND DECODER PAIRS: two ONNX files, opened together, the decoding loop wi
 
 TEXT GENERATION: ONNX Runtime GenAI builds (a genai_config.json), which chat in AMP/models/text
   estimate: ~300 (a few hundred)
-  architectures: Qwen3, Llama 3.2, Phi-3/3.5, TinyLlama builds. Decoder-only exports in the transformers.js layout (onnx/model.onnx with position_ids and a KV cache) don't chat: three of them fail here. GPT-2's single file opens
+  architectures: Qwen3, Llama 3.2, Phi-3/3.5, TinyLlama builds. Decoder-only exports in the transformers.js layout (onnx/model.onnx with position_ids and a KV cache) chat too: initMod feeds their cache back, a token a run, with the repo's chat template. GPT-2's single file opens
     [x] Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4         checked here (GenAI, chats)
     [x] Arm/tinyllama-1-1b-chat-onnx-genai-int4-kquantlast-emb-int8-vivo-x300 imported here (GenAI, chats)
-    [!] onnx-community/Qwen3-0.6B-ONNX                             
-    [!] onnx-community/Qwen3-1.7B-ONNX                             
-    [!] onnx-community/Llama-3.2-1B-Instruct-q4f16                 
-    [!] microsoft/Phi-3-mini-4k-instruct-onnx                      
-    [!] microsoft/Phi-3.5-mini-instruct-onnx                       
+    [x] onnx-community/Qwen3-0.6B-ONNX                             
+    [x] onnx-community/Qwen3-1.7B-ONNX                             
+    [x] onnx-community/Llama-3.2-1B-Instruct-q4f16                 
+    [x] microsoft/Phi-3-mini-4k-instruct-onnx                      
+    [x] microsoft/Phi-3.5-mini-instruct-onnx                       
     [x] openai-community/gpt2                                      checked here (one file, no chat)
-    [!] Xenova/Qwen1.5-0.5B-Chat                                   fails here: position_ids that text can't fill
-    [!] onnx-community/Qwen2.5-0.5B-Instruct                       fails here: position_ids that text can't fill
-    [!] jinaai/ReaderLM-v2                                         fails here: position_ids that text can't fill
+    [x] Xenova/Qwen1.5-0.5B-Chat                                   checked here (decoder-only, chats)
+    [x] onnx-community/Qwen2.5-0.5B-Instruct                       checked here (decoder-only, chats)
+    [ ] jinaai/ReaderLM-v2                                         failed before decoder-only exports chatted; not run again
 
 SPEECH: voices in AMP/models/speech
   estimate: dozens of repos
   architectures: Piper voices (rhasspy/piper-voices), Kokoro, Supertonic, sherpa-onnx's whisper and VITS builds
-    [!] onnx-community/Kokoro-82M-v1.0-ONNX                        imported here (speech)
+    [x] onnx-community/Kokoro-82M-v1.0-ONNX                        imported here (speech)
     [x] rhasspy/piper-voices                                       pt-BR faber imported here
     [ ] Supertone/supertonic-3                                     
     [x] KBLab/kb-whisper-base                                      imported here; a pair, wired by a script
@@ -166,23 +166,19 @@ TESTED 200 of 200, on this Mac: imported into a scratch AMP, opened with initMod
 asked one thing of its kind, then deleted. Imports over 2 GB not run; RAM and free disk guarded (6 GB, 3 GB).
 A repo that failed on a bug fixed since was run again; its last run is the one shown. Logs: model-tests/
 
-  passed 152, failed 45, not run 3
+  passed 178, failed 19, not run 3
   text encoders                 76 of 83  passed
-  encoder and decoder pairs     29 of 40  passed, 1 not run (over 2 GB)
+  encoder and decoder pairs     34 of 40  passed, 1 not run (over 2 GB)
   tensor-only                   42 of 48  passed
-  GenAI builds                   0 of 11  passed, 2 not run (over 2 GB)
-  decoder-only exports           2 of 10  passed
-  speech                         3 of 8   passed
+  GenAI builds                   8 of 11  passed, 2 not run (over 2 GB)
+  decoder-only exports          10 of 10  passed
+  speech                         8 of 8   passed
 
   why the others did not pass:
-    13  a decoder with a KV cache: initMod has no generation loop for raw exports (use a GenAI build)
      6  the repo ships no tokenizer.json (the message says whose to put there)
-     6  its tokenizer.json is one the tokenizers library can't read
      5  the model refused a zero tensor in its declared shapes (dynamic sizes the probe can't guess)
-     4  one session asked as a pair by the test: opens for the tensor API
      4  a speech or OCR pair whose encoder input the probe shapes wrong
      3  not run: the import is over 2 GB
-     3  a GenAI build in float16: the chat feeds float32
      2  an input text can't fill (a task id, image or audio features): tensor API only
      1  stopped by the RAM or disk guard
      1  an operator ONNX Runtime's CPU provider lacks
@@ -242,21 +238,21 @@ A repo that failed on a bug fixed since was run again; its last run is the one s
   [x] Xenova/opus-mt-en-ar                                       translation                     156 MB   1.0 GB  decoded: المنزل رائع
   [x] Xenova/opus-mt-en-zh                                       translation                     160 MB   1.0 GB  decoded: 这房子是美妙的。
   [x] Xenova/opus-mt-en-es                                       translation                     160 MB   0.9 GB  decoded: La casa es maravillosa.
-  [!] pszemraj/long-t5-tglobal-base-sci-simplify                 summarization                   946 MB   1.5 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] pszemraj/long-t5-tglobal-base-sci-simplify                 summarization                   946 MB   1.5 GB  one session: After a long debate, members voted to fund it, and work will start in spring.
   [x] Xenova/distilbart-cnn-6-6                                  summarization                   404 MB   1.5 GB  decoded: The city council met on Tuesday to discuss the new park . Members voted to fund it, and work
-  [!] Wespeaker/wespeaker-voxceleb-resnet34-LM                   summarization                    25 MB   0.4 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] Wespeaker/wespeaker-voxceleb-resnet34-LM                   summarization                    25 MB   0.4 GB  runs on tensors: feats [-1, -1, 80] -> embs [-1, 256]
   [x] distil-whisper/distil-large-v3                             automatic-speech-recognition    839 MB   2.6 GB  decoded: I
   [x] Xenova/whisper-tiny.en                                     automatic-speech-recognition     65 MB   0.6 GB  decoded: (whistle)
   [x] onnx-community/whisper-base                                automatic-speech-recognition    119 MB   1.1 GB  decoded: (crickets chirping)
   [x] Xenova/whisper-tiny                                        automatic-speech-recognition     65 MB   0.8 GB  decoded: [너지의 '너지'의 '너지'의 '너
   [x] Xenova/whisper-base                                        automatic-speech-recognition    119 MB   2.5 GB  decoded: (crickets chirping)
   [x] Xenova/whisper-base.en                                     automatic-speech-recognition    119 MB   2.7 GB  decoded: (chiming)
-  [!] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      image-to-text                     4 MB   0.4 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      image-to-text                     4 MB   0.4 GB  runs on tensors: x [-1, 3, -1, -1] -> fetch_name_0 [-1, 1, -1, -1]
   [x] Xenova/vit-gpt2-image-captioning                           image-to-text                   381 MB   1.2 GB  decoded: a small white object is in the middle of a room 
-  [!] PaddlePaddle/PP-OCRv6_small_rec_onnx                       image-to-text                    20 MB   0.5 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] PaddlePaddle/PP-OCRv6_small_rec_onnx                       image-to-text                    20 MB   0.4 GB  runs on tensors: x [-1, 3, 48, -1] -> fetch_name_0 [-1, -1, 18710]
   [x] Xenova/trocr-small-handwritten                             image-to-text                    97 MB   1.1 GB  decoded: a b c d e f ( S. E. O. Smith , M. Johnston H.
   [x] pnnbao-ump/VieNeu-TTS-v3-Turbo                             text-to-speech                   40 MB   0.5 GB  runs on tensors: mag [-1, 841, -1], cos [-1, 841, -1], sin [-1, 841, -1] -> sep_mag [-1, 841, -1], sep_cos [-1
-  [!] Xenova/mms-tts-eng                                         text-to-speech                   36 MB   0.5 GB  check: data did not match any variant of untagged enum ModelUntagged at line 96 column 1 
+  [x] Xenova/mms-tts-eng                                         text-to-speech                   36 MB   0.5 GB  runs on tensors: input_ids [-1, -1], attention_mask [-1, -1] -> waveform [-1, -1], spectrogram [-1, 192, -1]
   [x] remsky/kokoro-inno-clone-tuner                             text-to-speech                   30 MB   0.4 GB  runs on tensors: fbank [1, -1, 80] -> embedding [1, 512], style [1, 256]
   [!] AdamCodd/vit-base-nsfw-detector                            image-classification             84 MB   0.5 GB  check: initMod("vit-base-nsfw-detector") won't run it: it failed its check, it refused zeros in the shapes it declare
   [x] Xenova/facial_emotions_image_detection                     image-classification             83 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, 7]
@@ -276,17 +272,17 @@ A repo that failed on a bug fixed since was run again; its last run is the one s
   [x] jonathandinu/face-parsing                                  image-segmentation               85 MB   0.7 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
   [x] onnx-community/depth-anything-v2-small                     depth-estimation                 26 MB   0.4 GB  runs on tensors: pixel_values [-1, 3, -1, -1] -> predicted_depth [-1, -1, -1]
   [x] Xenova/depth-anything-small-hf                             depth-estimation                 26 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> predicted_depth [-1, -1, -1]
-  [!] onnx-community/Qwen3-0.6B-ONNX                             text-generation                 589 MB   1.7 GB  answer: model_quantized has an input 'position_ids' that text can't fill
-  [!] onnx-community/Qwen3-1.7B-ONNX                             text-generation                1658 MB   2.6 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [x] onnx-community/Qwen3-0.6B-ONNX                             text-generation                 589 MB   3.0 GB  Sure! Here are three colors: 1. **Blue** 2. **Red** 3
+  [x] onnx-community/Qwen3-1.7B-ONNX                             text-generation                1658 MB   5.5 GB  Sure! Here are three colors: 1. **Blue** 2. **Red** 3
   [-] onnx-community/Qwen3-4B-ONNX                               text-generation                2703 MB   0.0 GB  size: not run: the import takes 2703 MB, over 2 GB (RAM)
-  [!] onnx-community/Llama-3.2-1B-Instruct-q4f16                 text-generation                1177 MB   2.9 GB  check: initMod("llama-3.2-1b-instruct-q4f16") won't run it: it failed its check, it failed on "hello, is this on?": m
-  [!] microsoft/Phi-3-mini-4k-instruct-onnx-web                  text-generation                2600 MB   2.5 GB  answer: model_q4 has an input 'position_ids' that text can't fill
-  [!] onnx-community/Phi-3.5-mini-instruct-onnx-web              text-generation                2211 MB   2.9 GB  check: initMod("phi-3.5-mini-instruct-onnx-web") won't run it: it failed its check, it failed on "hello, is this on?"
-  [!] onnx-community/Qwen2.5-0.5B-Instruct                       text-generation                 488 MB   1.5 GB  answer: model_quantized has an input 'position_ids' that text can't fill
-  [!] onnx-community/gemma-3-1b-it-ONNX                          text-generation                1454 MB   2.7 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
-  [!] onnx-community/Qwen2.5-1.5B-Instruct                       text-generation                1505 MB   2.2 GB  answer: model_quantized has an input 'position_ids' that text can't fill
-  [!] onnx-community/gemma-3-270m-it-ONNX                        text-generation                 520 MB   1.7 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
-  [!] onnx-community/SmolLM2-135M-Instruct-ONNX-MHA              text-generation                 131 MB   0.6 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [x] onnx-community/Llama-3.2-1B-Instruct-q4f16                 text-generation                1177 MB   2.3 GB  Here are three colors: 1. Red 2. Blue 3. Yellow
+  [x] microsoft/Phi-3-mini-4k-instruct-onnx-web                  text-generation                2600 MB   2.6 GB  Red, blue, and yellow. However, if you're asking for a list of
+  [x] onnx-community/Phi-3.5-mini-instruct-onnx-web              text-generation                2211 MB   2.8 GB  Three colors are: 1. Blue – a primary color that is often associated with depth and
+  [x] onnx-community/Qwen2.5-0.5B-Instruct                       text-generation                 488 MB   1.9 GB  Three colors are red, blue, and yellow.
+  [x] onnx-community/gemma-3-1b-it-ONNX                          text-generation                1454 MB   3.9 GB  1. Red 2. Blue 3. Green
+  [x] onnx-community/Qwen2.5-1.5B-Instruct                       text-generation                1505 MB   3.4 GB  Red, blue, green.
+  [x] onnx-community/gemma-3-270m-it-ONNX                        text-generation                 520 MB   1.9 GB  Here are three colors: * **Red** * **Blue** *
+  [x] onnx-community/SmolLM2-135M-Instruct-ONNX-MHA              text-generation                 131 MB   0.6 GB  The three colors are: - Red (blue) - Green (yellow) -
   [x] intfloat/multilingual-e5-small                             sentence-similarity             448 MB   1.7 GB  hidden state [1, 10, 384]
   [x] sentence-transformers/paraphrase-multilingual-mpnet-base-v2 sentence-similarity            1054 MB   3.0 GB  hidden state [1, 10, 768]
   [x] nomic-ai/nomic-embed-text-v1.5                             sentence-similarity             130 MB   0.6 GB  hidden state [1, 10, 768]
@@ -361,7 +357,7 @@ A repo that failed on a bug fixed since was run again; its last run is the one s
   [x] onnx-community/opus-mt-zh-en                               translation                     415 MB   1.1 GB  decoded: The house is seven.
   [x] onnx-community/opus-mt-en-de                               translation                     378 MB   0.6 GB  decoded: Das Haus ist wunderbar.
   [x] onnx-community/opus-mt-tc-big-tr-en                        translation                     871 MB   2.5 GB  decoded: hücresel devasa arrowKAR response dominate
-  [!] Xenova/m2m100_418M                                         translation                     897 MB   1.1 GB  check: Token `ଙ` out of vocabulary at line 360454 column 1 
+  [x] Xenova/m2m100_418M                                         translation                     897 MB   1.8 GB  decoded: La maison est merveilleuse.
   [x] Falconsai/text_summarization                               summarization                   566 MB   0.7 GB  decoded: park, and the park will start in spring.
   [x] Xenova/trocr-base-handwritten                              image-to-text                   540 MB   1.7 GB  decoded: 1961 62
   [x] Xenova/trocr-small-printed                                 image-to-text                    97 MB   0.8 GB  decoded: 1
@@ -373,17 +369,17 @@ A repo that failed on a bug fixed since was run again; its last run is the one s
   [!] onnx-community/t5-cnn-25k-ONNX                             summarization                   142 MB   0.4 GB  check: 'encoder_model_quantized' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: i
   [x] onnx-community/text_summarization-ONNX                     summarization                   236 MB   1.0 GB  decoded: park, and the park will start in spring.
   [x] openai-community/gpt2                                      text-generation                 623 MB   1.4 GB  ],"user_id":null,"user_secret":null,"user_created_at":null,"created_at 
-  [!] Xenova/llama2.c-stories15M                                 text-generation                  14 MB   0.4 GB  answer: model_quantized has an input 'position_ids' that text can't fill
-  [!] Xenova/distilgpt2                                          text-generation                 225 MB   1.0 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
-  [!] Xenova/Qwen1.5-0.5B-Chat                                   text-generation                 460 MB   1.3 GB  answer: decoder_model_merged_quantized has an input 'position_ids' that text can't fill
+  [x] Xenova/llama2.c-stories15M                                 text-generation                  14 MB   0.5 GB  He was three years old and he loved to play. One day, he was playing with his to
+  [x] Xenova/distilgpt2                                          text-generation                 225 MB   1.0 GB  
+  [x] Xenova/Qwen1.5-0.5B-Chat                                   text-generation                 460 MB   2.0 GB  Red, blue, and green.
   [x] Xenova/gpt2                                                text-generation                 120 MB   1.1 GB   {"messages":[{"role":"user","content":"Name three colors."}],"temperature":0,"max 
-  [!] microsoft/Phi-3-mini-128k-instruct-onnx                    text-generation                2068 MB   2.4 GB  check: initMod("phi-3-mini-128k-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error c
-  [!] microsoft/Phi-3-mini-4k-instruct-onnx                      text-generation                2037 MB   2.3 GB  check: initMod("phi-3-mini-4k-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error cod
-  [!] microsoft/Phi-3.5-mini-instruct-onnx                       text-generation                2211 MB   2.8 GB  check: initMod("phi-3.5-mini-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error code
+  [x] microsoft/Phi-3-mini-128k-instruct-onnx                    text-generation                2068 MB   2.4 GB  Red, blue, and yellow.
+  [x] microsoft/Phi-3-mini-4k-instruct-onnx                      text-generation                2037 MB   2.3 GB  1. Blue 2. Red 3. Green These are just a few
+  [x] microsoft/Phi-3.5-mini-instruct-onnx                       text-generation                2211 MB   2.9 GB  Three colors are: 1. Red 2. Blue 3. Green Th
   [!] eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2 text-generation                2324 MB   0.4 GB  check: Error code - ORT_NOT_IMPLEMENTED - message: Failed to find kernel for com.microsoft.GatedDeltaNet(1) (node:'/m
   [-] webbrain-one/Ling-3.0-tiny-ONNX                            text-generation                4608 MB   0.0 GB  size: not run: the import takes 4608 MB, over 2 GB (RAM)
-  [!] onnx-community/Kokoro-82M-v1.0-ONNX                        text-to-speech                   88 MB   0.5 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
-  [!] zaakirio/kokoro-ru                                         text-to-speech                  131 MB   0.6 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
-  [!] onnx-community/Kokoro-82M-ONNX                             text-to-speech                   88 MB   0.5 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
+  [x] onnx-community/Kokoro-82M-v1.0-ONNX                        text-to-speech                   88 MB   0.6 GB  runs on tensors: input_ids [1, -1], style [1, 256], speed [1] -> waveform [1, -1]
+  [x] zaakirio/kokoro-ru                                         text-to-speech                  131 MB   0.6 GB  runs on tensors: input_ids [-1, -1], style [-1, 256], speed [-1] -> waveform [-1], duration [-1]
+  [x] onnx-community/Kokoro-82M-ONNX                             text-to-speech                   88 MB   0.6 GB  runs on tensors: input_ids [1, -1], style [1, 256], speed [1] -> waveform [1, -1]
   [x] onnx-community/chatterbox-multilingual-ONNX                text-to-speech                  337 MB   0.4 GB  runs on tensors: inputs_embeds [-1, -1, 1024], attention_mask [-1, -1], past_key_values.0.key [-1, 16, -1, 64]
-  [!] onnx-community/Supertonic-TTS-2-ONNX                       text-to-speech                   27 MB   0.4 GB  check: data did not match any variant of untagged enum PreTokenizerUntagged at line 136 column 3 
+  [x] onnx-community/Supertonic-TTS-2-ONNX                       text-to-speech                   27 MB   0.4 GB  runs on tensors: input_ids [-1, -1], attention_mask [-1, -1], style [-1, 101, 128] -> last_hidden_state [-1, -
