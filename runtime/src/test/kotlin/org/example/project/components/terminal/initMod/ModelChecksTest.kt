@@ -5,6 +5,7 @@ import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import java.io.File
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -105,5 +106,34 @@ class ModelChecksTest {
     @Test
     fun packagesAreNotModelsAndAreNotChecked() {
         assertNull(ModelChecks.targetOf("tool.jar"))
+    }
+
+    @Test
+    fun openSizesAreFilledAsTheInputsKindNeeds() {
+        // An image, channels first or last; a mask beside an image; a sound; tokens
+        assertEquals(listOf(1L, 3L, 224L, 224L), ModelChecks.openSizes("pixel_values", listOf(-1, 3, -1, -1)).toList())
+        assertEquals(listOf(1L, 3L, 224L, 224L), ModelChecks.openSizes("x", listOf(-1, -1, -1, -1)).toList())
+        assertEquals(listOf(1L, 224L, 224L, 3L), ModelChecks.openSizes("images", listOf(-1, -1, -1, 3)).toList())
+        assertEquals(listOf(1L, 3L, 48L, 224L), ModelChecks.openSizes("x", listOf(-1, 3, 48, -1)).toList())
+        assertEquals(listOf(1L, 224L, 224L), ModelChecks.openSizes("pixel_mask", listOf(-1, -1, -1), image = true).toList())
+        assertEquals(listOf(1L, 16_000L), ModelChecks.openSizes("input_values", listOf(-1, -1)).toList())
+        assertEquals(listOf(1L, 16L), ModelChecks.openSizes("input_ids", listOf(-1, -1)).toList())
+        assertEquals(listOf(1L, 16L, 80L), ModelChecks.openSizes("feats", listOf(-1, -1, 80)).toList())
+        assertEquals(listOf(1L, 256L), ModelChecks.openSizes("style", listOf(1, 256)).toList(), "fixed sizes are kept")
+        assertEquals(listOf(1L, 32L, 0L, 96L), ModelChecks.openSizes("past_key_values.0.key", listOf(-1, 32, -1, 96)).toList(), "an empty KV cache")
+    }
+
+    @Test
+    fun anImageExportThatSaysFeatureExtractorIsAnImage() {
+        fun kind(json: String) = org.example.project.components.terminal.window.controller.modelLoaders.imported.Preprocessor(
+            kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject).kind
+        val image = org.example.project.components.terminal.window.controller.modelLoaders.imported.Preprocessor.Kind.IMAGE
+        val audio = org.example.project.components.terminal.window.controller.modelLoaders.imported.Preprocessor.Kind.AUDIO
+        // vit-gpt2-image-captioning's and trocr's, as the Hub has them
+        assertEquals(image, kind("""{"feature_extractor_type":"ViTFeatureExtractor","image_mean":[0.5,0.5,0.5],"size":{"height":224,"width":224}}"""))
+        assertEquals(image, kind("""{"feature_extractor_type":"DeiTFeatureExtractor","image_processor_type":"DeiTFeatureExtractor","size":{"height":384,"width":384}}"""))
+        // whisper's and wav2vec2's
+        assertEquals(audio, kind("""{"feature_extractor_type":"WhisperFeatureExtractor","feature_size":80,"chunk_length":30}"""))
+        assertEquals(audio, kind("""{"feature_extractor_type":"Wav2Vec2FeatureExtractor","feature_size":1,"sampling_rate":16000}"""))
     }
 }

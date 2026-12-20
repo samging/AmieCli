@@ -159,11 +159,13 @@ object ModelChecks {
 
     /**
      * What the check asks of [model], each step written to [steps]; null when it passed, else the reason. The steps:
-     * it says how it is; zeros in the shapes it declares (when every input is a float32 with known sizes); a text of
+     * it says how it is; zeros in the shapes it declares, open sizes filled as its kind needs ([openSizes]); a text of
      * its kind; and last, an answer in the background within [timeoutSeconds]
      */
     internal fun probe(model: InteractionModel, steps: MutableList<String>): String? {
         runCatching { model.getStatus() }.onFailure { return "it can't say how it is: ${it.message}" }
+        // A pair answers nothing in one run: it is asked as a script wires it, an encoding and one decoder step
+        if (model.can("encoder") && model.can("decoder")) return probePair(model, steps)
 
         val inputs = runCatching { model.inputs }.getOrDefault(emptyList())
         val feeds = zeroFeeds(inputs)
@@ -171,11 +173,11 @@ object ModelChecks {
             val out = try {
                 model.run(feeds)
             } catch (e: Exception) {
-                return "it refused zeros in the shapes it declares (${inputs.joinToString { "${it.name} ${it.shape}" }}): ${e.message}"
+                return "it refused zeros in the shapes it declares (${feeds.entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, open sizes filled): ${e.message}"
             }
             if (out.isEmpty()) return "it gave nothing for the inputs it declares"
             out.forEach { (name, tensor) -> if (!finite(tensor)) return "its output \"$name\" is NaN or infinite on zeros" }
-            steps += "takes ${inputs.joinToString { "${it.name} ${it.shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
+            steps += "takes ${feeds.entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
         }
 
         val text = probeText(model, inputs)
@@ -221,16 +223,93 @@ object ModelChecks {
         return null
     }
 
-    /** Zeros for every input, one row of each: null unless every input is float32 with sizes known past the batch */
+    /**
+     * An encoder and decoder pair, asked as a script wires it: an input of the encoder's kind (a text, a second of
+     * silence for audio, a white image), then one step of the decoder from its start tokens, whose logits must be finite
+     */
+    private fun probePair(model: InteractionModel, steps: MutableList<String>): String? {
+        val (what, encoded) = try {
+            when {
+                model.can("audio") -> "a second of silence" to model.encode(silence())
+                model.can("image") -> "a white image" to model.encode(whiteImage())
+                else -> describe(PAIR_TEXT) to model.encode(PAIR_TEXT)
+            }
+        } catch (e: Exception) {
+            return "its encoder failed: ${e.message ?: e.javaClass.simpleName}"
+        }
+        val ids = model.startTokens(encoded).takeIf { it.isNotEmpty() }
+            ?: return "it names no token its decoder starts from (decoder_start_token_id, bos_token_id)"
+        val out = try {
+            model.decoder.run(model.decoderFeeds(encoded, ids))
+        } catch (e: Exception) {
+            return "its decoder failed on its start tokens: ${e.message ?: e.javaClass.simpleName}"
+        }
+        val logits = out["logits"] ?: out.values.firstOrNull() ?: return "its decoder gave nothing"
+        if (!finite(logits)) return "its decoder's logits are NaN or infinite"
+        steps += "encoded $what, its decoder took ${ids.size} start token(s) and gave logits ${logits.shape}"
+        return null
+    }
+
+    private const val PAIR_TEXT = "translate English to German: The house is wonderful."
+
+    /** A white image, 384 pixels square: what an image encoder is asked (its preprocessor resizes it) */
+    private fun whiteImage(): File {
+        val file = File(ModelFolders.amp.amp, "cache/checks/white.png")
+        if (file.isFile) return file
+        file.parentFile.mkdirs()
+        val image = java.awt.image.BufferedImage(384, 384, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        image.createGraphics().apply { color = java.awt.Color.WHITE; fillRect(0, 0, 384, 384); dispose() }
+        javax.imageio.ImageIO.write(image, "png", file)
+        return file
+    }
+
+    /**
+     * An input for every input the model declares, one row of each: zeros (ones for a mask) in its declared shape, the
+     * sizes it leaves open filled as [openSizes] says. Null when one is of a type a probe can't make (a string, a bool)
+     * or would be over [MAX_PROBE] values.
+     */
     private fun zeroFeeds(inputs: List<TensorSpec>): Map<String, Any>? {
-        if (inputs.isEmpty() || inputs.any { it.type != "float32" }) return null
+        if (inputs.isEmpty()) return null
+        val image = inputs.any { it.shape?.size == 4 }
         return inputs.associate { spec ->
-            val shape = spec.shape ?: return null
-            val dims = shape.mapIndexed { i, d -> if (i == 0 && d <= 0) 1L else d }
-            if (dims.any { it <= 0 }) return null
+            val dims = openSizes(spec.name, spec.shape ?: return null, image)
             val count = dims.fold(1L) { a, b -> a * b }
             if (count > MAX_PROBE) return null
-            spec.name to Tensor.of(FloatArray(count.toInt()), *dims.toLongArray())
+            val one = "mask" in spec.name.lowercase()
+            val n = count.toInt()
+            spec.name to when (spec.type) {
+                "float32" -> Tensor.of(FloatArray(n) { if (one) 1f else 0f }, *dims)
+                "int64" -> Tensor.of(LongArray(n) { if (one) 1L else 0L }, *dims)
+                "int32" -> Tensor.of(IntArray(n) { if (one) 1 else 0 }, *dims)
+                else -> return null
+            }
+        }
+    }
+
+    /**
+     * [shape] with its open sizes (-1) filled for a probe: the batch 1; an image's ([1, 3, H, W] or [1, H, W, 3]) channels
+     * 3 and sides 224 (a multiple of the 14, 16 and 32 pixels ViT, DINO, YOLO and DETR cut an image into), and so a mask
+     * beside an image ([1, H, W]); a decoder's KV cache (past_key_values.*) 0 past tokens; a sound's samples ([1, samples]: input_values, audio, waveform) 16000, a second; any
+     * other length 16 (tokens, frames)
+     */
+    internal fun openSizes(name: String, shape: List<Long>, image: Boolean = shape.size == 4): LongArray {
+        val lower = name.lowercase()
+        val channelsLast = shape.size == 4 && shape[3] == 3L
+        val sound = shape.size == 2 && listOf("input_values", "audio", "waveform", "wav", "speech").any { it in lower }
+        // A decoder's KV cache (past_key_values.0.key [batch, heads, past, head size]) starts empty: no past tokens
+        val past = lower.startsWith("past")
+        return LongArray(shape.size) { i ->
+            val d = shape[i]
+            when {
+                d > 0 -> d
+                i == 0 -> 1L
+                past -> 0L
+                shape.size == 4 && i == (if (channelsLast) 3 else 1) -> 3L
+                shape.size == 4 -> 224L
+                shape.size == 3 && image && "mask" in lower -> 224L
+                sound -> 16_000L
+                else -> 16L
+            }
         }
     }
 

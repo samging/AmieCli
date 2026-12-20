@@ -1,0 +1,9 @@
+Qwen/Qwen2.5-1.5B-Instruct	1543714304	6.0	3.8	FAIL				stopped: its memory reached 6 GB	
+HuggingFaceTB/SmolLM2-1.7B-Instruct	1711376384	6.2	5.6	FAIL				stopped: its memory reached 6 GB	
+Qwen/Qwen3-1.7B	2031739904	8.3	2.8	FAIL				stopped: its memory reached 6 GB	
+Qwen/Qwen2.5-3B-Instruct	3085938688	0.0	0.0	FAIL				prepare: NOSPACE 3085938688 not tested: needs 9.6 GB free (weights 5.7 GB), 9.2 GB free	
+HuggingFaceTB/SmolLM3-3B	3075098624	0.0	0.0	FAIL				prepare: NOSPACE 3075098624 not tested: needs 9.6 GB free (weights 5.7 GB), 9.2 GB free	
+microsoft/Phi-3.5-mini-instruct	3821079552	0.0	0.0	FAIL				prepare: NOSPACE 3821079552 not tested: needs 11.7 GB free (weights 7.1 GB), 9.2 GB free	
+microsoft/Phi-4-mini-instruct	3836021760	0.0	0.0	FAIL				prepare: NOSPACE 3836021760 not tested: needs 11.7 GB free (weights 7.1 GB), 9.2 GB free	
+Qwen/Qwen3-4B-Instruct-2507	4022468096	0.0	0.0	FAIL				prepare: NOSPACE 4022468096 not tested: needs 12.2 GB free (weights 7.5 GB), 9.2 GB free	
+Qwen/Qwen2.5-7B-Instruct	7615616512	0.0	0.0	FAIL				prepare: NOSPACE 7615616512 not tested: needs 22.3 GB free (weights 14.2 GB), 9.2 GB free	

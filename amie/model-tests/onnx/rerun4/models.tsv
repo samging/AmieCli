@@ -1,0 +1,2 @@
+text	sentence-similarity	BAAI/bge-m3	xlm-roberta
+tensor	image-segmentation	onnx-community/mediapipe_selfie_segmentation_landscape	mobilenet_v3

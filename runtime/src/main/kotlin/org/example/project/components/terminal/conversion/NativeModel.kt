@@ -87,7 +87,7 @@ class NativeModel internal constructor(
      * the shape of the hidden state when it has no labels
      */
     private fun textInference(text: String): List<String> {
-        val tokenizer = tokenizer ?: throw IllegalArgumentException("$name takes input_ids but there is no tokenizer.json in ${homes.joinToString(" or ")}")
+        val tokenizer = tokenizer ?: throw IllegalArgumentException(ModelText.noTokenizer(name, homes))
         val encoded = tokenizer.encode(text)
         var length = encoded.ids.size
         val feeds = inputs.associate { spec ->

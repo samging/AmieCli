@@ -1,0 +1,9 @@
+Qwen/Qwen2.5-1.5B-Instruct
+HuggingFaceTB/SmolLM2-1.7B-Instruct
+Qwen/Qwen3-1.7B
+Qwen/Qwen2.5-3B-Instruct
+HuggingFaceTB/SmolLM3-3B
+microsoft/Phi-3.5-mini-instruct
+microsoft/Phi-4-mini-instruct
+Qwen/Qwen3-4B-Instruct-2507
+Qwen/Qwen2.5-7B-Instruct

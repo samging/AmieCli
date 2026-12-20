@@ -32,6 +32,36 @@ internal object ModelText {
     /** The first of [homes] that has [name] */
     fun find(homes: List<File>, name: String): File? = homes.map { File(it, name) }.firstOrNull { it.isFile }
 
+    /**
+     * Why a model that takes token ids can't take a text: no `tokenizer.json` in [homes]. Says the repo it came from
+     * (its `source.json`), that the repo ships none, and the tokenizer to use when its `config.json` names the base model
+     * it was trained from (`base_model`, as segment-any-text's do): "put xlm-roberta-base's tokenizer.json in <folder>".
+     */
+    fun noTokenizer(name: String, homes: List<File>): String {
+        fun field(file: String, key: String) = find(homes, file)?.let { f ->
+            runCatching { Json.parseToJsonElement(f.readText()).jsonObject[key]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        }?.takeIf { it.isNotBlank() }
+        val folder = homes.firstOrNull { File(it, "source.json").isFile } ?: homes.firstOrNull()
+        val repo = field("source.json", "repo")
+        val base = field("config.json", "base_model")
+            ?: field("config.json", "_name_or_path")?.takeIf { '/' in it && !it.startsWith(".") && !it.startsWith("/") }
+        val what = "'$name' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: " +
+            (if (repo != null) "its repo $repo ships none" else "there is none") + " (looked in ${homes.joinToString(" and ")})"
+        val fix = if (base != null)
+            ". Its config.json says it was trained from $base: put that model's tokenizer.json in $folder " +
+                "(https://huggingface.co/$base/resolve/main/tokenizer.json), or give it token ids yourself"
+        else ". Put the tokenizer.json of the model it was trained from in $folder, or give it token ids yourself"
+        return what + fix
+    }
+
+    /** A model file's name for a message: `model.onnx` says nothing, so its folder's (above `onnx/`) is used */
+    fun shownName(file: File): String {
+        val stem = file.nameWithoutExtension
+        if (!stem.startsWith("model")) return stem
+        val dir = file.parentFile?.let { if (it.name == "onnx") it.parentFile else it }
+        return dir?.name ?: stem
+    }
+
     /** The tokenizer of the nearest `tokenizer.json`, null when there is none */
     fun tokenizer(homes: List<File>): HuggingFaceTokenizer? = find(homes, "tokenizer.json")?.let { file ->
         DjlTelemetry.optOut()

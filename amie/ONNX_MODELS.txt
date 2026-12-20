@@ -1,0 +1,389 @@
+ONNX models with initMod() (ONNX Runtime), a rough estimate by architecture and a list to check, 2026-12-20
+
+How it was estimated: Hugging Face Hub counts by task, between the repos tagged transformers.js (ONNX exports
+with their tokenizer, the layout initMod imports: the low end) and those tagged onnx (73,000 in all, many with no
+.onnx file of their own: the high end); an architecture counts where initMod has a way to answer it. Very rough:
+a repo can still fail on an operator, a missing tokenizer.json or an input text can't fill.
+
+ESTIMATE: ~5,000 ONNX models answer through initMod (text in, or a pair a script wires), ~7,000 with those that only
+open for the tensor API. Text generation on ExecuTorch (initModOptim) is apart: AmieConversion/llm2pte/SUPPORTED_MODELS.txt
+
+To check: [ ] not tried, [x] tried on this machine, [!] tried and failed here. Each list is the most downloaded
+repos of the task that hold an .onnx file. amie hf import <repo>, then initMod("<name>") runs its check.
+
+ANSWERS TEXT: an encoder with its tokenizer.json, text in, labels or vectors out (initMod("name").predict / .inference)
+  estimate: ~3,000 (1,500 to 7,500)
+  architectures: BERT, RoBERTa, DistilBERT, DeBERTa-v2/v3, XLM-RoBERTa, ModernBERT, MPNet, MiniLM, ELECTRA. A classifier needs id2label in its config.json; an embedding model answers its hidden state
+  text-classification
+    [x] distilbert/distilbert-base-uncased-finetuned-sst-2-english distilbert               single
+    [x] BAAI/bge-reranker-base                                     xlm-roberta              single
+    [x] lxyuan/distilbert-base-multilingual-cased-sentiments-student distilbert               single
+    [x] livekit/turn-detector                                      llama                    single
+    [x] Xenova/ms-marco-MiniLM-L-6-v2                              bert                     single
+    [x] protectai/deberta-v3-base-prompt-injection-v2              deberta-v2               single
+    [!] oliverguhr/german-sentiment-bert                           bert                     single no tokenizer.json
+    [ ] heman10x/rlcd-modernbert-151m                              GLiClass                 single
+  token-classification
+    [x] dslim/bert-base-NER                                        bert                     single
+    [!] segment-any-text/sat-3l-sm                                 xlm-token                single no tokenizer.json
+    [x] oliverguhr/fullstop-punctuation-multilang-large            xlm-roberta              single
+    [!] segment-any-text/sat-12l-sm                                xlm-token                single no tokenizer.json
+    [ ] openai/privacy-filter                                      openai_privacy_filter    single
+    [ ] dslim/bert-large-NER                                       bert                     single
+  feature-extraction
+    [x] BAAI/bge-small-en-v1.5                                     bert                     single
+    [x] BAAI/bge-large-en-v1.5                                     bert                     single
+    [x] BAAI/bge-base-en-v1.5                                      bert                     single
+    [x] intfloat/multilingual-e5-large                             xlm-roberta              single
+    [x] Xenova/all-MiniLM-L6-v2                                    bert                     single
+    [x] Xenova/bge-base-en-v1.5                                    bert                     single
+    [x] intfloat/multilingual-e5-large-instruct                    xlm-roberta              single
+    [x] BAAI/bge-reranker-large                                    xlm-roberta              single
+  sentence-similarity
+    [x] sentence-transformers/all-MiniLM-L6-v2                     bert                     single
+    [x] BAAI/bge-m3                                                xlm-roberta              single
+    [x] sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 bert                     single
+    [x] sentence-transformers/all-mpnet-base-v2                    mpnet                    single
+    [x] intfloat/multilingual-e5-small                             bert                     single
+    [x] sentence-transformers/paraphrase-multilingual-mpnet-base-v2 xlm-roberta              single
+    [x] nomic-ai/nomic-embed-text-v1.5                             nomic_bert               single
+    [x] Snowflake/snowflake-arctic-embed-l-v2.0                    xlm-roberta              single
+  zero-shot-classification
+    [x] MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7  deberta-v2               single
+    [x] cross-encoder/nli-deberta-v3-small                         deberta-v2               single
+    [x] MoritzLaurer/deberta-v3-large-zeroshot-v2.0                deberta-v2               single
+    [x] MoritzLaurer/mDeBERTa-v3-base-mnli-xnli                    deberta-v2               single
+    [ ] cross-encoder/nli-deberta-v3-base                          deberta-v2               single
+    [ ] cross-encoder/nli-MiniLM2-L6-H768                          roberta                  single
+    [ ] MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli   deberta-v2               single
+    [ ] MoritzLaurer/bge-m3-zeroshot-v2.0                          xlm-roberta              single
+  fill-mask
+    [x] google-bert/bert-base-uncased                              bert                     single
+    [x] FacebookAI/xlm-roberta-base                                xlm-roberta              single
+    [x] FacebookAI/xlm-roberta-large                               xlm-roberta              single
+    [x] FacebookAI/roberta-large                                   roberta                  single
+    [x] answerdotai/ModernBERT-base                                modernbert               single
+    [x] answerdotai/ModernBERT-large                               modernbert               single
+    [x] distilbert/distilbert-base-multilingual-cased              distilbert               single
+    [x] google-bert/bert-base-german-cased                         bert                     single
+
+ENCODER AND DECODER PAIRS: two ONNX files, opened together, the decoding loop wired by a script (m.encoder, m.decoder)
+  estimate: ~1,500 (1,000 to 3,000)
+  architectures: T5, BART, Marian (opus-mt), M2M-100/NLLB, Whisper (audio files through preprocessor_config.json), TrOCR/Donut (image files). initMod's automatic check marks a pair failed (no single run answers); it works wired
+  translation
+    [x] google-t5/t5-small                                         t5                       pair    imported here; a pair, wired by a script
+    [x] Xenova/opus-mt-de-en                                       marian                   pair  
+    [x] optimum/t5-small                                           t5                       pair  
+    [x] Xenova/nllb-200-distilled-600M                             m2m_100                  pair  
+    [x] Xenova/opus-mt-en-ar                                       marian                   pair  
+  summarization
+    [!] pszemraj/long-t5-tglobal-base-sci-simplify                 longt5                   single
+    [!] Wespeaker/wespeaker-voxceleb-resnet34-LM                   ?                        single no tokenizer.json
+    [x] Falconsai/text_summarization                               t5                       pair  
+    [x] Xenova/distilbart-cnn-6-6                                  bart                     pair  
+    [ ] Cyronius/titler                                            t5                       pair  
+    [ ] Wespeaker/wespeaker-voxceleb-resnet293-LM                  ?                        single no tokenizer.json
+  automatic-speech-recognition
+    [x] distil-whisper/distil-large-v3                             whisper                  pair  
+    [x] onnx-community/whisper-base                                whisper                  pair  
+  image-to-text
+    [!] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      ?                        single no tokenizer.json
+    [!] PaddlePaddle/PP-OCRv6_small_rec_onnx                       ?                        single no tokenizer.json
+    [x] PaddlePaddle/PP-OCRv6_small_det_onnx                       ?                        single no tokenizer.json
+    [x] rtr46/meiki.txt.recognition.v0                             ?                        single no tokenizer.json
+    [x] llamaindex/OCRia-nano                                      ?                        single no tokenizer.json
+    [ ] PaddlePaddle/PP-OCRv6_tiny_det_onnx                        ?                        single no tokenizer.json
+    [!] OleehyO/TexTeller                                          vision-encoder-decoder   pair  
+    [ ] rtr46/meiki.text.detect.v0                                 ?                        single no tokenizer.json
+
+TEXT GENERATION: ONNX Runtime GenAI builds (a genai_config.json), which chat in AMP/models/text
+  estimate: ~300 (a few hundred)
+  architectures: Qwen3, Llama 3.2, Phi-3/3.5, TinyLlama builds. Decoder-only exports in the transformers.js layout (onnx/model.onnx with position_ids and a KV cache) don't chat: three of them fail here. GPT-2's single file opens
+    [x] Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4         checked here (GenAI, chats)
+    [x] Arm/tinyllama-1-1b-chat-onnx-genai-int4-kquantlast-emb-int8-vivo-x300 imported here (GenAI, chats)
+    [!] onnx-community/Qwen3-0.6B-ONNX                             
+    [!] onnx-community/Qwen3-1.7B-ONNX                             
+    [!] onnx-community/Llama-3.2-1B-Instruct-q4f16                 
+    [!] microsoft/Phi-3-mini-4k-instruct-onnx                      
+    [!] microsoft/Phi-3.5-mini-instruct-onnx                       
+    [x] openai-community/gpt2                                      checked here (one file, no chat)
+    [!] Xenova/Qwen1.5-0.5B-Chat                                   fails here: position_ids that text can't fill
+    [!] onnx-community/Qwen2.5-0.5B-Instruct                       fails here: position_ids that text can't fill
+    [!] jinaai/ReaderLM-v2                                         fails here: position_ids that text can't fill
+
+SPEECH: voices in AMP/models/speech
+  estimate: dozens of repos
+  architectures: Piper voices (rhasspy/piper-voices), Kokoro, Supertonic, sherpa-onnx's whisper and VITS builds
+    [!] onnx-community/Kokoro-82M-v1.0-ONNX                        imported here (speech)
+    [x] rhasspy/piper-voices                                       pt-BR faber imported here
+    [ ] Supertone/supertonic-3                                     
+    [x] KBLab/kb-whisper-base                                      imported here; a pair, wired by a script
+
+OPENS FOR THE TENSOR API ONLY: one ONNX file, the script feeds float arrays (m.run(...)); no image or audio preprocessing for a single file
+  estimate: ~2,000 (650 to 5,100)
+  architectures: ViT, EfficientNet, ResNet, ConvNeXt, AST, wav2vec2 classifiers, DETR, YOLOS, YOLO, SegFormer, Depth Anything
+  image-classification
+    [!] AdamCodd/vit-base-nsfw-detector                            vit                      single no tokenizer.json
+    [x] chriamue/bird-species-classifier                           efficientnet             single no tokenizer.json
+    [x] docling-project/DocumentFigureClassifier-v2.5              efficientnet             single no tokenizer.json
+  audio-classification
+    [x] Xenova/ast-finetuned-audioset-10-10-0.4593                 audio-spectrogram-transformer single no tokenizer.json
+    [x] prithivMLmods/Common-Voice-Gender-Detection-ONNX           wav2vec2                 single no tokenizer.json
+    [x] mispeech/ced-base                                          ced                      single no tokenizer.json
+    [x] Alice-Sabrina-Ivy/voice-gender-classifier-onnx-q8-v2       wav2vec2                 single no tokenizer.json
+    [x] onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX    audio-spectrogram-transformer single no tokenizer.json
+    [ ] mispeech/ced-tiny                                          ced                      single no tokenizer.json
+    [ ] musetric/beat-this-onnx                                    ?                        single no tokenizer.json
+  object-detection
+    [x] TahaDouaji/detr-doc-table-detection                        detr                     single no tokenizer.json
+    [x] morsetechlab/yolov11-license-plate-detection               ?                        single no tokenizer.json
+    [x] LibreYOLO/LibreYOLO9t                                      ?                        single no tokenizer.json
+    [x] Xenova/yolos-tiny                                          yolos                    single no tokenizer.json
+    [x] Xenova/detr-resnet-50                                      detr                     single no tokenizer.json
+    [!] PaddlePaddle/PP-DocLayoutV4_onnx                           ?                        single no tokenizer.json
+    [ ] pgodlews/uk-traffic-signs-yolo11                           ?                        single no tokenizer.json
+    [ ] buggerlogger/localzation-train                             ?                        single no tokenizer.json
+  image-segmentation
+    [x] mattmdjaga/segformer_b2_clothes                            segformer                single no tokenizer.json
+    [ ] briaai/RMBG-2.0                                            ?                        single no tokenizer.json  gated
+    [x] jonathandinu/face-parsing                                  segformer                single no tokenizer.json
+    [x] briaai/RMBG-1.4                                            SegformerForSemanticSegmentation single no tokenizer.json
+    [x] PramaLLC/BEN2                                              ?                        single no tokenizer.json
+    [x] Xenova/segformer-b0-finetuned-ade-512-512                  segformer                single no tokenizer.json
+    [x] Xenova/modnet                                              modnet                   single no tokenizer.json
+    [x] onnx-community/ormbg-ONNX                                  isnet                    single no tokenizer.json
+  depth-estimation
+    [x] onnx-community/depth-anything-v2-small                     depth_anything           single no tokenizer.json
+    [x] Xenova/depth-anything-small-hf                             depth_anything           single no tokenizer.json
+    [!] nvidia/c-foundationstereo-s                                ?                        single no tokenizer.json
+    [x] onnx-community/depth-anything-v2-small-ONNX                depth_anything           single no tokenizer.json
+    [x] onnx-community/depth-anything-v2-base                      depth_anything           single no tokenizer.json
+
+Not counted: GGUF, safetensors and TFLite repos tagged onnx; TorchScript and TensorFlow SavedModels, which initMod
+also opens (on PyTorch and TensorFlow), are outside this ONNX count.
+
+TESTED 200 of 200, on this Mac: imported into a scratch AMP, opened with initMod (its check),
+asked one thing of its kind, then deleted. Imports over 2 GB not run; RAM and free disk guarded (6 GB, 3 GB).
+A repo that failed on a bug fixed since was run again; its last run is the one shown. Logs: model-tests/
+
+  passed 152, failed 45, not run 3
+  text encoders                 76 of 83  passed
+  encoder and decoder pairs     29 of 40  passed, 1 not run (over 2 GB)
+  tensor-only                   42 of 48  passed
+  GenAI builds                   0 of 11  passed, 2 not run (over 2 GB)
+  decoder-only exports           2 of 10  passed
+  speech                         3 of 8   passed
+
+  why the others did not pass:
+    13  a decoder with a KV cache: initMod has no generation loop for raw exports (use a GenAI build)
+     6  the repo ships no tokenizer.json (the message says whose to put there)
+     6  its tokenizer.json is one the tokenizers library can't read
+     5  the model refused a zero tensor in its declared shapes (dynamic sizes the probe can't guess)
+     4  one session asked as a pair by the test: opens for the tensor API
+     4  a speech or OCR pair whose encoder input the probe shapes wrong
+     3  not run: the import is over 2 GB
+     3  a GenAI build in float16: the chat feeds float32
+     2  an input text can't fill (a task id, image or audio features): tensor API only
+     1  stopped by the RAM or disk guard
+     1  an operator ONNX Runtime's CPU provider lacks
+
+  [x] distilbert/distilbert-base-uncased-finetuned-sst-2-english text-classification             255 MB   0.4 GB  POSITIVE:0.9998683 | NEGATIVE:1.317512E-4
+  [x] Xenova/ms-marco-MiniLM-L-6-v2                              text-classification              22 MB   0.4 GB  LABEL_0:1.0
+  [x] google-t5/t5-small                                         translation                     140 MB   0.8 GB  decoded: Das Haus ist wunderbar.
+  [x] BAAI/bge-reranker-base                                     text-classification            1060 MB   2.6 GB  LABEL_0:1.0
+  [x] Xenova/twitter-roberta-base-sentiment-latest               text-classification             120 MB   0.6 GB  positive:0.9838695 | neutral:0.009869325 | negative:0.006261192
+  [x] lxyuan/distilbert-base-multilingual-cased-sentiments-student text-classification             516 MB   1.6 GB  negative:0.9482904 | positive:0.051514696 | neutral:1.9490637E-4
+  [x] Xenova/distilbert-base-uncased-finetuned-sst-2-english     text-classification              64 MB   0.5 GB  POSITIVE:0.9998715 | NEGATIVE:1.2851428E-4
+  [x] livekit/turn-detector                                      text-classification             157 MB   0.7 GB   I'm wondering if you could help me find a movie to renthihow about the movie | I:0.07752768 | :0.05782169
+  [x] Xenova/toxic-bert                                          text-classification             105 MB   0.6 GB  toxic:0.4060672 | obscene:0.15024036 | insult:0.13124433
+  [x] Xenova/distilbert-base-multilingual-cased-sentiments-student text-classification             129 MB   0.7 GB  positive:0.9939803 | neutral:0.0038865902 | negative:0.0021330968
+  [x] protectai/deberta-v3-base-prompt-injection-v2              text-classification             704 MB   1.2 GB  SAFE:0.9999991 | INJECTION:9.1838683E-7
+  [x] dslim/bert-base-NER                                        token-classification            411 MB   0.9 GB  [CLS]:O | I:O | love:O
+  [x] Xenova/bert-base-NER                                       token-classification            103 MB   0.5 GB  [CLS]:O | I:O | love:O
+  [!] segment-any-text/sat-3l-sm                                 token-classification            408 MB   0.4 GB  check: 'sat-3l-sm' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo segmen
+  [x] Xenova/bert-base-multilingual-cased-ner-hrl                token-classification            170 MB   0.7 GB  [CLS]:O | I:O | love:O
+  [x] oliverguhr/fullstop-punctuation-multilang-large            token-classification           2129 MB   2.0 GB  <s>:0 | ▁I:0 | ▁love:0
+  [x] Xenova/distilbert-base-multilingual-cased-ner-hrl          token-classification            129 MB   0.7 GB  [CLS]:O | I:O | love:O
+  [!] segment-any-text/sat-12l-sm                                token-classification            532 MB   0.4 GB  check: 'sat-12l-sm' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo segme
+  [x] Xenova/camembert-ner                                       token-classification            106 MB   0.6 GB  <s>:O | ▁I:O | ▁love:O
+  [x] BAAI/bge-small-en-v1.5                                     feature-extraction              126 MB   0.6 GB  [CLS]:99 | i:341 | love:341
+  [x] Xenova/all-MiniLM-L6-v2                                    feature-extraction               21 MB   0.4 GB  hidden state [1, 10, 384]
+  [x] BAAI/bge-large-en-v1.5                                     feature-extraction             1274 MB   2.2 GB  [CLS]:929 | i:929 | love:929
+  [x] Xenova/bge-base-en-v1.5                                    feature-extraction              104 MB   0.4 GB  [CLS]:176 | i:176 | love:176
+  [x] BAAI/bge-base-en-v1.5                                      feature-extraction              415 MB   1.0 GB  [CLS]:176 | i:176 | love:176
+  [x] Xenova/bge-small-en-v1.5                                   feature-extraction               32 MB   0.5 GB  [CLS]:99 | i:341 | love:341
+  [x] intfloat/multilingual-e5-large                             feature-extraction             2129 MB   1.7 GB  hidden state [1, 10, 1024]
+  [x] Xenova/multilingual-e5-small                               feature-extraction              112 MB   0.9 GB  hidden state [1, 10, 384]
+  [x] Xenova/paraphrase-multilingual-MiniLM-L12-v2               feature-extraction              112 MB   1.1 GB  hidden state [1, 10, 384]
+  [x] Xenova/bge-small-zh-v1.5                                   feature-extraction               22 MB   0.4 GB  [CLS]:410 | [UNK]:120 | love:120
+  [x] sentence-transformers/all-MiniLM-L6-v2                     sentence-similarity              86 MB   0.5 GB  hidden state [1, 10, 384]
+  [x] onnx-community/embeddinggemma-300m-ONNX                    sentence-similarity             295 MB   1.4 GB  hidden state [1, 10, 768]
+  [x] BAAI/bge-m3                                                sentence-similarity            2160 MB   1.8 GB  hidden state [1, 10, 1024]
+  [x] onnx-community/granite-embedding-small-english-r2-ONNX     sentence-similarity              50 MB   0.4 GB  hidden state [1, 10, 384]
+  [x] sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 sentence-similarity             448 MB   1.5 GB  hidden state [1, 10, 384]
+  [x] onnx-community/all-MiniLM-L6-v2-ONNX                       sentence-similarity              52 MB   0.3 GB  hidden state [1, 10, 384]
+  [x] sentence-transformers/all-mpnet-base-v2                    sentence-similarity             415 MB   0.7 GB  hidden state [1, 10, 768]
+  [x] MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7  zero-shot-classification        322 MB   1.0 GB  neutral:0.5840727 | entailment:0.41557664 | contradiction:3.5063367E-4
+  [x] Xenova/nli-deberta-v3-xsmall                               zero-shot-classification         83 MB   0.7 GB  neutral:0.9948111 | entailment:0.004748946 | contradiction:4.399114E-4
+  [x] cross-encoder/nli-deberta-v3-small                         zero-shot-classification        541 MB   1.2 GB  neutral:0.9656091 | entailment:0.03421413 | contradiction:1.7679659E-4
+  [x] Xenova/bart-large-mnli                                     zero-shot-classification        392 MB   1.0 GB  neutral:0.76982135 | entailment:0.22345015 | contradiction:0.006728513
+  [x] google-bert/bert-base-uncased                              fill-mask                       507 MB   1.0 GB  .:0.98928577 | ,:0.006833526 | ;:4.0475852E-4
+  [x] Xenova/bert-base-uncased                                   fill-mask                       105 MB   0.6 GB  .:0.99972415 | ,:1.3339541E-4 | ;:7.768851E-5
+  [x] FacebookAI/xlm-roberta-base                                fill-mask                      1794 MB   2.1 GB  :0.99992067 | :1.3832006E-5 | .:6.118629E-6
+  [!] philschmid/distilbert-onnx                                 question-answering              248 MB   0.4 GB  check: 'distilbert-onnx' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo 
+  [x] Xenova/distilbert-base-cased-distilled-squad               question-answering               62 MB   0.5 GB  5:0.8750527 | 1:0.03415445 | 6:0.02757922
+  [!] csarron/mobilebert-uncased-squad-v2                        question-answering               94 MB   0.5 GB  check: 'mobilebert-uncased-squad-v2' takes token ids (input_ids), and a text becomes ids only through a tokenizer.jso
+  [x] Xenova/mobilebert-uncased-mnli                             zero-shot-classification         25 MB   0.4 GB  ENTAILMENT:0.8519046 | NEUTRAL:0.14720637 | CONTRADICTION:8.8904856E-4
+  [x] Xenova/distilbert-base-uncased                             fill-mask                        64 MB   0.5 GB  .:0.98540866 | ,:0.010521721 | ):4.4287305E-4
+  [x] onnx-community/bge-m3-ONNX                                 sentence-similarity             542 MB   1.0 GB  hidden state [1, 10, 1024]
+  [x] Xenova/opus-mt-de-en                                       translation                     150 MB   0.9 GB  decoded: Thehouse is Ó.
+  [x] Xenova/nllb-200-distilled-600M                             translation                    1271 MB   3.8 GB  decoded: Ev harika.
+  [x] optimum/t5-small                                           translation                     564 MB   0.7 GB  decoded: Das Haus ist wunderbar.
+  [x] Xenova/opus-mt-en-ar                                       translation                     156 MB   1.0 GB  decoded: المنزل رائع
+  [x] Xenova/opus-mt-en-zh                                       translation                     160 MB   1.0 GB  decoded: 这房子是美妙的。
+  [x] Xenova/opus-mt-en-es                                       translation                     160 MB   0.9 GB  decoded: La casa es maravillosa.
+  [!] pszemraj/long-t5-tglobal-base-sci-simplify                 summarization                   946 MB   1.5 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] Xenova/distilbart-cnn-6-6                                  summarization                   404 MB   1.5 GB  decoded: The city council met on Tuesday to discuss the new park . Members voted to fund it, and work
+  [!] Wespeaker/wespeaker-voxceleb-resnet34-LM                   summarization                    25 MB   0.4 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] distil-whisper/distil-large-v3                             automatic-speech-recognition    839 MB   2.6 GB  decoded: I
+  [x] Xenova/whisper-tiny.en                                     automatic-speech-recognition     65 MB   0.6 GB  decoded: (whistle)
+  [x] onnx-community/whisper-base                                automatic-speech-recognition    119 MB   1.1 GB  decoded: (crickets chirping)
+  [x] Xenova/whisper-tiny                                        automatic-speech-recognition     65 MB   0.8 GB  decoded: [너지의 '너지'의 '너지'의 '너
+  [x] Xenova/whisper-base                                        automatic-speech-recognition    119 MB   2.5 GB  decoded: (crickets chirping)
+  [x] Xenova/whisper-base.en                                     automatic-speech-recognition    119 MB   2.7 GB  decoded: (chiming)
+  [!] PaddlePaddle/PP-OCRv5_mobile_det_onnx                      image-to-text                     4 MB   0.4 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] Xenova/vit-gpt2-image-captioning                           image-to-text                   381 MB   1.2 GB  decoded: a small white object is in the middle of a room 
+  [!] PaddlePaddle/PP-OCRv6_small_rec_onnx                       image-to-text                    20 MB   0.5 GB  answer: this model is one session, not an encoder and decoder pair
+  [x] Xenova/trocr-small-handwritten                             image-to-text                    97 MB   1.1 GB  decoded: a b c d e f ( S. E. O. Smith , M. Johnston H.
+  [x] pnnbao-ump/VieNeu-TTS-v3-Turbo                             text-to-speech                   40 MB   0.5 GB  runs on tensors: mag [-1, 841, -1], cos [-1, 841, -1], sin [-1, 841, -1] -> sep_mag [-1, 841, -1], sep_cos [-1
+  [!] Xenova/mms-tts-eng                                         text-to-speech                   36 MB   0.5 GB  check: data did not match any variant of untagged enum ModelUntagged at line 96 column 1 
+  [x] remsky/kokoro-inno-clone-tuner                             text-to-speech                   30 MB   0.4 GB  runs on tensors: fbank [1, -1, 80] -> embedding [1, 512], style [1, 256]
+  [!] AdamCodd/vit-base-nsfw-detector                            image-classification             84 MB   0.5 GB  check: initMod("vit-base-nsfw-detector") won't run it: it failed its check, it refused zeros in the shapes it declare
+  [x] Xenova/facial_emotions_image_detection                     image-classification             83 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, 7]
+  [x] chriamue/bird-species-classifier                           image-classification             32 MB   0.4 GB  runs on tensors: onnx::Pad_0 [1, 3, 224, 224] -> 1047 [1, 525]
+  [x] Xenova/vit-base-patch16-224                                image-classification             84 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, 1000]
+  [x] docling-project/DocumentFigureClassifier-v2.5              image-classification             16 MB   0.4 GB  runs on tensors: input [-1, 3, 224, 224] -> output [-1, 26]
+  [!] Xenova/mobilevit-small                                     image-classification              6 MB   0.4 GB  check: initMod("mobilevit-small") won't run it: it failed its check, it refused zeros in the shapes it declares (pixe
+  [x] Xenova/ast-finetuned-audioset-10-10-0.4593                 audio-classification             86 MB   0.7 GB  runs on tensors: input_values [-1, 1024, 128] -> logits [-1, 527]
+  [x] prithivMLmods/Common-Voice-Gender-Detection-ONNX           audio-classification             91 MB   0.5 GB  runs on tensors: input_values [-1, -1] -> logits [-1, 2]
+  [x] Xenova/wav2vec2-large-xlsr-53-gender-recognition-librispeech audio-classification            304 MB   0.7 GB  runs on tensors: input_values [-1, -1] -> logits [-1, 2]
+  [x] TahaDouaji/detr-doc-table-detection                        object-detection                159 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, 3], pred_boxes [-1, -1, 4]
+  [x] Xenova/yolos-tiny                                          object-detection                  9 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, 92], pred_boxes [-1, -1, 4]
+  [x] morsetechlab/yolov11-license-plate-detection               object-detection                 96 MB   0.4 GB  runs on tensors: images [-1, 3, -1, -1] -> output0 [-1, 5, -1]
+  [x] Xenova/detr-resnet-50                                      object-detection                 41 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1], pixel_mask [-1, 64, 64] -> logits [-1, -1, 92], pred_boxes [-1
+  [x] mattmdjaga/segformer_b2_clothes                            image-segmentation              104 MB   0.6 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] Xenova/segformer-b0-finetuned-ade-512-512                  image-segmentation                4 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] jonathandinu/face-parsing                                  image-segmentation               85 MB   0.7 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] onnx-community/depth-anything-v2-small                     depth-estimation                 26 MB   0.4 GB  runs on tensors: pixel_values [-1, 3, -1, -1] -> predicted_depth [-1, -1, -1]
+  [x] Xenova/depth-anything-small-hf                             depth-estimation                 26 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> predicted_depth [-1, -1, -1]
+  [!] onnx-community/Qwen3-0.6B-ONNX                             text-generation                 589 MB   1.7 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [!] onnx-community/Qwen3-1.7B-ONNX                             text-generation                1658 MB   2.6 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [-] onnx-community/Qwen3-4B-ONNX                               text-generation                2703 MB   0.0 GB  size: not run: the import takes 2703 MB, over 2 GB (RAM)
+  [!] onnx-community/Llama-3.2-1B-Instruct-q4f16                 text-generation                1177 MB   2.9 GB  check: initMod("llama-3.2-1b-instruct-q4f16") won't run it: it failed its check, it failed on "hello, is this on?": m
+  [!] microsoft/Phi-3-mini-4k-instruct-onnx-web                  text-generation                2600 MB   2.5 GB  answer: model_q4 has an input 'position_ids' that text can't fill
+  [!] onnx-community/Phi-3.5-mini-instruct-onnx-web              text-generation                2211 MB   2.9 GB  check: initMod("phi-3.5-mini-instruct-onnx-web") won't run it: it failed its check, it failed on "hello, is this on?"
+  [!] onnx-community/Qwen2.5-0.5B-Instruct                       text-generation                 488 MB   1.5 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [!] onnx-community/gemma-3-1b-it-ONNX                          text-generation                1454 MB   2.7 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
+  [!] onnx-community/Qwen2.5-1.5B-Instruct                       text-generation                1505 MB   2.2 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [!] onnx-community/gemma-3-270m-it-ONNX                        text-generation                 520 MB   1.7 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
+  [!] onnx-community/SmolLM2-135M-Instruct-ONNX-MHA              text-generation                 131 MB   0.6 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [x] intfloat/multilingual-e5-small                             sentence-similarity             448 MB   1.7 GB  hidden state [1, 10, 384]
+  [x] sentence-transformers/paraphrase-multilingual-mpnet-base-v2 sentence-similarity            1054 MB   3.0 GB  hidden state [1, 10, 768]
+  [x] nomic-ai/nomic-embed-text-v1.5                             sentence-similarity             130 MB   0.6 GB  hidden state [1, 10, 768]
+  [x] Snowflake/snowflake-arctic-embed-l-v2.0                    sentence-similarity             543 MB   1.8 GB  hidden state [1, 10, 1024]
+  [x] intfloat/multilingual-e5-base                              sentence-similarity            1054 MB   3.0 GB  hidden state [1, 10, 768]
+  [x] FacebookAI/xlm-roberta-large                               fill-mask                      2129 MB   1.7 GB  hidden state [1, 10, 1024]
+  [x] Alibaba-NLP/gte-large-en-v1.5                              sentence-similarity             425 MB   1.1 GB  hidden state [1, 10, 1024]
+  [x] FacebookAI/roberta-large                                   fill-mask                      1556 MB   2.6 GB  :0.99993795 | .:5.0155228E-5 | ":1.1537841E-6
+  [x] sentence-transformers/all-MiniLM-L12-v2                    sentence-similarity             127 MB   0.6 GB  hidden state [1, 10, 384]
+  [x] Qdrant/bge-small-en-v1.5-onnx-Q                            sentence-similarity              63 MB   0.5 GB  [CLS]:99 | i:341 | love:341
+  [x] answerdotai/ModernBERT-base                                fill-mask                       144 MB   0.6 GB  :0.99997294 | :1.2110702E-5 | successful:2.1121891E-6
+  [x] sentence-transformers/paraphrase-mpnet-base-v2             sentence-similarity             415 MB   1.0 GB  hidden state [1, 10, 768]
+  [x] intfloat/multilingual-e5-large-instruct                    feature-extraction             2129 MB   1.7 GB  hidden state [1, 10, 1024]
+  [x] BAAI/bge-reranker-large                                    feature-extraction             2140 MB   1.7 GB  LABEL_0:1.0
+  [x] mixedbread-ai/mxbai-embed-large-v1                         feature-extraction              321 MB   0.9 GB  hidden state [1, 10, 1024]
+  [x] sentence-transformers/distiluse-base-multilingual-cased-v1 sentence-similarity             514 MB   1.0 GB  hidden state [1, 10, 768]
+  [x] jhgan/ko-sroberta-multitask                                sentence-similarity             420 MB   1.0 GB  hidden state [1, 12, 768]
+  [x] nomic-ai/nomic-embed-text-v1                               sentence-similarity             131 MB   0.6 GB  hidden state [1, 10, 768]
+  [x] sentence-transformers/multi-qa-mpnet-base-dot-v1           sentence-similarity             415 MB   1.0 GB  hidden state [1, 10, 768]
+  [x] deepvk/USER2-base                                          sentence-similarity             569 MB   1.3 GB  hidden state [1, 10, 768]
+  [x] WhereIsAI/UAE-Large-V1                                     feature-extraction              321 MB   0.8 GB  hidden state [1, 10, 1024]
+  [x] jinaai/jina-embeddings-v2-small-en                         feature-extraction              123 MB   0.7 GB  hidden state [1, 10, 512]
+  [!] jinaai/jina-embeddings-v3                                  feature-extraction             2191 MB   5.6 GB  answer: model has an input 'task_id' that text can't fill
+  [x] sentence-transformers/distiluse-base-multilingual-cased-v2 sentence-similarity             514 MB   1.6 GB  hidden state [1, 10, 768]
+  [x] sentence-transformers/all-roberta-large-v1                 sentence-similarity            1351 MB   2.7 GB  hidden state [1, 10, 1024]
+  [x] sentence-transformers/nli-mpnet-base-v2                    sentence-similarity             415 MB   1.0 GB  hidden state [1, 10, 768]
+  [x] Alibaba-NLP/gte-base-en-v1.5                               sentence-similarity             139 MB   0.6 GB  hidden state [1, 10, 768]
+  [x] answerdotai/ModernBERT-large                               fill-mask                       379 MB   1.1 GB  :0.99999297 | :1.8455743E-6 | :9.036E-7
+  [x] mixedbread-ai/deepset-mxbai-embed-de-large-v1              feature-extraction              465 MB   1.4 GB  hidden state [1, 10, 1024]
+  [!] onnx-community/embeddinggemma-2-ONNX                       feature-extraction              299 MB   1.2 GB  answer: model_quantized has an input 'image_features' that text can't fill
+  [x] distilbert/distilbert-base-multilingual-cased              fill-mask                       867 MB   1.9 GB  I:0.13769726 | .:0.061493233 | All:0.046588227
+  [x] google-bert/bert-base-german-cased                         fill-mask                       504 MB   1.1 GB  g:0.041039642 | ##e:0.035654873 | you:0.031761043
+  [x] MoritzLaurer/deberta-v3-large-zeroshot-v2.0                zero-shot-classification       1658 MB   2.1 GB  not_entailment:0.99308264 | entailment:0.0069173793
+  [!] oliverguhr/german-sentiment-bert                           text-classification             416 MB   0.9 GB  check: 'german-sentiment-bert' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its
+  [x] MoritzLaurer/mDeBERTa-v3-base-mnli-xnli                    zero-shot-classification        323 MB   1.5 GB  neutral:0.9807152 | entailment:0.018662393 | contradiction:6.223855E-4
+  [x] briaai/RMBG-1.4                                            image-segmentation               42 MB   1.3 GB  runs on tensors: input [-1, 3, 1024, 1024] -> output [-1, -1, -1, -1]
+  [x] PramaLLC/BEN2                                              image-segmentation              212 MB   4.9 GB  runs on tensors: input.1 [1, 3, 1024, 1024] -> 17728 [1, 1, 1024, 1024]
+  [x] Xenova/modnet                                              image-segmentation                6 MB   0.4 GB  runs on tensors: input [-1, 3, -1, -1] -> output [-1, 1, -1, -1]
+  [x] PaddlePaddle/PP-OCRv6_small_det_onnx                       image-to-text                     9 MB   0.4 GB  runs on tensors: x [-1, 3, -1, -1] -> fetch_name_0 [-1, 1, -1, -1]
+  [x] rtr46/meiki.txt.recognition.v0                             image-to-text                    17 MB   0.4 GB  runs on tensors: images [-1, 3, 32, 960], orig_target_sizes [-1, 2] -> char_codes [-1, 48], boxes [-1, 48, 4],
+  [x] llamaindex/OCRia-nano                                      image-to-text                     1 MB   0.4 GB  runs on tensors: x [-1, 3, -1, -1] -> prob [-1, 1, -1, -1]
+  [x] onnx-community/ormbg-ONNX                                  image-segmentation               42 MB   1.3 GB  runs on tensors: pixel_values [1, 3, 1024, 1024] -> alphas [1, 1, 1024, 1024]
+  [x] studioludens/birefnet-lite-512                             image-segmentation              183 MB   3.9 GB  runs on tensors: input_image [1, 3, 512, 512] -> output_image [1, 1, 512, 512]
+  [x] onnx-community/BiRefNet_lite-ONNX                          image-segmentation              213 MB   4.9 GB  runs on tensors: input_image [1, 3, 1024, 1024] -> output_image [1, 1, 1024, 1024]
+  [x] LibreYOLO/LibreYOLO9t                                      object-detection                  8 MB   0.5 GB  runs on tensors: images [-1, 3, 640, 640] -> output [-1, -1, -1]
+  [x] Xenova/segformer-b2-finetuned-ade-512-512                  image-segmentation               27 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] Xenova/segformer_b2_clothes                                image-segmentation               27 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] mispeech/ced-base                                          audio-classification             82 MB   0.6 GB  runs on tensors: waveform [-1, -1] -> logits [-1, 527]
+  [x] Alice-Sabrina-Ivy/voice-gender-classifier-onnx-q8-v2       audio-classification             15 MB   0.4 GB  runs on tensors: input_values [-1, -1] -> logits [1, 2]
+  [x] onnx-community/nsfw_image_detection-ONNX                   image-classification             83 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, 2]
+  [!] onnx-community/BEN2-ONNX                                   image-segmentation              209 MB   6.1 GB  answer: stopped: its RAM reached 6 GB
+  [x] onnx-community/ast-finetuned-audioset-10-10-0.4593-ONNX    audio-classification             86 MB   0.4 GB  runs on tensors: input_values [-1, 1024, 128] -> logits [-1, 527]
+  [!] PaddlePaddle/PP-DocLayoutV4_onnx                           object-detection                130 MB   0.7 GB  check: initMod("pp-doclayoutv4_onnx") won't run it: it failed its check, its output "fetch_name_0" is NaN or infinite
+  [!] nvidia/c-foundationstereo-s                                depth-estimation                330 MB   1.3 GB  check: initMod("c-foundationstereo-s") won't run it: it failed its check, it refused zeros in the shapes it declares 
+  [x] onnx-community/mediapipe_selfie_segmentation_landscape     image-segmentation                1 MB   0.4 GB  runs on tensors: pixel_values [-1, 3, 144, 256] -> alphas [-1, 1, 144, 256]
+  [x] Xenova/detr-resnet-50-panoptic                             image-segmentation               42 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1], pixel_mask [-1, 64, 64] -> logits [-1, -1, 251], pred_boxes [-
+  [x] onnx-community/mobilenet_v2_1.0_224                        image-classification              3 MB   0.4 GB  runs on tensors: pixel_values [-1, 3, 224, 224] -> logits [-1, 1001]
+  [x] onnx-community/depth-anything-v2-small-ONNX                depth-estimation                 36 MB   0.5 GB  runs on tensors: pixel_values [-1, 3, -1, -1] -> predicted_depth [-1, -1, -1]
+  [x] onnx-community/wav2vec2-base-Speech_Emotion_Recognition-ONNX audio-classification             91 MB   0.5 GB  runs on tensors: input_values [-1, -1] -> logits [-1, 6]
+  [x] onnx-community/swin-finetuned-food101-ONNX                 image-classification             89 MB   0.5 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, 101]
+  [x] onnx-community/depth-anything-v2-base                      depth-estimation                 97 MB   0.5 GB  runs on tensors: pixel_values [-1, 3, -1, -1] -> predicted_depth [-1, -1, -1]
+  [x] onnx-community/BiRefNet-ONNX                               image-segmentation              927 MB   5.9 GB  runs on tensors: input_image [1, 3, 1024, 1024] -> output_image [1, 1, 1024, 1024]
+  [x] Xenova/segformer_b0_clothes                                image-segmentation                4 MB   0.4 GB  runs on tensors: pixel_values [-1, -1, -1, -1] -> logits [-1, -1, -1, -1]
+  [x] onnx-community/ISNet-ONNX                                  image-segmentation               42 MB   1.4 GB  runs on tensors: input [1, 3, 1024, 1024] -> output [1, 1, 1024, 1024]
+  [!] onnx-community/rfdetr_nano-ONNX                            object-detection                 27 MB   0.4 GB  check: initMod("rfdetr_nano-onnx") won't run it: it failed its check, it refused zeros in the shapes it declares (pix
+  [x] onnx-community/whisper-tiny.en                             automatic-speech-recognition     66 MB   0.6 GB  decoded: (whistle)
+  [x] onnx-community/whisper-small                               automatic-speech-recognition    371 MB   1.9 GB  decoded: (beeping)
+  [x] onnx-community/whisper-tiny                                automatic-speech-recognition     66 MB   1.1 GB  decoded: [너지의 '너지'의 '너지'의 '너
+  [!] onnx-community/moonshine-base-ONNX                         automatic-speech-recognition     96 MB   0.7 GB  check: initMod("moonshine-base-onnx") won't run it: it failed its check, its encoder failed: Error code - ORT_INVALID
+  [!] onnx-community/moonshine-tiny-ONNX                         automatic-speech-recognition     44 MB   0.6 GB  check: initMod("moonshine-tiny-onnx") won't run it: it failed its check, its encoder failed: Error code - ORT_INVALID
+  [!] OleehyO/TexTeller                                          image-to-text                  1988 MB   2.6 GB  check: initMod("texteller") won't run it: it failed its check, its encoder failed: encoder_model takes pixel_values f
+  [x] onnx-community/opus-mt-zh-en                               translation                     415 MB   1.1 GB  decoded: The house is seven.
+  [x] onnx-community/opus-mt-en-de                               translation                     378 MB   0.6 GB  decoded: Das Haus ist wunderbar.
+  [x] onnx-community/opus-mt-tc-big-tr-en                        translation                     871 MB   2.5 GB  decoded: hücresel devasa arrowKAR response dominate
+  [!] Xenova/m2m100_418M                                         translation                     897 MB   1.1 GB  check: Token `ଙ` out of vocabulary at line 360454 column 1 
+  [x] Falconsai/text_summarization                               summarization                   566 MB   0.7 GB  decoded: park, and the park will start in spring.
+  [x] Xenova/trocr-base-handwritten                              image-to-text                   540 MB   1.7 GB  decoded: 1961 62
+  [x] Xenova/trocr-small-printed                                 image-to-text                    97 MB   0.8 GB  decoded: 1
+  [!] onnx-community/cohere-transcribe-2.0-nano-ONNX             automatic-speech-recognition    518 MB   0.6 GB  check: initMod("cohere-transcribe-2.0-nano-onnx") won't run it: it failed its check, its encoder failed: Error code -
+  [-] onnx-community/cohere-transcribe-03-2026-ONNX              automatic-speech-recognition   2931 MB   0.0 GB  size: not run: the import takes 2931 MB, over 2 GB (RAM)
+  [x] Xenova/distilbart-cnn-12-6                                 summarization                   478 MB   1.6 GB  decoded: The city council met on Tuesday to discuss the new park . After a long debate, members voted to
+  [x] Xenova/bart-large-cnn                                      summarization                   660 MB   1.4 GB  decoded: The is a new park. The city council met on Tuesday to discuss the new park.
+  [x] Xenova/distilbart-xsum-12-6                                summarization                   478 MB   1.6 GB  decoded: A new park is set to be built in the city of Llandudno, in the north
+  [!] onnx-community/t5-cnn-25k-ONNX                             summarization                   142 MB   0.4 GB  check: 'encoder_model_quantized' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: i
+  [x] onnx-community/text_summarization-ONNX                     summarization                   236 MB   1.0 GB  decoded: park, and the park will start in spring.
+  [x] openai-community/gpt2                                      text-generation                 623 MB   1.4 GB  ],"user_id":null,"user_secret":null,"user_created_at":null,"created_at 
+  [!] Xenova/llama2.c-stories15M                                 text-generation                  14 MB   0.4 GB  answer: model_quantized has an input 'position_ids' that text can't fill
+  [!] Xenova/distilgpt2                                          text-generation                 225 MB   1.0 GB  answer: model_quantized has an input 'past_key_values.0.key' that text can't fill
+  [!] Xenova/Qwen1.5-0.5B-Chat                                   text-generation                 460 MB   1.3 GB  answer: decoder_model_merged_quantized has an input 'position_ids' that text can't fill
+  [x] Xenova/gpt2                                                text-generation                 120 MB   1.1 GB   {"messages":[{"role":"user","content":"Name three colors."}],"temperature":0,"max 
+  [!] microsoft/Phi-3-mini-128k-instruct-onnx                    text-generation                2068 MB   2.4 GB  check: initMod("phi-3-mini-128k-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error c
+  [!] microsoft/Phi-3-mini-4k-instruct-onnx                      text-generation                2037 MB   2.3 GB  check: initMod("phi-3-mini-4k-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error cod
+  [!] microsoft/Phi-3.5-mini-instruct-onnx                       text-generation                2211 MB   2.8 GB  check: initMod("phi-3.5-mini-instruct-onnx") won't run it: it failed its check, it failed on a short chat: Error code
+  [!] eduardoworrel/S5-nano-ContractNLI-CLINC-SIB-ONNX-genai-int4-S1S2 text-generation                2324 MB   0.4 GB  check: Error code - ORT_NOT_IMPLEMENTED - message: Failed to find kernel for com.microsoft.GatedDeltaNet(1) (node:'/m
+  [-] webbrain-one/Ling-3.0-tiny-ONNX                            text-generation                4608 MB   0.0 GB  size: not run: the import takes 4608 MB, over 2 GB (RAM)
+  [!] onnx-community/Kokoro-82M-v1.0-ONNX                        text-to-speech                   88 MB   0.5 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
+  [!] zaakirio/kokoro-ru                                         text-to-speech                  131 MB   0.6 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
+  [!] onnx-community/Kokoro-82M-ONNX                             text-to-speech                   88 MB   0.5 GB  check: data did not match any variant of untagged enum PostProcessorWrapper at line 54 column 3 
+  [x] onnx-community/chatterbox-multilingual-ONNX                text-to-speech                  337 MB   0.4 GB  runs on tensors: inputs_embeds [-1, -1, 1024], attention_mask [-1, -1], past_key_values.0.key [-1, 16, -1, 64]
+  [!] onnx-community/Supertonic-TTS-2-ONNX                       text-to-speech                   27 MB   0.4 GB  check: data did not match any variant of untagged enum PreTokenizerUntagged at line 136 column 3 

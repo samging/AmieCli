@@ -45,6 +45,9 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
 
     val name: String get() = path.toFile().nameWithoutExtension
 
+    /** How a message names it: its folder's name when its file is a plain `model.onnx` in a repo's `onnx/` folder */
+    private val shownName: String get() = ModelText.shownName(path.toFile())
+
     /** The session it answers through, null once it is closed */
     val ortSession: ManagedSession? get() = managed
 
@@ -56,7 +59,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         if ("input_ids" in session.inputNames) {
             // A model that can't be used doesn't keep its session open
             tokenizer = runCatching {
-                requireNotNull(ModelText.tokenizer(homes)) { "$name takes input_ids but there is no tokenizer.json in ${homes.joinToString(" or ")}" }
+                requireNotNull(ModelText.tokenizer(homes)) { ModelText.noTokenizer(shownName, homes) }
             }.getOrElse { session.cancel(); throw it }
         }
         managed = session
