@@ -1,0 +1,6 @@
+huggingFace: downloading onnx-community/Llama-3.2-1B-Instruct-q4f16 (onnx/model_q4f16.onnx and 6 more, 1.16 GB) into AMP/models/onnx/llama-3.2-1b-instruct-q4f16
+huggingFace: llama-3.2-1b-instruct-q4f16 25% of 1.16 GB
+huggingFace: llama-3.2-1b-instruct-q4f16 50% of 1.16 GB
+huggingFace: llama-3.2-1b-instruct-q4f16 75% of 1.16 GB
+huggingFace: llama-3.2-1b-instruct-q4f16 100% of 1.16 GB
+huggingFace: onnx-community/Llama-3.2-1B-Instruct-q4f16 is in AMP/models/onnx/llama-3.2-1b-instruct-q4f16; initMod("llama-3.2-1b-instruct-q4f16") opens it

@@ -1,0 +1,38 @@
+"""Where an LLM export's memory goes: footprint sampled each second, the peak of each phase printed."""
+import os, sys, subprocess, threading, time, re
+sys.path.insert(0, "~/GitHubRepository/AmieConversion")
+pid = os.getpid(); phase = ["start"]; peaks = {}; order = []; stop = False
+def foot():
+    out = subprocess.run(["footprint", "-p", str(pid)], capture_output=True, text=True).stdout
+    m = re.search(r"Footprint: ([\d.]+) (KB|MB|GB)", out)
+    if not m: return 0
+    v = float(m.group(1)); return v / 1024 if m.group(2) == "KB" else v * 1024 if m.group(2) == "GB" else v
+def sample():
+    while not stop:
+        f = foot(); p = phase[0]
+        if p not in peaks: order.append(p)
+        peaks[p] = max(peaks.get(p, 0), f)
+        if f > 6.5 * 1024: print(f"over 6.5 GB in {p}: stopping", flush=True); os._exit(3)
+        time.sleep(0.5)
+threading.Thread(target=sample, daemon=True).start()
+def mark(p): phase[0] = p; print(f"{time.strftime('%H:%M:%S')} -> {p}", flush=True)
+from optimum.exporters.executorch.recipes import xnnpack
+from optimum.exporters.executorch import integrations
+import executorch.exir as exir
+orig_lower = xnnpack.to_edge_transform_and_lower
+def lower(*a, **k): mark("to_edge_transform_and_lower"); r = orig_lower(*a, **k); mark("to_executorch"); return r
+xnnpack.to_edge_transform_and_lower = lower
+from optimum.exporters.executorch.integrations import CausalLMExportableModule
+orig_export = CausalLMExportableModule.export
+def export(self, *a, **k): mark("torch.export"); r = orig_export(self, *a, **k); mark("after torch.export"); return r
+CausalLMExportableModule.export = export
+from amieconv import llm
+repo = sys.argv[1]
+mark("download"); src = llm.download(repo)["path"]
+mark("load + quantize (streamed)")
+out = os.path.join(sys.argv[2], "model.pte")
+r = llm.export(src, out)
+mark("reference"); llm.reference(src, "The capital of France is")
+mark("end"); time.sleep(1.2); stop = True
+for p in order: print(f"  {p:<32} peak {peaks[p]/1024:5.2f} GB")
+print(r)

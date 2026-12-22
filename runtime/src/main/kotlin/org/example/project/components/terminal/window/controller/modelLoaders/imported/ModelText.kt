@@ -8,11 +8,13 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.example.project.components.terminal.window.controller.modelLoaders.DjlTelemetry
+import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import kotlin.math.exp
 
@@ -32,17 +34,156 @@ internal object ModelText {
     /** The first of [homes] that has [name] */
     fun find(homes: List<File>, name: String): File? = homes.map { File(it, name) }.firstOrNull { it.isFile }
 
-    /** The tokenizer of the nearest `tokenizer.json`, null when there is none */
-    fun tokenizer(homes: List<File>): HuggingFaceTokenizer? = find(homes, "tokenizer.json")?.let { file ->
+    /**
+     * Why a model that takes token ids can't take a text: no `tokenizer.json` in [homes]. Says the repo it came from
+     * (its `source.json`), that the repo ships none, and the tokenizer to use when its `config.json` names the base model
+     * it was trained from (`base_model`, as segment-any-text's do): "put xlm-roberta-base's tokenizer.json in <folder>".
+     */
+    fun noTokenizer(name: String, homes: List<File>): String {
+        fun field(file: String, key: String) = find(homes, file)?.let { f ->
+            runCatching { Json.parseToJsonElement(f.readText()).jsonObject[key]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        }?.takeIf { it.isNotBlank() }
+        val folder = homes.firstOrNull { File(it, "source.json").isFile } ?: homes.firstOrNull()
+        val repo = field("source.json", "repo")
+        val base = field("config.json", "base_model")
+            ?: field("config.json", "_name_or_path")?.takeIf { '/' in it && !it.startsWith(".") && !it.startsWith("/") }
+        val what = "'$name' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: " +
+            (if (repo != null) "its repo $repo ships none" else "there is none") + " (looked in ${homes.joinToString(" and ")})"
+        val fix = if (base != null)
+            ". Its config.json says it was trained from $base: put that model's tokenizer.json in $folder " +
+                "(https://huggingface.co/$base/resolve/main/tokenizer.json), or give it token ids yourself"
+        else ". Put the tokenizer.json of the model it was trained from in $folder, or give it token ids yourself"
+        return what + fix
+    }
+
+    /** A model file's name for a message: `model.onnx` says nothing, so its folder's (above `onnx/`) is used */
+    fun shownName(file: File): String {
+        val stem = file.nameWithoutExtension
+        if (!stem.startsWith("model")) return stem
+        val dir = file.parentFile?.let { if (it.name == "onnx") it.parentFile else it }
+        return dir?.name ?: stem
+    }
+
+    /** The tokenizer of the nearest `tokenizer.json`, null when there is none; [options] as DJL takes them */
+    fun tokenizer(homes: List<File>, options: Map<String, String> = emptyMap()): HuggingFaceTokenizer? =
+        find(homes, "tokenizer.json")?.let { openTokenizer(it, options) }
+
+    /**
+     * The tokenizer of [file]. A "Precompiled" normalizer without its charsmap (some converted SentencePiece
+     * tokenizers, Marian's among them) aborts the native tokenizer, and the process with it; it normalizes nothing, so
+     * it goes before the load. The file is read and parsed for it only when it names one: a 34 MB tokenizer.json read as
+     * text and parsed is about 390 MB of garbage on every open, the byte scan a 64 KB buffer.
+     *
+     * A file written by a newer `tokenizers` than the one DJL bundles is refused by it ("untagged enum", "out of
+     * vocabulary"); then, and only then, it is parsed and rewritten to forms it reads ([compatible]) and loaded again
+     */
+    fun openTokenizer(file: File, options: Map<String, String> = emptyMap()): HuggingFaceTokenizer {
         DjlTelemetry.optOut()
-        // A "Precompiled" normalizer without its charsmap (some converted SentencePiece tokenizers, Marian's among them)
-        // aborts the native tokenizer, and the process with it; it normalizes nothing, so it goes before the load. The
-        // file is read and parsed for it only when it names one: a 34 MB tokenizer.json read as text and parsed is
-        // about 390 MB of garbage on every open, the byte scan a 64 KB buffer
         val cleaned = if (!mentions(file, "\"Precompiled\"")) null
             else runCatching { withoutEmptyPrecompiled(Json.parseToJsonElement(file.readText()).jsonObject) }.getOrNull()
-        if (cleaned == null) HuggingFaceTokenizer.newInstance(file.toPath())
-        else HuggingFaceTokenizer.newInstance(cleaned.toString().byteInputStream(), emptyMap())
+        return try {
+            if (cleaned == null) HuggingFaceTokenizer.newInstance(file.toPath(), options)
+            else HuggingFaceTokenizer.newInstance(cleaned.toString().byteInputStream(), options)
+        } catch (e: Exception) {
+            val message = e.message.orEmpty()
+            if ("untagged enum" !in message && "out of vocabulary" !in message) throw e
+            val rewritten = runCatching { compatible(cleaned ?: Json.parseToJsonElement(file.readText()).jsonObject) }.getOrNull() ?: throw e
+            try {
+                HuggingFaceTokenizer.newInstance(rewritten.first.toString().byteInputStream(), options)
+                    .also { logInternal("tokenizer: ${file.path} is of a newer tokenizers than the app's; read as ${rewritten.second.joinToString("; ")}") }
+            } catch (again: Exception) {
+                throw IllegalArgumentException("${file.path} can't be read by the app's tokenizers (${message.take(160)}), not even rewritten (${rewritten.second.joinToString("; ")}): ${again.message?.take(160)}", e)
+            }
+        }
+    }
+
+    /**
+     * [tokenizer] in the forms the tokenizers DJL bundles reads, with what was changed; null when nothing was. Newer
+     * files leave things out or use newer kinds:
+     * - a model without its `type` (Kokoro, MMS-TTS): BPE when it has merges, else WordLevel;
+     * - a WordLevel model without `unk_token`: `<unk>` when the vocabulary has it, else its token 0 (the normalizer of
+     *   such files already drops what is not in the vocabulary);
+     * - BPE merges of tokens that are not in the vocabulary (M2M100): dropped, since no text can reach them;
+     * - a TemplateProcessing post-processor without `pair`: the single template twice, the second as sequence B;
+     * - a `FixedLength` pre-tokenizer (Supertonic): a Split into pieces of that many characters.
+     */
+    internal fun compatible(tokenizer: JsonObject): Pair<JsonObject, List<String>>? {
+        val changes = ArrayList<String>()
+        var out = tokenizer
+        val model = tokenizer["model"] as? JsonObject
+        if (model != null) {
+            var m = model
+            if (m["type"] == null) {
+                val type = if ("merges" in m) "BPE" else "WordLevel"
+                m = JsonObject(m + ("type" to JsonPrimitive(type)))
+                changes += "its model as $type"
+            }
+            val type = m["type"]?.jsonPrimitive?.contentOrNull
+            val vocab = m["vocab"] as? JsonObject
+            if (type == "WordLevel" && vocab != null && (m["unk_token"] as? JsonPrimitive)?.contentOrNull.isNullOrEmpty()) {
+                val unk = if ("<unk>" in vocab) "<unk>" else vocab.entries.minByOrNull { it.value.jsonPrimitive.longOrNull ?: Long.MAX_VALUE }?.key
+                if (unk != null) {
+                    m = JsonObject(m + ("unk_token" to JsonPrimitive(unk)))
+                    changes += "its unknown token '$unk'"
+                }
+            }
+            val merges = m["merges"] as? JsonArray
+            if (type == "BPE" && vocab != null && merges != null) {
+                val kept = merges.filter { merge ->
+                    val parts = when (merge) {
+                        is JsonArray -> merge.map { it.jsonPrimitive.content }
+                        else -> merge.jsonPrimitive.content.split(' ', limit = 2)
+                    }
+                    parts.size == 2 && parts[0] in vocab && parts[1] in vocab && (parts[0] + parts[1]) in vocab
+                }
+                if (kept.size < merges.size) {
+                    m = JsonObject(m + ("merges" to JsonArray(kept)))
+                    changes += "${merges.size - kept.size} merges of tokens outside its vocabulary dropped"
+                }
+            }
+            if (m != model) out = JsonObject(out + ("model" to m))
+        }
+        val post = out["post_processor"] as? JsonObject
+        if (post != null && post["type"]?.jsonPrimitive?.contentOrNull == "TemplateProcessing" && "pair" !in post) {
+            val single = post["single"] as? JsonArray
+            if (single != null) {
+                val second = single.map { piece ->
+                    val (kind, body) = (piece as JsonObject).entries.first()
+                    var b = JsonObject(body.jsonObject + ("type_id" to JsonPrimitive(1)))
+                    if (kind == "Sequence") b = JsonObject(b + ("id" to JsonPrimitive("B")))
+                    JsonObject(mapOf(kind to b))
+                }
+                out = JsonObject(out + ("post_processor" to JsonObject(post + ("pair" to JsonArray(single + second)))))
+                changes += "its template for pairs"
+            }
+        }
+        val pre = out["pre_tokenizer"]
+        val fixedPre = fixedLengthAsSplit(pre)
+        if (fixedPre != pre && fixedPre != null) {
+            out = JsonObject(out + ("pre_tokenizer" to fixedPre))
+            changes += "its FixedLength pre-tokenizer as a Split"
+        }
+        return if (changes.isEmpty()) null else out to changes
+    }
+
+    private fun fixedLengthAsSplit(pre: JsonElement?): JsonElement? {
+        val obj = pre as? JsonObject ?: return pre
+        return when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+            "FixedLength" -> {
+                val n = obj["length"]?.jsonPrimitive?.intOrNull ?: 1
+                JsonObject(mapOf(
+                    "type" to JsonPrimitive("Split"),
+                    "pattern" to JsonObject(mapOf("Regex" to JsonPrimitive(if (n <= 1) "" else "(?s).{1,$n}"))),
+                    "behavior" to JsonPrimitive("Isolated"),
+                    "invert" to JsonPrimitive(false),
+                ))
+            }
+            "Sequence" -> (obj["pretokenizers"] as? JsonArray)?.let { list ->
+                val mapped = list.map { fixedLengthAsSplit(it) ?: it }
+                if (mapped == list) obj else JsonObject(obj + ("pretokenizers" to JsonArray(mapped)))
+            } ?: obj
+            else -> obj
+        }
     }
 
     /** Whether [file]'s bytes contain [word] (ASCII), read through one small buffer, nothing decoded */

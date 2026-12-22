@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.components.terminal.window.controller.runtime.TextModel
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import modelrt.runtime.DType
 import modelrt.runtime.RuntimeModel
@@ -9,6 +10,7 @@ import org.example.project.components.terminal.integrations.amiePilot.Interactio
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
+import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -59,6 +61,9 @@ class NativeModel internal constructor(
 
     private val nativeInputs: List<RtSpec> = native.inputs
 
+    override val abilities: Set<String> get() =
+        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else setOf("run")
+
     override val inputs: List<TensorSpec> = nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
 
     override val outputs: List<TensorSpec> = native.outputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
@@ -68,7 +73,15 @@ class NativeModel internal constructor(
 
     private val tokenizer: HuggingFaceTokenizer? by lazy { if (takesText) ModelText.tokenizer(homes) else null }
 
+    /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
+    private val generatorOnce = lazy {
+        if (!TextModel.isDecoder(inputs.map { it.name })) null
+        else runCatching { TextModel.hub(name, this, homes) }.onFailure { logInternal("initMod: '$name' is a decoder, but ${it.message}") }.getOrNull()
+    }
+    private val generator: TextModel? by generatorOnce
+
     override fun inference(text: String): List<String> {
+        generator?.let { return it.inference(text) }
         if (takesText) return textInference(text)
         val input = inputs.singleOrNull()
         require(input?.type == "float32") { "$name takes ${inputs.joinToString { "${it.name} ${it.type} ${it.shape}" }}, not the numbers of a text; run(...) gives it tensors" }
@@ -87,7 +100,7 @@ class NativeModel internal constructor(
      * the shape of the hidden state when it has no labels
      */
     private fun textInference(text: String): List<String> {
-        val tokenizer = tokenizer ?: throw IllegalArgumentException("$name takes input_ids but there is no tokenizer.json in ${homes.joinToString(" or ")}")
+        val tokenizer = tokenizer ?: throw IllegalArgumentException(ModelText.noTokenizer(name, homes))
         val encoded = tokenizer.encode(text)
         var length = encoded.ids.size
         val feeds = inputs.associate { spec ->
@@ -163,6 +176,7 @@ class NativeModel internal constructor(
 
     override fun close() {
         if (!closing.compareAndSet(false, true)) return
+        if (generatorOnce.isInitialized()) runCatching { generator?.close() }
         NativeSessions.remove(this)
         // The runtime waits for a running call before it frees the model
         native.close()

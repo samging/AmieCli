@@ -1,0 +1,10 @@
+microsoft/Phi-3-mini-4k-instruct-onnx-web has 2 files that run here; the import takes the one marked:
+     1  ONNX: onnx/model_q4.onnx (2.54 GB)  <- taken
+     2  ONNX: onnx/model_q4f16.onnx (2.13 GB)
+  with: added_tokens.json, config.json, genai_config.json, generation_config.json, special_tokens_map.json, tokenizer.json, tokenizer.model, tokenizer_config.json
+huggingFace: downloading microsoft/Phi-3-mini-4k-instruct-onnx-web (onnx/model_q4.onnx and 9 more, 2.54 GB) into AMP/models/onnx/phi-3-mini-4k-instruct-onnx-web
+huggingFace: phi-3-mini-4k-instruct-onnx-web 25% of 2.54 GB
+huggingFace: phi-3-mini-4k-instruct-onnx-web 50% of 2.54 GB
+huggingFace: phi-3-mini-4k-instruct-onnx-web 75% of 2.54 GB
+huggingFace: phi-3-mini-4k-instruct-onnx-web 100% of 2.54 GB
+huggingFace: microsoft/Phi-3-mini-4k-instruct-onnx-web is in AMP/models/onnx/phi-3-mini-4k-instruct-onnx-web; initMod("phi-3-mini-4k-instruct-onnx-web") opens it

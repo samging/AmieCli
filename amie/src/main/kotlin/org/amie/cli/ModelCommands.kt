@@ -507,7 +507,10 @@ object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here,
                     val pick = listing.defaultPick(repo.asked)?.let(listing::pick)
                     listing.candidates.forEach { c ->
                         val mark = when (c) { pick?.candidate -> "  <- what import takes"; in pick?.also.orEmpty() -> "  <- with it, as its pair"; else -> "" }
-                        println("  ${c.format.shown}: ${c.main.path}" + (c.main.size?.let { " (${it shr 20} MB)" } ?: "") + mark)
+                        // The size is the model's whole: its file and the external data (.onnx_data) it can't run without
+                        val data = c.parts.filter { it.path.startsWith("${c.main.path}.data") || it.path.startsWith("${c.main.path}_data") }
+                        val size = if (c.files.any { it.size != null }) " (${bytes(c.size)}" + (if (data.isEmpty()) "" else ", with its external data") + ")" else ""
+                        println("  ${c.format.shown}: ${c.main.path}$size$mark")
                     }
                     if (listing.candidates.isEmpty()) println("  no model file among its ${repo.files.size} files")
                     else if (pick != null && !pick.format.supported) println("  warning: ${pick.format.label} is not supported yet: it imports, but initMod refuses it until it has a loader")

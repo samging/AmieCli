@@ -8,6 +8,25 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
+    `maven-publish`
+}
+
+// A Java or Kotlin project depends on it as org.amie:amie-runtime (./gradlew :runtime:publishToMavenLocal), its entry
+// org.amie.api.AmieModels; modelrt comes from mavenLocal too (AmieConversion/kotlin: ./gradlew publishToMavenLocal)
+group = "org.amie"
+version = "1.2.0"
+
+java {
+    withSourcesJar()
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("runtime") {
+            artifactId = "amie-runtime"
+            from(components["java"])
+        }
+    }
 }
 
 java {
@@ -74,6 +93,8 @@ tasks.withType<Test>().configureEach {
     environment("MODELRT_CACHE_DIR", layout.buildDirectory.dir("test-modelrt-cache").get().asFile.path)
     // A folder of its own, never the user's AMP
     environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
+    // AmieModels runs only from an installed interpreter; its tests run it from the build
+    systemProperty("amie.library.anywhere", "true")
     // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
     // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
     // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)

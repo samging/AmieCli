@@ -585,6 +585,25 @@ up and down move, space takes or leaves a file, Enter imports, n leaves</pre>
 Das Haus ist wunderbar.</pre>
 <p>The sessions are still there raw: <code>m.tokens(text)</code> and <code>m.encoder.run(mapOf("input_ids" to t.ids, "attention_mask" to t.mask))</code> are what <code>encode(text)</code> does, and <code>m.encoder.inputs</code> names what a file becomes (<code>input_ids</code>, <code>input_features</code>, <code>pixel_values</code>). Running the whole id list each step is simple, not fast. A faster loop runs <code>m.decoder</code> once, then <code>m.decoderWithPast</code> with each step's <code>present.*</code> outputs fed back as its <code>past_key_values.*</code> inputs, which its <code>.inputs</code> name.</p>
 
+<h3 id="text-optim">Text models on ExecuTorch</h3>
+<p>A text model of <code>AMP/models/text</code>, an ONNX Runtime GenAI build imported from the Hub (a repo with a <code>genai_config.json</code>), runs on ONNX Runtime with <code>initMod</code>. <code>initModOptim</code> runs it on ExecuTorch instead: its program is exported once from the Hugging Face weights it was built from (the KV cache inside the program, 1024 tokens, int4 linear layers), kept in <code>AMP/models/ptdPte/&lt;name&gt;</code>, and answers with the same tokenizer and chat format. qwen3-0.6b answers 60 tokens in 1.1 s there, 2.6 s on ONNX Runtime.</p>
+<pre>&gt;&gt;&gt; val q = initModOptim("qwen3-0.6b")                                         // weights the app knows
+&gt;&gt;&gt; val t = initModOptim("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")  // any other: name the weights it was built from
+&gt;&gt;&gt; log(t.inference("""{"messages":[{"role":"user","content":"Name three colors."}],"max_tokens":40}""").first())
+Sure, here are three colors: 1. Red - a bright and vibrant color that represents passion, energy, and excitement. …</pre>
+<p>The first open downloads the weights, exports (two to twelve minutes) and checks the program against the original weights in float32. A broken program (another vocabulary, NaN, logits far from the original's) is removed and the model opens on ONNX Runtime, the reason in the console. One that works but answers less like the original is kept, and says so each time it opens: <code>initModOptim: warning: smollm2-135m-instruct: its int4 program answers less like the original …</code>. A gated repo (Llama, Gemma) needs <code>HF_TOKEN</code> and its licence accepted on the Hub.</p>
+<table>
+  <tr><th>Family</th><th>Tested</th><th>Runs</th></tr>
+  <tr><td>Qwen2.5, Qwen3</td><td>Qwen2.5-0.5B-Instruct, Qwen3-0.6B</td><td>Yes</td></tr>
+  <tr><td>SmolLM2</td><td>360M-Instruct; 135M-Instruct</td><td>Yes; 135M with a warning</td></tr>
+  <tr><td>Llama architecture</td><td>TinyLlama-1.1B-Chat</td><td>Yes</td></tr>
+  <tr><td>OLMo-2</td><td>OLMo-2-0425-1B-Instruct</td><td>Yes</td></tr>
+  <tr><td>GPT-NeoX</td><td>Pythia-160M</td><td>Yes, a base model: it continues text</td></tr>
+  <tr><td>GPT-2, LFM2</td><td>gpt2, LFM2-350M</td><td>No: torch.export can't trace their layers</td></tr>
+  <tr><td>OPT</td><td>opt-125m</td><td>No: its repo has no <code>tokenizer.json</code></td></tr>
+</table>
+<p>Very roughly 65,000 Hugging Face models of the families that run have under 2B parameters (Qwen2.5 and Qwen3 ~38,000, the Llama architecture ~22,000, GPT-NeoX ~4,600, OLMo-2 ~500). Exporting needs RAM: the original weights are loaded in float32, about 4 bytes a parameter (OLMo-2 1B peaked at 5.0 GB, Qwen2.5 1.5B passed 6 GB); the program that runs needs far less. The full list is <code>AmieConversion/llm2pte/SUPPORTED_MODELS.txt</code> in the repository.</p>
+
 <h2 id="housekeeping">Sessions and housekeeping</h2>
 <p>Whatever a script opens is a session: a model, a group, a package, a template in the background. Sessions stay open after the line that opened them, which is what makes the second <code>predict</code> fast.</p>
 <pre>&gt;&gt;&gt; :session
@@ -965,6 +984,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   <tr><td><code>initMod</code>, <code>sessionMod</code></td><td>A session of a model, a package or an imported model; one for a block</td></tr>
   <tr><td><code>group</code></td><td>The models of a group asked together</td></tr>
   <tr><td><code>huggingFace</code>, <code>importModel</code></td><td>A model of the Hub; one by its path. An encoder and decoder pair opens as <code>.encoder</code> and <code>.decoder</code> (<a href="#pairs">pairs</a>)</td></tr>
+  <tr><td><code>initModOptim</code>, <code>convertMod</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand to pt2, pte, mlpackage or aoti</td></tr>
   <tr><td><code>serve</code>, <code>stopServing</code></td><td>A model over HTTP</td></tr>
   <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
   <tr><td><code>database</code>, <code>shell</code>, <code>shellScript</code></td><td>Postgres; the login shell</td></tr>

@@ -1,0 +1,36 @@
+=== 2026-12-20 06:48 Qwen/Qwen2.5-1.5B-Instruct (1543714304 parameters): peak memory 6.0 GB, resident 3.8 GB, 398 s
+why: stopped: its memory reached 6 GB
+the run's last lines:
+
+=== 2026-12-20 06:54 HuggingFaceTB/SmolLM2-1.7B-Instruct (1711376384 parameters): peak memory 6.2 GB, resident 5.6 GB, 360 s
+why: stopped: its memory reached 6 GB
+the run's last lines:
+
+=== 2026-12-20 07:01 Qwen/Qwen3-1.7B (2031739904 parameters): peak memory 8.3 GB, resident 2.8 GB, 399 s
+why: stopped: its memory reached 6 GB
+the run's last lines:
+
+=== 2026-12-20 07:01 Qwen/Qwen2.5-3B-Instruct (3085938688 parameters): peak memory 0.0 GB, resident 0.0 GB, 1 s
+why: prepare: NOSPACE 3085938688 not tested: needs 9.6 GB free (weights 5.7 GB), 9.2 GB free
+the run's last lines:
+
+=== 2026-12-20 07:01 HuggingFaceTB/SmolLM3-3B (3075098624 parameters): peak memory 0.0 GB, resident 0.0 GB, 0 s
+why: prepare: NOSPACE 3075098624 not tested: needs 9.6 GB free (weights 5.7 GB), 9.2 GB free
+the run's last lines:
+
+=== 2026-12-20 07:01 microsoft/Phi-3.5-mini-instruct (3821079552 parameters): peak memory 0.0 GB, resident 0.0 GB, 1 s
+why: prepare: NOSPACE 3821079552 not tested: needs 11.7 GB free (weights 7.1 GB), 9.2 GB free
+the run's last lines:
+
+=== 2026-12-20 07:01 microsoft/Phi-4-mini-instruct (3836021760 parameters): peak memory 0.0 GB, resident 0.0 GB, 1 s
+why: prepare: NOSPACE 3836021760 not tested: needs 11.7 GB free (weights 7.1 GB), 9.2 GB free
+the run's last lines:
+
+=== 2026-12-20 07:01 Qwen/Qwen3-4B-Instruct-2507 (4022468096 parameters): peak memory 0.0 GB, resident 0.0 GB, 1 s
+why: prepare: NOSPACE 4022468096 not tested: needs 12.2 GB free (weights 7.5 GB), 9.2 GB free
+the run's last lines:
+
+=== 2026-12-20 07:01 Qwen/Qwen2.5-7B-Instruct (7615616512 parameters): peak memory 0.0 GB, resident 0.0 GB, 1 s
+why: prepare: NOSPACE 7615616512 not tested: needs 22.3 GB free (weights 14.2 GB), 9.2 GB free
+the run's last lines:
+

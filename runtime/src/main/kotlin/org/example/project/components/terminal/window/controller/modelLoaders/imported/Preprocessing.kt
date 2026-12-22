@@ -27,8 +27,8 @@ import kotlin.math.sin
 
 /**
  * The encoder's input made from a file, as the model's `preprocessor_config.json` says: a Whisper-style log-mel
- * spectrogram of an audio file (`feature_extractor_type`), or the pixels of an image, resized and normalized
- * (`image_processor_type`). Every number comes from that file, so one implementation serves the models of a family.
+ * spectrogram of an audio file (`feature_extractor_type`, `feature_size`), or the pixels of an image, resized and
+ * normalized (`image_processor_type`, `image_mean`, `size`, which win: older image exports say feature_extractor_type too). Every number comes from that file, so one implementation serves the models of a family.
  */
 class Preprocessor(
     val config: JsonObject,
@@ -37,8 +37,9 @@ class Preprocessor(
 
     val kind: Kind =
         when {
+            // An image's keys first: ViT and DeiT exports of before name their image processor feature_extractor_type
+            config["image_processor_type"] != null || config["image_mean"] != null || config["size"] != null -> Kind.IMAGE
             config["feature_extractor_type"] != null || config["feature_size"] != null -> Kind.AUDIO
-            config["image_processor_type"] != null || config["size"] != null -> Kind.IMAGE
             else -> throw IllegalArgumentException("preprocessor_config.json names neither a feature extractor nor an image processor")
         }
 

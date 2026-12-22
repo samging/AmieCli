@@ -1,0 +1,3 @@
+text	sentence-similarity	onnx-community/embeddinggemma-300m-ONNX	gemma3_text
+text	sentence-similarity	onnx-community/granite-embedding-small-english-r2-ONNX	modernbert
+text	sentence-similarity	onnx-community/all-MiniLM-L6-v2-ONNX	bert

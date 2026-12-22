@@ -1,0 +1,133 @@
+W1220 11:25:36.805000 9483 llm2pte/.venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+11:25:39 -> download (now 0.37 GB)
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1518.50it/s]
+11:25:40 -> load + quantize (streamed) (now 0.37 GB)
+`torch_dtype` is deprecated! Use `dtype` instead!
+WARNING:coremltools:scikit-learn version 1.7.1 is not supported. Minimum required version: 0.17. Maximum required version: 1.5.1. Disabling scikit-learn conversion API.
+WARNING:coremltools:Torch version 2.11.0 has not been tested with coremltools. You may run into unexpected errors. Torch 2.7.0 is the most recent version that has been tested.
+11:26:05 -> torch.export (now 3.78 GB)
+weights held: 1.88 GB { torch.int8: 1.70, torch.float32: 0.18 }, after gc 3.78 GB
+11:26:06 -> torch.export.export #1 (now 3.91 GB)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+11:26:12 -> after torch.export.export #1 (now 4.00 GB)
+I tokenizers:regex.cpp:40] Registering override fallback regex
+11:26:12 -> ep.module() (now 4.00 GB)
+11:26:13 -> after ep.module() (now 4.01 GB)
+11:26:13 -> torch.export.export #2 (now 4.01 GB)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+11:26:19 -> after torch.export.export #2 (now 4.04 GB)
+11:26:19 -> after torch.export (now 4.04 GB)
+11:26:19 -> to_edge_transform_and_lower (now 4.04 GB)
+11:26:19 -> ep.module() (now 4.04 GB)
+11:26:20 -> after ep.module() (now 4.05 GB)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/extension/llm/custom_ops/custom_ops.py:209: FutureWarning: _check_is_size will be removed in a future PyTorch release along with guard_size_oblivious.     Use _check(i >= 0) instead.
+  torch._check_is_size(start_pos)
+Traceback (most recent call last):
+  File "scratch/prof/prof4.py", line 67, in <module>
+    r = llm._export(src, out, 1024, "8da4w", True, True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/amieconv/llm.py", line 262, in _export
+    main_export(source, task="text-generation", recipe="xnnpack", output_dir=str(work), **kwargs)
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/optimum/exporters/executorch/__main__.py", line 145, in main_export
+    return export_to_executorch(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/optimum/exporters/executorch/convert.py", line 79, in export_to_executorch
+    executorch_progs = recipe_func(model, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/optimum/exporters/executorch/recipes/xnnpack.py", line 127, in export_to_executorch_with_xnnpack
+    return _lower_to_executorch(exported_progs, model.metadata)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/optimum/exporters/executorch/recipes/xnnpack.py", line 86, in _lower_to_executorch
+    et_prog = to_edge_transform_and_lower(
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "scratch/prof/prof4.py", line 23, in lower
+    def lower(*a, **k): mark("to_edge_transform_and_lower"); r = orig_lower(*a, **k); mark("to_executorch"); return r
+                                                                 ^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/exir/program/_program.py", line 116, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/exir/program/_program.py", line 1384, in to_edge_transform_and_lower
+    edge_manager = _gen_edge_manager_for_partitioners(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/executorch/exir/program/_program.py", line 1188, in _gen_edge_manager_for_partitioners
+    program = program.run_decompositions({})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/exported_program.py", line 124, in wrapper
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/exported_program.py", line 1530, in run_decompositions
+    return _decompose_exported_program(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/exported_program.py", line 1005, in _decompose_exported_program
+    ) = _decompose_and_get_gm_with_new_signature_constants(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/exported_program.py", line 483, in _decompose_and_get_gm_with_new_signature_constants
+    aten_export_artifact = _export_to_aten_ir(
+                           ^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/_trace.py", line 1041, in _export_to_aten_ir
+    gm, graph_signature = transform(_aot_export_joint_with_descriptors)(
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/export/_trace.py", line 979, in _aot_export_joint_with_descriptors
+    gm, fw_metadata = aot_stage2_export(
+                      ^^^^^^^^^^^^^^^^^^
+  File "~/GitHubRepository/AmieConversion/llm2pte/.venv/lib/python3.12/site-packages/torch/_functorch/_aot_autograd/graph_compile.py", line 293, in aot_stage2_export
+    raise AssertionError(
+AssertionError: expected compiled_fn to be GraphModule, got <class 'function'>

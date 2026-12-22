@@ -1,6 +1,5 @@
 package org.example.project.components.terminal.window.controller.runtime
 
-import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import kotlinx.serialization.json.Json
@@ -13,13 +12,13 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.LongBuffer
-import java.nio.file.Paths
 import java.util.concurrent.CancellationException
 import kotlin.math.exp
 import kotlin.random.Random
@@ -78,59 +77,243 @@ interface Decoder : AutoCloseable {
     fun reset()
 }
 
-/** The GenAI export on ONNX Runtime: its keys and values come back from each run and are handed to the next */
-internal class OrtDecoder(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) : Decoder {
-    // What the export's graph says of itself: the size of a layer's kept keys and values, and if it wants positions
-    private val session: ManagedSession = OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path)
-    private val layers = session.inputNames.filter { it.startsWith("past_key_values.") }
-    private val wantsPositions = "position_ids" in session.inputNames
+/**
+ * A decoder on ONNX Runtime: a GenAI export, or any decoder-only ONNX export of the Hub (onnx-community's, Xenova's,
+ * optimum's). Its keys and values (`present.*`) come back from each run and are handed to the next as
+ * `past_key_values.*`, in the type the graph declares (float16 for a q4f16 export, Phi-3's GenAI builds). What it fills
+ * is what the graph takes: `input_ids`, and when it has them `attention_mask`, `position_ids`, `cache_position` and a
+ * merged decoder's `use_cache_branch`. A graph with no cache inputs is given the whole text again at every step.
+ * [owns] says whether closing it closes [session]: an imported model shares its own session with it
+ */
+internal class OrtDecoder(private val name: String, private val session: ManagedSession, private val owns: Boolean = true) : Decoder {
+    constructor(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) :
+        this(name, OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path))
+
+    // What the graph says of itself: the size of a layer's kept keys and values, and which inputs it wants
+    private val layers = session.inputNames.filter { it.startsWith("past_key_values") || it.startsWith("past.") }
+    private val known = setOf("input_ids", "attention_mask", "position_ids", "cache_position", "use_cache_branch")
     private var previous: OrtSession.Result? = null
+
+    /** What was read so far: a decoder that reads it all again each step runs it whole */
+    private var history = LongArray(0)
+
+    init {
+        val unknown = session.inputNames.filter { it !in known && it !in layers }
+        require("input_ids" in session.inputNames && unknown.isEmpty()) {
+            "$name can't be run as a text generator: " + (if ("input_ids" !in session.inputNames) "it takes no input_ids" else "it takes ${unknown.joinToString()}, which a text can't fill") +
+                "; run(mapOf(…)) gives it tensors"
+        }
+    }
 
     override val runtime = "onnxruntime"
     override val capacity: Int? = null
     override val runs: Int get() = session.runs
 
+    private fun type(input: String) = OrtFeeds.declared(session.inputs, input)
+
+    /**
+     * Whether each step reads the whole text again with an empty cache: a graph with no cache inputs, or one whose
+     * cache can't be fed back. Some exports (onnx-community's Llama-3.2-1B-Instruct-q4f16) give two lengths the same
+     * name, so ONNX Runtime fails once a past is fed ("Shape mismatch attempting to re-use buffer {1,1,2048} !=
+     * {1,2,2048}") and runs only while the cache is empty; such a decoder turns to this on that failure, once
+     */
+    private var again = layers.isEmpty()
+
     override fun step(tokens: LongArray, position: Int): FloatArray {
-        val env = OrtSessions.env
-        val total = position + tokens.size
+        val all = history + tokens
+        if (!again) try {
+            return run(tokens, position, previous).also { history = all }
+        } catch (e: ai.onnxruntime.OrtException) {
+            if (previous == null || "re-use buffer" !in e.message.orEmpty()) throw e
+            again = true
+            previous?.close()
+            previous = null
+            logInternal("text model $name: its cache can't be fed back (${e.message?.substringAfter("Shape mismatch")?.take(60)}…); each step reads the whole text again")
+        }
+        history = all
+        return run(all, 0, null)
+    }
+
+    /** One run of [read] at [start], the keys and values of [kept] as its past (none: an empty cache) */
+    private fun run(read: LongArray, start: Int, kept: OrtSession.Result?): FloatArray {
+        val total = start + read.size
+        val n = read.size.toLong()
         val tensors = LinkedHashMap<String, OnnxTensor>()
-        tensors["input_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(tokens), longArrayOf(1, tokens.size.toLong()))
-        tensors["attention_mask"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(total) { 1 }), longArrayOf(1, total.toLong()))
-        if (wantsPositions) tensors["position_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(tokens.size) { position + it.toLong() }), longArrayOf(1, tokens.size.toLong()))
-        val kept = previous
-        val fresh = if (kept == null) layers.associateWith { emptyLayer(it) } else emptyMap()
-        layers.forEach { layer -> tensors[layer] = fresh[layer] ?: kept!!.get(layer.replace("past_key_values", "present")).get() as OnnxTensor }
+        val fresh = HashSet<String>()
+        try {
+            tensors["input_ids"] = OrtFeeds.tensor(read, longArrayOf(1, n), type("input_ids"), "input_ids")
+            if ("attention_mask" in session.inputNames) tensors["attention_mask"] = OrtFeeds.tensor(LongArray(total) { 1 }, longArrayOf(1, total.toLong()), type("attention_mask"), "attention_mask")
+            if ("position_ids" in session.inputNames) tensors["position_ids"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(1, n), type("position_ids"), "position_ids")
+            if ("cache_position" in session.inputNames) tensors["cache_position"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(n), type("cache_position"), "cache_position")
+            if ("use_cache_branch" in session.inputNames) tensors["use_cache_branch"] = OrtFeeds.tensor(booleanArrayOf(kept != null), longArrayOf(1), type("use_cache_branch"), "use_cache_branch")
+            layers.forEach { layer ->
+                val carried = kept?.get(presentOf(layer))?.orElse(null) as? OnnxTensor
+                tensors[layer] = carried ?: emptyLayer(layer).also { fresh += layer }
+            }
+        } catch (e: Throwable) {
+            tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
+            throw e
+        }
         val result = try {
             session.run(tensors)
         } finally {
             tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
         }
-        kept?.close()
-        previous = result
-        val logits = (result.get("logits").get() as OnnxTensor).floatBuffer
-        val size = logits.remaining() / tokens.size
-        return FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
+        try {
+            val logitsTensor = (result.get("logits").orElse(null) ?: result.get(0)) as OnnxTensor
+            // A float16 output is upcast by ONNX Runtime's getFloatBuffer
+            val logits = logitsTensor.floatBuffer
+            val size = logits.remaining() / read.size
+            val row = FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
+            kept?.close()
+            if (again) result.close() else previous = result
+            return row
+        } catch (e: Throwable) {
+            result.close()
+            throw e
+        }
+    }
+
+    /** `past_key_values.0.key` comes back as `present.0.key`; `past.0.key` as `present.0.key` */
+    private fun presentOf(layer: String): String = when {
+        layer.startsWith("past_key_values") -> layer.replaceFirst("past_key_values", "present")
+        else -> layer.replaceFirst("past", "present")
     }
 
     override fun reset() {
         previous?.close()
         previous = null
+        history = LongArray(0)
     }
 
-    /** A layer's keys or values before anything is kept: no rows, and the rest of its shape as the graph has it */
+    /**
+     * A layer's keys or values before anything is kept, in the type the graph declares: the batch 1, no past tokens
+     * (every other size it leaves open 0), the rest of its shape as the graph has it
+     */
     private fun emptyLayer(name: String): OnnxTensor {
-        val shape = (session.inputs.getValue(name).info as ai.onnxruntime.TensorInfo).shape
-        val first = shape.indexOfFirst { it < 0 }
-        return OnnxTensor.createTensor(
-            OrtSessions.env,
-            ByteBuffer.allocateDirect(0).asFloatBuffer(),
-            LongArray(shape.size) { i -> if (shape[i] >= 0) shape[i] else if (i == first) 1 else 0 },
-        )
+        val info = session.inputs.getValue(name).info as ai.onnxruntime.TensorInfo
+        val shape = info.shape
+        val dims = LongArray(shape.size) { i -> if (shape[i] >= 0) shape[i] else if (i == 0) 1 else 0 }
+        if (dims.none { it == 0L }) throw IllegalArgumentException("${this.name}: its cache input $name has no open size for the past (${shape.joinToString(", ", "[", "]")})")
+        return OrtFeeds.empty(dims, info.type)
     }
 
     override fun close() {
         reset()
-        session.cancel()
+        if (owns) session.cancel()
+    }
+}
+
+/**
+ * A decoder of any engine that takes named tensors ([InteractionModel.run] with a map): a TensorFlow, CoreML or AOTI
+ * export of a decoder-only model. The same loop as [OrtDecoder], its keys and values carried as arrays from one run to
+ * the next (each step copies them: simple, not fast). The model is not closed with it: it is the model's own
+ */
+internal class TensorDecoder(private val name: String, private val model: InteractionModel) : Decoder {
+    private val specs = model.inputs.associateBy { it.name }
+    private val layers = specs.keys.filter { it.startsWith("past_key_values") || it.startsWith("past.") }
+    private val known = setOf("input_ids", "attention_mask", "position_ids", "cache_position")
+    private var kept: Map<String, Tensor>? = null
+    private var history = LongArray(0)
+    private val count = java.util.concurrent.atomic.AtomicInteger()
+
+    init {
+        val unknown = specs.keys.filter { it !in known && it !in layers }
+        require("input_ids" in specs && unknown.isEmpty()) {
+            "$name can't be run as a text generator: " + (if ("input_ids" !in specs) "it takes no input_ids" else "it takes ${unknown.joinToString()}, which a text can't fill") +
+                "; run(mapOf(…)) gives it tensors"
+        }
+    }
+
+    override val runtime = "tensors"
+    override val capacity: Int? = null
+    override val runs: Int get() = count.get()
+
+    override fun step(tokens: LongArray, position: Int): FloatArray {
+        val read = if (layers.isEmpty()) (history + tokens).also { history = it } else tokens
+        val start = if (layers.isEmpty()) 0 else position
+        val n = read.size.toLong()
+        val feeds = LinkedHashMap<String, Any>()
+        feeds["input_ids"] = Tensor.of(read, 1, n)
+        if ("attention_mask" in specs) feeds["attention_mask"] = Tensor.of(LongArray(start + read.size) { 1 }, 1, (start + read.size).toLong())
+        if ("position_ids" in specs) feeds["position_ids"] = Tensor.of(LongArray(read.size) { start + it.toLong() }, 1, n)
+        if ("cache_position" in specs) feeds["cache_position"] = Tensor.of(LongArray(read.size) { start + it.toLong() }, n)
+        layers.forEach { layer ->
+            feeds[layer] = kept?.get(layer.replaceFirst(Regex("^past(_key_values)?"), "present")) ?: run {
+                val shape = specs.getValue(layer).shape ?: throw IllegalArgumentException("$name: its cache input $layer has no shape")
+                val dims = LongArray(shape.size) { i -> if (shape[i] > 0) shape[i] else if (i == 0) 1 else 0 }
+                require(dims.any { it == 0L }) { "$name: its cache input $layer is of a fixed size (${shape.joinToString(", ", "[", "]")}), which a step by step answer can't fill" }
+                Tensor.of(FloatArray(0), *dims)
+            }
+        }
+        val out = model.run(feeds)
+        count.incrementAndGet()
+        if (layers.isNotEmpty()) kept = out.filterKeys { it.startsWith("present") }
+        val logits = (out["logits"] ?: out.values.first()).floats()
+        val size = logits.size / read.size
+        return logits.copyOfRange(logits.size - size, logits.size)
+    }
+
+    override fun reset() {
+        kept = null
+        history = LongArray(0)
+    }
+
+    override fun close() = reset()
+}
+
+/**
+ * What a text model is, whatever runs it: its family (Qwen3 thinks aloud unless told not to), the tokens that end an
+ * answer, its tokenizer and the chat template its turns are written in. A GenAI export says it in genai_config.json
+ * ([genai]); a decoder-only ONNX export of the Hub in its config.json, generation_config.json and tokenizer_config.json
+ * ([hub])
+ */
+internal class TextSetup(
+    val family: String,
+    val stops: Set<Long>,
+    val tokenizer: File,
+    val template: String,
+    /** Whether a model with no template at all chats as its family would (a GenAI build); else it continues text */
+    val guessChat: Boolean,
+) {
+    companion object {
+        fun genai(dir: File): TextSetup {
+            val model = Json.parseToJsonElement(File(dir, "genai_config.json").readText()).jsonObject.getValue("model").jsonObject
+            return TextSetup(
+                family = model["type"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                stops = ids(model["eos_token_id"]),
+                tokenizer = File(dir, "tokenizer.json"),
+                template = templateOf(listOf(dir)),
+                guessChat = true,
+            )
+        }
+
+        /** A Hub export whose files are in [homes], nearest first; null when it has no tokenizer.json */
+        fun hub(homes: List<File>): TextSetup? {
+            fun json(name: String) = homes.map { File(it, name) }.firstOrNull { it.isFile }
+                ?.let { runCatching { Json.parseToJsonElement(it.readText()).jsonObject }.getOrNull() }
+            val tokenizer = homes.map { File(it, "tokenizer.json") }.firstOrNull { it.isFile } ?: return null
+            val config = json("config.json")
+            val generation = json("generation_config.json")
+            return TextSetup(
+                family = config?.get("model_type")?.jsonPrimitive?.contentOrNull.orEmpty(),
+                stops = ids(generation?.get("eos_token_id")) + ids(config?.get("eos_token_id")),
+                tokenizer = tokenizer,
+                template = templateOf(homes),
+                guessChat = false,
+            )
+        }
+
+        private fun ids(id: kotlinx.serialization.json.JsonElement?): Set<Long> =
+            ((id as? JsonArray)?.mapNotNull { it.jsonPrimitive.intOrNull?.toLong() } ?: listOfNotNull((id as? kotlinx.serialization.json.JsonPrimitive)?.intOrNull?.toLong())).toSet()
+
+        /** The chat template's text: chat_template.jinja, else the chat_template of tokenizer_config.json; empty when neither has one */
+        private fun templateOf(homes: List<File>): String {
+            homes.map { File(it, "chat_template.jinja") }.firstOrNull { it.isFile }?.let { return it.readText() }
+            val config = homes.map { File(it, "tokenizer_config.json") }.firstOrNull { it.isFile } ?: return ""
+            val chat = runCatching { Json.parseToJsonElement(config.readText()).jsonObject["chat_template"] }.getOrNull() ?: return ""
+            return (chat as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: chat.toString()
+        }
     }
 }
 
@@ -141,21 +324,24 @@ internal class OrtDecoder(name: String, dir: File, decoderConfig: kotlinx.serial
  */
 class TextModel internal constructor(
     val name: String,
-    dir: File,
-    decoder: ((kotlinx.serialization.json.JsonObject) -> Decoder)? = null,
+    private val setup: TextSetup,
+    decoder: Decoder,
 ) : InteractionModel {
-    private val config = Json.parseToJsonElement(File(dir, "genai_config.json").readText()).jsonObject
-    private val model = config.getValue("model").jsonObject
-    private val family = model["type"]?.jsonPrimitive?.contentOrNull.orEmpty()
-    private val stops: Set<Long> = model["eos_token_id"].let { id ->
-        (id as? JsonArray)?.map { it.jsonPrimitive.int.toLong() } ?: listOfNotNull(id?.jsonPrimitive?.intOrNull?.toLong())
-    }.toSet()
+    /** A GenAI export of AMP/models/text, on ONNX Runtime unless [decoder] makes it another Decoder (initModOptim's) */
+    internal constructor(name: String, dir: File, decoder: ((kotlinx.serialization.json.JsonObject) -> Decoder)? = null) :
+        this(name, TextSetup.genai(dir), genaiDecoder(name, dir, decoder))
 
-    private val steps: Decoder = decoder?.invoke(model) ?: OrtDecoder(name, dir, model.getValue("decoder").jsonObject)
-    private val tokenizer = HuggingFaceTokenizer.newInstance(
-        Paths.get(dir.path, "tokenizer.json"),
-        mapOf("addSpecialTokens" to "false", "truncation" to "false", "padding" to "false"),
-    )
+    private val family = setup.family
+    private val steps: Decoder = decoder
+    private val tokenizer = try {
+        ModelText.openTokenizer(setup.tokenizer, mapOf("addSpecialTokens" to "false", "truncation" to "false", "padding" to "false"))
+    } catch (e: Throwable) {
+        runCatching { steps.close() }
+        throw e
+    }
+
+    /** The tokens that end an answer: the model's own, and the end of a turn in its chat format */
+    private val stops: Set<Long> = setup.stops + turnEnds()
 
     private val answered = java.util.concurrent.atomic.AtomicLong()
 
@@ -178,7 +364,7 @@ class TextModel internal constructor(
      * since a family doesn't say it: TinyLlama is a llama that chats as Zephyr does
      */
     private val chat: String = run {
-        val template = listOf("chat_template.jinja", "tokenizer_config.json").map { File(dir, it) }.filter { it.isFile }.joinToString("\n") { it.readText() }
+        val template = setup.template
         when {
             "<|start_header_id|>" in template -> "llama3"
             "<|im_start|>" in template -> "chatml"
@@ -186,15 +372,21 @@ class TextModel internal constructor(
             "<|user|>" in template && "<|end|>" in template -> "phi3"
             "<|user|>" in template -> "zephyr"
             "<|start_of_role|>" in template -> "granite"
-            template.isBlank() && family.startsWith("llama") -> "llama3"
-            template.isBlank() -> "chatml"
+            template.isBlank() && setup.guessChat && family.startsWith("llama") -> "llama3"
+            template.isBlank() && setup.guessChat -> "chatml"
             else -> "plain"
         }
     }
 
+    /** The token that ends a turn in its chat format, when the tokenizer has it as one token */
+    private fun turnEnds(): Set<Long> {
+        val marks = listOf("<|im_end|>", "<end_of_turn>", "<|eot_id|>", "<|end|>", "<|end_of_text|>")
+        return marks.mapNotNull { mark -> runCatching { tokenizer.encode(mark).ids.singleOrNull() }.getOrNull() }.toSet()
+    }
+
     /** The chat format of the model's template; each family marks the turns of a chat its own way */
     private fun prompt(messages: List<Pair<String, String>>): String = when (chat) {
-        "gemma" -> messages.joinToString("") { (role, content) -> "<start_of_turn>${if (role == "assistant") "model" else role}\n$content<end_of_turn>\n" } + "<start_of_turn>model\n"
+        "gemma" -> "<bos>" + messages.joinToString("") { (role, content) -> "<start_of_turn>${if (role == "assistant") "model" else role}\n$content<end_of_turn>\n" } + "<start_of_turn>model\n"
         "phi3" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content<|end|>\n" } + "<|assistant|>\n"
         "zephyr" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content</s>\n" } + "<|assistant|>\n"
         "granite" -> messages.joinToString("") { (role, content) -> "<|start_of_role|>$role<|end_of_role|>$content<|end_of_text|>\n" } + "<|start_of_role|>assistant<|end_of_role|>"
@@ -210,7 +402,9 @@ class TextModel internal constructor(
 
     @Synchronized
     private fun generate(prompt: String, temperature: Double, most: Int): String {
-        val given = tokenizer.encode(prompt).ids
+        // A text a base model continues gets the tokenizer's own specials (Llama's BOS); a chat format writes its own
+        val given = if (chat == "plain") tokenizer.encode(prompt, true, false).ids else tokenizer.encode(prompt).ids
+        require(given.isNotEmpty()) { "text model $name: the prompt has no tokens" }
         val capacity = steps.capacity
         if (capacity != null && given.size >= capacity) throw IllegalArgumentException(
             "text model $name: the prompt is ${given.size} tokens, and its ${steps.runtime} program keeps $capacity at most, its answer included")
@@ -272,7 +466,33 @@ class TextModel internal constructor(
         logInternal("text model $name: closed")
     }
 
-    private companion object {
+    internal companion object {
+        /** The decoder of a GenAI export in [dir]: [make]'s when given, else ONNX Runtime's */
+        private fun genaiDecoder(name: String, dir: File, make: ((kotlinx.serialization.json.JsonObject) -> Decoder)?): Decoder {
+            val model = Json.parseToJsonElement(File(dir, "genai_config.json").readText()).jsonObject.getValue("model").jsonObject
+            return make?.invoke(model) ?: OrtDecoder(name, dir, model.getValue("decoder").jsonObject)
+        }
+
+        /**
+         * A decoder-only ONNX export of the Hub as a text model: [session], the model's own (not closed with it), run
+         * step by step with its KV cache, its tokenizer, template and end tokens from [homes]. Null when it has no
+         * tokenizer.json there
+         */
+        fun hub(name: String, session: ManagedSession, homes: List<File>): TextModel? {
+            val setup = TextSetup.hub(homes) ?: return null
+            return TextModel(name, setup, OrtDecoder(name, session, owns = false))
+        }
+
+        /** The same over a model of another engine that takes named tensors ([TensorDecoder]); the model is not closed with it */
+        fun hub(name: String, model: InteractionModel, homes: List<File>): TextModel? {
+            val setup = TextSetup.hub(homes) ?: return null
+            return TextModel(name, setup, TensorDecoder(name, model))
+        }
+
+        /** Whether a model's input names are a decoder's: input_ids with a KV cache or position_ids */
+        fun isDecoder(inputs: Collection<String>): Boolean = "input_ids" in inputs &&
+            inputs.any { it.startsWith("past_key_values") || it == "position_ids" } && "decoder_input_ids" !in inputs
+
         const val DEFAULT_TOKENS = 256
         const val TOP_K = 40
         const val REPEAT_WINDOW = 64

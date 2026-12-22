@@ -75,11 +75,16 @@ data class ConvertedModel(val file: File, val format: ModelFile, val files: List
  * initModOptim, convertMod and initMod (for a converted CoreML or AOTI model) all go through here.
  *
  * The converters are found at `-Dmodelrt.root`, `MODELRT_ROOT`, a parent of the working directory or
- * `~/.local/share/modelrt/addOn` (modelrt's own search), else at `~/GitHubRepository/AmieConversion`.
+ * `~/.local/share/modelrt/addOn` (modelrt's own search), else in amie's add-on folder, where install.sh clones them
+ * (`~/.local/share/amie/addOn/amieConvertor`), or at `~/GitHubRepository/AmieConversion`: the one whose Python
+ * environments are made, the add-on first.
  */
 object ModelConversions {
     /** The checkout looked at when modelrt's own search finds none */
     val checkout: File get() = File(System.getProperty("user.home"), "GitHubRepository/AmieConversion")
+
+    /** Where install.sh clones the converters (sharedLibrariesImport.sh) */
+    val addOn: File get() = File(System.getenv("XDG_DATA_HOME") ?: File(System.getProperty("user.home"), ".local/share").path, "amie/addOn/amieConvertor")
 
     /** The layout of the converters; tests hand in another */
     @Volatile internal var layout: () -> ConverterLayout = ::discoverLayout
@@ -98,9 +103,11 @@ object ModelConversions {
     fun discoverLayout(): ConverterLayout = try {
         ConverterLayout.discover()
     } catch (e: ConversionException) {
-        val home = checkout
-        if (File(home, ConverterLayout.ONNX).isDirectory && File(home, ConverterLayout.PTE).isDirectory) ConverterLayout.of(home.toPath())
-        else throw ConversionException("${e.message}; nor are they at ${home.path}")
+        val found = listOf(addOn, checkout).filter { File(it, ConverterLayout.ONNX).isDirectory && File(it, ConverterLayout.PTE).isDirectory }
+        // A fresh clone has no Python environments yet (setupEnvs.sh makes them): one that has them goes first
+        val home = found.firstOrNull { File(it, "${ConverterLayout.PTE}/.venv/bin/python").canExecute() } ?: found.firstOrNull()
+            ?: throw ConversionException("${e.message}; nor are they at ${addOn.path} (install.sh puts them there) or ${checkout.path}")
+        ConverterLayout.of(home.toPath())
     }
 
     // ---- Which runtimes run here ----

@@ -75,10 +75,24 @@ A text model of `AMP/models/text` (qwen3-0.6b, llama3.2-3b) is an ONNX Runtime G
 Runtime's own operators, which no converter reads. `initModOptim("qwen3-0.6b")` exports its program from the Hugging
 Face weights it was built from instead (AmieConversion's `llm2pte`): the KV cache inside the program (1024 tokens,
 prompt and answer), int4 linear layers on XNNPACK. It is kept in `AMP/models/ptdPte/<name>`, checked once against the
-original weights in float32 (same next token, logits at cosine 0.95 or closer), and answers as `initMod`'s text model
-does: same tokenizer, chat format and sampling. A model whose weights the app doesn't know takes
-`initModOptim("name", from = "owner/repo")`; a gated repo (Llama) needs `HF_TOKEN` and its licence accepted on the Hub.
-A program that fails its check is removed and the model runs on ONNX Runtime.
+original weights in float32, and answers as `initMod`'s text model does: same tokenizer, chat format and sampling. A
+model whose weights the app doesn't know takes `initModOptim("name", from = "owner/repo")`; a gated repo (Llama, Gemma)
+needs `HF_TOKEN` and its licence accepted on the Hub. The check tells a broken program from a less exact one:
+
+```
+broken      another vocabulary, NaN, or logits under cosine 0.80   -> removed, noted in checks.json; the model runs on ONNX Runtime
+less exact  logits under cosine 0.95, or a next token outside the
+            original's best 5 (int4 weights cost a small model more) -> kept and run, with a warning each time it opens
+exact       the rest                                               -> kept and run
+```
+
+Supported, exported and answering: Qwen2.5 (0.5B), Qwen3 (0.6B), SmolLM2 (135M with a warning, 360M), TinyLlama 1.1B,
+OLMo-2 1B and Pythia (a base model, it continues text); very roughly 65,000 Hugging Face models of these families have
+under 2B parameters (Qwen2.5 and Qwen3 ~38,000, the Llama architecture ~22,000, GPT-NeoX ~4,600, OLMo-2 ~500); ONNX
+models on ONNX Runtime are estimated and listed to check in [ONNX_MODELS.txt](ONNX_MODELS.txt). GPT-2 and LFM2 don't export (torch.export can't trace their layers), and a repo without a
+`tokenizer.json` (OPT) can't be tokenized. Exporting and checking load the original weights in float32, about 4 bytes a
+parameter: OLMo-2 1B (1.48B) peaked at 5.0 GB, Qwen2.5 1.5B passed 6 GB. The full list, with times and answers, is
+[AmieConversion/llm2pte/SUPPORTED_MODELS.txt](AmieConversion/llm2pte/SUPPORTED_MODELS.txt).
 
 `convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
@@ -262,7 +276,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `group("name")` | The models of a group asked together: `.each(text)`, `.vote(text)`, `.combined(text)` |
 | `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
 | `importModel("/path/model.onnx")` | An ONNX, TorchScript or TensorFlow model by its path |
-| `initModOptim("name")`, `initModOptim("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModOptim("bert", sequenceLength = 256)` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; it answers as `initMod`'s models do |
+| `initModOptim("name")`, `initModOptim("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModOptim("bert", sequenceLength = 256)`, `initModOptim("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initMod`'s models do |
 | `convertMod("name", "pte")`, `convertMod("name", "coreml", "out/")` | The model converted by hand to `"pt2"`, `"pte"`, `"mlpackage"` or `"aoti"`, checked; `.path`, `.files`. `initMod(converted.path)` runs an `.mlpackage` or `"aoti"` package |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
@@ -272,6 +286,35 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `coroutineTemplate("name")`, `template("name")` | A saved template run in the background: `.send`, `.receive`, `.await` |
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
 | `handleBy(handler) { }`, `handleBy(e)`, `errorLog()` | Runs on after an error with the handler's value; what the local text model makes of an error |
+
+## From Java
+
+The runtime is a library too: `./gradlew :runtime:publishToMavenLocal` publishes it as `org.amie:amie-runtime:1.2.0`
+(modelrt must be in mavenLocal already: `cd AmieConversion/kotlin && ./gradlew publishToMavenLocal`). Its entry is
+`org.amie.api.AmieModels`, four calls; a model is an `InteractionModel`, `AutoCloseable`, asked as a script asks it.
+
+```java
+import org.amie.api.AmieModels;
+import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
+
+AmieModels.useAmp(new File("/path/to/AMP"));   // optional, first: the app's AMP folder otherwise
+String name = AmieModels.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+try (InteractionModel m = AmieModels.open(name)) {           // initMod: checked on its first open
+    System.out.println(m.predict("I love this library"));     // POSITIVE
+    System.out.println(m.scores("This is terrible"));         // {NEGATIVE=0.9997, POSITIVE=0.0003}
+}
+```
+
+| Call | What it does |
+|---|---|
+| `useAmp(File)` | The AMP folder, before anything else (one per process) |
+| `amp()` | The AMP folder in use |
+| `open(name)` | A model of AMP/models, or an ONNX, .pt2 or .pte file by its path, as `initMod` opens it |
+| `openOptim(name)` | The same on ExecuTorch, as `initModOptim` |
+| `importFromHub(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
+
+The project needs `mavenLocal()` and `mavenCentral()` among its repositories, Java 25, and
+`--enable-native-access=ALL-UNNAMED` for ExecuTorch.
 
 ## Commands
 
