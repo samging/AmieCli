@@ -55,15 +55,18 @@ object LearnBook {
     }
 
     /** Opens [file] with what the OS opens files with: the browser for HTML; when nothing can, says where the book is */
-    fun openInBrowser(file: File): Int {
+    fun openInBrowser(file: File): Int = openInBrowser(file.path)
+
+    /** Opens [place], a file's path or a URL */
+    fun openInBrowser(place: String): Int {
         val os = System.getProperty("os.name").lowercase()
         val command = when {
-            "mac" in os -> listOf("open", file.path)
-            "win" in os -> listOf("rundll32", "url.dll,FileProtocolHandler", file.path)
-            else -> listOf("xdg-open", file.path)
+            "mac" in os -> listOf("open", place)
+            "win" in os -> listOf("rundll32", "url.dll,FileProtocolHandler", place)
+            else -> listOf("xdg-open", place)
         }
         val opened = runCatching { ProcessBuilder(command).redirectErrorStream(true).start().waitFor() == 0 }.getOrDefault(false)
-        if (!opened) System.err.println(Style.error("No browser opened it; the book is at $file"))
+        if (!opened) System.err.println(Style.error("No browser opened it; it is at $place"))
         return if (opened) Amie.EXIT_OK else Amie.EXIT_ERROR
     }
 }

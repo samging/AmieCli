@@ -32,6 +32,9 @@ import org.example.project.components.terminal.window.controller.modules.ModelGr
 import org.example.project.components.terminal.window.controller.modules.ModelSwarm
 import org.example.project.components.terminal.window.controller.huggingFace.HfImports
 import org.example.project.components.terminal.window.controller.huggingFace.HuggingFaceScript
+import org.example.project.components.terminal.window.controller.runtime.Adapter
+import org.example.project.components.terminal.window.controller.runtime.AdapterSettings
+import org.example.project.components.terminal.window.controller.runtime.Adapters
 import org.example.project.components.terminal.window.controller.runtime.ModelServer
 import org.example.project.components.terminal.window.controller.modules.OrtJob
 import org.example.project.components.terminal.window.controller.modules.OrtJobs
@@ -145,7 +148,7 @@ interface ScriptLogger {
     }
     /**
      * The model [modelName] names (an imported model, or an ONNX, ExportedProgram .pt2 or .pte file by its path) on
-     * ExecuTorch when it can be. AmieConversion digests it (the ONNX IR and opset, its inputs, outputs and operators) and
+     * ExecuTorch when it can be; an 8-bit ONNX stays on ONNX Runtime, which runs it many times faster. AmieConversion digests it (the ONNX IR and opset, its inputs, outputs and operators) and
      * its rules plan the route; a `when` on the plan converts it (ONNX -> .pt2 -> .pte + .ptd, .pt2 -> .pte + .ptd, a .pte
      * as it is; kept in AMP/models/ptdPte/<name> and never converted again while its source is unchanged) or, for ONNX the rules or the converter rule out, opens it on ONNX
      * Runtime as initMod does and says why. The first open of a program checks it: it must answer as its source does
@@ -649,6 +652,21 @@ interface ScriptLogger {
         }
         return if (ModelServer.start(modelName, settings)) settings.url(modelName).also { log("serve: '$modelName' answers ${settings.methods.joinToString("/")} at $it") }
         else null.also { log("serve: '$modelName' could not start; the console has the reason", LogLevel.ERROR) }
+    }
+    /**
+     * One local address for whichever model answers now, so what an application calls stays the same when the model
+     * changes: val a = adapter("vision", "resnet-18"); a.url takes POST {"text"}, {"image": base64}, {"audio": base64},
+     * {"inputs"} or a file's bytes, and gives the model what it takes, encoded its way. a.use("yolov10n") puts another
+     * model behind it while it answers: requests running end on the model before, none is refused, and one that doesn't
+     * open leaves the old answering. keep = true leaves the model before in memory to go back to at once; a.use(model)
+     * takes one the script has open. [optim] opens it as initModOptim does; [path] is where it answers, such as the path a serve() had;
+     * [fields] are the application's own names, mapOf("review" to "text"). `amie adapter use vision yolov10n` changes it
+     * from another terminal. An adapter of that name already open changes to [modelName]. a.close() stops it
+     */
+    fun adapter(name: String, modelName: String, port: Int? = null, optim: Boolean = false, path: String? = null, fields: Map<String, String> = emptyMap()): Adapter {
+        val before = Adapters.saved(name) ?: AdapterSettings(name, modelName)
+        return Adapters.open(before.copy(model = modelName, optim = optim, port = port ?: before.port, path = path ?: before.path, fields = fields.ifEmpty { before.fields }))
+            .also { log("adapter: '$modelName' answers POST at ${it.url}; it takes ${it.takes.joinToString()}") }
     }
     /** Stops serving the model and remembers that, so it does not resume on the next start */
     fun stopServing(modelName: String) = ModelServer.stop(modelName)

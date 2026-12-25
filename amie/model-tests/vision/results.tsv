@@ -1,0 +1,101 @@
+repo	task	family	file	MB	peak_GB	initMod	initModOptim	ms_ort	ms_executorch	note
+chriamue/bird-species-classifier	image-classification	efficientnet	model.onnx	33.8	1.51	ok	ExecuTorch	20	44	
+optimum-intel-internal-testing/tiny-random-vit	image-classification	vit	onnx/model.onnx	0.3	1.23	ok	ExecuTorch	9	6	
+Qdrant/clip-ViT-B-32-vision	image-classification	clip_vision_model	model.onnx	351.7	2.57	ok	ExecuTorch	27	41	
+fxmarty/resnet-tiny-beans	image-classification	resnet	model.onnx	0.8	1.13	ok	ExecuTorch	14	10	
+Organika/sdxl-detector	image-classification	swin	onnx/model.onnx	353.7	2.62	ok	ExecuTorch	80	130	
+JoshuaKelleyDs/quickdraw-DeiT-Distilled-tiny-finetune	image-classification	deit	onnx/model.onnx	22.1	1.25	ok	ExecuTorch	26	36	
+onnx-community/mobilenet_v2_1.0_224	image-classification	mobilenet_v2	onnx/model_quantized.onnx	3.8	1.16	ok	ExecuTorch	27	836	
+Xenova/mobilevit-small	image-classification	mobilevit	onnx/model_quantized.onnx	6.4	1.3	ok	ExecuTorch	44	2708	
+Qdrant/resnet50-onnx	image-classification	?	model.onnx	94.0	1.97	ok	ExecuTorch	25	35	
+juan1211/pratos-convnext-tiny-food101	image-classification	convnext	onnx/model_quantized.onnx	34.3	1.67	ok	ExecuTorch	37	738	
+onnx-community/dinov2-with-registers-small-with-attentions	image-classification	dinov2_with_registers	onnx/model.onnx	91.8	1.75	ok	ExecuTorch	90	86	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 39 is -1.6869262, onnxruntime's -1.1154464: off by 0.571, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+Tamarillo/ai-image-forensics-guard-small	image-classification	siglip	onnx/model.onnx	343.4	2.49	ok	ExecuTorch	75	59	
+rodynaemad/plant-disease-dinov2-small	image-classification	dinov2	onnx/model_with_features.onnx	88.5	1.8	ok	ExecuTorch	67	42	onnx/model_with_features_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 7 is 1.4048979, onnxruntime's 0.43758535: off by 0.967, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+Xenova/convnextv2-tiny-22k-224	image-classification	convnextv2	onnx/model_quantized.onnx	29.6	1.57	ok	ExecuTorch	84	1192	
+Xenova/dit-base-finetuned-rvlcdip	image-classification	beit	onnx/model_quantized.onnx	87.5	3.07	ok	ExecuTorch	57	2710	
+warden123/BirdTrace-FastViT-MA36-10K	image-classification	fastvit	model.onnx	223.1	3.15	ok	ExecuTorch	131	209	
+docling-project/DocumentFigureClassifier-v2.5	image-classification	efficientnet	model.onnx	16.9	1.44	ok	ExecuTorch	15	18	
+trpakov/vit-face-expression	image-classification	vit	onnx/model.onnx	343.5	3.3	ok	ExecuTorch	54	74	
+Xenova/resnet-50	image-classification	resnet	onnx/model_quantized.onnx	25.9	1.11	ok	ExecuTorch	30	7882	
+onnx-community/swin-finetuned-food101-ONNX	image-classification	swin	onnx/model_quantized.onnx	93.3	3.73	ok	ExecuTorch	78	2581	
+Mozilla/docornot	image-classification	deit	onnx/model_quantized.onnx	6.3	1.69	ok	ExecuTorch	17	272	
+onnx-community/mobilenet_v2_1.0_224-plant-disease-identification-ONNX	image-classification	mobilenet_v2	onnx/model_quantized.onnx	2.7	1.43	ok	ExecuTorch	26	727	
+Xenova/quickdraw-mobilevit-small	image-classification	mobilevit	onnx/model_quantized.onnx	5.9	1.61	ok	ExecuTorch	17	74	
+Xenova/convnext-tiny-224	image-classification	convnext	onnx/model_quantized.onnx	29.4	1.53	ok	ExecuTorch	77	1254	
+Xenova/convnextv2-atto-1k-224	image-classification	convnextv2	onnx/model_quantized.onnx	4.2	1.5	ok	ExecuTorch	31	239	
+dennisjooo/Birds-Classifier-EfficientNetB2	image-classification	efficientnet	model.onnx	33.8	1.58	ok	ExecuTorch	23	30	
+WinKawaks/vit-small-patch16-224	image-classification	vit	onnx/model.onnx	88.6	1.62	ok	ExecuTorch	29	33	
+Xenova/resnet-18	image-classification	resnet	onnx/model_quantized.onnx	11.9	1.61	ok	ExecuTorch	24	2676	
+onnx-community/SMOGY-Ai-images-detector-ONNX	image-classification	swin	onnx/model_quantized.onnx	93.2	2.87	ok	ExecuTorch	77	2562	
+Xenova/deit-tiny-distilled-patch16-224	image-classification	deit	onnx/model_quantized.onnx	6.8	1.57	ok	ExecuTorch	17	278	
+MichalMlodawski/open-closed-eye-classification-mobilev2	image-classification	mobilenet_v2	model.onnx	17.4	1.47	ok	ExecuTorch	12	25	
+Xenova/mobilevit-xx-small	image-classification	mobilevit	onnx/model_quantized.onnx	2.0	1.8	ok	ExecuTorch	21	494	
+flyswot/convnext-tiny-224_flyswot	image-classification	convnext	model.onnx	111.5	2.53	ok	ExecuTorch	46	71	
+Xenova/convnextv2-tiny-1k-224	image-classification	convnextv2	onnx/model_quantized.onnx	29.6	1.54	ok	ExecuTorch	84	1197	
+Xenova/vit-base-patch16-224	image-classification	vit	onnx/model_quantized.onnx	88.4	2.43	ok	ExecuTorch	56	2710	
+onnx-community/trained-gender-ONNX	image-classification	resnet	onnx/model_quantized.onnx	23.7	1.62	ok	ExecuTorch	30	8377	
+LPX55/detection-model-3-ONNX	image-classification	swin	onnx/model_quantized.onnx	93.2	2.94	ok	ExecuTorch	77	2562	
+Xenova/deit-base-distilled-patch16-224	image-classification	deit	onnx/model_quantized.onnx	89.2	2.46	ok	ExecuTorch	57	2732	
+webnn/mobilenet-v2	image-classification	mobilenet_v2	onnx/mobilenetv2-10.onnx	14.1	1.19	ok	ExecuTorch	11	4	
+Xenova/mobilevit-x-small	image-classification	mobilevit	onnx/model_quantized.onnx	3.1	1.25	ok	ExecuTorch	35	1849	
+Xenova/convnext-base-224-22k-1k	image-classification	convnext	onnx/model_quantized.onnx	90.3	3.31	ok	ExecuTorch	173	3135	
+Xenova/convnextv2-nano-1k-224	image-classification	convnextv2	onnx/model_quantized.onnx	16.4	1.53	ok	ExecuTorch	74	718	
+Xenova/facial_emotions_image_detection	image-classification	vit	onnx/model_quantized.onnx	87.5	3.02	ok	ExecuTorch	57	2723	
+onnx-community/resnet-50-ONNX	image-classification	resnet	onnx/model_quantized.onnx	25.9	1.17	ok	ExecuTorch	71	7924	
+Xenova/swin-tiny-patch4-window7-224	image-classification	swin	onnx/model_quantized.onnx	32.4	2.92	ok	ExecuTorch	37	856	
+Xenova/deit-base-distilled-patch16-384	image-classification	deit	onnx/model_quantized.onnx	90.3	2.46	ok	ExecuTorch	166	7413	
+small-models-for-glam/historical-illustration-detector	image-classification	mobilenet_v2	onnx/model_quantized.onnx	2.6	1.23	ok	ExecuTorch	26	786	
+Xenova/convnext-base-224	image-classification	convnext	onnx/model_quantized.onnx	90.3	4.4	ok	ExecuTorch	177	3256	
+Xenova/convnextv2-nano-22k-384	image-classification	convnextv2	onnx/model_quantized.onnx	16.4	1.55	ok	ExecuTorch	123	2049	
+onnx-community/fairface_age_image_detection-ONNX	image-classification	vit	onnx/model_quantized.onnx	87.3	1.91	ok	ExecuTorch	56	2728	
+Xenova/resnet-34	image-classification	resnet	onnx/model_quantized.onnx	22.0	1.39	ok	ExecuTorch	31	5385	
+LPX55/detection-model-6-ONNX	image-classification	swin	onnx/model_quantized.onnx	93.2	2.95	ok	ExecuTorch	79	2580	
+Xenova/deit-small-distilled-patch16-224	image-classification	deit	onnx/model_quantized.onnx	23.6	1.57	ok	ExecuTorch	28	807	
+Xenova/convnextv2-pico-1k-224	image-classification	convnextv2	onnx/model_quantized.onnx	9.7	1.27	ok	ExecuTorch	45	471	
+onnx-community/vit-face-emotion-recognition-ONNX	image-classification	vit	onnx/model.onnx	343.4	3.37	ok	ExecuTorch	68	118	onnx/model_quantized.onnx: converting vit-face-emotion-recognition-onnx (onnx -> pt2 -> pte + ptd) failed: amieconv.export.onnx_to_program failed: ONNXConversionError: ONNX conversion failed: | [error] node '/vit/embeddings/patch_embeddings/projection/Conv'
+Xenova/resnet-101	image-classification	resnet	onnx/model_quantized.onnx	45.1	2.66	ok	ExecuTorch	51	14803	
+Xenova/swin-base-patch4-window7-224	image-classification	swin	onnx/model_quantized.onnx	97.4	3.43	ok	ExecuTorch	84	2568	
+Xenova/convnextv2-tiny-22k-384	image-classification	convnextv2	onnx/model.onnx	114.8	1.92	ok	ExecuTorch	102	307	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 91 is 0.12568977, onnxruntime's 0.37974605: off by 0.254, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+TahaDouaji/detr-doc-table-detection	object-detection	detr	onnx/model.onnx	166.7	4.21	ok	ExecuTorch	261	450	
+kurnie/yolorealtime	object-detection	?	onnx/model.onnx	102.1	0.67	ok	ONNX Runtime	73		NonMaxSuppression, NonZero give shapes that depend on the values, which torch.export can't trace
+Xenova/yolos-tiny	object-detection	yolos	onnx/model.onnx	26.2	1.7	ok	ExecuTorch	88	102	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 8857 is -35.333885, onnxruntime's -40.314556: off by 4.98, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way
+onnx-community/rfdetr_nano-ONNX	object-detection	rf_detr	onnx/model.onnx	108.1	3.02	ok	ExecuTorch	72	120	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 8 is 0.13686635, onnxruntime's 0.32735905: off by 0.190, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+onnx-community/dfine_s_coco-ONNX	object-detection	d_fine	onnx/model.onnx	41.5	3.39	ok	ExecuTorch	89	134	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 0 is -4.5164995, onnxruntime's -3.4695435: off by 1.05, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+onnx-community/rtdetr_v2_r18vd-ONNX	object-detection	rt_detr_v2	onnx/model.onnx	81.1	3.02	ok	ExecuTorch	264	335	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 160 is -5.3767757, onnxruntime's -6.1463447: off by 0.770, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way
+NAKSTStudio/yolov8m-chess-piece-detection	object-detection	yolov8m	best.onnx	103.7	2.7	ok	ExecuTorch	149	415	
+onnx-community/yolov10n	object-detection	yolov10	onnx/model.onnx	9.4	1.56	ok	ExecuTorch	35	53	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 69 is 628.93506, onnxruntime's 114.42652: off by 515, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+onnx-community/rtdetr_r18vd	object-detection	rt_detr	onnx/model.onnx	82.6	2.54	ok	ExecuTorch	173	329	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 800 is -7.612419, onnxruntime's -4.924013: off by 2.69, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+Xenova/gelan-c_all	object-detection	yolov9	onnx/model.onnx	102.1	0.77	ok	ONNX Runtime	44		NonMaxSuppression, NonZero give shapes that depend on the values, which torch.export can't trace
+Xenova/table-transformer-detection	object-detection	table-transformer	onnx/model_quantized.onnx	30.0	3.24	ok	ExecuTorch	137	37444	
+kurnie/yolo-realtime	object-detection	yolov8	onnx/bestv8.onnx	44.7	2.05	ok	ExecuTorch	59	164	
+Xenova/detr-resnet-50	object-detection	detr	onnx/model.onnx	166.8	3.32	ok	ExecuTorch	258	510	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 1 at 136 is 0.71641517, onnxruntime's 0.8727504: off by 0.156, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+morsetechlab/yolov11-license-plate-detection	object-detection	?	license-plate-finetune-v1l.onnx	101.4	3.57	ok	ExecuTorch	172	381	
+Xenova/yolos-small	object-detection	yolos	onnx/model_quantized.onnx	57.0	1.68	ok	ExecuTorch	1640	10170	
+onnx-community/rfdetr_medium-ONNX	object-detection	rf_detr	onnx/model.onnx	121.0	2.87	ok	ExecuTorch	188	404	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 1 is 0.7580018, onnxruntime's 0.49510905: off by 0.263, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+onnx-community/dfine_n_coco-ONNX	object-detection	d_fine	onnx/model.onnx	15.3	3.35	ok	ExecuTorch	47	73	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 160 is -5.2689843, onnxruntime's -3.5885055: off by 1.68, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+onnx-community/yolov10m	object-detection	yolov10	onnx/model.onnx	61.7	3.05	ok	ExecuTorch	131	272	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 37 is 472.1573, onnxruntime's 178.46783: off by 294, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+mattmdjaga/segformer_b2_clothes	image-segmentation	segformer	onnx/model.onnx	110.0	4.24	ok	ExecuTorch	369	390	
+briaai/RMBG-1.4	image-segmentation	SegformerForSemanticSegmentation	onnx/model.onnx	176.2	3.75	ok	ExecuTorch	1005	2549	onnx/model_quantized.onnx: converting rmbg-1-4 (onnx -> pt2 -> pte + ptd) failed: amieconv.lower.program_to_pte failed: CalledProcessError: flatc returned non-zero exit status 1.
+PramaLLC/BEN2	image-segmentation	?	BEN2_Base.onnx	222.9	6.43	ok	ONNX Runtime	7866		converting ben2 (onnx -> pt2 -> pte + ptd) failed: amieconv.lower.program_to_pte failed: RuntimeError: Output node 'aten_add_tensor_1' is already in the inputs. This is likely due to pass through arguments, which are not supported
+Xenova/modnet	image-segmentation	modnet	onnx/model_quantized.onnx	6.6	2.32	ok	ExecuTorch	186	32248	
+onnx-community/ormbg-ONNX	image-segmentation	isnet	onnx/model.onnx	176.1	6.23	ok	ExecuTorch	1168	2141	onnx/model_quantized.onnx: guard: RAM reached 6 GB
+studioludens/birefnet-lite-512	image-segmentation	swin	onnx/model.onnx	191.9	3.97	ok	ExecuTorch	1171	15234	
+BritishWerewolf/U-2-Netp	image-segmentation	u2net	onnx/model.onnx	4.6	2.21	ok	ExecuTorch	148	327	
+onnx-community/mediapipe_selfie_segmentation_landscape	image-segmentation	mobilenet_v3	onnx/model.onnx	0.5	1.32	ok	ExecuTorch	8	5	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 19200 is 0.067769, onnxruntime's 0.003449291: off by 0.0643, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own w
+Xenova/detr-resnet-50-panoptic	image-segmentation	detr	onnx/model.onnx	172.3	4.95	ok	ExecuTorch	1692	2328	onnx/model_quantized.onnx: guard: no end after 480 s
+ZhengPeng7/BiRefNet-V2_lite-DIS5K	image-segmentation	birefnet_v2	onnx/model_quantized.onnx	41.7	6.59	ok	ONNX Runtime	3599		it uses operators of com.microsoft, which AOTI4onnx has no handlers for
+onnx-community/maskformer-swin-tiny-coco	image-segmentation	maskformer	onnx/model.onnx	171.1	3.25	ok	ExecuTorch	556	1265	onnx/model_quantized.onnx: guard: no end after 480 s
+meangrinch/rfdetr-seg-2xlarge-comic-layout	image-segmentation	rfdetr-seg-2xlarge	onnx/rfdetr-seg-2xlarge-comic-layout.onnx	155.9	6.64	ok	ONNX Runtime	4316		its ExecuTorch program failed its check: its output 2 at 2488286 is -0.10614169, onnxruntime's -0.097198784: off by 0.00894, above 1.0E-4·max(1, max|x|) + 0.001·|x| (float32 on both sides)
+xiyihan/AnimeFace-Unified-PE-Core-S16	image-feature-extraction	pe_core_s16_unified_anime_face	onnx/model.onnx	99.7	2.62	ok	ExecuTorch	69	46	
+jxtc/resnet-50-embeddings	image-feature-extraction	?	resnet50_embeddings.onnx	93.9	2.23	ok	ExecuTorch	23	35	
+Xenova/dinov2-small	image-feature-extraction	dinov2	onnx/model.onnx	88.5	2.11	ok	ExecuTorch	37	74	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 2568 is -3.4555624, onnxruntime's -2.0142848: off by 1.44, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way
+Xenova/dino-vits16	image-feature-extraction	vit	onnx/model.onnx	86.9	2.13	ok	ExecuTorch	39	47	onnx/model_quantized.onnx: its ExecuTorch program failed its check: its output 0 at 1348 is 3.1499982, onnxruntime's 1.4669178: off by 1.68, above 0.05·max(1, max|x|) + 0.05·|x| (the source computes in 8-bit integers, which each runtime rounds its own way)
+olinesn/dinov3-vits16-lucid	image-feature-extraction	dinov3_vit	onnx/model.onnx	86.4	2.4	ok	ExecuTorch	31	34	
+onnx-community/dinov2-with-registers-small	image-feature-extraction	dinov2_with_registers	onnx/model_quantized.onnx	24.4	2.3	ok	ExecuTorch	49	1124	
+plhery/mobileclip2-onnx	image-feature-extraction	clip_vision_model	onnx/vision_model.onnx	145.3	3.1	ok	ExecuTorch	62	113	onnx/text_model.onnx: not converted
+Xenova/tiny-random-Swin2SRModel	image-feature-extraction	swin2sr	onnx/model.onnx	0.5	1.31	ok	ExecuTorch	11	11	onnx/model_quantized.onnx: converting tiny-random-swin2srmodel (onnx -> pt2 -> pte + ptd) failed: amieconv.lower.program_to_pte failed: RuntimeError: Can't detach views in-place. Use detach() instead. If you are using DistributedDataParallel (DDP) for train
+onnx-community/depth-anything-v2-small	depth-estimation	depth_anything	onnx/model_quantized.onnx	27.3	3.09	ok	ExecuTorch	340	22708	
+onnx-community/metric3d-vit-small	depth-estimation	metric3d	onnx/model.onnx	150.7	2.84	ok	ONNX Runtime	757		its ExecuTorch program failed its check: its output 0 at 14413 is 0.10089111, onnxruntime's 0.10122681: off by 0.000336, above 1.0E-4·max(1, max|x|) + 0.001·|x| (float32 on both sides)
+Xenova/depth-anything-small-hf	depth-estimation	depth_anything	onnx/model_quantized.onnx	27.5	1.7	ok	ExecuTorch	301	22736	
+depthue/depthue-relief-1	depth-estimation	depth_anything	onnx/model_quantized.onnx	27.3	1.66	ok	ExecuTorch	340	22722	

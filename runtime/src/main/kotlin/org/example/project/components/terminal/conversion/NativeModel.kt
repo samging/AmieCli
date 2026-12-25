@@ -7,9 +7,11 @@ import modelrt.runtime.RuntimeModel
 import modelrt.runtime.Tensor as RtTensor
 import modelrt.runtime.TensorSpec as RtSpec
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.integrations.amiePilot.Seen
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import java.time.Instant
@@ -62,7 +64,7 @@ class NativeModel internal constructor(
     private val nativeInputs: List<RtSpec> = native.inputs
 
     override val abilities: Set<String> get() =
-        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else setOf("run")
+        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else setOf("run")
 
     override val inputs: List<TensorSpec> = nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
 
@@ -83,6 +85,7 @@ class NativeModel internal constructor(
     override fun inference(text: String): List<String> {
         generator?.let { return it.inference(text) }
         if (takesText) return textInference(text)
+        PhotoInput.named(text, inputs)?.let { photo -> return see(photo)!!.answer }
         val input = inputs.singleOrNull()
         require(input?.type == "float32") { "$name takes ${inputs.joinToString { "${it.name} ${it.type} ${it.shape}" }}, not the numbers of a text; run(...) gives it tensors" }
         val scores = run(ModelText.numbers(text, name)).values.first()
@@ -92,6 +95,12 @@ class NativeModel internal constructor(
             else -> throw IllegalStateException("$name answers ${scores.type}, not scores")
         }
         return ModelText.classScores(values, labels)
+    }
+
+    override fun see(file: File): Seen? {
+        if (takesText || !PhotoInput.takes(inputs)) return null
+        val out = run(PhotoInput.feeds(name, file, inputs, source?.file, homes))
+        return Seen(out, PhotoInput.answer(out, labels))
     }
 
     /**

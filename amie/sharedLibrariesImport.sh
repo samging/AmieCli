@@ -4,9 +4,19 @@
 # its submodules (AOTI4onnx, pt2Topte, pt2ToMlmodel). AMIE_CONVERTORS_URL clones from elsewhere, a local checkout too.
 #
 # install.sh runs it as a process of its own, and a failure here is a warning only: amie runs without the
-# converters (initModOptim then runs a model on ONNX Runtime and says why). The converters' Python environments
-# are not made here: setupEnvs.sh in the add-on folder makes them, which downloads several GB.
+# converters (initModOptim then runs a model on ONNX Runtime and says why). They are installed, which takes about
+# 1.3 GB of Python packages (1.9 GB on a Mac, with CoreML's), only when asked: --envs has AmieConversion's setupEnvs.sh run the script each
+# converter's installer.txt names, side by side, and convert a small model with the result. It needs uv.
+#
+# Usage: sharedLibrariesImport.sh [--envs]
 set -u
+
+envs=no
+case "${1:-}" in
+    "") ;;
+    --envs) envs=yes ;;
+    *) echo "sharedLibrariesImport: unknown option $1 (--envs)" >&2; exit 2 ;;
+esac
 
 ADDON_BASE="${XDG_DATA_HOME:-$HOME/.local/share}/amie/addOn"
 ADDON_DIR="$ADDON_BASE/amieConvertor"
@@ -35,9 +45,39 @@ else
     fi
 fi
 
+# Puts back the files deleted from the submodules, staged or not: an update brings back only those that changed between its two
+# commits. A file that is there, edited or not, is left as it is
+restore() {
+    local name dir file
+    for name in AOTI4onnx pt2Topte pt2ToMlmodel; do
+        dir="$ADDON_DIR/$name"
+        [ -e "$dir/.git" ] && git -C "$dir" rev-parse --quiet --verify HEAD >/dev/null || continue
+        git -C "$dir" ls-tree -r -z --name-only HEAD | while IFS= read -r -d '' file; do
+            [ -e "$dir/$file" ] || [ -L "$dir/$file" ] || printf '%s\0' "$file"
+        done | (
+            IFS= read -r -d '' file || exit 0
+            echo "Restoring the files of $name..." >&2
+            { printf '%s\0' "$file"; cat; } | git -C "$dir" --literal-pathspecs checkout --quiet HEAD --pathspec-from-file=- --pathspec-file-nul
+        ) || exit 1
+    done
+}
+restore
 if ! git -C "$ADDON_DIR" submodule update --init --recursive --quiet; then
-    echo "sharedLibrariesImport: a submodule of the converters couldn't be fetched (its commit may not be pushed yet):" >&2
+    echo "sharedLibrariesImport: a submodule of the converters couldn't be brought to its commit (not pushed yet, or files edited there, see above):" >&2
     git -C "$ADDON_DIR" submodule status >&2 || true
     exit 1
 fi
-echo "The converters are in $ADDON_DIR; setupEnvs.sh there makes their Python environments." >&2
+restore
+
+if [ "$envs" = yes ]; then
+    # CoreML is the Mac's
+    converters="AOTI4onnx pt2Topte"
+    [ "$(uname -s)" = Darwin ] && converters="$converters pt2ToMlmodel"
+    # shellcheck disable=SC2086
+    bash "$ADDON_DIR/setupEnvs.sh" $converters || exit 1
+    echo "The converters are installed in $ADDON_DIR." >&2
+elif [ ! -x "$ADDON_DIR/AOTI4onnx/.venv/bin/python" ] || [ ! -x "$ADDON_DIR/pt2Topte/.venv/bin/python" ]; then
+    echo "The converters are in $ADDON_DIR, not installed yet: initModOptim converts with Python environments of about 1.3 GB (1.9 GB on a Mac, with CoreML's). To make them: bash $0 --envs" >&2
+else
+    echo "The converters are in $ADDON_DIR." >&2
+fi

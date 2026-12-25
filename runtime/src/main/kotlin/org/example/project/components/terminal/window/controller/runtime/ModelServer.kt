@@ -216,6 +216,8 @@ object ModelServer {
         val swaps: Int = 0,
         // The version of the head answering now, when the module says
         val version: Int? = null,
+        // Whether a request needs a key
+        val locked: Boolean = false,
     ) {
         val uptime: java.time.Duration get() = java.time.Duration.between(startedAt, Instant.now())
     }
@@ -240,6 +242,7 @@ object ModelServer {
             retrains = l.retrains.get(),
             swaps = l.model.swaps,
             version = l.version,
+            locked = l.settings.apiKey != null,
         )
     }
 

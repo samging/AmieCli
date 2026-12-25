@@ -240,6 +240,16 @@ internal object ModelText {
         else -> null
     }
 
+    /**
+     * [values], one a token, for an input of [length] tokens (CLIP's text encoder takes 77): zeros after them, or cut
+     * there with the last kept, which ends the text. An open length (-1) takes them as they are
+     */
+    fun fitted(values: LongArray, length: Int): LongArray = when {
+        length <= 0 || length == values.size -> values
+        length > values.size -> values.copyOf(length)
+        else -> values.copyOf(length).also { it[length - 1] = values.last() }
+    }
+
     /** Whether a model with these inputs takes text: one of them is token ids */
     fun takesText(inputNames: Collection<String>): Boolean = inputNames.any { it.substringBefore(':').lowercase() in setOf("input_ids", "ids") }
 

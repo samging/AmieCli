@@ -7,13 +7,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import java.awt.image.BufferedImage
 import java.io.File
-import javax.imageio.ImageIO
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import kotlin.math.PI
@@ -86,63 +83,60 @@ class Preprocessor(
 
     // ---- image
 
-    /** The pixels of [file]: `[1, 3, height, width]`, resized to `size`, rescaled and normalized as the config says */
-    fun image(file: File): Tensor {
-        val source = ImageIO.read(file) ?: throw IllegalArgumentException("${file.name} is no image ImageIO reads (png, jpeg, gif, bmp)")
-        val size = config["size"]
-        val (height, width) =
-            when (size) {
-                is JsonObject -> {
-                    val h = size["height"]?.jsonPrimitive?.intOrNull
-                    val w = size["width"]?.jsonPrimitive?.intOrNull
-                    val edge = size["shortest_edge"]?.jsonPrimitive?.intOrNull
-                    if (h != null && w != null) h to w else (edge ?: 224).let { it to it }
-                }
-
-                is JsonPrimitive -> {
-                    size.intOrNull.let { (it ?: 224) to (it ?: 224) }
-                }
-
-                is JsonArray -> {
-                    size.jsonArray.let {
-                        (it[0].jsonPrimitive.intOrNull ?: 224) to
-                            (it.getOrNull(1)?.jsonPrimitive?.intOrNull ?: 224)
-                    }
-                }
-
-                else -> {
-                    224 to 224
-                }
-            }
-        val image =
-            BufferedImage(width, height, BufferedImage.TYPE_INT_RGB).also { out ->
-                val g = out.createGraphics()
-                g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                g.drawImage(source, 0, 0, width, height, null)
-                g.dispose()
-            }
-        val rescale = if (bool("do_rescale", true)) double("rescale_factor", 1.0 / 255) else 1.0
-        val normalize = bool("do_normalize", true)
-
-        fun triple(
-            key: String,
-            default: Double,
-        ) = (config[key] as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull ?: default }?.takeIf { it.size >= 3 } ?: List(3) { default }
-        val mean = triple("image_mean", 0.5)
-        val std = triple("image_std", 0.5)
-        val values = FloatArray(3 * height * width)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                val rgb = image.getRGB(x, y)
-                val channels = intArrayOf((rgb shr 16) and 0xff, (rgb shr 8) and 0xff, rgb and 0xff)
-                for (c in 0 until 3) {
-                    var v = channels[c] * rescale
-                    if (normalize) v = (v - mean[c]) / std[c]
-                    values[c * height * width + y * width + x] = v.toFloat()
-                }
-            }
+    /**
+     * The pixels of [file], resized, cropped, rescaled and normalized as the config says: `[1, 3, height, width]`, or the
+     * [shape] a model declares (its own size, 1 channel for a grayscale model, 4 for RGBA), its channels on [axis]
+     */
+    fun image(file: File, shape: List<Long>? = null, axis: Int = 1): Tensor {
+        val photo = Photo.read(file)
+        val crop = if (bool("do_center_crop", false)) sides(config["crop_size"]) else null
+        val asked = sides(config["size"])
+        val rows = if (axis == 1) 2 else 1
+        val height = shape?.get(rows)?.toInt() ?: crop?.first ?: asked?.first ?: 224
+        val width = shape?.get(if (axis == 3) 2 else 3)?.toInt() ?: crop?.second ?: asked?.second ?: 224
+        val filter = Photo.Filter.of(int("resample", 2))
+        val edge = ((config["size"] as? JsonObject)?.get("shortest_edge") as? JsonPrimitive)?.intOrNull
+        val cropPct = (config["crop_pct"] as? JsonPrimitive)?.doubleOrNull
+        // The part of the resized photo that is kept: all of it, unless the config crops its middle out
+        val kept = when {
+            crop != null && asked != null -> crop.first.toDouble() / asked.first
+            // ConvNeXT's: below 384 the photo is made larger by crop_pct, then cropped
+            edge != null && cropPct != null && edge < 384 -> cropPct
+            else -> null
         }
-        return Tensor.of(values, 1, 3, height.toLong(), width.toLong())
+        val sized = if (kept == null || kept > 1) photo.resized(height, width, filter) else {
+            val square = edge != null
+            val tall = (height / kept).roundToInt()
+            val wide = (width / kept).roundToInt()
+            // A shortest edge keeps the photo's proportions; a height and width don't
+            val scale = max(tall.toDouble() / photo.height, wide.toDouble() / photo.width)
+            val h = if (square) max(height, (photo.height * scale).toInt()) else tall
+            val w = if (square) max(width, (photo.width * scale).toInt()) else wide
+            photo.resized(h, w, filter).cropped(height, width)
+        }
+        val channels = (shape?.get(axis) ?: 3L).toInt()
+        val rescale = if (bool("do_rescale", true)) double("rescale_factor", 1.0 / 255) else 1.0
+        val normalize = bool("do_normalize", config["image_mean"] != null)
+        // MobileViT learned from blue, green, red
+        val turned = channels >= 3 && bool("do_flip_channel_order", false)
+        fun each(key: String): (Int) -> Double {
+            val given = (config[key] as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull ?: 0.5 }.orEmpty()
+            return { c -> given.getOrNull(c) ?: if (channels == 1 && given.isNotEmpty()) given.average() else 0.5 }
+        }
+        val mean = each("image_mean")
+        val std = each("image_std")
+        return (if (turned) sized.turned() else sized).tensor(channels, axis) { v, c -> (v * rescale).let { if (normalize) (it - mean(c)) / std(c) else it }.toFloat() }
+    }
+
+    /** Height and width of a size as the configs write one: 224, [224, 224], {"height", "width"} or {"shortest_edge"} */
+    private fun sides(size: kotlinx.serialization.json.JsonElement?): Pair<Int, Int>? = when (size) {
+        is JsonObject -> {
+            fun of(key: String) = (size[key] as? JsonPrimitive)?.intOrNull
+            of("height")?.let { h -> of("width")?.let { h to it } } ?: of("shortest_edge")?.let { it to it }
+        }
+        is JsonPrimitive -> size.intOrNull?.let { it to it }
+        is JsonArray -> (size.getOrNull(0) as? JsonPrimitive)?.intOrNull?.let { h -> h to ((size.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: h) }
+        else -> null
     }
 
     companion object {

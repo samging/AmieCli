@@ -37,6 +37,12 @@ Unit tests: `DecoderFeedsTest` (9), with `ModelChecksTest`, `NoTokenizerTest`, `
   zero tensors refused in dynamic shapes (5), speech or OCR pairs whose encoder input the probe shapes wrong (4),
   inputs text can't fill (2), an operator the CPU provider lacks (1), the guard (1). Plus 3 not run, over 2 GB.
 
+## Image models, 2026-12-25
+
+`vision/README.md` has the results of 100 image models, what was fixed for them and what is open. The largest open one is
+speed: ExecuTorch takes 1.5 times as long as ONNX Runtime on a full-precision image model at the median. 8-bit ones stay on
+ONNX Runtime since then.
+
 ## Big LLMs: the export in shards (AmieConversion `amieconv/llm.py`)
 
 Round 2 (`big/round2/`): strict `torch.export` copies the quantized weights while Dynamo traces (1.4 GB for

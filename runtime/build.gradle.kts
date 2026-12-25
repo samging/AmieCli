@@ -77,7 +77,7 @@ dependencies {
 
     // initModOptim and convertMod: AmieConversion's converters (ONNX -> .pt2 -> .pte + .ptd, CoreML, AOTInductor) and
     // its ExecuTorch runtime, whose native library is bundled in the jar. From mavenLocal (see settings.gradle.kts)
-    api("modelrt:modelrt:0.3.0")
+    api("modelrt:modelrt:0.3.1")
 
     testImplementation(kotlin("test"))
 }
