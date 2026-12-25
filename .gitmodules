@@ -1,0 +1,4 @@
+[submodule "amie/AmieConversion"]
+	path = amie/AmieConversion
+	url = https://github.com/samging/AmieConversion.git
+	branch = CoreML
