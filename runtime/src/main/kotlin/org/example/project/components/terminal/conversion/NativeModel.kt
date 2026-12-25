@@ -54,11 +54,13 @@ class NativeModel internal constructor(
     internal fun handedOut(): Boolean = fresh.getAndSet(false)
     private val runCount = AtomicInteger()
     private val runningCount = AtomicInteger()
+    private val runNanos = java.util.concurrent.atomic.AtomicLong()
 
     /** "executorch", "coreml" or "aoti" */
     val runtime: String get() = native.runtime
     val runs: Int get() = runCount.get()
     val running: Int get() = runningCount.get()
+    val runTimeMs: Long get() = runNanos.get() / 1_000_000
     val closed: Boolean get() = closing.get()
 
     private val nativeInputs: List<RtSpec> = native.inputs
@@ -197,10 +199,12 @@ class NativeModel internal constructor(
     private fun <T> answered(block: () -> T): T {
         check(!closed) { "'$name' is closed; open it again" }
         runningCount.incrementAndGet()
+        val begun = System.nanoTime()
         try {
             runCount.incrementAndGet()
             return block()
         } finally {
+            runNanos.addAndGet(System.nanoTime() - begun)
             runningCount.decrementAndGet()
         }
     }

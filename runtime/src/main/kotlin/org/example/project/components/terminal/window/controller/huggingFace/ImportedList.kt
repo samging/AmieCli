@@ -1,8 +1,6 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.java.Java
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +20,7 @@ import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.util.bytes
 import java.io.File
+import java.net.http.HttpClient
 
 /** A file of an imported model, by its path in the repo, its size on disk and its SHA-256 (null in an import from before they were kept) */
 @Serializable
@@ -150,9 +149,9 @@ object HfImports {
     val current: StateFlow<State?> = state.asStateFlow()
 
     @Volatile private var client: HttpClient? = null
-    /** The client the Hub is asked through; tests hand in one on a mock engine. Made at the first ask */
+    /** The client the Hub is asked through; tests can hand in their own. Made at the first ask */
     internal var http: HttpClient
-        get() = client ?: synchronized(this) { client ?: HfHub.client(Java.create()).also { client = it } }
+        get() = client ?: synchronized(this) { client ?: HfHub.client().also { client = it } }
         set(value) { client = value }
     /** The Hub's address; tests point it elsewhere */
     internal var base: String = HfHub.BASE

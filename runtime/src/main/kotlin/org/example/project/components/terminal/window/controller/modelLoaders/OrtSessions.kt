@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import java.time.Instant
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -75,11 +76,12 @@ object OrtSessions {
     private fun opened(name: String, path: String, create: () -> OrtSession): ManagedSession {
         // A big model takes seconds to read from a cold disk with nothing said: shown as a step, with its size
         val bytes = weightBytes(path)
-        val session = if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
+        val (session, grew) = ModelMemory.measuring { if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
         else org.example.project.components.terminal.conversion.TaskProgress.track(
             "loading ${name.substringAfter(':')} (%.1f GB)".format(java.util.Locale.US, bytes / 1e9), listOf("ONNX Runtime reads its weights"),
-        ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) }
+        ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) } }
         return ManagedSession(ids.incrementAndGet(), name, path, session).also {
+            ModelMemory.remember(it, grew, bytes)
             sessions[it.id] = it
             sessionsOpened.incrementAndGet()
             logInternal("ort: session #${it.id} '$name' opened from $path")

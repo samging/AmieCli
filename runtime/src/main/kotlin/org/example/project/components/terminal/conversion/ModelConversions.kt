@@ -20,6 +20,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.runtime.TextModels
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -138,15 +139,18 @@ object ModelConversions {
         NativeSessions.acquire(files) { load(name, file, homes, files, source, options) }
 
     private fun load(name: String, file: File, homes: List<File>, files: List<File>, source: ModelSource?, options: OptimOptions?): NativeModel {
-        val native = try {
+        val (native, grew) = try {
             // A .pte with the .ptd files it was given; anything else on the runtime of its format
-            if (files.first().extension.equals("pte", true)) pipeline.loadPte(files.first().toPath(), ptdOf(files)) else load(file)
+            ModelMemory.measuring { if (files.first().extension.equals("pte", true)) pipeline.loadPte(files.first().toPath(), ptdOf(files)) else load(file) }
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
             throw IllegalStateException("$name: ${file.name} could not be loaded: ${e.message}", e)
         }
-        return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes)
+        return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes).also {
+            // An .mlpackage is a folder
+            ModelMemory.remember(it, grew, files.sumOf { f -> f.walkTopDown().filter(File::isFile).sumOf(File::length) })
+        }
     }
 
     // ---- What a name means ----

@@ -391,10 +391,10 @@ object ScriptExporter {
             val chosen = options.platforms.ifEmpty { if (compiled) listOf(CompiledRuntime.platform()) else BundleManifest.PLATFORMS }
             // Compiled bundles keep the natives of their platform; a script bundle keeps them all unless platforms were chosen
             val trimmed = compiled || options.platforms.isNotEmpty()
-            val (jars, folders) = if (compiled) CompiledRuntime.runtimeJars(classPath, needs) else runtimeJars(classPath)
+            val (jars, folders) = if (compiled) CompiledRuntime.runtimeJars(classPath) else runtimeJars(classPath)
             if (compiled) {
                 if (jars.none { CompiledRuntime.baseName(it) == "kotlin-stdlib" }) problems += "the app's jars are not on this class path, so the runner has nothing to run on"
-                if (needs.usesNetwork) notes += "it fetches packages from GitHub, so the Ktor client goes along"
+                if (needs.usesNetwork) notes += "it fetches packages from GitHub, so it needs the network where it runs"
             } else {
                 if (jars.none { it.name.startsWith("kotlin-compiler-embeddable") }) problems += "the app's jars are not on this class path, so the runner has nothing to run on"
             }

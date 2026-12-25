@@ -14,8 +14,8 @@
 package org.amie.cli
 
 /**
- * The terminal's colors, as ANSI codes: the pride flag's six stripes across the banner, one accent for the commands,
- * dim for hints, red for errors, purple for the prompt. None when the output isn't a terminal (a pipe, a file), when NO_COLOR is set or on a dumb
+ * The terminal's colors, as ANSI codes: the KT of the logo and the prompt in purple, one accent for the commands,
+ * dim for hints, red for errors. None when the output isn't a terminal (a pipe, a file), when NO_COLOR is set or on a dumb
  * terminal, so what a script prints stays plain text.
  */
 object Style {
@@ -35,36 +35,16 @@ object Style {
     /** Yellow, for what is fine but not done: an optional file still its template */
     fun warn(text: String): String = paint(text, "33")
 
-    /**
-     * [text] in the pride flag's stripes, red to violet, as bands from left to right across its widest line: the banner
-     * has five lines and the flag six stripes, so they run across rather than down
-     */
-    fun pride(text: String, enabled: Boolean = false): String {
-        if (!enabled) return text
-        val lines = text.lines()
-        val width = lines.maxOf { it.length }.coerceAtLeast(1)
-        return lines.joinToString("\n") { line ->
-            buildString {
-                var stripe = -1
-                line.forEachIndexed { i, c ->
-                    val s = (i * PRIDE.size / width).coerceAtMost(PRIDE.size - 1)
-                    if (s != stripe) {
-                        append("\u001b[38;5;${PRIDE[s]}m")
-                        stripe = s
-                    }
-                    append(c)
-                }
-                if (stripe >= 0) append("\u001b[0m")
-            }
-        }
+    /** The logo with its KT, columns [KT], in the prompt's purple */
+    fun logo(lines: List<String>): String = lines.joinToString("\n") { l ->
+        l.take(KT.first) + prompt(l.drop(KT.first).take(KT.count())) + l.drop(KT.last + 1)
     }
 
+    /** Where the K and the T of [Banner.LOGO] are */
+    val KT = 12..23
 
     private fun paint(
         text: String,
         code: String,
     ): String = if (enabled && text.isNotEmpty()) "\u001b[${code}m$text\u001b[0m" else text
-
-    /** Red, orange, yellow, green, blue, violet, as the 256-color palette has them, which every terminal shows */
-    private val PRIDE = listOf(196, 208, 226, 34, 27, 129)
 }

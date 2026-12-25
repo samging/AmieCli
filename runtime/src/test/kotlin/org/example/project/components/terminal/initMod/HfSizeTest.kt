@@ -1,6 +1,5 @@
 package org.example.project.components.terminal.initMod
 
-import io.ktor.client.HttpClient
 import org.example.project.components.terminal.window.controller.huggingFace.HfHub
 import org.example.project.components.terminal.window.controller.huggingFace.HfSearchFormat
 import org.example.project.components.terminal.window.controller.huggingFace.HfSearchJson
@@ -26,7 +25,7 @@ class HfSizeTest {
 
     @Test
     fun aSearchWithASizeAsksTheHubForTheCountsAndKeepsOnlyWhatFits() {
-        val hub = HfHub(HttpClient())
+        val hub = HfHub(HfHub.client())
         val url = hub.searchUrl("qwen", HfSearchFormat.NO_FILTER, size = HfSize.parse("1B"))
         assertTrue("num_parameters=min%3A0%2Cmax%3A1000000000" in url && "expand%5B%5D=safetensors" in url && "full=true" !in url, url)
         assertTrue("full=true" in hub.searchUrl("qwen", HfSearchFormat.NO_FILTER), "without a size the search is as it was")

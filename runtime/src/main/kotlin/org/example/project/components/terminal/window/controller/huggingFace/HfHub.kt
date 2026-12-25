@@ -1,26 +1,16 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 import org.example.project.amp.ModelFolders
 import org.example.project.amp.ModelSeal
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -29,11 +19,18 @@ import org.example.project.components.terminal.window.controller.util.bytes
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.URI
 import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpHeaders
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.time.Duration
 import java.time.Instant
 
 /** Where a download stands: the file coming in, its place in the list, and the bytes in so far of it and of all */
@@ -88,8 +85,8 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         var pages = 0
         while (page != null && pages++ < MAX_PAGES) {
             val (body, next) = get(page, offline = ::unreachable) { response ->
-                if (!response.status.isSuccess()) throw failure(response.status, response.headers, info.id, info.sha, null)
-                response.bodyAsText() to HfJson.nextLink(response.headers["Link"])
+                if (!response.ok) throw failure(response.status, response.headers, info.id, info.sha, null)
+                response.text() to HfJson.nextLink(response.header("Link"))
             }
             tree += HfJson.tree(body)
             page = next?.let { URI(page!!).resolve(it).toString() }
@@ -106,7 +103,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         val file = repo.files.filter { it.name == "config.json" && (it.size ?: 0) <= CONFIG_MOST }.minByOrNull { it.path.count { c -> c == '/' } } ?: return null
         val url = "$base/${repo.id}/resolve/${segment(repo.sha)}/${file.path.split('/').joinToString("/") { segment(it) }}"
         return try {
-            get(url, offline = ::unreachable) { response -> if (response.status.isSuccess()) HfJson.config(response.bodyAsText()) else null }
+            get(url, offline = ::unreachable) { response -> if (response.ok) HfJson.config(response.text()) else null }
         } catch (e: CancellationException) {
             throw e
         } catch (e: HfException) {
@@ -147,10 +144,10 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
 
     private suspend fun searchPage(url: String): Pair<List<HfSearchResult>, String?> = get(url, offline = ::unreachable) { response ->
         when {
-            response.status.value == 429 -> throw HfException(HfProblem.SERVER, "Hugging Face is turning requests away for now, too many came; try again in a minute")
-            !response.status.isSuccess() -> throw HfException(HfProblem.SERVER, "Hugging Face answered ${response.status.value} to the search; try again in a while")
+            response.status == 429 -> throw HfException(HfProblem.SERVER, "Hugging Face is turning requests away for now, too many came; try again in a minute")
+            !response.ok -> throw HfException(HfProblem.SERVER, "Hugging Face answered ${response.status} to the search; try again in a while")
         }
-        HfSearchJson.results(response.bodyAsText()) to HfJson.nextLink(response.headers["Link"])?.let { URI(url).resolve(it).toString() }
+        HfSearchJson.results(response.text()) to HfJson.nextLink(response.header("Link"))?.let { URI(url).resolve(it).toString() }
     }
 
     /**
@@ -291,9 +288,9 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
             val complete = try {
                 get(url, from, offline = { brokeOff(f.path, it) }) { response ->
                     when {
-                        response.status.value == 416 -> false
-                        response.status == HttpStatusCode.PartialContent -> { stream(response, part, append = true, name, onBytes); true }
-                        response.status.isSuccess() -> { stream(response, part, append = false, name, onBytes); true }
+                        response.status == 416 -> false
+                        response.status == 206 -> { stream(response, part, append = true, name, onBytes); true }
+                        response.ok -> { stream(response, part, append = false, name, onBytes); true }
                         else -> throw failure(response.status, response.headers, repo.id, repo.sha, f.path)
                     }
                 }
@@ -319,17 +316,15 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         )
     }
 
-    private suspend fun stream(response: HttpResponse, part: File, append: Boolean, name: String, onBytes: (Long) -> Unit) {
-        val channel = response.bodyAsChannel()
+    private suspend fun stream(response: Answer, part: File, append: Boolean, name: String, onBytes: (Long) -> Unit) {
         var written = if (append && part.isFile) part.length() else 0L
         val out = disk(name) { FileOutputStream(part, append) }
         out.use {
             val buffer = ByteArray(BUFFER)
             while (true) {
                 currentCoroutineContext().ensureActive()
-                val n = channel.readAvailable(buffer, 0, buffer.size)
+                val n = response.read(buffer)
                 if (n < 0) break
-                if (n == 0) { if (channel.isClosedForRead) break else continue }
                 disk(name) { out.write(buffer, 0, n) }
                 written += n
                 onBytes(written)
@@ -339,8 +334,8 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
 
     /** The body of an API answer, or the failure its status means */
     private suspend fun text(url: String, repo: String, revision: String?, path: String?): String = get(url, offline = ::unreachable) { response ->
-        if (!response.status.isSuccess()) throw failure(response.status, response.headers, repo, revision, path)
-        response.bodyAsText()
+        if (!response.ok) throw failure(response.status, response.headers, repo, revision, path)
+        response.text()
     }
 
     /**
@@ -348,27 +343,20 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
      * redirect stays there; the storage a file is sent on to gets no token). [from] > 0 asks for the bytes from there.
      * A connection that can't be made or breaks off is [offline]'s message.
      */
-    private suspend fun <T> get(start: String, from: Long = 0, offline: (IOException) -> HfException, block: suspend (HttpResponse) -> T): T {
+    private suspend fun <T> get(start: String, from: Long = 0, offline: (IOException) -> HfException, block: suspend (Answer) -> T): T {
         var url = start
         for (hop in 0 until MAX_REDIRECTS) {
             val asked = url
             val step: Hop<T> = try {
-                http.prepareGet(asked) {
-                    if (token != null && URI(asked).host == host) header(HttpHeaders.Authorization, "Bearer $token")
-                    header(HttpHeaders.UserAgent, USER_AGENT)
-                    if (from > 0) header(HttpHeaders.Range, "bytes=$from-")
-                    if ("/api/" in asked) timeout { requestTimeoutMillis = API_TIMEOUT_MS }
-                }.execute<Hop<T>> { response ->
-                    if (response.status.value in 300..399 && response.status != HttpStatusCode.NotModified) {
-                        val location = response.headers[HttpHeaders.Location] ?: throw HfException(HfProblem.SERVER, "Hugging Face sent a redirect with nowhere to go")
-                        Hop.Next(URI(asked).resolve(location).toString())
-                    } else Hop.Done(block(response))
-                }
+                if ("/api/" in asked) withTimeoutOrNull(API_TIMEOUT_MS) { hop(asked, from, block) } ?: throw HttpTimeoutException("no whole answer in ${API_TIMEOUT_MS / 1000} s")
+                else hop(asked, from, block)
             } catch (e: HfException) {
                 throw e
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
+                // A read a cancel interrupts ends as an IOException too: the cancel goes on as one
+                currentCoroutineContext().ensureActive()
                 throw offline(e)
             }
             when (step) {
@@ -379,6 +367,39 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         throw HfException(HfProblem.SERVER, "Hugging Face sent the request round more than $MAX_REDIRECTS redirects")
     }
 
+    /** One request of [get], its connection given back however [block] ends */
+    private suspend fun <T> hop(asked: String, from: Long, block: suspend (Answer) -> T): Hop<T> {
+        val uri = URI(asked)
+        val request = HttpRequest.newBuilder(uri).header("User-Agent", USER_AGENT).apply {
+            if (token != null && uri.host == host) header("Authorization", "Bearer $token")
+            if (from > 0) header("Range", "bytes=$from-")
+        }.GET().build()
+        val response = http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).await()
+        return response.body().use { body ->
+            val answer = Answer(response.statusCode(), response.headers(), body)
+            if (answer.status in 300..399 && answer.status != 304) {
+                val location = answer.header("Location") ?: throw HfException(HfProblem.SERVER, "Hugging Face sent a redirect with nowhere to go")
+                Hop.Next(uri.resolve(location).toString())
+            } else Hop.Done(block(answer))
+        }
+    }
+
+    /** What the Hub answered: the status, the headers, and the body read off the caller's thread, where a cancel ends the read */
+    private class Answer(val status: Int, val headers: HttpHeaders, private val body: InputStream) {
+        val ok: Boolean get() = status in 200..299
+
+        fun header(name: String): String? = headers.firstValue(name).orElse(null)
+
+        suspend fun text(): String = runInterruptible(Dispatchers.IO) { body.readAllBytes() }.toString(Charsets.UTF_8)
+
+        /** Fills [buffer] with what has come in, waiting only for the first of it; how many bytes, -1 at the end */
+        suspend fun read(buffer: ByteArray): Int = runInterruptible(Dispatchers.IO) {
+            var n = body.read(buffer)
+            while (n in 1 until buffer.size && body.available() > 0) n += body.read(buffer, n, buffer.size - n).coerceAtLeast(0)
+            n
+        }
+    }
+
     /** Where one request of [get] got: sent on to another address, or answered */
     private sealed interface Hop<out T> {
         class Next(val url: String) : Hop<Nothing>
@@ -386,10 +407,10 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
     }
 
     /** What a status the Hub answered with means, in the app's words */
-    private fun failure(status: HttpStatusCode, headers: Headers, repo: String, revision: String?, path: String?): HfException {
-        val code = headers["X-Error-Code"]
+    private fun failure(status: Int, headers: HttpHeaders, repo: String, revision: String?, path: String?): HfException {
+        val code = headers.firstValue("X-Error-Code").orElse(null)
         val page = "huggingface.co/$repo"
-        return when (status.value) {
+        return when (status) {
             401, 403 -> HfException(HfProblem.GATED, when {
                 code == "GatedRepo" && token != null -> "$repo is gated, and HF_TOKEN's account has no access yet: accept its terms on $page, then try again"
                 code == "GatedRepo" -> "$repo is gated: accept its terms on $page, then start the app with HF_TOKEN set to a token of that account"
@@ -403,8 +424,8 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
                 else -> "Hugging Face has no model $repo; check the spelling, owner/name"
             })
             429 -> HfException(HfProblem.SERVER, "Hugging Face is turning requests away for now, too many came; try again in a minute")
-            in 500..599 -> HfException(HfProblem.SERVER, "Hugging Face answered ${status.value} for $repo; try again in a while")
-            else -> HfException(HfProblem.SERVER, "Hugging Face answered ${status.value} for ${path ?: repo}")
+            in 500..599 -> HfException(HfProblem.SERVER, "Hugging Face answered $status for $repo; try again in a while")
+            else -> HfException(HfProblem.SERVER, "Hugging Face answered $status for ${path ?: repo}")
         }
     }
 
@@ -457,15 +478,9 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         /** A `config.json` bigger than this is not read for its labels */
         private const val CONFIG_MOST = 1L shl 20
 
-        /** A client for the Hub on [engine]: no redirects of its own (see [get]), no limit on how long a big file takes */
-        fun client(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
-            followRedirects = false
-            expectSuccess = false
-            install(HttpTimeout) {
-                connectTimeoutMillis = 15_000
-                socketTimeoutMillis = 60_000
-            }
-        }
+        /** The JDK's client for the Hub: no redirects of its own (see [get]), no limit on how long a big file takes */
+        fun client(): HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(15)).build()
 
         /** A path segment as a URL holds it: `refs/pr/1` as `refs%2Fpr%2F1`, a space as `%20` */
         fun segment(text: String): String = URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")

@@ -39,6 +39,22 @@ object MemoryNow {
 
     private val pid = ProcessHandle.current().pid().toInt()
 
+    /**
+     * What the process [other], one of this user's, takes: its footprint, which still counts the pages the system
+     * compressed or swapped out while it was idle, as the resident set does not. Null when it is gone or the system can't say
+     */
+    fun footprintOf(other: Long): Long? {
+        rusage?.let { handle ->
+            Arena.ofConfined().use { arena ->
+                val info: MemorySegment = arena.allocate(RUSAGE_SIZE, 8)
+                val status = handle.invokeExact(other.toInt(), RUSAGE_INFO_V2, info) as Int
+                return if (status == 0) info.get(ValueLayout.JAVA_LONG, FOOTPRINT_OFFSET) else null
+            }
+        }
+        val status = runCatching { File("/proc/$other/status").readText() }.getOrNull() ?: return null
+        return SystemStats.parseVmRss(status.replace("VmRSS:", "").replace("RssAnon:", "VmRSS:")) ?: SystemStats.parseVmRss(status)
+    }
+
     /** Now; null when the system can't say */
     fun read(): Reading? {
         val heap = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }

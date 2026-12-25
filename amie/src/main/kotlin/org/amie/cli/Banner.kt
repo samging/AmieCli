@@ -17,18 +17,16 @@ import org.example.project.AmieBuild
 
 /** What the prompt opens with, and what --version says */
 object Banner {
-    val ASCII: String =
-        """
- ▗▄▖ ▗▖  ▗▖▗▄▄▄▖▗▄▄▄▖
-▐▌ ▐▌▐▛▚▞▜▌  █  ▐▌   
-▐▛▀▜▌▐▌  ▐▌  █  ▐▛▀▀▘
-▐▌ ▐▌▐▌  ▐▌▗▄█▄▖▐▙▄▄▖
-""".trimStart('\n').trimEnd()
+    val LOGO: List<String> = listOf(
+        "▄▄ ▄▄ ▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄▄▄ ▄▄▄  ▄▄▄▄",
+        "██▄██ ██▄▄  ██▄█▀   ██  ██▀██ ██▄█▄",
+        " ▀█▀  ██▄▄▄ ██ ██   ██  ▀███▀ ██ ██",
+    )
 
     const val LICENSE_LINE = "License GPL-3.0-or-later: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>. This is free software: you are free to change and redistribute it. There is no warranty."
 
     /** The script compiler's version, the Kotlin a script is written in; the standard library's when it can't be read */
-    private val kotlinVersion: String =
+    val kotlinVersion: String =
         runCatching {
             Class.forName("org.jetbrains.kotlin.config.KotlinCompilerVersion").getField("VERSION").get(null) as String
         }.getOrDefault(KotlinVersion.CURRENT.toString())
@@ -42,6 +40,6 @@ object Banner {
 
     /** The banner, the version line and how to get help, as python's greeting goes */
     fun greetingFor(amp: String): String =
-        Style.pride(ASCII) + "\n" + versionLine + "\n" +
-            Style.dim("Type :help for the commands, :api for the script's functions, :docs for the book, :quit to leave. AMP: $amp")
+        Style.logo(LOGO) + "\n" + versionLine + "\n" +
+            Style.dim("Type :help for the commands, :ui for the interface, :api for the script's functions, :docs for the book, :quit to leave. AMP: $amp")
 }

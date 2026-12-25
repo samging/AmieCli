@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.window.controller.LogLevel
+import org.example.project.components.terminal.window.controller.modules.ModelPool
+import org.example.project.components.terminal.window.controller.modules.ModelUsage
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.getDirectory
@@ -25,18 +27,29 @@ import java.util.concurrent.TimeUnit
  * while those processes keep running. Each such process (a program through AmieModels, `amie run`, the prompt) answers
  * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `amie session list` asks each one.
  *
- * Two requests, one line each, and nothing else: `list` (the process and its sessions, as JSON) and
- * `terminate <name, #id or all>` (how many closed). No code runs through it, and the folder is its user's alone (0700).
+ * Two requests, one line each, and nothing else: `list` (the process, its sessions and its models, as JSON) and
+ * `terminate <name, #id, key or all>` (how many closed). No code runs through it, and the folder is its user's alone (0700).
  * A process that ended leaves no socket behind, and one it left by dying is removed by the next look.
  *
  * Beside those, `served` tells what answers over HTTP there ([Served], which holds no key) and `unserve <key>` stops one of it.
  */
 object LiveSessions {
     @Serializable
-    data class Row(val id: Int, val name: String, val kind: String, val scope: String = "", val running: Boolean = false, val openedAt: String = "")
+    data class Row(val id: Int, val name: String, val kind: String, val scope: String = "", val running: Boolean = false, val openedAt: String = "", val key: String = "")
 
+    /** A model loaded there ([ModelUsage]): [bytes] is what it took, [measured] or as its files weigh ([fileBytes]) */
     @Serializable
-    data class Process(val pid: Long, val label: String, val startedAt: String, val sessions: List<Row>)
+    data class Model(
+        val key: String, val name: String, val kind: String, val bytes: Long = 0, val measured: Boolean = false, val fileBytes: Long = 0,
+        val runs: Int = 0, val running: Int = 0, val runMillis: Long? = null, val usedBy: List<String> = emptyList(),
+    )
+
+    /** [models] is null from a process of an earlier amie, which doesn't say; [pooled] is what its session pool holds, by name */
+    @Serializable
+    data class Process(
+        val pid: Long, val label: String, val startedAt: String, val sessions: List<Row>,
+        val models: List<Model>? = null, val pooled: List<String> = emptyList(),
+    )
 
     @Serializable
     private data class Closed(val closed: Int)
@@ -106,8 +119,10 @@ object LiveSessions {
 
     /** This process as [list] shows it */
     fun here(): Process = Process(pid, label, startedAt, HeadlessAmie.listSessions().map { s ->
-        Row(s.id, s.owner, s.kind, s.scope.orEmpty(), s.running, s.openedAt.toString())
-    })
+        Row(s.id, s.owner, s.kind, s.scope.orEmpty(), s.running, s.openedAt.toString(), s.key)
+    }, ModelUsage.now().map { m ->
+        Model(m.key, m.name, m.kind, m.took?.bytes ?: 0, m.took?.measuredBytes != null, m.took?.fileBytes ?: 0, m.runs, m.running, m.runMillis, m.usedBy)
+    }, ModelPool.liveSessions.map { it.label })
 
     /** Every other process answering for this AMP folder, the oldest first; the sockets of processes that are gone are removed */
     fun others(): List<Process> = sockets().filter { it.first != pid }.mapNotNull { (other, file) ->
@@ -115,7 +130,7 @@ object LiveSessions {
             ?: null.also { if (!ProcessHandle.of(other).map { it.isAlive }.orElse(false)) file.delete() }
     }.sortedBy { it.startedAt }
 
-    /** Closes [what] (a session's name or #id, or all) in the process [other]; how many closed, null when it doesn't answer */
+    /** Closes [what] (a session's name, #id or key, or all) in the process [other]; how many closed, null when it doesn't answer */
     fun terminate(other: Long, what: String): Int? {
         val file = File(dir(), "$other.sock")
         if (!file.exists()) return null
