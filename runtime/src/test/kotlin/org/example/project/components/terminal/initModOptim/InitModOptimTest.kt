@@ -144,7 +144,8 @@ class InitModOptimTest {
         val layout = ModelConversions.pipeline.layout
         assertTrue(Files.isDirectory(layout.onnxConverter) && Files.isDirectory(layout.pteConverter), "$layout")
         if (System.getenv("MODELRT_ROOT") == null && System.getProperty("modelrt.root") == null) {
-            assertEquals(ModelConversions.checkout.canonicalPath, layout.root!!.toFile().canonicalPath, "the checkout is where they are found without MODELRT_ROOT")
+            // Those install.sh put in the add-on folder, when they are, else a checkout's
+            assertTrue(layout.root!!.toFile().canonicalPath in listOf(ModelConversions.addOn, ModelConversions.checkout).map { it.canonicalPath }, "found without MODELRT_ROOT: ${layout.root}")
         }
     }
 
