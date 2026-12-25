@@ -37,6 +37,11 @@ again when the sources changed:
 ./amie --version
 ```
 
+`amie/install.sh --envs` also installs the converters `initModOptim` uses (about 1.3 GB, 1.9 GB on a Mac with CoreML's; needs
+[uv](https://docs.astral.sh/uv/)). Each converter's `installer.txt` names its install script and they run side by side; it
+says which worked, shows the end of the log of any that didn't, and converts a small model as a check. Without a checkout,
+`curl -sSf https://raw.githubusercontent.com/samging/AmieCli/main/amie/install.sh | bash -s -- --envs` fetches the source first.
+
 `./gradlew :amie:installDist` builds it by hand into `amie/build/install/amie`, the folder `install.sh`
 copies; `./gradlew :amie:distZip` zips the same into `build/distributions`, to unpack anywhere.
 
