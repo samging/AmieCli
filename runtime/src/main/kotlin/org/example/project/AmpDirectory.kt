@@ -14,11 +14,13 @@ import java.io.File
  * keeps `AMP/` in the working directory instead.
  * `AMIE_AMP_DIR` names another folder in every case; the tests point it at `build/test-amp`. The `amie.amp.dir` system
  * property does the same where the environment is not the program's to set: a bundle's runner uses it for its own AMP.
+ * `{worker}` in either is the number of the Gradle test worker, so tests run side by side in folders of their own.
  */
 fun getDirectory(): Path = ampDirectory.toOkioPath()
 
 private val ampDirectory: File by lazy {
-    val override = (System.getenv("AMIE_AMP_DIR")?.takeIf { it.isNotBlank() } ?: System.getProperty("amie.amp.dir"))?.let(::File)
+    val override = (System.getenv("AMIE_AMP_DIR")?.takeIf { it.isNotBlank() } ?: System.getProperty("amie.amp.dir"))
+        ?.replace("{worker}", System.getProperty("org.gradle.test.worker") ?: "0")?.let(::File)
     val resources = System.getProperty("compose.application.resources.dir")?.let(::File)
     val dir = when {
         override != null -> override

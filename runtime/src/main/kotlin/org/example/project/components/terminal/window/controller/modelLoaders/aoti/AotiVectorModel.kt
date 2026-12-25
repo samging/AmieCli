@@ -160,7 +160,7 @@ object AotiModels {
 
     /** Why [onnx] can't run here, null when it can: one float32 input and one float32 output, both `[1, n]` with n known */
     private fun inspect(onnx: File): String? = try {
-        OrtSessions.env.createSession(onnx.absolutePath, OrtSession.SessionOptions()).use { session ->
+        OrtSession.SessionOptions().use { OrtSessions.env.createSession(onnx.absolutePath, it) }.use { session ->
             val inputs = session.inputInfo.values.map { it.info as? TensorInfo }
             val outputs = session.outputInfo.values.map { it.info as? TensorInfo }
             when {

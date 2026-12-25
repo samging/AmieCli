@@ -1,5 +1,6 @@
 package org.amie.cli
 
+import org.example.project.util.treeFiles
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.GraphViewer
 import org.example.project.components.terminal.conversion.MergedGraphs
@@ -99,7 +100,7 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
     }
 
     /** The ONNX files of the folder [dir], sorted */
-    internal fun graphsIn(dir: File): List<File> = dir.walkTopDown().filter { it.isFile && it.extension == "onnx" }.sorted().toList()
+    internal fun graphsIn(dir: File): List<File> = dir.treeFiles().filter { it.extension == "onnx" }.sorted().toList()
 
     /** The file [name] is, or the ONNX file of AMP's model of that name; of several, the one picked (null when the pick is left), or without a terminal an error that lists them */
     private fun modelFile(name: String): File? {

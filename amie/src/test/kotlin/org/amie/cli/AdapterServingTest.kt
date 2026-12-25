@@ -1,0 +1,83 @@
+package org.amie.cli
+
+import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.window.controller.runtime.Adapters
+import java.io.File
+import java.net.ServerSocket
+import java.net.URI
+import java.net.http.*
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.test.*
+
+/** `amie adapter` and `amie served` around an address that answers, with graphs that give back what they get */
+class AdapterServingTest {
+    private val stamp = System.nanoTime()
+    private val name = "app-$stamp"
+    private val models = listOf("same-a-$stamp", "same-b-$stamp")
+    private val identity = Base64.getDecoder().decode("CAg6RQoWCgF4EgF5GgRzYW1lIghJZGVudGl0eRIBZ1oTCgF4Eg4KDAgBEggKAggBCgIIAmITCgF5Eg4KDAgBEggKAggBCgIIAkICEBE=")
+
+    @BeforeTest fun start() {
+        testAmp()
+        models.forEach { m -> File(ModelFolders.amp.typeDir(ModelFolders.ModelType.ofWord("onnx")!!), m).run { mkdirs(); File(this, "model.onnx").writeBytes(identity) } }
+    }
+    @AfterTest fun stop() {
+        Adapters.closeAll()
+        Adapters.forget(name)
+        models.forEach { m -> ModelFolders.amp.typesOf(m).forEach { it.second.deleteRecursively() } }
+    }
+
+    private fun Printed.ok(vararg parts: String) = also { assertEquals(Amie.EXIT_OK, code, out + err); parts.forEach { p -> assertTrue(p in out, "$p in\n$out") } }
+    private fun Printed.fails(part: String) = also { assertNotEquals(Amie.EXIT_OK, code, out); assertTrue(part in err, "$part in\n$err") }
+
+    private fun post(url: String, body: String): Pair<Int, String> = HttpClient.newHttpClient().use { c ->
+        c.send(HttpRequest.newBuilder(URI(url)).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).let { it.statusCode() to it.body() }
+    }
+
+    @Test
+    fun `an adapter is served, changed, listed and stopped by its commands`() {
+        val (first, second) = models
+        val port = ServerSocket(0).use { it.localPort }
+        lateinit var printed: Printed
+        // printed() swaps the process's output, so the server's own lines are read once it has ended
+        val serving = thread { printed = amie("adapter serve $name $first --port $port") }
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+        while (Adapters.all.none { it.name == name } && serving.isAlive && System.nanoTime() < until) Thread.sleep(20)
+        val url = Adapters.all.firstOrNull { it.name == name }?.url ?: run { serving.join(5000); fail(printed.out + printed.err) }
+
+        assertEquals(200, post(url, """{"inputs":{"x":[1.5,2.5]}}""").first)
+        // A body nested deeper than any stack is an error to the one who sent it, and the next is answered
+        val deep = "[".repeat(200_000)
+        assertTrue(post(url, "{\"inputs\":{\"x\":$deep}}").first in 400..499)
+        assertEquals(200, post(url, """{"inputs":{"x":[3,4]}}""").first)
+
+        amie("adapter list").ok(name, first, "answering")
+        amie("served").ok("adapter", name, first)
+        amie("adapter use $name $second --keep").ok("answers with '$second' now, before it '$first'")
+        amie("served list").ok(second, "($first kept)")
+        amie("adapter use $name nobody-$stamp").fails("nobody-$stamp")
+        amie("adapter list").ok(second)
+        amie("adapter remove $name").fails("stop it first")
+        amie("served stop nobody-$stamp").fails("Nothing called")
+        amie("served graph nobody-$stamp").fails("Nothing called")
+        amie("served stop adapter:$name").ok("Stopped the adapter $name")
+        serving.join(30_000)
+        assertFalse(serving.isAlive, "it ends once it was stopped")
+        amie("served").ok("not running")
+        amie("adapter use $name $first").ok("isn't running; it starts with '$first'")
+        amie("adapter remove $name").ok("is forgotten")
+        amie("adapter remove $name").fails("No adapter")
+        amie("adapter use $name $first").fails("No adapter")
+    }
+
+    @Test
+    fun `what can't be served says why`() {
+        amie("adapter serve $name").fails("Which model answers first?")
+        amie("adapter serve $name m --port 0").fails("--port needs a number")
+        amie("adapter serve $name m --field a").fails("--field is yours=text")
+        amie("adapter serve $name nobody-$stamp --port ${ServerSocket(0).use { it.localPort }}").fails("nobody-$stamp")
+        amie("adapter serve $name ${models[0]} --host 0.0.0.0").fails("needs a key")
+        assertTrue(Adapters.all.none { it.name == name })
+    }
+}

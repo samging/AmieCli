@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
+import org.example.project.util.treeFiles
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.djl.inference.Predictor
 import ai.djl.ndarray.NDArray
@@ -114,7 +115,7 @@ class DjlModel private constructor(
         private set
 
     /** What its files weigh: the file, or every file of the SavedModel folder */
-    val bytes: Long by lazy { if (path.isFile) path.length() else path.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+    val bytes: Long by lazy { if (path.isFile) path.length() else path.treeFiles().sumOf { it.length() } }
 
     /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
     private val generatorOnce = lazy {

@@ -255,11 +255,20 @@ class AotiLibrary(libPath: Path) {
          * Loads the bundled native library, or the one named by the system property
          * `aoti.ffi.lib` or the environment variable `AOTI_FFI_LIB`.
          */
-        fun default(): AotiLibrary = AotiLibrary(resolveLibrary())
+        // One of each library file, for as long as the app runs: a loaded library is never unloaded, so one for every
+        // model opened would each leave a copy of it in memory and in the temp folder
+        private val loaded = java.util.concurrent.ConcurrentHashMap<Path, AotiLibrary>()
+        private val bundled: Path by lazy(::extractLibrary)
+
+        fun default(): AotiLibrary = loaded.computeIfAbsent(resolveLibrary(), ::AotiLibrary)
 
         private fun resolveLibrary(): Path {
             System.getProperty("aoti.ffi.lib")?.let { return Path.of(it) }
             System.getenv("AOTI_FFI_LIB")?.let { return Path.of(it) }
+            return bundled
+        }
+
+        private fun extractLibrary(): Path {
 
             val name = System.mapLibraryName("aoti_ffi")
             val resource = "/native/${platformDir()}/$name"

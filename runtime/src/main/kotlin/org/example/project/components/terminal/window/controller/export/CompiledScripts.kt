@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.util.treeFiles
 import kotlinx.coroutines.runBlocking
 import org.example.project.components.terminal.window.controller.script.ScriptEngineCache
 import org.example.project.components.terminal.window.controller.script.ScriptErrors
@@ -209,7 +210,7 @@ internal object CompiledRuntime {
         val classes = linkedMapOf<String, () -> ByteArray>()
         val others = linkedMapOf<String, () -> ByteArray>()
         sources.forEach { source ->
-            if (source.isDirectory) source.walkTopDown().filter { it.isFile }.forEach { file ->
+            if (source.isDirectory) source.treeFiles().forEach { file ->
                 val path = file.relativeTo(source).invariantSeparatorsPath
                 (if (path.endsWith(".class")) classes else others).putIfAbsent(path) { file.readBytes() }
             } else if (source.isFile) JarFile(source).use { jar ->

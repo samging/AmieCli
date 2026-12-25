@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.util.deleteTree
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -301,7 +302,7 @@ private fun renameLocked(name: String, target: String): Boolean {
         LabelQueue.locked(targetQueue) {
             if (!dir.renameTo(newDir)) {
                 dir.copyRecursively(newDir, overwrite = true)
-                dir.deleteRecursively()
+                dir.deleteTree()
             }
             File(newDir, "module.json").writeText(moduleJson.encodeToString(manifest.copy(name = target)))
             if (queue.isFile && !queue.renameTo(targetQueue)) {
@@ -346,7 +347,7 @@ fun deleteModule(name: String): Boolean = ModuleLocks.locked(name) {
     val file = LabelQueue.fileFor(name)
     val queue = file.takeIf { it.exists() }
     // The queue goes holding its lock, after the folder: a label given meanwhile finds no model and writes nothing
-    val gone = dir.deleteRecursively() and LabelQueue.locked(file) { !file.exists() || file.delete() }
+    val gone = dir.deleteTree() and LabelQueue.locked(file) { !file.exists() || file.delete() }
     val registry = readRegistry()
     registryFile.writeText(moduleJson.encodeToString(registry.copy(modules = registry.modules - name)))
     ModelGroups.forget(name)

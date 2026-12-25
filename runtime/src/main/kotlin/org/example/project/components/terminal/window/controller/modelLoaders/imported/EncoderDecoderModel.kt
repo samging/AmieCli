@@ -28,7 +28,8 @@ class EncoderDecoderModel internal constructor(
     override val decoderWithPast: onnxModel?,
     private val homes: List<File>,
 ) : InteractionModel {
-    private val tokenizer: HuggingFaceTokenizer? by lazy { ModelText.tokenizer(homes) }
+    private val tokenizerOnce = lazy { ModelText.tokenizer(homes) }
+    private val tokenizer: HuggingFaceTokenizer? by tokenizerOnce
 
     /** generation_config.json over config.json, the nearest of each */
     private val configs: List<JsonObject> by lazy {
@@ -162,6 +163,8 @@ class EncoderDecoderModel internal constructor(
         decoderWithPast?.close()
         decoder.close()
         encoder.close()
+        // Native too, and nothing else gives it back; one never asked for isn't opened to be closed
+        if (tokenizerOnce.isInitialized()) runCatching { tokenizer?.close() }
     }
 
     companion object {

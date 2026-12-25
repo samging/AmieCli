@@ -81,17 +81,23 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+// Four JVMs at most: each holds up to 1 GB of heap, and the models outside it
+val testForks = providers.gradleProperty("testForks").map { it.toInt() }.orNull ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 tasks.withType<Test>().configureEach {
     useJUnit()
     // Only the test classes: their nested enums, fixtures and *Kt files are not tests
     include("**/*Test.class")
     maxHeapSize = "1g"
+    // The classes run side by side, each JVM on an AMP folder of its own; -PtestForks=1 runs them one after another
+    maxParallelForks = testForks
     // modelrt's ExecuTorch runtime calls its native library through java.lang.foreign
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // Conversions of the tests are cached apart from the user's ~/.cache/modelrt
     environment("MODELRT_CACHE_DIR", layout.buildDirectory.dir("test-modelrt-cache").get().asFile.path)
-    // A folder of its own, never the user's AMP
-    environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
+    // A folder of its own, never the user's AMP: a new one for each JVM (AmpDirectory.kt puts its worker's number in)
+    val amp = layout.buildDirectory.dir("test-amp").get().asFile
+    environment("AMIE_AMP_DIR", "${amp.path}/{worker}")
+    doFirst { amp.deleteRecursively() }
     // AmieModels runs only from an installed interpreter; its tests run it from the build
     systemProperty("amie.library.anywhere", "true")
     // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent

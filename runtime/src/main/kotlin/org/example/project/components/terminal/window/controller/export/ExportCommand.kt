@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.window.controller.script.ScriptTemplates
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.getDirectory
@@ -66,7 +67,7 @@ object ExportCommand {
         if (plan.problems.isNotEmpty() && !allowMissing) fail("Nothing written. Deal with the above, or pass --allow-missing.")
         val written = runCatching { ScriptExporter.write(plan, File(out!!)) { step, _ -> if (step.startsWith("compiling")) println("  $step") } }
             .getOrElse { fail(if (it is ExportFailed) "Nothing written; the script doesn't compile:\n" + it.problems.joinToString("\n") { "  $it" } else it.message ?: "The export failed") }
-        val size = written.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val size = written.treeFiles().sumOf { it.length() }
         println("Bundle written to ${written.absolutePath} (${size shr 20} MB); run it with: ${ScriptExporter.javaLine(written)}")
         exitProcess(0)
     }

@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.deleteTree
+import org.example.project.util.treeFiles
 import modelrt.ModelKind
 import modelrt.ModelPipeline
 import modelrt.convert.ConversionCache
@@ -149,7 +151,7 @@ object ModelConversions {
         }
         return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes).also {
             // An .mlpackage is a folder
-            ModelMemory.remember(it, grew, files.sumOf { f -> f.walkTopDown().filter(File::isFile).sumOf(File::length) })
+            ModelMemory.remember(it, grew, files.sumOf { f -> f.treeFiles().sumOf(File::length) })
         }
     }
 
@@ -320,7 +322,7 @@ object ModelConversions {
             }
             val stamps = ConvertedHome.stamps(base, sourceFiles)
             val staging = File(dir, ".converting-${model.nameWithoutExtension}")
-            staging.deleteRecursively()
+            staging.deleteTree()
             staging.mkdirs()
             val started = System.nanoTime()
             val route = when (target) {
@@ -359,7 +361,7 @@ object ModelConversions {
                     }
                 } }
             } catch (e: Throwable) {
-                staging.deleteRecursively()
+                staging.deleteTree()
                 // A first conversion that failed leaves no empty folder behind
                 if (dir.list()?.isEmpty() == true) dir.delete()
                 throw e
@@ -381,10 +383,10 @@ object ModelConversions {
     fun discard(files: List<File>, why: String) {
         val model = files.firstOrNull() ?: return
         val dir = model.absoluteFile.parentFile
-        files.forEach { it.deleteRecursively() }
+        files.forEach { it.deleteTree() }
         ConvertedHome.recordFile(model).delete()
         val left = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") }
-        if (left.all { it.isFile && it.name in SIDE_FILES }) dir.deleteRecursively()
+        if (left.all { it.isFile && it.name in SIDE_FILES }) dir.deleteTree()
         ModelFolders.amp.logChange("removed  ${shown(model)}: $why")
     }
 
@@ -501,7 +503,7 @@ object ModelConversions {
     private fun copy(from: File, to: File): File {
         to.absoluteFile.parentFile.mkdirs()
         if (from.isDirectory) {
-            to.deleteRecursively()
+            to.deleteTree()
             from.copyRecursively(to, overwrite = true)
         } else {
             Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -509,7 +511,7 @@ object ModelConversions {
         return to
     }
 
-    private fun sizeOf(file: File): Long = if (file.isDirectory) file.walkTopDown().filter { it.isFile }.sumOf { it.length() } else file.length()
+    private fun sizeOf(file: File): Long = if (file.isDirectory) file.treeFiles().sumOf { it.length() } else file.length()
 
     private fun requireWritten(file: File, source: ModelSource, target: ModelFile) =
         check(file.exists() && sizeOf(file) > 0) { "converting ${source.name} to ${target.label} wrote nothing at ${file.path}" }

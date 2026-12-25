@@ -87,7 +87,8 @@ private data class Release(val tag_name: String, val html_url: String = "", val 
  * in it; its origin (repository, version, page) is written beside it, and the next open of the same version is local.
  */
 object GitHubJars {
-    private const val API = "https://api.github.com"
+    /** Where GitHub is asked; the tests ask a server of their own */
+    internal var api: String = "https://api.github.com"
     private const val LISTING_TTL_MS = 5 * 60_000L
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build()
@@ -123,10 +124,10 @@ object GitHubJars {
 
     /** The jars of one repository: the files of its top folder (or [dir]) and the assets of its latest release */
     fun list(repo: String, dir: String = "", ref: String? = null): List<GitHubJar> {
-        val files = get("$API/repos/$repo/contents/${encodePath(dir)}${refQuery(ref)}", "application/vnd.github+json")?.let { body ->
+        val files = get("$api/repos/$repo/contents/${encodePath(dir)}${refQuery(ref)}", "application/vnd.github+json")?.let { body ->
             parseContents(repo, String(body), ref)
         }.orEmpty()
-        val release = get("$API/repos/$repo/releases/latest", "application/vnd.github+json")?.let { parseRelease(repo, String(it)) }.orEmpty()
+        val release = get("$api/repos/$repo/releases/latest", "application/vnd.github+json")?.let { parseRelease(repo, String(it)) }.orEmpty()
         return files + release.filter { r -> files.none { it.name == r.name } }
     }
 
@@ -135,7 +136,7 @@ object GitHubJars {
         val items = if (element is kotlinx.serialization.json.JsonArray) json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(ContentItem.serializer()), element)
         else listOf(json.decodeFromJsonElement(ContentItem.serializer(), element))
         return items.filter { it.type == "file" && it.name.endsWith(".jar", ignoreCase = true) }.map {
-            GitHubJar(repo, it.name, it.path, it.size, it.sha, "$API/repos/$repo/contents/${encodePath(it.path)}${refQuery(ref)}",
+            GitHubJar(repo, it.name, it.path, it.size, it.sha, "$api/repos/$repo/contents/${encodePath(it.path)}${refQuery(ref)}",
                 it.html_url ?: "https://github.com/$repo/blob/${ref ?: "HEAD"}/${it.path}")
         }
     }
@@ -150,10 +151,10 @@ object GitHubJars {
 
     /** The jar a spec names, as the repository has it now; throws with the reason when it has none */
     fun find(spec: GitHubSpec): GitHubJar {
-        get("$API/repos/${spec.repo}/contents/${encodePath(spec.path)}${refQuery(spec.ref)}", "application/vnd.github+json")?.let { body ->
+        get("$api/repos/${spec.repo}/contents/${encodePath(spec.path)}${refQuery(spec.ref)}", "application/vnd.github+json")?.let { body ->
             parseContents(spec.repo, String(body), spec.ref).firstOrNull()?.let { return it }
         }
-        val release = if (spec.ref == null) "$API/repos/${spec.repo}/releases/latest" else "$API/repos/${spec.repo}/releases/tags/${URLEncoder.encode(spec.ref, Charsets.UTF_8)}"
+        val release = if (spec.ref == null) "$api/repos/${spec.repo}/releases/latest" else "$api/repos/${spec.repo}/releases/tags/${URLEncoder.encode(spec.ref, Charsets.UTF_8)}"
         get(release, "application/vnd.github+json")?.let { body ->
             parseRelease(spec.repo, String(body)).firstOrNull { it.name == spec.fileName }?.let { return it }
         }
@@ -186,7 +187,7 @@ object GitHubJars {
             }
             throw e
         }
-        if (local.isFile && origin?.version == remote.version) return local
+        if (local.isFile && origin?.sha == remote.version) return local
         return download(remote)
     }
 
@@ -212,7 +213,7 @@ object GitHubJars {
     private fun get(url: String, accept: String): ByteArray? {
         var address = url
         repeat(5) {
-            val toApi = URI.create(address).host == "api.github.com"
+            val toApi = URI.create(address).authority == URI.create(api).authority
             val request = HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(60))
                 .header("Accept", accept).header("User-Agent", "amie-desktop").header("X-GitHub-Api-Version", "2022-11-28")
                 .apply { if (toApi) token()?.let { header("Authorization", "Bearer $it") } }

@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.deleteTree
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.example.project.amp.ModelFolders
@@ -146,11 +147,11 @@ object ConvertedHome {
         val moved = names.map { name ->
             val from = File(staging, name)
             val to = File(dir, name)
-            if (to.isDirectory) to.deleteRecursively()
+            if (to.isDirectory) to.deleteTree()
             Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             to
         }
-        staging.deleteRecursively()
+        staging.deleteTree()
         return moved
     }
 

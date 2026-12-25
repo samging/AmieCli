@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.treeFiles
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.window.controller.huggingFace.HfVerify
@@ -44,7 +45,7 @@ object MergeChecks {
     fun sources(parts: List<MergedGraphs.Part>, folders: ModelFolders = ModelFolders.amp, origin: ((File) -> ModelOrigins.Origin)? = null, within: String = ""): List<Source> = parts.flatMap { part ->
         val key = within + part.key
         val here = part.file.takeIf { it.isFile }
-        val file = here?.takeIf { matches(it, part) } ?: folders.root.walkTopDown().onEnter { !it.name.startsWith(".") }
+        val file = here?.takeIf { matches(it, part) } ?: folders.root.treeFiles { !it.name.startsWith(".") }
             .filter { it.isFile && it.extension == "onnx" && it != here }.firstOrNull { matches(it, part) }
         val problem = when {
             part.sha256.isEmpty() -> "the record has no SHA-256 of it"

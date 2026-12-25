@@ -13,6 +13,8 @@
  */
 package org.amie.cli
 
+import org.example.project.util.deleteTree
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.MergeChecks
 import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -115,7 +117,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 val gone = when (kind) {
                     "intent" -> deleteModule(name)
                     "imported" -> ImportedList.delete(folders, name)
-                    else -> dir.deleteRecursively()
+                    else -> dir.deleteTree()
                 }
                 if (!gone) return fail("'$name' could not be removed entirely; what is left is in ${dir.shown}")
                 if (kind == "imported") println("model '$name' removed, with what was converted from it: ${ImportedList.lastDeleted.joinToString { it.shown }} gone")
@@ -204,7 +206,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
         } else if (models.isNotEmpty()) {
             println("  model: ${shown(models.first())}" + if (models.size > 1) "; also ${models.drop(1).joinToString { shown(it) }}" else "")
         }
-        val companions = i.dir.walkTopDown().filter { it.isFile && it !in models && it.name != ImportedList.SOURCE }.sortedBy { it.path }.toList()
+        val companions = i.dir.treeFiles().filter { it !in models && it.name != ImportedList.SOURCE }.sortedBy { it.path }.toList()
         if (companions.isNotEmpty()) println("  with: ${companions.joinToString { shown(it) }}")
         val tokenizer = companions.firstOrNull { it.name == "tokenizer.json" }
         println("  tokenizer: " + (tokenizer?.let { "${it.relativeTo(i.dir).invariantSeparatorsPath}; text goes in as its ids" + if (pair != null) ", .tokens(text) and .text(ids) use it" else "" } ?: "none; the model takes tensors, or numbers read from the text"))

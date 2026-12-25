@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.util.deleteTree
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -75,7 +76,7 @@ object ModelVersions {
         runCatching {
             val model = File(dir, manifest.model)
             if (!model.isFile) return
-            if (target.exists()) target.deleteRecursively()
+            if (target.exists()) target.deleteTree()
             target.mkdirs()
             model.copyTo(File(target, manifest.model), overwrite = true)
             File(dir, "module.json").copyTo(File(target, "module.json"), overwrite = true)
@@ -89,7 +90,7 @@ object ModelVersions {
     fun prune(dir: File, keep: Int = KEEP) {
         val kept = keptDirs(dir)
         if (kept.size <= keep) return
-        kept.sortedBy { it.first }.dropLast(keep).forEach { (_, d) -> d.deleteRecursively() }
+        kept.sortedBy { it.first }.dropLast(keep).forEach { (_, d) -> d.deleteTree() }
     }
 
     /** The numbers of the heads kept in [dir]'s versions/, oldest first: a listing only, cheap enough to ask often */

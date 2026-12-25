@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.util.deleteTree
 import org.example.project.components.terminal.conversion.ModelConversions
 import java.io.File
 
@@ -15,7 +16,7 @@ internal object CoreMlExport {
         val check = pipeline.loadCoreML(mlpackage).use { pipeline.verify(pt2.toPath(), it) }
         check(check.passed) { "the CoreML model of ${pt2.name} doesn't answer as its ExportedProgram does: ${check.reason}" }
         into.parentFile?.mkdirs()
-        into.deleteRecursively()
+        into.deleteTree()
         mlpackage.toFile().copyRecursively(into, overwrite = true)
     }
 }

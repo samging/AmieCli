@@ -1,5 +1,7 @@
 package org.example.project.settings
 
+import org.example.project.util.deleteTree
+import org.example.project.util.isLink
 import java.io.File
 
 /** What the tree of the AMP folder does to the files: deletes, and prunes the folders that end up empty */
@@ -15,7 +17,8 @@ object AmpFiles {
             val children = dir.listFiles() ?: return false
             var empty = true
             for (child in children) {
-                if (child.isDirectory) { if (!prune(child)) empty = false }
+                // A link is something in the folder, and what it points at is not ours to prune
+                if (child.isDirectory && !child.isLink) { if (!prune(child)) empty = false }
                 else empty = false
             }
             if (empty && dir != root && dir.delete()) { removed += dir; return true }
@@ -27,7 +30,7 @@ object AmpFiles {
 
     /** Deletes the file (or folder with everything in it), then every folder under [root] that is left holding nothing */
     fun delete(root: File, target: File): Boolean {
-        val gone = if (target.isDirectory) target.deleteRecursively() else target.delete()
+        val gone = (target.exists() || target.isLink) && target.deleteTree()
         if (!gone) return false
         pruneEmptyFolders(root)
         return true

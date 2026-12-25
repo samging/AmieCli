@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.jetbrainDLBuilder
 
+import org.example.project.util.deleteTree
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.integrations.amiePilot.BundledModels
 import org.example.project.components.terminal.integrations.amiePilot.embedEach
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -106,16 +108,16 @@ object EmbeddingCache {
     /** Every vector of every store, gone; they are made again the next time a text is embedded */
     @Synchronized
     fun clear(): Long {
-        val freed = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val freed = root.treeFiles().sumOf { it.length() }
         stores.values.forEach { it.forget() }
         stores.clear()
-        root.deleteRecursively()
+        root.deleteTree()
         logInternal("embeddings: cache cleared (${bytes(freed)} freed)")
         return freed
     }
 
     /** Bytes on disk across the stores */
-    fun sizeOnDisk(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun sizeOnDisk(): Long = root.treeFiles().sumOf { it.length() }
 
     private fun countRecords(file: File): Int = runCatching {
         if (!file.isFile) return 0

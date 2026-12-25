@@ -30,6 +30,9 @@ data class MavenHit(val group: String, val artifact: String, val latestVersion: 
 object MavenCentral {
     const val SEARCH = "https://central.sonatype.com/solrsearch/select"
 
+    /** Where it is asked; the tests ask a server of their own */
+    internal var search: String = SEARCH
+
     private val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(15)).build()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -104,7 +107,7 @@ object MavenCentral {
     )
 
     private fun request(solr: String, rows: Int, core: String?): HttpRequest {
-        val url = "$SEARCH?q=${URLEncoder.encode(solr, Charsets.UTF_8)}&rows=$rows&wt=json" + (core?.let { "&core=$it" } ?: "")
+        val url = "$search?q=${URLEncoder.encode(solr, Charsets.UTF_8)}&rows=$rows&wt=json" + (core?.let { "&core=$it" } ?: "")
         return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("Accept", "application/json").header("User-Agent", "amie-pilot").GET().build()
     }
 

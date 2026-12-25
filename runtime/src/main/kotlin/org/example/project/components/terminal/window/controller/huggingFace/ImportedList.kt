@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.util.deleteTree
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +76,7 @@ object ImportedList {
             .map { dir ->
                 val source = read(dir)
                 val format = HfFormat.fromSourceKey(source?.format) ?: guessFormat(dir)
-                ImportedModel(dir.name, dir, source, format, source?.files?.sumOf { it.size } ?: dir.walkTopDown().filter { it.isFile }.sumOf { it.length() })
+                ImportedModel(dir.name, dir, source, format, source?.files?.sumOf { it.size } ?: dir.treeFiles().sumOf { it.length() })
             }
 
     /** The `source.json` of a model folder, null when it has none or it can't be read */
@@ -103,7 +105,7 @@ object ImportedList {
 
     /** Throws away what a download of [name] left in `.incoming`: a cancel means nothing of it is wanted */
     fun discard(folders: ModelFolders, name: String) {
-        if (safe(name)) stagingOf(folders, name).deleteRecursively()
+        if (safe(name)) stagingOf(folders, name).deleteTree()
     }
 
     /** What the last [delete] removed */
@@ -115,7 +117,7 @@ object ImportedList {
         if (!safe(name)) return false
         val dirs = folders.typesOf(name).map { it.second } + listOf(File(folders.imported, name)).filter { it.isDirectory }
         if (dirs.isEmpty()) return false
-        val gone = dirs.filter { it.deleteRecursively() }
+        val gone = dirs.filter { it.deleteTree() }
         gone.forEach { folders.logChange("deleted  ${it.parentFile.name}/$name") }
         lastDeleted = gone
         return gone.size == dirs.size
@@ -124,7 +126,7 @@ object ImportedList {
     private fun safe(name: String) = name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name
 
     private fun guessFormat(dir: File): HfFormat? {
-        val files = dir.walkTopDown().filter { it.isFile }.map { HfFile(it.relativeTo(dir).invariantSeparatorsPath, it.length()) }.toList()
+        val files = dir.treeFiles().map { HfFile(it.relativeTo(dir).invariantSeparatorsPath, it.length()) }.toList()
         return HfListing.fromRepoFiles(files).defaultPick()?.format
     }
 }
