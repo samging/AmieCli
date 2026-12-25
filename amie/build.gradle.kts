@@ -69,19 +69,25 @@ tasks.startScripts {
     }
 }
 
+// Four JVMs at most: each holds up to 1 GB of heap, and the models outside it
+val testForks = providers.gradleProperty("testForks").map { it.toInt() }.orNull ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 tasks.withType<Test>().configureEach {
     useJUnit()
     // Only the test classes: the helpers beside them are not tests
     include("**/*Test.class")
     maxHeapSize = "1g"
-    // A folder of its own, never the user's AMP
-    environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
+    // The classes run side by side, each JVM on an AMP folder of its own; -PtestForks=1 runs them one after another
+    maxParallelForks = testForks
+    // A folder of its own, never the user's AMP: a new one for each JVM (AmpDirectory.kt puts its worker's number in)
+    val amp = layout.buildDirectory.dir("test-amp").get().asFile
+    environment("AMIE_AMP_DIR", "${amp.path}/{worker}")
+    doFirst { amp.deleteRecursively() }
 }
 
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
 // ./gradlew coverage: every test of both modules, then one report of what they reached, in amie/build/reports/jacoco,
-// checked against leastLinesCovered
+// checked against leastLinesCovered and leastBranchesCovered
 tasks.testCodeCoverageReport {
     reports {
         html.required.set(true)
@@ -89,15 +95,21 @@ tasks.testCodeCoverageReport {
         csv.required.set(true)
     }
 }
-// Fails when the tests of both modules together reach less than this much of the lines: raise it as they reach more
-val leastLinesCovered = "0.65".toBigDecimal()
+// Fails when the tests of both modules together reach less than this much of the lines or branches: raise them as they reach more
+val leastLinesCovered = "0.80".toBigDecimal()
+val leastBranchesCovered = "0.56".toBigDecimal()
 val checkCoverage = tasks.register<JacocoCoverageVerification>("checkCoverage") {
     val report = tasks.testCodeCoverageReport.get()
     dependsOn(report)
     executionData.from(report.executionData)
     classDirectories.from(report.classDirectories)
     sourceDirectories.from(report.sourceDirectories)
-    violationRules { rule { limit { counter = "LINE"; minimum = leastLinesCovered } } }
+    violationRules {
+        rule {
+            limit { counter = "LINE"; minimum = leastLinesCovered }
+            limit { counter = "BRANCH"; minimum = leastBranchesCovered }
+        }
+    }
 }
 tasks.register("coverage") {
     group = "verification"

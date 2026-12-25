@@ -1,5 +1,6 @@
 package org.example.project.amp
 
+import org.example.project.util.treeFiles
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
@@ -16,7 +17,7 @@ object ModelSeal {
     /** Locks every file under [dir]; false where the file system has no POSIX permissions (Windows), which leaves them as they are */
     fun seal(dir: File): Boolean {
         if (!dir.isDirectory || "posix" !in dir.toPath().fileSystem.supportedFileAttributeViews()) return false
-        dir.walkTopDown().filter { it.isFile }.forEach { Files.setPosixFilePermissions(it.toPath(), readOnly) }
+        dir.treeFiles().forEach { Files.setPosixFilePermissions(it.toPath(), readOnly) }
         return true
     }
 }

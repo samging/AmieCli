@@ -118,7 +118,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
     companion object {
         /** The prompt's terminal while one is open, for a pick made at it */
         @Volatile var currentTerminal: Terminal? = null
-            private set
+            internal set
 
         /** Whether a prompt is open at a terminal: what a command starts there stays, and the prompt comes back at once */
         val running: Boolean get() = currentTerminal != null

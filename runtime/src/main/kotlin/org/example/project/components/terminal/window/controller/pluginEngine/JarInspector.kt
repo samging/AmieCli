@@ -46,7 +46,10 @@ object JarInspector {
     private val cache = ConcurrentHashMap<String, Pair<String, JarContents>>()
 
     fun inspect(file: File): JarContents? {
-        if (!file.isFile) return null
+        if (!file.isFile) {
+            cache.remove(file.absolutePath)
+            return null
+        }
         val stamp = "${file.length()}:${file.lastModified()}"
         cache[file.absolutePath]?.let { (s, contents) -> if (s == stamp) return contents }
         val contents = runCatching { read(file) }.getOrNull() ?: return null

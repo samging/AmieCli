@@ -66,6 +66,12 @@ object ScriptEngineCache {
         }
     }
 
+    /** Drops the engine of an env's classpath that is no longer the env's: held here, each change of its jars would keep a whole compiler */
+    @Synchronized
+    internal fun forget(loader: ClassLoader) {
+        envEngines.remove(loader)
+    }
+
     val classLoader: ClassLoader get() = appClassLoader
 
     /**
@@ -175,6 +181,7 @@ internal object ScriptRunner {
 
             val assembled = assembleScript(rewrite(code))
             header = ScriptErrors.headerLines(code, assembled)
+            assemblyPath.parentFile.mkdirs() // the first run of a new AMP folder has no pluginDir yet
             assemblyPath.writeText(assembled)
             try {
                 // Execution phase: env packages are loaded through the env classloader

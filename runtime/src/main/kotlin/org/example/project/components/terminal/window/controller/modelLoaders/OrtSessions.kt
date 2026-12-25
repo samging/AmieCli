@@ -45,10 +45,10 @@ object OrtSessions {
     val all: List<ManagedSession> get() = sessions.values.sortedBy { it.id }
 
     /** Opens a session for [path] off the UI thread; [name] is how it shows up and is cancelled */
-    fun open(name: String, path: String): ManagedSession = opened(name, path) { env.createSession(path, sessionOptions()) }
+    fun open(name: String, path: String): ManagedSession = opened(name, path) { sessionOptions().use { env.createSession(path, it) } }
 
     /** The same from the bytes of a model, whatever [path], which only says where they came from, holds by now */
-    fun open(name: String, path: String, model: ByteArray): ManagedSession = opened(name, path) { env.createSession(model, sessionOptions()) }
+    fun open(name: String, path: String, model: ByteArray): ManagedSession = opened(name, path) { sessionOptions().use { env.createSession(model, it) } }
 
     /**
      * How every session here is opened. ORT gives each session a native thread pool of its own, one thread per core,
@@ -58,6 +58,8 @@ object OrtSessions {
      * CPU in two seconds on a Mac, StartupCostTest; a Pi's cores are slower and fewer). The pool keeps one thread per
      * core, since fewer made a text slower (10 to 12 ms with four threads on ten cores), unless `-Damie.ort.threads=N`
      * says how many, which leaves a core for the window on a Pi.
+     *
+     * It is native memory of its own, which the session copies: whoever asks for one closes it.
      */
     internal fun sessionOptions(): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
         if (!tuned) return@apply

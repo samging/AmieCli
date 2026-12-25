@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.deleteTree
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -91,7 +92,7 @@ object OnnxMerges {
             for (file in listOf(data, model, record)) File(staging, file.name).takeIf { it.isFile }?.let { Files.move(it.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
             return Done(model, record, merged.copy(path = model.toPath()))
         } finally {
-            staging.deleteRecursively()
+            staging.deleteTree()
         }
     }
 

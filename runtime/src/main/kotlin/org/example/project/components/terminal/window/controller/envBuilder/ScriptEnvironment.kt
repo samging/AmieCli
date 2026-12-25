@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.envBuilder
 
+import org.example.project.components.terminal.window.controller.script.ScriptEngineCache
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -319,6 +320,8 @@ class ScriptEnvironment internal constructor(
         val jars = jars()
         if (jars.isEmpty()) return parent
         loader?.let { (files, cl) -> if (files == jars) return cl }
+        // Its engine is the compiler with these jars: what still runs on it keeps it, nothing else does
+        loader?.let { (_, old) -> ScriptEngineCache.forget(old) }
         return URLClassLoader("amie-env-$name", jars.map { it.toURI().toURL() }.toTypedArray(), parent).also { loader = jars to it }
     }
 
@@ -462,6 +465,7 @@ private class Resolver {
             .build()
     private val metaCache = mutableMapOf<String, ModuleMeta>()
     private val pomCache = mutableMapOf<String, EffectivePom?>()
+    private val reading = LinkedHashSet<String>()
     private val origins = mutableMapOf<String, String>()
 
     fun origin(c: Coordinate): String = origins[c.toString()] ?: "cache"
@@ -611,9 +615,24 @@ private class Resolver {
     )
 
     // POM with its parents' properties, managed versions and dependencies merged in, and imported BOMs applied
-    private fun effectivePom(c: Coordinate): EffectivePom? =
-        pomCache.getOrPut(c.toString()) {
-            val (file, repo) = cached(c, "${c.module}-${c.version}.pom", null) ?: return@getOrPut null
+    private fun effectivePom(c: Coordinate): EffectivePom? {
+        val key = c.toString()
+        if (key in pomCache) return pomCache[key]
+        // A parent or a BOM that leads back to a POM being read has nothing more to give it
+        if (!reading.add(key)) {
+            logInternal("env: the POM of $c is its own parent or BOM, through ${reading.joinToString(" -> ")}", LogLevel.ERROR)
+            return null
+        }
+        return try {
+            readPom(c).also { pomCache[key] = it }
+        } finally {
+            reading -= key
+        }
+    }
+
+    private fun readPom(c: Coordinate): EffectivePom? =
+        run {
+            val (file, repo) = cached(c, "${c.module}-${c.version}.pom", null) ?: return@run null
             val doc =
                 DocumentBuilderFactory
                     .newInstance()

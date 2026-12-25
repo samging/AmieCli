@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.util.deleteTree
+import org.example.project.util.treeFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -221,14 +223,14 @@ object ScriptExporter {
         plan.coreMl.forEach { (name, pt2) ->
             progress("CoreML $name", done.toFloat() / total)
             runCatching { CoreMlExport.convert(pt2, File(out, "$AMP/coreml/$name.mlpackage")) }.onFailure {
-                out.deleteRecursively()
+                out.deleteTree()
                 throw it
             }
         }
         plan.pteModels.forEach { model ->
             progress("pte ${model.name}", done.toFloat() / total)
             val result = runCatching { PteExport.convert(model.program, File(out, "$AMP/pte/${model.name}.pte")) }.onFailure {
-                out.deleteRecursively()
+                out.deleteTree()
                 throw it
             }.getOrThrow()
             if (result.exit != 0) System.err.println("pte ${model.name}: pt2Topte wrote the .pte, then its own smoke test exited ${result.exit}; that test runs on its helper's input shape, not this model's")
@@ -244,7 +246,7 @@ object ScriptExporter {
         writeRunJar(File(out, "run.jar"), File(out, LIB).list()?.sorted().orEmpty().filter { it != SCRIPTS_JAR }, plan.copies.map { File(it.to).name }.filter { it.endsWith(".jar") })
         val manifest = plan.manifest.copy(classes = compiled.mapValues { it.value.className })
         BundleFiles.write(plan.withManifest(manifest), out)
-        val files = out.walkTopDown().filter { it.isFile }.map { it.relativeTo(out).invariantSeparatorsPath }
+        val files = out.treeFiles().map { it.relativeTo(out).invariantSeparatorsPath }
             .filter { it != SECRETS_FILE && it != BundleManifest.FILE_NAME }.sorted().toList()
         val listed = manifest.copy(files = files.map { BundleFile(it, File(out, it).length(), sha256(File(out, it))) })
         BundleManifest.write(listed, File(out, BundleManifest.FILE_NAME))
@@ -297,7 +299,7 @@ object ScriptExporter {
             out.closeEntry()
             seen += "META-INF/MANIFEST.MF"
             folders.forEach { folder ->
-                folder.walkTopDown().filter { it.isFile }.forEach { file ->
+                folder.treeFiles().forEach { file ->
                     val path = file.relativeTo(folder).invariantSeparatorsPath
                     if (seen.add(path)) {
                         out.putNextEntry(JarEntry(path))
@@ -516,7 +518,7 @@ object ScriptExporter {
                 val found = if (hasModule(model)) runCatching { readModule(model) }.getOrNull() else null
                 if (found == null && TextModels.has(model)) {
                     val dir = TextModels.folder(model)
-                    dir.walkTopDown().filter { it.isFile && !it.name.startsWith(".") && it.extension != "log" }
+                    dir.treeFiles().filter { !it.name.startsWith(".") && it.extension != "log" }
                         .forEach { copy(it, inAmp(it.relativeTo(amp).invariantSeparatorsPath)) }
                     return@forEach
                 }
@@ -532,7 +534,7 @@ object ScriptExporter {
                 val folder = dir.relativeTo(amp).invariantSeparatorsPath
                 val encoder = encoderOf(manifest.encoder)
                 kept[model] = registry[model] ?: dir.name
-                dir.walkTopDown().onEnter { it == dir || it.name !in modelFoldersLeftOut }.filter { it.isFile && !it.name.startsWith(".") }.forEach { file ->
+                dir.treeFiles { it == dir || it.name !in modelFoldersLeftOut }.filter { !it.name.startsWith(".") }.forEach { file ->
                     val path = file.relativeTo(dir).invariantSeparatorsPath
                     val target = inAmp("$folder/$path")
                     when {
@@ -671,13 +673,13 @@ object ScriptExporter {
                 // The speech models go along with speech.jar under the bundle's AMP/models/speech (when they are not in its
                 // config folder still); its speech.properties then names no folder, and the bundle's runner points it at that one
                 val speech = if (fileName == "speech.jar") ModelFolders.amp.speech.takeIf { it.isDirectory && !it.canonicalFile.startsWith(config.canonicalFile) } else null
-                config.walkTopDown().filter { it.isFile }.forEach { file ->
+                config.treeFiles().forEach { file ->
                     val path = "pluginDir/config/${config.name}/${file.relativeTo(config).invariantSeparatorsPath}"
                     if (sensitive(file) || holdsSecret(file)) leftOut += "$path: it may hold credentials, so it was not copied; put the deployer's own there"
                     else if (speech != null && file.name == "speech.properties" && file.parentFile == config) generated[inAmp(path)] = file.readLines().joinToString("\n", postfix = "\n") { if (it.trimStart().startsWith("models=")) "models=" else it }
                     else copy(file, inAmp(path))
                 }
-                speech?.walkTopDown()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { copy(it, inAmp("${ModelFolders.Kind.SPEECH.new}/${it.relativeTo(speech).invariantSeparatorsPath}")) }
+                speech?.treeFiles()?.filter { !it.name.startsWith(".") }?.forEach { copy(it, inAmp("${ModelFolders.Kind.SPEECH.new}/${it.relativeTo(speech).invariantSeparatorsPath}")) }
                 val meta = PackageMetadata.read(jar)
                 meta?.env?.forEach { secret(it.name, "$fileName reads it${it.description?.let { d -> ": $d" } ?: ""}", required = it.required) }
                 meta?.config?.filter { it.required && !File(config, it.file).isFile }?.forEach { problems += "$fileName needs ${it.file} in its config folder, and it isn't there" }

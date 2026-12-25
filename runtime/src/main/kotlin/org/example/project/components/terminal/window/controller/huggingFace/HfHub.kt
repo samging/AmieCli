@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.util.deleteTree
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -176,7 +177,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         val commit = "${repo.id}@${repo.sha}"
         disk(name) {
             // What another repo or commit left here is not this download's to go on from
-            if (staging.isDirectory && (!mark.isFile || mark.readText().trim() != commit)) staging.deleteRecursively()
+            if (staging.isDirectory && (!mark.isFile || mark.readText().trim() != commit)) staging.deleteTree()
             staging.mkdirs()
             mark.writeText(commit)
         }

@@ -14,7 +14,7 @@ public class AmieModelsJavaTest {
     @Test
     public void aJavaProgramOpensAsksAndClosesAModel() throws Exception {
         File amp = AmieModels.amp();
-        assertEquals("the tests' own AMP folder (AMIE_AMP_DIR)", new File(System.getenv("AMIE_AMP_DIR")).getAbsoluteFile(), amp.getAbsoluteFile());
+        assertEquals("the tests' own AMP folder (AMIE_AMP_DIR)", new File(System.getenv("AMIE_AMP_DIR").replace("{worker}", System.getProperty("org.gradle.test.worker"))).getAbsoluteFile(), amp.getAbsoluteFile());
         JavaFixtures.model("java-api");
         try (InteractionModel m = AmieModels.open("java-api")) {
             String label = m.predict("0.1 0.2 0.3 0.4");

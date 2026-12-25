@@ -75,7 +75,8 @@ class NativeModel internal constructor(
     /** Whether it takes text: one input is token ids (the names its conversion recorded) */
     val takesText: Boolean get() = ModelText.takesText(inputs.map { it.name })
 
-    private val tokenizer: HuggingFaceTokenizer? by lazy { if (takesText) ModelText.tokenizer(homes) else null }
+    private val tokenizerOnce = lazy { if (takesText) ModelText.tokenizer(homes) else null }
+    private val tokenizer: HuggingFaceTokenizer? by tokenizerOnce
 
     /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
     private val generatorOnce = lazy {
@@ -191,7 +192,7 @@ class NativeModel internal constructor(
         NativeSessions.remove(this)
         // The runtime waits for a running call before it frees the model
         native.close()
-        if (takesText) runCatching { tokenizer?.close() }
+        if (tokenizerOnce.isInitialized()) runCatching { tokenizer?.close() }
     }
 
     private fun single(): TensorSpec = inputs.singleOrNull() ?: throw IllegalArgumentException("$name takes ${inputs.size} inputs (${inputs.joinToString { it.name }}); run(mapOf(name to values)) gives each")

@@ -26,7 +26,7 @@ import java.io.File
 object ProjectTemplates {
     private fun listFile(project: String) = File(Projects.dir(project), "templates.txt")
 
-    fun exists(project: String): Boolean = project.isNotBlank() && !project.contains('/') && Projects.dir(project).isDirectory
+    fun exists(project: String): Boolean = project.isNotBlank() && !project.contains('/') && project != "." && project != ".." && Projects.dir(project).isDirectory
 
     fun names(): List<String> = Projects.root.listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.sorted()
 

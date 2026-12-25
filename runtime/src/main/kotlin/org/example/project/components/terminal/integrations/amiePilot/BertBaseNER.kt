@@ -70,7 +70,13 @@ class BertOnnxModel(val modelPath: String) : ModelInterface {
     init {
         session = OrtSessions.open("bert:${File(modelDir).name}", "$modelDir/model.onnx")
         DjlTelemetry.optOut()
-        tokenizer = HuggingFaceTokenizer.newInstance(Paths.get("$modelDir/tokenizer.json"))
+        tokenizer = try {
+            HuggingFaceTokenizer.newInstance(Paths.get("$modelDir/tokenizer.json"))
+        } catch (e: Throwable) {
+            // Nobody has this object to close it, and its session would stay open until the app ends
+            session.close()
+            throw e
+        }
     }
 
     private val id2label = mapOf(

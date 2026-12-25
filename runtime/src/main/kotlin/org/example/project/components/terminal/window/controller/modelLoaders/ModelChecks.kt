@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders
 
+import org.example.project.util.treeFiles
 import kotlinx.serialization.Serializable
 import modelrt.digest.ImageHints
 import kotlinx.serialization.json.Json
@@ -105,7 +106,7 @@ object ModelChecks {
     fun stampOf(target: Target): String {
         val files = target.files ?: return "-"
         val parts = when {
-            files.isDirectory -> files.walkTopDown().onEnter { it == files || !it.name.startsWith(".") }.filter { it.isFile && counts(it) }.toList()
+            files.isDirectory -> files.treeFiles { it == files || !it.name.startsWith(".") }.filter { counts(it) }.toList()
             files.isFile -> listOf(files) + files.parentFile.listFiles { f -> f != files && f.isFile && f.name.startsWith(files.name) }.orEmpty()
             else -> return "missing"
         }

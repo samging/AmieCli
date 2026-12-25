@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
 import org.example.project.components.terminal.initModOptim.InitModOptim
 import org.example.project.components.terminal.initModOptim.Optimized
@@ -621,7 +622,7 @@ interface ScriptLogger {
         if (out.exists() && !(out.isDirectory && out.list().isNullOrEmpty())) return problem("$out isn't empty: a bundle goes in a new or empty folder")
         return runCatching { ScriptExporter.write(plan, out) }.fold(
             onSuccess = { written ->
-                val bytes = written.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                val bytes = written.treeFiles().sumOf { it.length() }
                 log("exportJvm: written to ${written.path} (${bytes shr 20} MB); run it with: ${ScriptExporter.javaLine(written)}")
                 written.path
             },
@@ -715,15 +716,35 @@ interface ScriptLogger {
  * What the console shows of a value: a string as it is, a data source as pandas' info() lays it out, a list, a set, a
  * sequence or an array one element a line, a map key: value, null as null
  */
-internal fun consoleText(value: Any?): String = when {
-    value is String -> value
-    value is DataSource -> value.info()
-    value is Map<*, *> -> value.entries.joinToString("\n") { "${consoleText(it.key)}: ${consoleText(it.value)}" }
-    value is Iterable<*> -> value.joinToString("\n") { consoleText(it) }
-    value is Sequence<*> -> value.joinToString("\n") { consoleText(it) }
-    value != null && value.javaClass.isArray -> (0 until java.lang.reflect.Array.getLength(value)).joinToString("\n") { consoleText(java.lang.reflect.Array.get(value, it)) }
-    else -> value.toString()
+internal fun consoleText(value: Any?): String = textOf(value, ArrayList())
+
+/** [value] as text, inside the collections [within], the outermost first: one in itself is said to be, not gone round for ever */
+private fun textOf(value: Any?, within: ArrayList<Any>): String {
+    val parts: Sequence<Any?> = when {
+        value == null -> return "null"
+        value is String -> return value
+        value is DataSource -> return value.info()
+        // An Iterable of its names, each of them a Path again
+        value is java.nio.file.Path -> return value.toString()
+        value is Map<*, *> -> value.entries.asSequence()
+        value is Iterable<*> -> value.asSequence()
+        value is Sequence<*> -> value
+        value.javaClass.isArray -> (0 until java.lang.reflect.Array.getLength(value)).asSequence().map { java.lang.reflect.Array.get(value, it) }
+        else -> return value.toString()
+    }
+    if (within.any { it === value }) return "(contains itself)"
+    if (within.size >= DEEPEST_SHOWN) return "(nested deeper)"
+    within += value
+    try {
+        return if (value is Map<*, *>) value.entries.joinToString("\n") { "${textOf(it.key, within)}: ${textOf(it.value, within)}" }
+        else parts.joinToString("\n") { textOf(it, within) }
+    } finally {
+        within.removeLast()
+    }
 }
+
+/** How many collections in each other the console shows */
+private const val DEEPEST_SHOWN = 64
 
 abstract class ModelCreationalInterface {
     /** Set when modelBuilder exported a module; its status is the last stored validation */

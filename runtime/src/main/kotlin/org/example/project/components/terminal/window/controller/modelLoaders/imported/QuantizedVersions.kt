@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
+import org.example.project.util.treeFiles
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedList
 import java.io.File
@@ -46,7 +47,7 @@ object QuantizedVersions {
      */
     fun supersede(dir: File, say: (String) -> Unit = ::logInternal): List<File> {
         if (!dir.isDirectory) return emptyList()
-        val onnx = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".onnx", ignoreCase = true) }.toList()
+        val onnx = dir.treeFiles().filter { it.name.endsWith(".onnx", ignoreCase = true) }.toList()
         val discarded = ArrayList<File>()
         onnx.groupBy { it.parentFile to versionOf(it).first }.forEach { (_, versions) ->
             val keep = versions.filter { isQuantized(versionOf(it).second) }.minByOrNull { rank(versionOf(it).second) } ?: return@forEach

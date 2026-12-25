@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.treeFiles
+import org.example.project.util.deleteTree
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -92,13 +94,13 @@ object MergedGraphs {
             // The names stay: the graph names its weights' file, and the record the graph's
             merged.files.forEach { Files.copy(it.toPath(), File(staging, it.name).toPath()) }
             // What was converted from it stays: the merge that takes its place was tried already, and left its own there
-            old?.let { check(it.deleteRecursively()) { "'$name' could not be replaced; what is left is in ${it.path}" } }
+            old?.let { check(it.deleteTree()) { "'$name' could not be replaced; what is left is in ${it.path}" } }
             val dir = File(onnx, free)
             Files.move(staging.toPath(), dir.toPath())
             folders.logChange("merged   onnx/$free from ${merged.parts.joinToString { it.key }}")
             return read(File(dir, merged.file.name))
         } finally {
-            staging.deleteRecursively()
+            staging.deleteTree()
         }
     }
 
@@ -130,8 +132,8 @@ object MergedGraphs {
             return false
         }
         // A folder that has another model beside it keeps that one
-        val alone = dir.walkTopDown().none { it.isFile && it.extension == "onnx" && it.canonicalFile != merged.file.canonicalFile }
-        val gone = if (alone) folders.typesOf(dir.name).map { it.second.deleteRecursively() }.all { it } else merged.files.map { it.delete() }.all { it }
+        val alone = dir.treeFiles().none { it.extension == "onnx" && it.canonicalFile != merged.file.canonicalFile }
+        val gone = if (alone) folders.typesOf(dir.name).map { it.second.deleteTree() }.all { it } else merged.files.map { it.delete() }.all { it }
         check(gone) { "'${merged.name}' could not be removed entirely; what is left is in ${dir.path}" }
         folders.logChange("deleted  onnx/${dir.name}${if (alone) "" else "/" + merged.file.name}, a merge")
         return true
@@ -175,7 +177,7 @@ object MergedGraphs {
         if (merged.word("file") != model.name || parts.isEmpty()) return null
         val file = model.absoluteFile
         // Among the models it goes by its folder's name, as they do, unless it shares the folder
-        val name = folderOf(file)?.takeIf { dir -> dir.walkTopDown().count { it.isFile && it.extension == "onnx" } == 1 }?.name ?: model.nameWithoutExtension
+        val name = folderOf(file)?.takeIf { dir -> dir.treeFiles().count { it.extension == "onnx" } == 1 }?.name ?: model.nameWithoutExtension
         Merged(
             name, file, merged.word("how"), parts, (merged["nodes"] as? JsonPrimitive)?.intOrNull ?: 0, merged.word("initModOptim"), merged.word("createdAt"),
             merged.word("sha256"), merged.words("inputs"), merged.words("outputs"),

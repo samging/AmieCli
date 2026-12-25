@@ -195,9 +195,10 @@ internal object ModelAdapter {
     /** Nested lists of numbers, a flat list in the shape [spec] declares, or `{"shape", "data"}` */
     fun tensor(sent: JsonElement, spec: TensorSpec): Tensor {
         val flat = ArrayList<JsonPrimitive>()
-        fun shapeOf(e: JsonElement): List<Long> = when (e) {
+        fun shapeOf(e: JsonElement, depth: Int = 0): List<Long> = when (e) {
             is JsonArray -> {
-                val inner = e.map(::shapeOf)
+                require(depth < MOST_DIMENSIONS) { "${spec.name}: lists nested over $MOST_DIMENSIONS deep" }
+                val inner = e.map { shapeOf(it, depth + 1) }
                 require(inner.distinct().size <= 1) { "${spec.name}: the lists are not all of one length" }
                 listOf(e.size.toLong()) + (inner.firstOrNull() ?: emptyList())
             }
@@ -241,5 +242,6 @@ internal object ModelAdapter {
     }
 
     private const val MOST_TOKENS = 128
+    private const val MOST_DIMENSIONS = 32
     private const val MOST_NUMBERS = 1_000_000L
 }

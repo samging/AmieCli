@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.util.deleteTree
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -160,10 +161,10 @@ class GraphViewer private constructor(val model: File, private val netron: File,
                     }
                 }
                 check(File(staging, "index.html").isFile) { "Netron $VERSION came without its page" }
-                home.deleteRecursively()
+                home.deleteTree()
                 Files.move(staging.toPath(), home.toPath(), StandardCopyOption.ATOMIC_MOVE)
             } finally {
-                staging.deleteRecursively()
+                staging.deleteTree()
             }
         }
     }
