@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-setupModulesPath="$(cd $(dirname $"{BASH_SOURCE[0]}") && pwd)"
+setupModulesPath="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$setupModulesPath/setupModules.sh"
 
 

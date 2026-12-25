@@ -56,6 +56,8 @@ data class HfRepo(
     val asked: HfModelAddress = HfRef(id),
     val task: String? = null,
     val config: HfConfig? = null,
+    /** The Hub's tags; those of `base_model:` say what it was made from, see [ModelOrigins] */
+    val tags: List<String> = emptyList(),
 ) {
     val listing: HfListing get() = HfListing.fromRepoFiles(files)
 }
@@ -307,8 +309,8 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
 object HfJson {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** What `/api/models/{repo}` (or `/revision/{rev}`) says: the repo's own id, its commit, its file paths, gated, private, and its task */
-    data class Info(val id: String, val sha: String, val siblings: List<String>, val gated: Boolean, val private: Boolean, val task: String? = null)
+    /** What `/api/models/{repo}` (or `/revision/{rev}`) says: the repo's own id, its commit, its file paths, gated, private, its task and its tags */
+    data class Info(val id: String, val sha: String, val siblings: List<String>, val gated: Boolean, val private: Boolean, val task: String? = null, val tags: List<String> = emptyList())
 
     fun info(text: String): Info {
         val root = parse(text) as? JsonObject ?: throw unreadable("a model")
@@ -321,7 +323,8 @@ object HfJson {
             else -> false
         }
         val private = (root["private"] as? JsonPrimitive)?.booleanOrNull ?: false
-        return Info(id, sha, siblings, gated, private, root.string("pipeline_tag"))
+        val tags = (root["tags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        return Info(id, sha, siblings, gated, private, root.string("pipeline_tag"), tags)
     }
 
     /**

@@ -111,6 +111,28 @@ class CommandsTest {
         amie("group add $group no-such-model").fails("no-such-model")
     }
 
+    /** What the record says is all that is needed: the graph itself is opened by group check alone */
+    @Test
+    fun `a merged graph is imported, described, renamed and removed`() {
+        val out = File(AmpFolder.dir, "out-$stamp/both-$stamp.onnx").apply { parentFile.mkdirs(); writeText("graph $stamp") }
+        try {
+            amie("group import $out").fails("has no record of a merge")
+            File(out.path.removeSuffix(".onnx") + ".json").writeText("""{"merged":{"file":"${out.name}","sha256":"$stamp","how":"parallel","nodes":7},"models":{"a":{"file":"/m/a.onnx","sha256":"abc","inputs":{"x":{"name":"x"}},"outputs":{"y":{"name":"y"}}},"b":{"file":"/m/b.onnx"}}}""")
+            amie("group import $out").ok("'both-$stamp' is among the models")
+            amie("model list").ok("both-$stamp", "merged from a, b")
+            amie("group info both-$stamp").ok("2 models merged side by side", "a: /m/a.onnx (gone)", "input x: x")
+            amie("group check both-$stamp --offline").fails("things wrong")
+            amie("group rename both-$stamp pair-$stamp").ok("'pair-$stamp' now")
+            amie("group info both-$stamp").fails("No merged graph")
+            amie("group remove pair-$stamp a").fails("can't be taken out")
+            amie("group remove pair-$stamp").ok("removed; the models it was made from stay")
+            amie("group check pair-$stamp").fails("No merged graph")
+            assertTrue(out.isFile)
+        } finally {
+            out.parentFile.deleteRecursively()
+        }
+    }
+
     /** One name in two envs: --env says which one is opened */
     @Test
     fun `group open asks the group of the env it is given`() {

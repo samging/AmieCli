@@ -91,7 +91,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
             tree += HfJson.tree(body)
             page = next?.let { URI(page!!).resolve(it).toString() }
         }
-        return HfRepo(info.id, info.sha, HfJson.files(info, tree), info.gated, info.private, address, info.task)
+        return HfRepo(info.id, info.sha, HfJson.files(info, tree), info.gated, info.private, address, info.task, tags = info.tags)
     }
 
     /**

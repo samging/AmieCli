@@ -13,6 +13,7 @@
  */
 package org.amie.cli
 
+import org.example.project.components.terminal.conversion.MergeChecks
 import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.huggingFace.HfSize
@@ -37,6 +38,7 @@ import org.example.project.components.terminal.window.controller.util.bytes
 import org.example.project.components.terminal.window.controller.huggingFace.HfSearchFormat
 import org.example.project.components.terminal.window.controller.huggingFace.HfSearchKind
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedList
+import org.example.project.components.terminal.window.controller.huggingFace.ModelOrigins
 import org.example.project.components.terminal.window.controller.modules.MetricsReport
 import org.example.project.components.terminal.window.controller.modules.ModelGroups
 import org.example.project.components.terminal.window.controller.modules.ModuleManifest
@@ -226,7 +228,12 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
     fun models(): List<Listed> =
         builtModels().map { (name, m) -> Listed(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), m.labels, checkCell(name), File(intentDir(name), m.model)) } +
             TextModels.names().map { Listed(it, "text", "", "", emptyList(), checkCell(it), TextModels.folder(it)) } +
-            ImportedList.list(ModelFolders.amp).map { Listed(it.name, it.type, it.format?.label ?: "", it.source?.repo ?: "", it.labels, checkCell(it.name), importedFile(it)) }
+            MergedGraphs.all().associateBy { it.name }.let { merges ->
+                ImportedList.list(ModelFolders.amp).map {
+                    val from = it.source?.repo ?: merges[it.name]?.let { m -> "merged from ${m.parts.joinToString(", ") { p -> p.key }}" } ?: ""
+                    Listed(it.name, it.type, it.format?.label ?: "", from, it.labels, checkCell(it.name), importedFile(it))
+                }
+            }
 
     /** The built intent models by name, their manifests read as stored */
     /** The folder an intent model is kept in: the one the registry names, else its own name's */
@@ -269,13 +276,78 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
 object GroupsCommand : Command("group", "Model groups: models asked together, kept per env in AMP/env/<env>/groups.json, and the graphs merged from several models") {
     override val actions = listOf(
         "group list" to "every group of every env, with its models, then the graphs onnx merge made, with the models in each and its file",
+        "group info <merged>" to "what a merged graph's record (the .json beside it) says: each model in it, its file and SHA-256, and what its inputs and outputs became",
+        "group check <merged> [--offline] [--allow-finetuned]" to "checks a merged graph by its record: the file and each model in it are the ones that were merged; each model is as its Hugging Face repo has it at the revision it was imported at, and is no fine-tune of another; and the merged graph gives what its models give on the same input. Fails when one doesn't hold; --offline asks the Hub nothing, --allow-finetuned only says which are fine-tunes",
+        "group import <merged.onnx> [--name <name>]" to "brings a graph merged elsewhere into the models, with the record beside it, as onnx merge does by itself",
+        "group rename <merged> <name>" to "gives a merged graph another name among the models",
         "group graph <name> [--port 8080] [--no-open]" to "opens a merged graph in the browser; of a group, the graph of one of its models, picked from a list",
         "group add <group> <model>..." to "makes the group, or adds the models to it; --env for another env than the default",
-        "group remove <group> [<model>]" to "takes the model out of the group, or removes the group when no model is given",
+        "group remove <group> [<model>]" to "takes the model out of the group, or removes the group when no model is given; a merged graph by its name is deleted from the models, those it was made from stay",
         "group open <group> [text...]" to "opens the group and asks it: each text given, else every line of standard input; each model's answer, then the vote; a text that begins with a dash goes after --",
     )
-    override val valued = setOf("--env", "--port")
-    override val switches = setOf("--no-open")
+    override val valued = setOf("--env", "--port", "--name")
+    override val switches = setOf("--no-open", "--offline", "--allow-finetuned")
+
+    /** The one merged graph called [name]; null after saying why not */
+    private fun merged(name: String): MergedGraphs.Merged? {
+        val found = MergedGraphs.named(name)
+        if (found.size > 1) fail("Several merged graphs are called '$name': ${found.joinToString { it.file.path }}. group import <file> --name <name> gives one a name of its own")
+        else if (found.isEmpty()) fail("No merged graph '$name'; group list names them")
+        return found.singleOrNull()
+    }
+
+    private fun info(m: MergedGraphs.Merged) {
+        println("${m.name}: ${m.parts.size} models merged ${if (m.how == "parallel") "side by side" else "one after another"}, ${m.createdAt.take(10)}")
+        println("  file: ${m.file.shown}, ${bytes(m.files.sumOf { it.length() })}, ${m.nodes} operators, ran on ${m.runtime}")
+        println("  inputs: ${m.inputs.joinToString(", ")}")
+        println("  outputs: ${m.outputs.joinToString(", ")}")
+        fun parts(parts: List<MergedGraphs.Part>, indent: String) {
+            for (p in parts) {
+                println("$indent${p.key}: ${p.file.shown}${if (p.file.isFile) "" else " (gone)"}, SHA-256 ${p.sha256.take(12)}")
+                p.inputs.forEach { (name, port) -> println("$indent  input $name: " + (port.name ?: "from ${port.fromOutput} of ${port.fromModel}")) }
+                p.outputs.forEach { (name, port) -> println("$indent  output $name: " + (port.name ?: "into the next")) }
+                parts(p.parts, "$indent  ")
+            }
+        }
+        parts(m.parts, "  ")
+    }
+
+    private fun check(m: MergedGraphs.Merged, offline: Boolean, allowFineTuned: Boolean): Int {
+        val wrong = mutableListOf<String>()
+        fun line(ok: Boolean?, text: String) {
+            println("  ${when (ok) { true -> "ok     "; false -> "wrong  "; null -> "unsure " }} $text")
+            if (ok == false) wrong += text
+        }
+        println("${m.name}: ${m.file.shown}")
+        val changed = MergeChecks.changed(m)
+        line(changed == null, changed?.let { "the merged file: $it" } ?: "the merged file is the one its record names")
+        val sources = MergeChecks.sources(m.parts, origin = if (offline) null else { file -> ModelOrigins.of(file) })
+        for (s in sources) {
+            line(s.problem == null, "${s.key}: " + (s.problem ?: ("the file that was merged" + if (s.moved) ", now at ${s.file!!.shown}" else "")))
+            val o = s.origin ?: continue
+            if (o.repo == null) { line(null, "${s.key}: ${o.note ?: "it did not come from the Hub, so its version can't be told"}"); continue }
+            val at = "${o.repo} at ${o.revision?.take(8)}"
+            line(o.matches, "${s.key}: " + when (o.matches) { true -> "as $at has it"; false -> "not what $at has: ${o.problem}"; null -> "can't be compared with $at" } +
+                when (o.latest) { true -> ", which is the newest"; false -> "; the Hub has a newer one"; null -> "" })
+            when {
+                o.fineTunedFrom != null -> line(if (allowFineTuned) null else false, "${s.key}: published as a fine-tune of ${o.fineTunedFrom} (${o.lineage.joinToString("; ")})")
+                // The Hub has only what a model's authors say of it: no word of a fine-tune is no proof
+                else -> line(null, "${s.key}: nothing on the Hub says it is a fine-tune" + (o.lineage + listOfNotNull(o.note)).joinToString("") { "; $it" })
+            }
+            if (o.fineTunedFrom != null) o.note?.let { line(null, "${s.key}: $it") }
+        }
+        val compared = MergeChecks.compare(m, sources.mapNotNull { s -> s.file?.let { s.key to it } }.toMap())
+        compared.problem?.let { line(false, "not compared with its models: $it") }
+        compared.outputs.forEach { o ->
+            line(o.same, "${o.model}: ${o.name} " + when {
+                o.difference == 0.0 -> "is the same from the merged graph"
+                o.difference.isInfinite() -> "is not comparable: another shape, other whole numbers, or NaN"
+                else -> "is ${"%.1e".format(o.difference)} off at most from the merged graph, its largest value ${"%.1e".format(o.largest)}"
+            })
+        }
+        if (wrong.isEmpty()) { println("'${m.name}' holds up"); return Amie.EXIT_OK }
+        return fail("'${m.name}' has ${wrong.size} thing${if (wrong.size == 1) "" else "s"} wrong, above")
+    }
 
     /** The merged graph called [name], else one of the models of the group of that name */
     private fun graph(name: String, env: String, flags: Flags): Int {
@@ -303,6 +375,26 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
                         merged.map { m -> listOf(m.name, "merged (${m.how})", m.parts.joinToString(", ") { it.key }, m.file.shown) })
                     Amie.EXIT_OK
                 }
+                "info" -> {
+                    info(merged(flags.requireWord(0, "the merged graph's name") ?: return Amie.EXIT_USAGE) ?: return Amie.EXIT_ERROR)
+                    Amie.EXIT_OK
+                }
+                "check" -> check(merged(flags.requireWord(0, "the merged graph's name") ?: return Amie.EXIT_USAGE) ?: return Amie.EXIT_ERROR, flags.has("--offline"), flags.has("--allow-finetuned"))
+                "import" -> {
+                    val file = File(flags.requireWord(0, "the merged .onnx file") ?: return Amie.EXIT_USAGE)
+                    if (!file.isFile) return fail("No file ${file.path}")
+                    val kept = MergedGraphs.keep(file, flags.valueOf("--name") ?: file.nameWithoutExtension) ?: return fail("${file.path} has no record of a merge beside it (${file.nameWithoutExtension}.json); onnx merge writes one")
+                    println("'${kept.name}' is among the models: ${kept.file.shown}; initMod(${kept.name.quoted()}) opens it")
+                    Amie.EXIT_OK
+                }
+                "rename" -> {
+                    val name = flags.requireWord(0, "the merged graph's name") ?: return Amie.EXIT_USAGE
+                    val new = flags.requireWord(1, "its new name") ?: return Amie.EXIT_USAGE
+                    val m = merged(name) ?: return Amie.EXIT_ERROR
+                    HeadlessAmie.terminate(name)
+                    println("'$name' is '${MergedGraphs.rename(m, new).name}' now")
+                    Amie.EXIT_OK
+                }
                 "graph" -> graph(flags.requireWord(0, "the name of a merged graph or a group") ?: return Amie.EXIT_USAGE, env, flags)
                 "add" -> {
                     val group = flags.requireWord(0, "the group's name") ?: return Amie.EXIT_USAGE
@@ -315,6 +407,14 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
                 "remove" -> {
                     val group = flags.requireWord(0, "the group's name") ?: return Amie.EXIT_USAGE
                     val model = flags.words.getOrNull(1)
+                    // A group of models asked together comes first: its name is its env's, and nothing is deleted with it
+                    if (ModelGroups.find(group, env) == null && MergedGraphs.named(group).isNotEmpty()) {
+                        if (model != null) return fail("'$group' is one graph: '$model' can't be taken out of it. onnx merge the others again")
+                        val m = merged(group) ?: return Amie.EXIT_ERROR
+                        HeadlessAmie.terminate(group)
+                        println(if (MergedGraphs.remove(m)) "merged graph '$group' removed; the models it was made from stay" else "merged graph '$group' is no longer listed; its file stays, ${m.file.shown}")
+                        return Amie.EXIT_OK
+                    }
                     val done = if (model == null) ModelGroups.delete(group, env) else ModelGroups.remove(group, model, env)
                     if (!done) return fail("No group '$group' in env '$env'; group list names them")
                     println(if (model == null) "'$group' removed from env '$env'; its models stay" else "'$model' taken out of '$group'")
