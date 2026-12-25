@@ -20,12 +20,15 @@ object Picker {
         data class Row(val index: Int, val text: String) : Line
     }
 
+    /** Whether there is a terminal to pick at */
+    val possible: Boolean get() = Repl.currentTerminal != null || System.console() != null
+
     /**
      * [lines] under [title], [taken] marked; with [several], space toggles a row and Enter answers the marked rows, else
      * the mark follows the cursor and Enter answers its row. [status] says what the marked rows come to, drawn beneath
-     * with the keys. Null when the pick is left.
+     * with the keys, [enter] what Enter does to the one row. Null when the pick is left.
      */
-    fun pick(title: String, lines: List<Line>, taken: Set<Int>, several: Boolean, status: (Set<Int>) -> String, footer: List<String> = emptyList()): Set<Int>? {
+    fun pick(title: String, lines: List<Line>, taken: Set<Int>, several: Boolean, status: (Set<Int>) -> String, footer: List<String> = emptyList(), enter: String = "imports the one under the cursor"): Set<Int>? {
         val rows = lines.filterIsInstance<Line.Row>()
         if (rows.isEmpty()) return null
         val own = Repl.currentTerminal == null
@@ -74,7 +77,7 @@ object Picker {
             }
             footer.forEach { put(it, indent = "    ") }
             put(status(marked))
-            put(if (several) "up and down move, space takes or leaves a file, Enter imports, n leaves" else "up and down move, Enter imports the one under the cursor, n leaves", Style::dim)
+            put(if (several) "up and down move, space takes or leaves a file, Enter imports, n leaves" else "up and down move, Enter $enter, n leaves", Style::dim)
             val text = StringBuilder()
             if (drawn > 0) text.append("\u001b[").append(drawn - 1).append('A')
             frame.forEachIndexed { k, row -> text.append("\u001b[2K\r").append(row); if (k < frame.lastIndex) text.append("\r\n") }

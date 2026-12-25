@@ -160,7 +160,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 val started = Output.withInternalShown { ModelServer.start(name, settings) }
                 if (!started) return fail("'$name' could not start serving")
                 println("'$name' answers ${settings.methods.joinToString("/")} at ${settings.url(name)}")
-                Serving.waitWhileListening()
+                Serving.waitWhileListening("amie model serve $name")
                 Amie.EXIT_OK
             }
             "info" -> {
@@ -234,6 +234,11 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
         return modulesDir.listFiles { f -> f.isDirectory && File(f, "module.json").isFile }.orEmpty().sortedBy { it.name }
             .mapNotNull { dir -> runCatching { readStoredManifest(dir) }.getOrNull()?.let { (registered[dir.name] ?: dir.name) to it } }
     }
+
+    /** Every model of AMP by name, with its kind, for a pick */
+    internal fun names(): List<Pair<String, String>> =
+        builtModels().map { it.first to "intent" } + TextModels.names().map { it to "text" } +
+            ImportedList.list(ModelFolders.amp).map { it.name to listOfNotNull(it.type, it.format?.label).joinToString(" · ") }
 
     private fun printInfo(name: String, m: ModuleManifest) {
         println("$name: an intent model" + (m.description?.let { ", $it" } ?: ""))

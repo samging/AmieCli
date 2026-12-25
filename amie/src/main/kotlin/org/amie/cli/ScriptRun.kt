@@ -13,13 +13,16 @@
  */
 package org.amie.cli
 
+import org.example.project.components.terminal.window.controller.console.LiveSessions
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
 import org.example.project.components.terminal.window.controller.runtime.Adapters
 import org.example.project.components.terminal.window.controller.runtime.ModelServer
+import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import org.example.project.components.terminal.window.controller.script.ScriptTemplates
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A script run as main.kts: a file, a template or the code of -c */
 object ScriptRun {
@@ -60,11 +63,15 @@ object ScriptRun {
 
 /** A model left serving is what the script was for: the process stays up until it is told to stop */
 object Serving {
-    fun waitWhileListening() {
-        if (!ModelServer.anyListening && !Adapters.anyListening) return
+    /** [what] is how the other terminals see this process, when it isn't known to them yet */
+    fun waitWhileListening(what: String = "amie") {
+        // At the prompt the process stays up anyway, and the prompt is wanted back
+        if (Repl.running || (!ModelServer.anyListening && !Adapters.anyListening)) return
+        if (!LiveSessions.answering) LiveSessions.start(what)
         val stopped = CountDownLatch(1)
         Runtime.getRuntime().addShutdownHook(Thread { ModelServer.stopAll(); Adapters.closeAll(); stopped.countDown() })
         System.err.println(Style.error("Serving. Stop with Ctrl-C or SIGTERM."))
-        stopped.await()
+        // Told to stop the last of it from another terminal, there is nothing left to stay up for
+        while (!stopped.await(500, TimeUnit.MILLISECONDS)) if (Served.stoppedByHand && !Served.anyListening) break
     }
 }

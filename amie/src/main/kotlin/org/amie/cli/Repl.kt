@@ -116,6 +116,9 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
         @Volatile var currentTerminal: Terminal? = null
             private set
 
+        /** Whether a prompt is open at a terminal: what a command starts there stays, and the prompt comes back at once */
+        val running: Boolean get() = currentTerminal != null
+
         /** The width of the prompt's terminal while one is open, for help laid out to it */
         @Volatile var terminalWidth: Int? = null
             private set
@@ -130,6 +133,8 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
         ":session"            to "every open session: models, groups, packages, templates in the background, here and in the other processes that use this AMP folder",
         ":config [x.jar]"     to "package config files: every jar's and whether each is filled in, or one jar's keys; key=value sets keys; :config --help for all of it",
         ":setup x.jar"        to "asks for each config key of the jar, with its hint; Enter keeps a value",
+        ":served"             to "what answers now, here and in the other processes: models served, adapters, graphs, each with its URL; :served stop x stops one",
+        ":graph x"            to "the ONNX graph of a model, or of a .onnx file, in the browser",
         ":docs"               to "opens the learn book in the browser: amie chapter by chapter, from the first line to a model served",
         ":terminate x"        to "closes the session named x, or #id; :terminate all closes every one",
         ":runs"               to "the recorded runs of main.kts, AMP/pluginDir/runs.jsonl",
@@ -205,6 +210,8 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
             "env" -> if (rest.isEmpty()) println("env '${ScriptEnvironments.current?.name ?: "default"}'" + (ScriptEnvironments.current?.let { "\n" + it.print().joinToString("\n") } ?: "")) else useEnv(rest)
             "load" -> ScriptRun.readScript(rest)?.let { runCode(it) }
             "session" -> listSessions().forEach(::println)
+            "served" -> runCommandLine("served $rest")
+            "graph" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the model's name or its file, :graph x")) else runCommandLine("onnx view $rest")
             "docs" -> LearnBook.openInBrowser(LearnBook.writeToAmp())
             "terminate" -> println(terminate(rest))
             "runs" -> HeadlessAmie.readRecentRuns().ifEmpty { listOf("No runs yet") }.forEach(::println)

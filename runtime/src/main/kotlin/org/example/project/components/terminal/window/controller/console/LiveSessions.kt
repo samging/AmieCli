@@ -5,6 +5,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
+import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.getDirectory
 import java.io.File
 import java.net.StandardProtocolFamily
@@ -27,6 +28,8 @@ import java.util.concurrent.TimeUnit
  * Two requests, one line each, and nothing else: `list` (the process and its sessions, as JSON) and
  * `terminate <name, #id or all>` (how many closed). No code runs through it, and the folder is its user's alone (0700).
  * A process that ended leaves no socket behind, and one it left by dying is removed by the next look.
+ *
+ * Beside those, `served` tells what answers over HTTP there ([Served], which holds no key) and `unserve <key>` stops one of it.
  */
 object LiveSessions {
     @Serializable
@@ -119,6 +122,20 @@ object LiveSessions {
         return ask(file, "terminate ${what.replace("\n", " ")}")?.let { runCatching { json.decodeFromString<Closed>(it).closed }.getOrNull() }
     }
 
+    /** What answers in this process, and in every other that says so: one of an earlier amie doesn't, and is left out */
+    fun served(): List<Served.Process> = listOf(servedHere()) + sockets().filter { it.first != pid }.mapNotNull { (_, file) ->
+        ask(file, "served")?.let { runCatching { json.decodeFromString<Served.Process>(it) }.getOrNull() }
+    }.sortedBy { it.pid }
+
+    private fun servedHere() = Served.Process(pid, label, Served.here())
+
+    /** Stops what [key] names ([Served.Entry.key]) in the process [other]; how many stopped, null when it doesn't answer */
+    fun unserve(other: Long, key: String): Int? =
+        if (other == pid) Served.stop(key)
+        else ask(File(dir(), "$other.sock"), "unserve ${key.replace("\n", " ")}")?.let { runCatching { json.decodeFromString<Closed>(it).closed }.getOrNull() }
+            // A process that was up only to serve it may be gone before it has said so
+            ?: 1.takeIf { ProcessHandle.of(other).map { p -> runCatching { p.onExit().get(ASK_SECONDS, TimeUnit.SECONDS) }.isSuccess }.orElse(true) }
+
     private fun sockets(): List<Pair<Long, File>> =
         dir().listFiles { f -> f.name.endsWith(".sock") }.orEmpty().mapNotNull { f -> f.name.removeSuffix(".sock").toLongOrNull()?.let { it to f } }
 
@@ -153,7 +170,9 @@ object LiveSessions {
             logInternal("live sessions: the interpreter closed '$what' here ($closed)")
             json.encodeToString(Closed(closed))
         }
-        else -> """{"error":"asks are list and terminate <what>"}"""
+        request == "served" -> json.encodeToString(servedHere())
+        request.startsWith("unserve ") -> json.encodeToString(Closed(Served.stop(request.removePrefix("unserve ").trim())))
+        else -> """{"error":"asks are list, terminate <what>, served and unserve <what>"}"""
     }
 
     private fun readLine(channel: SocketChannel, limit: Int): String? {

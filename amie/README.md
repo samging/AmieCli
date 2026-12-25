@@ -496,6 +496,7 @@ One local URL for whichever model answers now. The application keeps calling it 
 ./amie adapter serve app resnet-18               answers POST at http://127.0.0.1:8770/adapters/app/predict until Ctrl-C
 ./amie adapter use app greetings                 from another terminal: another model answers from now on
 ./amie adapter use app resnet-18 --keep          the same, the model before kept in memory to go back to at once
+./amie adapter use app                           picks the model from a list
 ./amie adapter list                              the adapters, their models, and which are answering
 ```
 
@@ -517,10 +518,26 @@ curl --data-binary @cat.jpg http://127.0.0.1:8770/adapters/app/predict
 
 In a script: `val a = adapter("app", "resnet-18"); a.use("greetings"); a.use(model)`, the last with a model the script has open.
 
+### served
+
+```
+./amie served                                    what answers now: models served, adapters with the model behind each, graphs, with their URLs
+./amie served graph app                          the ONNX graph of the model behind the adapter or served model app
+./amie served stop app                           stops it, whichever terminal it was started in; all stops everything
+```
+
+- **What it lists**: every amie process of this AMP folder is asked (an `amie run`, a prompt, a program through the library), as `session list`
+  does. Saved adapters that aren't running come last. An address that needs a key says so; the key itself is never shown.
+- **Several with one name**: `served stop adapter:app` or `model:app` says which, and `<pid>:app` when two processes have it.
+- A process that was only serving ends with the last thing stopped in it. A prompt or a program goes on.
+- At the prompt: `:served`, `:served stop app`, and `:graph resnet-18`. There `adapter serve`, `model serve` and `onnx view` give the prompt back at once and
+  go on until amie is left.
+
 ### onnx
 
 ```
 ./amie onnx view model.onnx                      the graph in the browser, drawn by Netron from this machine (Ctrl-C ends it)
+./amie onnx view resnet-18                       the same by a model's name in AMP; one with several graphs asks which
 ./amie onnx merge a.onnx b.onnx -o both.onnx     one graph of both, the outputs of a into the inputs of b they fit
 ./amie onnx merge a.onnx b.onnx -o both.onnx --parallel   side by side, each with its own inputs and outputs
 ```

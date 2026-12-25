@@ -88,7 +88,7 @@ abstract class Command(val name: String, val summary: String) {
 }
 
 object Commands {
-    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, AdapterCommand, OnnxCommand, LearnCommand, LibCommand) }
+    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, AdapterCommand, ServedCommand, OnnxCommand, LearnCommand, LibCommand) }
 
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }

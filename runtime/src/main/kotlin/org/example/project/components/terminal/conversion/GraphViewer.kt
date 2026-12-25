@@ -16,6 +16,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
@@ -27,8 +30,13 @@ import java.util.zip.ZipInputStream
  * for their country, so it is served as a development build with its consent given, which does neither, and with a
  * policy under which the browser refuses any address but this server's.
  */
-class GraphViewer private constructor(private val model: File, private val netron: File, private val server: HttpServer) : AutoCloseable {
+class GraphViewer private constructor(val model: File, private val netron: File, private val server: HttpServer, title: String) : AutoCloseable {
     val url: String get() = "http://localhost:${server.address.port}/"
+    val startedAt: Instant = Instant.now()
+    private val closed = CountDownLatch(1)
+
+    /** What it is called among the graphs shown, its port added when another one has the name */
+    val name: String = if (all.none { it.name == title }) title else "$title:${server.address.port}"
 
     private fun answer(exchange: HttpExchange) = exchange.use {
         // A page elsewhere can point a name of its own at 127.0.0.1; the browser then says that name here
@@ -81,10 +89,21 @@ class GraphViewer private constructor(private val model: File, private val netro
         if (!head) file.inputStream().use { it.copyTo(exchange.responseBody, 1 shl 16) }
     }
 
-    override fun close() = server.stop(0)
+    /** Waits until it is closed, from here or from another terminal */
+    fun awaitClose() = closed.await()
+
+    override fun close() {
+        open -= this
+        server.stop(0)
+        closed.countDown()
+    }
 
     companion object {
         const val PORT = 8080
+        private val open = CopyOnWriteArrayList<GraphViewer>()
+
+        /** The graphs shown by this process now */
+        val all: List<GraphViewer> get() = open.toList()
         const val VERSION = "9.4.1"
         private const val SHA256 = "44da71342c4deada4a59a603432103955b6a975e8ed2abb4464af3ad058baecc"
         private const val WHEEL = "https://files.pythonhosted.org/packages/2c/2a/78cbd10432255f7cfd5573262bc13cbca88331e58595a0cd36d3fa756bcc/netron-$VERSION-py3-none-any.whl"
@@ -94,8 +113,8 @@ class GraphViewer private constructor(private val model: File, private val netro
         /** Where Netron's files are kept, beside the converters */
         val home: File get() = File(ModelConversions.addOn.parentFile, "netron/$VERSION")
 
-        /** Serves the graph of [model]; without a [port], at [PORT] or, when that is taken, at a free one */
-        fun open(model: File, port: Int? = null, netron: File = installed()): GraphViewer {
+        /** Serves the graph of [model], listed as [title]; without a [port], at [PORT] or, when that is taken, at a free one */
+        fun open(model: File, port: Int? = null, netron: File = installed(), title: String = model.name): GraphViewer {
             require(model.isFile) { "No file at $model" }
             val here = InetAddress.getLoopbackAddress()
             val server = try {
@@ -104,10 +123,11 @@ class GraphViewer private constructor(private val model: File, private val netro
                 if (port != null) throw IllegalStateException("Port $port is taken", e)
                 HttpServer.create(InetSocketAddress(here, 0), 0)
             }
-            val viewer = GraphViewer(model.absoluteFile, netron.absoluteFile, server)
+            val viewer = GraphViewer(model.absoluteFile, netron.absoluteFile, server, title)
             server.createContext("/") { runCatching { viewer.answer(it) } }
             server.executor = Executors.newFixedThreadPool(4) { Thread(it, "graph-viewer").apply { isDaemon = true } }
             server.start()
+            open += viewer
             return viewer
         }
 

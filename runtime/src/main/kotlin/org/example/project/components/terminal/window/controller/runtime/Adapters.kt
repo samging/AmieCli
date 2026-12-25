@@ -7,6 +7,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -99,6 +100,7 @@ class Adapter internal constructor(settings: AdapterSettings, private val open: 
     @Volatile private var closed = false
     private val switchCount = AtomicInteger()
     private val requestCount = AtomicInteger()
+    val startedAt: Instant = Instant.now()
 
     val name: String get() = settings.name
 

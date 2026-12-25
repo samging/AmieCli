@@ -79,7 +79,12 @@ class GraphViewerTest {
     @Test
     fun `a taken port is another when none was asked for, an error when it was`() {
         GraphViewer.open(model, netron = netron).use { first ->
-            GraphViewer.open(model, netron = netron).use { second -> assertFalse(first.url == second.url) }
+            GraphViewer.open(model, netron = netron).use { second ->
+                assertFalse(first.url == second.url)
+                assertEquals(listOf(model.name, "${model.name}:${URI(second.url).port}"), listOf(first.name, second.name))
+                assertEquals(listOf(first, second), GraphViewer.all)
+            }
+            assertEquals(listOf(first), GraphViewer.all)
             assertFailsWith<IllegalStateException> { GraphViewer.open(model, URI(first.url).port, netron) }
         }
     }
