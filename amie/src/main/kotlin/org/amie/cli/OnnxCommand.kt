@@ -13,7 +13,7 @@ import java.io.File
 object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Netron, and several merged into one model") {
     override val actions = listOf(
         "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph at http://localhost:8080, or a free port when that is taken, until ctrl-c (at the prompt, until amie is left or served stop closes it); a model by its name in AMP, a merged one by its name (group list), or a file. Only this machine can open it. Netron is downloaded the first time",
-        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins the graphs one after another: the outputs of each feed the inputs of the next, by their names or by what fits, or as --map says. Only what initModOptim runs on ExecuTorch is merged: each model is tried first, then the result, which takes minutes; when one fails nothing is written. merged.json says what was merged, each model under a key of its own, and group list has it from then on",
+        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins the graphs one after another: the outputs of each feed the inputs of the next, by their names or by what fits, or as --map says. Only what initModOptim runs on ExecuTorch is merged: each model is tried first, then the result, which takes minutes; when one fails nothing is written. merged.json says what was merged, each model under a key of its own, and the result is put among the models too, by the name of its file (with a number when that is taken), for model list, group list and initMod",
         "onnx merge <a> <b> [more] -o merged.onnx --parallel [--share-inputs]" to "puts the graphs side by side in one model; --share-inputs feeds inputs of the same name once",
         "onnx merge ... --force --view" to "--force writes over merged.onnx and merged.json, --view shows the result",
     )
@@ -77,12 +77,18 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
         } catch (e: OnnxMerges.Refused) {
             return fail(e.message!!)
         }
-        MergedGraphs.remember(done.model)
+        // Among the models too, where model list and initMod find it; merged as it is, a full disk only leaves it where it was put
+        val kept = runCatching { MergedGraphs.keep(done.model, replace = flags.has("--force")) }.getOrElse { e ->
+            System.err.println("The merged model could not be put among the models: ${e.message ?: e.javaClass.simpleName}")
+            MergedGraphs.remember(done.model)
+            null
+        }
         done.merged.connected.forEach { println("  $it") }
         println("${done.model.path}: ${done.merged.nodes} operators, runs on ExecuTorch with initModOptim")
         println("  inputs   ${done.merged.inputs.joinToString(", ")}")
         println("  outputs  ${done.merged.outputs.joinToString(", ")}")
         println("  record   ${done.record.path}: ${done.merged.models.keys.joinToString(", ")}")
+        kept?.let { println("  model    '${it.name}' in model list and group list; initMod(${it.name.quoted()}) opens it, group check ${it.name} checks it") }
         return if (flags.has("--view")) view(output, null, open = !flags.has("--no-open")) else Amie.EXIT_OK
     }
 

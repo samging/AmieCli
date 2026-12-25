@@ -279,7 +279,7 @@ object ModelChecks {
      * sizes it leaves open filled as [openSizes] says. Null when one is of a type a probe can't make (a string, a bool)
      * or would be over [MAX_PROBE] values.
      */
-    private fun zeroFeeds(inputs: List<TensorSpec>, images: ImageHints, side: Long = ImageHints.DEFAULT_SIDE): Map<String, Any>? {
+    internal fun zeroFeeds(inputs: List<TensorSpec>, images: ImageHints, side: Long = ImageHints.DEFAULT_SIDE): Map<String, Any>? {
         if (inputs.isEmpty()) return null
         val image = inputs.any { it.shape?.size == 4 }
         return inputs.associate { spec ->
@@ -328,7 +328,7 @@ object ModelChecks {
     }
 
     /** What the ONNX file of [model] and the configs beside it say of its images; nothing for a model of another kind */
-    private fun imageHints(model: InteractionModel): ImageHints {
+    internal fun imageHints(model: InteractionModel): ImageHints {
         val path = (runCatching { model.getStatus() }.getOrNull() as? Map<*, *>)?.get("path") as? String ?: return ImageHints.NONE
         return if (path.endsWith(".onnx", ignoreCase = true)) runCatching { ImageHints.of(File(path).toPath()) }.getOrDefault(ImageHints.NONE) else ImageHints.NONE
     }
@@ -375,7 +375,7 @@ object ModelChecks {
     }
 
     /** Image sides tried when 224 is refused and no config says one: MobileViT's, ViT's and CLIP's larger ones, YOLO's */
-    private val OTHER_SIDES = listOf(256L, 384L, 512L, 640L)
+    internal val OTHER_SIDES = listOf(256L, 384L, 512L, 640L)
 
     private const val MAX_PROBE = 16L * 1024 * 1024
     private const val MAX_TEXT_VALUES = 4096L

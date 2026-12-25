@@ -5,10 +5,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.example.project.components.terminal.conversion.MergedGraphs
+import org.example.project.components.terminal.conversion.OnnxMerges
 
 /** What onnx merge made is listed wherever it was put, for as long as it is there. */
 class MergedGraphsTest {
@@ -57,5 +59,71 @@ class MergedGraphsTest {
         assertFalse(MergedGraphs.remember(merged("x/renamed.onnx", "a", file = "other.onnx")), "a record of another file")
         assertEquals(emptyList(), MergedGraphs.all())
         assertFalse(File(dir, "amp/merges.json").exists())
+    }
+
+    /** A merge with a SHA-256 of its own in its record, and its weights beside it */
+    private fun whole(path: String, sha: String) = merged(path, "a", "b").also { model ->
+        OnnxMerges.recordOf(model).let { it.writeText(it.readText().replace("\"how\"", "\"sha256\":\"$sha\",\"how\"")) }
+        File(model.path + "_data").writeText("weights")
+    }
+
+    @Test
+    fun `one merged elsewhere is kept among the models`() {
+        val out = whole("out/both.onnx", "1")
+        val kept = MergedGraphs.keep(out)!!
+        assertEquals(File(dir, "amp/models/onnx/both").canonicalFile, kept.file.parentFile.canonicalFile)
+        assertEquals(listOf("both.json", "both.onnx", "both.onnx_data"), kept.file.parentFile.list()!!.sorted())
+        MergedGraphs.remember(out)
+        assertEquals(listOf(kept), MergedGraphs.all(), "listed once, where the models are")
+        assertEquals(kept, MergedGraphs.keep(out), "the same merge isn't kept twice")
+        assertEquals("both-2", MergedGraphs.keep(whole("other/both.onnx", "2"))!!.name, "a name taken stays with its model")
+        assertEquals("3", MergedGraphs.keep(whole("third/both.onnx", "3"), replace = true)!!.also { assertEquals("both", it.name) }.sha256)
+        assertEquals(listOf("both", "both-2"), File(dir, "amp/models/onnx").list()!!.sorted(), "nothing else is left")
+        assertNull(MergedGraphs.keep(File(dir, "plain.onnx").apply { writeText("x") }))
+    }
+
+    /** onnx merge tries the merged graph on ExecuTorch before it is kept, which leaves its program in ptdPte/both */
+    @Test
+    fun `what was converted from a merge doesn't take its name`() {
+        fun converted(name: String, sha: String) = File(dir, "amp/models/ptdPte/$name/$name.pte.conversion.json").apply { parentFile.mkdirs(); writeText("""{"sourceFiles":[{"sha256":"$sha"}]}""") }
+        val own = converted("both", "sha-1")
+        assertEquals("both", MergedGraphs.keep(whole("out/both.onnx", "sha-1"))!!.name)
+        converted("both", "sha-2")
+        assertEquals("both", MergedGraphs.keep(whole("out/both.onnx", "sha-2"), replace = true)!!.name)
+        assertTrue(own.isFile)
+        converted("other", "sha-9")
+        assertEquals("other-2", MergedGraphs.keep(whole("out/other.onnx", "sha-3"))!!.name, "another model's program does")
+        assertTrue(MergedGraphs.remove(MergedGraphs.named("both").single()))
+        assertFalse(own.exists(), "it goes with the merge")
+    }
+
+    @Test
+    fun `replacing never takes a model that is no merge`() {
+        val model = File(dir, "amp/models/onnx/both/model.onnx").apply { parentFile.mkdirs(); writeText("mine") }
+        assertEquals("both-2", MergedGraphs.keep(whole("out/both.onnx", "1"), replace = true)!!.name)
+        assertEquals("mine", model.readText())
+    }
+
+    @Test
+    fun `one among the models is renamed and removed`() {
+        val kept = MergedGraphs.keep(whole("out/both.onnx", "1"))!!
+        val other = MergedGraphs.keep(whole("out/other.onnx", "2"))!!
+        assertFailsWith<IllegalArgumentException> { MergedGraphs.rename(kept, "other") }
+        for (bad in listOf("", "..", "a/b", ".x")) assertFailsWith<IllegalArgumentException>(bad) { MergedGraphs.rename(kept, bad) }
+        val pair = MergedGraphs.rename(kept, "pair")
+        assertEquals("pair", pair.name)
+        assertEquals(listOf("other", "pair"), MergedGraphs.all().map { it.name })
+        assertTrue(MergedGraphs.remove(pair))
+        assertEquals(listOf(other), MergedGraphs.all())
+        assertTrue(File(dir, "out/both.onnx").isFile, "what it was copied from stays")
+    }
+
+    @Test
+    fun `one elsewhere is only forgotten`() {
+        val out = merged("out/both.onnx", "a")
+        MergedGraphs.remember(out)
+        assertFalse(MergedGraphs.remove(MergedGraphs.all().single()))
+        assertEquals(emptyList(), MergedGraphs.all())
+        assertTrue(out.isFile)
     }
 }

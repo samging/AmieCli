@@ -119,6 +119,8 @@ object HomePages {
         choices = listOf(
             Choice("Open its graph", command("onnx", "view", m.file.path), Ink.ACCENT),
             Choice("Open in the interpreter", Act.Type("val model = initModOptim(${m.file.path.quoted()})")),
+            Choice("Check it against its models", command("group", "check", m.name)),
+            Choice("What its record says", command("group", "info", m.name)),
         ) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Open the graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
     )
 

@@ -391,6 +391,12 @@ option goes after `--`.
 ```
 ./amie group list                                 every group of every env, and the graphs onnx merge made
 ./amie group graph both                           opens the merged graph in the browser; of a group, one of its models' graphs
+./amie group info both                            what the merged graph's record says: its models, their files and SHA-256, their inputs and outputs
+./amie group check both                           the files are the ones merged, each model is as its Hugging Face repo has it and no fine-tune, and
+                                                  the merged graph answers as its models do; --offline, --allow-finetuned
+./amie group import ~/both.onnx --name pair       a graph merged elsewhere, brought into the models with its record
+./amie group rename both pair                     another name for a merged graph
+./amie group remove both                          deletes a merged graph from the models; those it was made from stay
 ./amie group add weather intents places           makes the group, or adds the models; --env prod for another env
 ./amie group remove weather places                takes a model out; without a model, removes the group
 ./amie group open weather "is it raining"         asks the group: each model's answer, then the vote; without texts, every line of standard input
@@ -584,7 +590,8 @@ In a script: `val a = adapter("app", "resnet-18"); a.use("greetings"); a.use(mod
 `view` fetches Netron once (a pinned version, its SHA-256 checked) and serves it on localhost only; the model never leaves the
 machine. `merge` first runs each model, then the merged one, through `initModOptim`, and writes nothing when one can't run on
 ExecuTorch (an 8-bit one, which `initModOptim` leaves on ONNX Runtime, must run there). Beside the model it writes `both.json`, which holds each merged model under a key of its own, with its
-file, inputs, outputs and nodes.
+file, inputs, outputs and nodes. The result is put into the models as well, as AMP/models/onnx/both (`both-2` when there is a `both` already), so
+`model list` has it and `initMod("both")` opens it.
 
 ### env
 
