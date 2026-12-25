@@ -5,7 +5,7 @@
 #
 # install.sh runs it as a process of its own, and a failure here is a warning only: amie runs without the
 # converters (initModOptim then runs a model on ONNX Runtime and says why). They are installed, which takes about
-# 1.3 GB of Python packages, only when asked: --envs has AmieConversion's setupEnvs.sh run the script each
+# 1.3 GB of Python packages (1.9 GB on a Mac, with CoreML's), only when asked: --envs has AmieConversion's setupEnvs.sh run the script each
 # converter's installer.txt names, side by side, and convert a small model with the result. It needs uv.
 #
 # Usage: sharedLibrariesImport.sh [--envs]
@@ -77,7 +77,7 @@ if [ "$envs" = yes ]; then
     bash "$ADDON_DIR/setupEnvs.sh" $converters || exit 1
     echo "The converters are installed in $ADDON_DIR." >&2
 elif [ ! -x "$ADDON_DIR/AOTI4onnx/.venv/bin/python" ] || [ ! -x "$ADDON_DIR/pt2Topte/.venv/bin/python" ]; then
-    echo "The converters are in $ADDON_DIR, not installed yet: initModOptim converts with Python environments of about 1.3 GB. To make them: bash $0 --envs" >&2
+    echo "The converters are in $ADDON_DIR, not installed yet: initModOptim converts with Python environments of about 1.3 GB (1.9 GB on a Mac, with CoreML's). To make them: bash $0 --envs" >&2
 else
     echo "The converters are in $ADDON_DIR." >&2
 fi

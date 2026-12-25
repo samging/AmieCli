@@ -13,7 +13,7 @@
 # package on Debian and Ubuntu (apt, with sudo), and where neither can, Eclipse Temurin's JDK unpacked under
 # PREFIX/lib/jdk-25, which needs no root. --no-jdk skips that and stops instead.
 # --envs also installs the converters initModOptim uses, each by the script its installer.txt names, side by side (about
-# 1.3 GB of Python packages, with uv); without it they are only fetched.
+# 1.3 GB of Python packages, 1.9 GB on a Mac with CoreML's, with uv); without it they are only fetched.
 # --no-build installs what ./gradlew :amie:installDist built last; --uninstall removes the install (not the JDK).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
