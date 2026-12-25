@@ -33,8 +33,15 @@ parseSetupScript() {
 
   local regex='^(\([a-zA-Z_-]+\)|installer|hardLinked|script)?[[:space:]]*<?([a-zA-Z0-9._-]+)>?(===?)?([0-9a-zA-Z._-]+)?$'
 
+  local folder
+  folder="$(cd "$(dirname "$file_path")" && pwd)"
+
   for dep in "${dependencies[@]}"; do
-    [[ -z "$dep" ]] && continue
+    # Without the \r of a file saved on Windows, and the spaces around the line
+    dep="${dep%$'\r'}"
+    dep="${dep#"${dep%%[![:space:]]*}"}"
+    dep="${dep%"${dep##*[![:space:]]}"}"
+    [[ -z "$dep" || "$dep" == \#* ]] && continue
     if [[ "$dep" =~ $regex ]]; then
       local specifier="${BASH_REMATCH[1]:-}"
       specifier="${specifier#(}"
@@ -57,14 +64,23 @@ parseSetupScript() {
           ;;
         script)
           echo "Installing with script: "
-          bash "$SHELL_PATH/$package"
+          # Beside the file that names it, where its requirements.txt is too; else among amie's scripts
+          if [[ -f "$folder/$package" ]]; then
+            bash "$folder/$package"
+          else
+            bash "$SHELL_PATH/$package"
+          fi
           ;;
         *)
-          echo "NOT FOUND!!"
+          echo "NOT FOUND!! $file_path: $dep" >&2
+          return 1
           ;;
       esac
 
       echo "$specifier $package $version"
+    else
+      echo "Error: $file_path has a line that can't be read: $dep" >&2
+      return 1
     fi
   done
 }

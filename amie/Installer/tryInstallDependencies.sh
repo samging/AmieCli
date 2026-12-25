@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE=$(cd $(dirname "${BASH_SOURCE[0]}") && pwd)
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$BASE/config.sh"
 
 downloadLibTorch() {
