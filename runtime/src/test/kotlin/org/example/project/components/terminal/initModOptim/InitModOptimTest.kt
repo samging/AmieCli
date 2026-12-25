@@ -276,6 +276,14 @@ class InitModOptimTest {
         assertEquals(before, ModelConversions.pipeline.conversionsRun)
         assertTrue(logged().last().contains("checked") && logged().last().contains("content the same"), "${logged()}")
 
+        // Without a .ptd, as a model with no weights was once converted: the runtime refuses that, so it is converted again
+        val record = File(home, "optim-kept.pte.conversion.json")
+        record.writeText(record.readText().replace(Regex("\"optim-kept\\.ptd\",?\\s*"), ""))
+        File(home, "optim-kept.ptd").delete()
+        optim("optim-kept").close()
+        assertTrue(File(home, "optim-kept.ptd").isFile && "optim-kept.ptd" in record.readText(), "${logged()}")
+        assertTrue(logged().any { "without a .ptd" in it }, "${logged()}")
+
         // Changed: converted again, in place, with what changed in the log
         onnx.writeBytes(ModelFixtures.denseOnnx(seed = 5))
         before = ModelConversions.pipeline.conversionsRun

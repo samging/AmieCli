@@ -297,7 +297,11 @@ object ModelConversions {
                     say("${source.name}: $where was put there without a record of its source, it is used as it is and never converted")
                     return@locked Kept(filesOf(model, target), false)
                 }
-                when (val state = ConvertedHome.staleness(record, base, sourceFiles, asked)) {
+                // The converter once wrote no .ptd for a model without weights, and the runtime refuses an XNNPACK program that has none
+                val unweighted = target == ModelFile.PTE && asked.backend == PteBackend.XNNPACK.cliName && record.files.none { it.endsWith(".ptd", true) }
+                val state = if (unweighted) ConvertedHome.Staleness.Changed(listOf("it was converted without a .ptd, which the runtime asks for"))
+                    else ConvertedHome.staleness(record, base, sourceFiles, asked)
+                when (state) {
                     ConvertedHome.Staleness.Current -> {
                         say("${source.name}: $where, converted ${record.convertedAt.take(10)} from ${record.sourceFiles.joinToString { it.path }}, unchanged since: not converted")
                         return@locked Kept(record.files.map { File(dir, it) }, false)

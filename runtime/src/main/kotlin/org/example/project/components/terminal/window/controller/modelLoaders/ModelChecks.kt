@@ -321,7 +321,7 @@ object ModelChecks {
                 d > 0 -> d
                 i == 0 -> 1L
                 past -> 0L
-                shape.size == 3 && image && "mask" in lower -> (if (i == 1) images.height else images.width) ?: side
+                shape.size == 3 && image && "mask" in lower -> images.sizeOf(name)?.let { if (i == 1) it.first else it.second } ?: side
                 sound -> 16_000L
                 else -> 16L
             }
