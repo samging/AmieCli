@@ -320,8 +320,8 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
                 }
                 "open" -> {
                     val group = flags.requireWord(0, "the group's name") ?: return Amie.EXIT_USAGE
-                    if (ModelGroups.find(group, env) == null && ModelGroups.find(group) == null) return fail("No group '$group'; group list names them")
-                    val swarm = Output.withInternalShown { ModelGroups.open(group) }
+                    val found = ModelGroups.find(group, env) ?: ModelGroups.find(group) ?: return fail("No group '$group'; group list names them")
+                    val swarm = Output.withInternalShown { ModelGroups.open(group, found.env) }
                     try {
                         val texts = flags.words.drop(1).ifEmpty { generateSequence { readLine() }.toList() }
                         // One ask a text: each model's answer is a console line of the swarm's own, then the vote

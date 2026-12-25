@@ -148,7 +148,7 @@ object Projects {
 object ExamplesCommand : Command("example", "The starter scripts, by group: what amie can do, each ready to run") {
     override val actions = listOf(
         "example list" to "every starter by group, with its title",
-        "examples \"<title>\"" to "prints the starter's code; amie run \"<title>\" runs it",
+        "example \"<title>\"" to "prints the starter's code; amie run \"<title>\" runs it",
     )
     override val defaultAction = "list"
 
@@ -236,7 +236,7 @@ object EnvsCommand : Command("env", "The envs of AMP/env: each keeps the Maven p
             "show" -> {
                 val name = flags.requireWord(0, "the env's name") ?: return Amie.EXIT_USAGE
                 if (name !in ScriptEnvironments.names()) return fail("No env '$name'; env list names them")
-                ScriptEnvironments.peek(name).print().forEach(::println)
+                Output.withInternalShown { ScriptEnvironments.peek(name).print() }
                 Amie.EXIT_OK
             }
             else -> null

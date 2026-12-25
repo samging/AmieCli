@@ -70,7 +70,7 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
         pending += line.trimEnd()
         val code = block
         return when {
-            isComplete(code) -> Action.Run(take())
+            isComplete(code) -> Action.Run(take().trimEnd())
             line.isBlank() && hasClosedBrackets(code) -> Action.Run(take().trimEnd())
             else -> Action.More
         }
@@ -247,7 +247,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
                 println(Style.accent(line.take(HELP_COLUMN)) + wrap(line.drop(HELP_COLUMN), terminalWidth() - 1, column, column).removePrefix(column))
             }
             "api" -> describeApi(rest).forEach(::println)
-            "env" -> if (rest.isEmpty()) println("env '${ScriptEnvironments.current?.name ?: "default"}'" + (ScriptEnvironments.current?.let { "\n" + it.print().joinToString("\n") } ?: "")) else useEnv(rest)
+            "env" -> if (rest.isNotEmpty()) useEnv(rest) else ScriptEnvironments.current?.let { env -> Output.withInternalShown { env.print() } } ?: println("env 'default'")
             "load" -> ScriptRun.readScript(rest)?.let { runCode(it) }
             "session" -> listSessions().forEach(::println)
             "served" -> runCommandLine("served $rest")

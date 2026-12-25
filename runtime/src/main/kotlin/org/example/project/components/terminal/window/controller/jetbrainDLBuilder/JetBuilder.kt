@@ -119,7 +119,8 @@ private fun buildClassifierPhases(
     // that is also a training row is left out: it would be scored on what was memorised, not learned
     val trainingTexts = samples.map { it.text.lowercase() }.toSet()
     val testSamples = validation?.let { test ->
-        val cleaned = if (options.preprocess) Preprocessor.run(test).samples else test
+        // A row or two per label is a fine test file, not one with its columns swapped
+        val cleaned = if (options.preprocess) Preprocessor.run(test, Preprocessor.Rules(checkSwapped = false)).samples else test
         val unseen = cleaned.filter { it.text.lowercase() !in trainingTexts }
         if (unseen.size < cleaned.size) warnings += "${cleaned.size - unseen.size} rows of $validationName also appear in the training data; they were left out of the validation, as they would inflate its scores"
         val known = unseen.filter { it.label in labels }

@@ -15,6 +15,8 @@ Mac's `java_home`, Homebrew, sdkman, `/usr/lib/jvm`).
 
 ```bash
 ./gradlew :amie:installDist      # the distribution under amie/build/install/amie
+./gradlew test                   # the tests of the engine and the command line; no model or network needed
+./gradlew coverage               # the same, then the coverage report in amie/build/reports/jacoco and its least allowed
 amie/install.sh                  # builds and installs it: ~/.local/lib/amie, ~/.local/bin/amie
 bin/amie --version               # from the checkout: builds when the sources change, then runs
 ```

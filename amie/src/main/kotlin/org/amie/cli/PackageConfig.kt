@@ -176,6 +176,7 @@ internal object PackageConfigCli {
             val entries = PackageConfigFiles.entries(d.file)
             val keyWidth = entries.maxOfOrNull { it.key.length } ?: 0
             entries.forEach { e ->
+                e.hint.forEach { println(Style.dim(wrap(it, width, INDENT))) }
                 val value = when {
                     e.value.isEmpty() -> Style.dim("empty")
                     PackageConfigFiles.isSecret(e.key) -> Style.dim("hidden, ${e.value.length} characters")

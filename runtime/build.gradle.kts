@@ -9,7 +9,10 @@ plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
     `maven-publish`
+    jacoco
 }
+
+jacoco { toolVersion = libs.versions.jacoco.get() }
 
 // A Java or Kotlin project depends on it as org.amie:amie-runtime (./gradlew :runtime:publishToMavenLocal), its entry
 // org.amie.api.AmieModels; modelrt comes from mavenLocal too (AmieConversion/kotlin: ./gradlew publishToMavenLocal)
