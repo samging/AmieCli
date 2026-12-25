@@ -71,10 +71,11 @@ object HeadlessAmie {
     /** Every session open in this process now */
     fun listSessions(): List<OpenSession> = openSessions().map { s -> OpenSession(s.key, s.owner, s.id, s.kind, s.running, s.scope, s.openedAt, s.terminate) }
 
-    /** Closes the sessions named [what], a name or a #id; how many it found */
+    /** Closes the sessions named [what], a name or a #id, which every kind counts for itself, or the one whose key it is; how many it found */
     fun terminate(what: String): Int {
         val id = what.removePrefix("#").toIntOrNull()
-        val found = openSessions().filter { s -> (id != null && s.id == id) || s.owner.equals(what, ignoreCase = true) }
+        val open = openSessions()
+        val found = open.filter { s -> s.key == what }.ifEmpty { open.filter { s -> (id != null && s.id == id) || s.owner.equals(what, ignoreCase = true) } }
         found.forEach { s -> runCatching { s.terminate() } }
         return found.size
     }

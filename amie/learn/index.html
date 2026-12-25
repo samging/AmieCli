@@ -221,9 +221,10 @@ TURN THE LIGHTS ON!</pre>
   <tr><td><code>:runs</code></td><td>The recorded runs of <code>main.kts</code>, <code>AMP/pluginDir/runs.jsonl</code></td></tr>
   <tr><td><code>:reset</code></td><td>Forgets what the lines typed here defined</td></tr>
   <tr><td><code>:clear</code></td><td>Clears the screen</td></tr>
+  <tr><td><code>:ui</code></td><td>The interface <code>amie</code> opens with: sessions, models, groups, packages and the machine's memory, with the arrow keys or the mouse</td></tr>
   <tr><td><code>:quit</code></td><td>Leaves; <code>:exit</code>, <code>:q</code> and Ctrl-D do too</td></tr>
 </table>
-<p><code>help</code>, <code>help(group)</code>, <code>quit</code> and <code>exit</code> work without the colon too, with or without the parentheses, as they do at Python's prompt. A line that starts with <code>amie</code> and a space is amie's own command line, run right here: <code>amie env new prod</code>, <code>amie model list</code>, <code>amie hf search bert</code>. On a terminal the banner is in the pride flag's colors, the commands and the prompt have a color each and errors are red; a piped output or <code>NO_COLOR</code> in the environment leaves everything plain.</p>
+<p><code>help</code>, <code>help(group)</code>, <code>quit</code> and <code>exit</code> work without the colon too, with or without the parentheses, as they do at Python's prompt. A line that starts with <code>amie</code> and a space is amie's own command line, run right here: <code>amie env new prod</code>, <code>amie model list</code>, <code>amie hf search bert</code>. On a terminal the logo's KT is purple, the commands and the prompt have a color each and errors are red; a piped output or <code>NO_COLOR</code> in the environment leaves everything plain.</p>
 <p><code>:api</code> is the fastest way to find a function. The description of each comes from the list the script API is generated from, so what it says is what the function does:</p>
 <pre>&gt;&gt;&gt; :api vote
 fun group(name: String): ModelSwarm

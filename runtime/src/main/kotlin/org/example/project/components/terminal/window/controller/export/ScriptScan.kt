@@ -31,7 +31,7 @@ data class ScriptNeeds(
     val secretLines: List<Int> = emptyList(),
     val usesEncoder: Boolean = false,
     val usesNer: Boolean = false,
-    // packages.fetch or packages.available: GitHub is asked over HTTP, so the Ktor client goes along
+    // packages.fetch or packages.available: GitHub is asked over HTTP, so the bundle needs the network
     val usesNetwork: Boolean = false,
     val usesQueue: Boolean = false,
     val usesTrainingData: Boolean = false,

@@ -9,7 +9,10 @@ plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
     `maven-publish`
+    jacoco
 }
+
+jacoco { toolVersion = libs.versions.jacoco.get() }
 
 // A Java or Kotlin project depends on it as org.amie:amie-runtime (./gradlew :runtime:publishToMavenLocal), its entry
 // org.amie.api.AmieModels; modelrt comes from mavenLocal too (AmieConversion/kotlin: ./gradlew publishToMavenLocal)
@@ -60,11 +63,7 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     api(libs.okio)
     api("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
-    // The Hugging Face Hub and GitHub (package jars) are asked over HTTP
-    api(libs.ktor.client.core)
-    api(libs.ktor.client.java)
-    api(libs.ktor.client.content.negotiation)
-    api(libs.ktor.serialization.kotlinx.json)
+    // The Hugging Face Hub, GitHub (package jars) and Maven Central are asked with the JDK's own java.net.http
     // The model engines: intent models on ONNX Runtime with the Hub's tokenizers; models from outside (importModel,
     // initMod of AMP/models/imported) as TorchScript on DJL's PyTorch engine, whose natives (40 to 110 MB) are
     // downloaded into ~/.djl.ai on the first use on a machine

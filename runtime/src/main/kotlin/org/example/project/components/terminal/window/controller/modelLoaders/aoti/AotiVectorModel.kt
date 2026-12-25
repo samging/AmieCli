@@ -11,6 +11,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormat
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormats
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -123,7 +124,7 @@ object AotiModels {
         if (reason != null) return AotiAttempt.Refused(reason)
         return try {
             val labels = ModelText.labels(ImportedModels.homesOf(onnx, top))
-            AotiAttempt.Opened(AotiVectorModel(name, onnx.toPath(), AotiLibrary.default().loadOnnx(onnx.toPath()), labels))
+            AotiAttempt.Opened(measured(name, onnx, labels) { AotiLibrary.default().loadOnnx(onnx.toPath()) })
         } catch (e: Exception) {
             val why = "the compile or the load failed: ${e.message?.lineSequence()?.firstOrNull()}"
             verdicts[key] = Verdict(stamp, why)
@@ -131,10 +132,15 @@ object AotiModels {
         }
     }
 
+    private fun measured(name: String, file: File, labels: Map<Int, String>, load: () -> AotiLibrary.Model): AotiVectorModel {
+        val (model, grew) = ModelMemory.measuring(load)
+        return AotiVectorModel(name, file.toPath(), model, labels).also { ModelMemory.remember(it, grew, file.length()) }
+    }
+
     /** A model a bundle carries: its package loaded as it is, its labels from the copy of its config beside it */
     private fun openBundled(name: String, entry: BundledAoti.Entry): AotiAttempt = try {
         val labels = entry.labels?.let(ModelText::labelsOf) ?: emptyMap()
-        AotiAttempt.Opened(AotiVectorModel(name, entry.pt2.toPath(), AotiLibrary.default().load(entry.pt2.toPath()), labels))
+        AotiAttempt.Opened(measured(name, entry.pt2, labels) { AotiLibrary.default().load(entry.pt2.toPath()) })
     } catch (e: Exception) {
         AotiAttempt.Refused("the bundled package ${entry.pt2.name} can't be loaded: ${e.message?.lineSequence()?.firstOrNull()}")
     }

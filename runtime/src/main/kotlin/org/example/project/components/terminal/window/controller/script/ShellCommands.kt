@@ -30,11 +30,8 @@ data class ShellResult(
     val ok: Boolean get() = exit == 0 && !timedOut && !cancelled
     val lines: List<String> get() = if (out.isEmpty()) emptyList() else out.lines()
     /** What went wrong, for a person or a model to read; empty when nothing did */
-    val failure: String get() = when {
-        ok -> ""
-        timedOut -> "$command timed out"
-        else -> "$command exited with $exit"
-    }.let { head -> listOf(head, err.ifBlank { out }.takeLast(FAILURE_CHARS)).filter { it.isNotBlank() }.joinToString("\n") }
+    val failure: String get() = if (ok) "" else
+        listOf("$command " + if (timedOut) "timed out" else "exited with $exit", err.ifBlank { out }.takeLast(FAILURE_CHARS)).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Hands [failure] to [patch] when the command failed, so a script can send it anywhere: to a voice, a model, a

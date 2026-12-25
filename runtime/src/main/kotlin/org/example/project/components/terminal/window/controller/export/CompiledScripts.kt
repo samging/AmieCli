@@ -114,7 +114,7 @@ internal object CompiledScripts {
 /**
  * What a compiled bundle carries of the app's class path: the jars a compiled script's run reaches, named, and the
  * app's own classes cut down to those reachable from the runner and the scripts. Nothing of the compiler, Compose,
- * Ktor, the Gradle API or TensorFlow goes along, and the two jars with native libraries for every platform are cut
+ * the Gradle API or TensorFlow goes along, and the two jars with native libraries for every platform are cut
  * down to this platform's.
  */
 internal object CompiledRuntime {
@@ -134,7 +134,6 @@ internal object CompiledRuntime {
     // Always: the Kotlin runtime, coroutines, serialization and okio (the AMP folder is an okio path), the two
     // loggers, ONNX Runtime, the tokenizers with the DJL API they are part of, and the app's own jars (amie.jar and runtime.jar of the CLI)
     private val always = Regex("^(kotlin-stdlib(-jdk[78])?|kotlinx-coroutines-core(-jvm)?|kotlinx-serialization-(core|json)(-jvm)?|annotations|slf4j-api|slf4j-simple|okio(-jvm)?|onnxruntime|tokenizers|api|gson|jna|desktopApp.*|shared.*|amie|runtime)$")
-    private val withNetwork = Regex("^(ktor-.*|kotlinx-io-.*)$")
 
     /** The app's own classes: a class folder of a Gradle run, or the app's jars in a packaged one */
     private val appJar = Regex("^(desktopApp|shared|amie|runtime)(-.*)?$")
@@ -146,16 +145,12 @@ internal object CompiledRuntime {
 
     /**
      * The jars of [classPath] a compiled bundle carries, the first of two versions of one, and the class folders and
-     * app jars its classes are read from. The scan's [needs] bring Ktor when the script fetches packages.
+     * app jars its classes are read from.
      */
-    fun runtimeJars(classPath: List<File>, needs: ScriptNeeds): Pair<List<File>, List<File>> {
+    fun runtimeJars(classPath: List<File>): Pair<List<File>, List<File>> {
         val (folders, jars) = classPath.filter { it.exists() }.partition { it.isDirectory }
-        val wanted = listOfNotNull(
-            always,
-            withNetwork.takeIf { needs.usesNetwork },
-        )
         val seen = mutableSetOf<String>()
-        val kept = jars.filter { it.extension == "jar" }.filter { jar -> wanted.any { it.matches(baseName(jar)) } }.filter { jar -> seen.add(baseName(jar)) }
+        val kept = jars.filter { it.extension == "jar" }.filter { jar -> always.matches(baseName(jar)) }.filter { jar -> seen.add(baseName(jar)) }
         return kept.filter { !isAppJar(it) } to folders + kept.filter { isAppJar(it) }
     }
 

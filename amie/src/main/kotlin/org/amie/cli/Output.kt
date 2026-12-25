@@ -39,6 +39,24 @@ object Output {
     /** Whether amie was installed again since this process started */
     fun reinstalled(): Boolean = ownJar?.let { (file, at) -> !file.isFile || file.lastModified() != at } ?: false
 
+    /** The lines said while the interface has the screen, the last [MOST_HELD] of them; null when it hasn't */
+    private var held: ArrayDeque<ResponseDto>? = null
+    private const val MOST_HELD = 2_000
+
+    /** Keeps the console's lines back from now on: the interface has the screen */
+    @Synchronized
+    fun hold() {
+        if (held == null) held = ArrayDeque()
+    }
+
+    /** Prints what was kept back since [hold], and every line at once again */
+    @Synchronized
+    fun release() {
+        val lines = held ?: return
+        held = null
+        lines.forEach(::print)
+    }
+
     /** Takes the console over; before the first line that logs */
     fun install(verbose: Boolean) {
         this.verbose = verbose
@@ -49,8 +67,14 @@ object Output {
         HeadlessAmie.useConsole(::print)
     }
 
+    @Synchronized
     fun print(line: ResponseDto) {
         if (line.level == LogLevel.INTERNAL && !verbose) return
+        held?.let {
+            if (it.size == MOST_HELD) it.removeFirst()
+            it += line
+            return
+        }
         val out = if (line.level == LogLevel.ERROR) System.err else System.out
         val text = line.message ?: ""
         out.println(when (line.level) {

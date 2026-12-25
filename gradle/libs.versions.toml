@@ -11,11 +11,11 @@ androidx-lifecycle = "2.8.2"
 androidx-navigation = "2.8.0-alpha10"
 androidx-testExt = "1.2.1"
 composeMultiplatform = "1.7.3"
+jacoco = "0.8.14"
 junit = "4.13.2"
 kotlin = "2.3.21"
 kotlinx-coroutines = "1.10.1"
 kotlinx-serialization = "1.8.0"
-ktor = "3.1.0"
 jserialcomm = "2.11.0"
 slf4j = "2.0.16"
 material3 = "1.7.3"
@@ -49,12 +49,6 @@ jserialcomm = { module = "com.fazecast:jSerialComm", version.ref = "jserialcomm"
 kotlin-scripting-jsr223 = { module = "org.jetbrains.kotlin:kotlin-scripting-jsr223", version.ref = "kotlin" }
 kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 
-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
-ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
-ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
-ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
-ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 jetbrains-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }

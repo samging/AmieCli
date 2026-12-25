@@ -233,13 +233,14 @@ internal fun unwrapQuotedLines(rows: List<List<String>>): List<List<String>> {
     return if (unwrapped.all { it.size == unwrapped[0].size }) unwrapped else rows
 }
 
-// RFC 4180: quoted fields may hold commas, quotes ("") and newlines
+// RFC 4180: quoted fields may hold commas, quotes ("") and newlines. The byte order mark Excel begins a "CSV UTF-8" file
+// with is no part of the first column's name
 fun parseCsv(content: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
     var row = mutableListOf<String>()
     val field = StringBuilder()
     var quoted = false
-    var i = 0
+    var i = if (content.startsWith('\uFEFF')) 1 else 0
     while (i < content.length) {
         val c = content[i]
         when {

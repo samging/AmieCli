@@ -70,7 +70,7 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
         pending += line.trimEnd()
         val code = block
         return when {
-            isComplete(code) -> Action.Run(take())
+            isComplete(code) -> Action.Run(take().trimEnd())
             line.isBlank() && hasClosedBrackets(code) -> Action.Run(take().trimEnd())
             else -> Action.More
         }
@@ -103,11 +103,15 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
  * The prompt: lines of script run in one interpreter, what one defines there for the next, with the whole script
  * API in scope as main.kts has it. Line editing and the history (`~/.amie_history`) are JLine's.
  */
-class Repl(private val options: Options, private val banner: Boolean = !options.quiet) {
+class Repl(private val options: Options, private var banner: Boolean = !options.quiet) {
     /** Where a help line's description starts, past the longest command, "amie template --help" */
     private val HELP_COLUMN = 23
 
     private val input = ReplInput()
+    /** The interface, once it was shown: it comes back on the page it was left on */
+    private var screen: HomeScreen? = null
+    /** Whether the interface is to have the screen before the next line is read: at the start of a plain `amie`, and after :ui */
+    private var toInterface = false
     private var terminal: Terminal? = null
         set(value) { field = value; currentTerminal = value; terminalWidth = value?.width?.takeIf { it > 20 } }
 
@@ -127,6 +131,7 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
     /** The prompt's commands, each with what it does; the command lines of amie after them */
     val help: List<String> = (listOf(
         ":help"               to "these lines",
+        ":ui"                 to "the interface: sessions, models, groups, packages and what the machine has, with the arrow keys or the mouse",
         ":api [word]"         to "the script's functions, those with the word in their name or description",
         ":env [name]"         to "the env the lines run in; with a name, that env from now on (what was defined is forgotten)",
         ":load file.kts"      to "runs the file's lines here, so what it defines stays",
@@ -154,15 +159,21 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
             generateSequence(::readLine).forEach { line -> if (!handleLine(line)) return Amie.EXIT_OK }
             return Amie.EXIT_OK
         }
-        if (banner) println(Banner.greetingFor(AmpFolder.dir.path))
         val terminal = TerminalBuilder.builder().system(true).build().also { this.terminal = it }
         val reader = LineReaderBuilder.builder().terminal(terminal)
             .variable(LineReader.HISTORY_FILE, File(System.getProperty("user.home"), ".amie_history").path)
             // No shell-style history expansion: "!!" is Kotlin's non-null assertion, not the last command
             .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true)
             .build()
+        toInterface = banner && HomeScreen.opensFirst && HomeScreen.fits(terminal)
         try {
             while (true) {
+                if (toInterface) {
+                    toInterface = false
+                    if (!showInterface(terminal, reader)) break
+                    continue
+                }
+                greet()
                 val line = try {
                     reader.readLine(Style.prompt(if (input.continuing) "... " else ">>> "))
                 } catch (e: UserInterruptException) {
@@ -179,6 +190,35 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
             this.terminal = null
         }
         return Amie.EXIT_OK
+    }
+
+    /** The banner, before the first prompt */
+    private fun greet() {
+        if (banner) println(Banner.greetingFor(AmpFolder.dir.path))
+        banner = false
+    }
+
+    /** The interface until it is left for the interpreter; false when it was left for good */
+    private fun showInterface(terminal: Terminal, reader: LineReader): Boolean {
+        val screen = screen ?: HomeScreen(terminal).also { screen = it }
+        while (true) {
+            when (val act = screen.show()) {
+                is Act.Command -> {
+                    println(Style.dim("$ amie ${act.line}"))
+                    runCommandLine(act.line)
+                    println(Style.dim("\nPress a key to go back"))
+                    if (screen.awaitKey() == Key.Named.END_OF_INPUT) return false
+                }
+                is Act.Type -> {
+                    greet()
+                    val line = act.line ?: return true
+                    println(Style.prompt(">>> ") + line)
+                    reader.history.add(line)
+                    return handleLine(line)
+                }
+                else -> return false
+            }
+        }
     }
 
     /** One line typed: run, kept for the rest of its block, or a command; false once it was :quit */
@@ -207,7 +247,7 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
                 println(Style.accent(line.take(HELP_COLUMN)) + wrap(line.drop(HELP_COLUMN), terminalWidth() - 1, column, column).removePrefix(column))
             }
             "api" -> describeApi(rest).forEach(::println)
-            "env" -> if (rest.isEmpty()) println("env '${ScriptEnvironments.current?.name ?: "default"}'" + (ScriptEnvironments.current?.let { "\n" + it.print().joinToString("\n") } ?: "")) else useEnv(rest)
+            "env" -> if (rest.isNotEmpty()) useEnv(rest) else ScriptEnvironments.current?.let { env -> Output.withInternalShown { env.print() } } ?: println("env 'default'")
             "load" -> ScriptRun.readScript(rest)?.let { runCode(it) }
             "session" -> listSessions().forEach(::println)
             "served" -> runCommandLine("served $rest")
@@ -216,6 +256,8 @@ class Repl(private val options: Options, private val banner: Boolean = !options.
             "terminate" -> println(terminate(rest))
             "runs" -> HeadlessAmie.readRecentRuns().ifEmpty { listOf("No runs yet") }.forEach(::println)
             "clear" -> clearScreen()
+            "ui" -> if (terminal?.let(HomeScreen::fits) == true) toInterface = true
+                else System.err.println(Style.error("The interface needs a terminal of ${Home.LEAST_WIDTH} by ${Home.LEAST_HEIGHT} or larger"))
             "amie" -> runCommandLine(rest)
             "config" -> config(rest)
             "setup" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the jar's name, :setup x.jar")) else runCommandLine("package setup $rest")

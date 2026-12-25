@@ -217,14 +217,41 @@ The dummy's scores are made up (it is there so a script has a model before any i
 csv answers for real. `amie example "Ask the dummy model"` prints a starter's code to read or to copy into a file of
 your own.
 
+## The interface
+
+`amie` alone, on a terminal, opens on the interface: pages of the sessions open now in every process that uses this AMP
+folder, the models, the groups, the package jars, what the machine has left, and the way to the interpreter.
+
+| Key | What it does |
+|---|---|
+| Left, Right, Tab, or the mouse over a page's name | Turns to that page |
+| Up, Down, the wheel, or the mouse over a line | Moves to the line; the pane beside the list says more of it (windows of 96 columns on) |
+| Enter, a click | What can be done with it: a session is terminated, a model, group or jar opened in the interpreter |
+| Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `amie model list` |
+| `/text` | Only the lines with that text; Esc shows all |
+| Ctrl-R | Reads the AMP folder again |
+| Ctrl-D, Ctrl-C twice | Leaves amie |
+
+The Resources page says what the machine has left, what the models take together (Model pool), and under each process
+the models loaded in it: the memory each took as it loaded, its runs (those `initMod` tries a model with included) and the time in them, and what uses it. An encoder
+several models share is one line. The kernel counts memory by process only, so a model's figure is what its process grew
+by while it loaded; `~` marks one that could not be measured (two loads at once, or no growth), where the size of its
+files stands in. Memory that runs take later is in the process's figure, not the model's. A process's figure is its footprint, what Activity
+Monitor calls Memory.
+
+A green dot is an open session, or a process that has one. At the prompt `:ui` comes back to the interface, with what
+the lines defined still there. The bare prompt comes first, as it always did, with `-q` or `AMIE_UI=off`, after `-i`,
+and in a window under 60 by 16; a pipe, a script, `-c` and every command never open the interface.
+
 ## The prompt
 
 ```
 $ ./amie
- ______     __    __     __     ______
-...
-amie 1.2.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
-Type :help for the commands, :api for the script's functions, :docs for the book, :quit to leave. AMP: /Users/me/Library/Application Support/amie pilot/AMP
+▄▄ ▄▄ ▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄▄▄ ▄▄▄  ▄▄▄▄
+██▄██ ██▄▄  ██▄█▀   ██  ██▀██ ██▄█▄
+ ▀█▀  ██▄▄▄ ██ ██   ██  ▀███▀ ██ ██
+amie 1.2.0 (Kotlin 2.3.21) on OpenJDK 64-Bit Server VM 25.0.2, Mac OS X aarch64
+Type :help for the commands, :ui for the interface, :api for the script's functions, :docs for the book, :quit to leave. AMP: /Users/me/Library/Application Support/amie pilot/AMP
 >>> val m = initMod("greetings")
 >>> m.predict("good morning")
 greeting
@@ -238,12 +265,13 @@ Each line is a piece of script, run in one interpreter kept from line to line: w
 `class`, `import`) is there for the next, until `:reset`. A line that isn't whole waits at `...` for the rest; a blank
 line sends a block whose brackets are closed. The value a line ends with is printed. Lines are edited and recalled with
 the arrow keys; the history is `~/.amie_history`. Ctrl-C stops the line running or drops the block being typed, Ctrl-D
-leaves. On a terminal the banner is in the pride flag's colors, the commands and the prompt have a color each, errors
+leaves. On a terminal the logo's KT is purple, the commands and the prompt have a color each, errors
 are red; a piped output or `NO_COLOR` in the environment leaves everything plain.
 
 | Command | What it does |
 |---|---|
 | `:help` | The commands |
+| `:ui` | [The interface](#the-interface) |
 | `:api [word]` | The script's functions, with the word in their name or description: `:api group` |
 | `:docs` | The learn book, [learn/index.html](learn/index.html), in the browser (`./amie docs`, `./amie docs path` from the shell); online it is [Learn amie](https://samging.github.io/amieCli/learn/) |
 | `:env [name]` | The env the lines run in; with a name, that env from now on |
@@ -656,13 +684,14 @@ amie is a module of this repository, `amie`. The script engine, the models, the 
 the envs, the templates, the Hub imports and the model server live in the engine module it depends on
 (`runtime`), reached through one facade there, `HeadlessAmie`: the script runtime for a program with no
 window. Nothing of the app's window is on its class path: it holds the Kotlin scripting host and compiler, coroutines
-and serialization, ktor's client (the Hugging Face Hub and GitHub), ONNX Runtime, DJL's tokenizers and engines,
+and serialization, ONNX Runtime, DJL's tokenizers and engines,
 JLine and slf4j-simple. Sources are under `src/main/kotlin/org/amie/cli`:
 
 | File | What it holds |
 |---|---|
 | `Main.kt` | The entry point and the exit codes |
 | `CommandLine.kt` | What the command line asks for, and a command's flags |
+| `Home.kt`, `HomePages.kt`, `HomeScreen.kt`, `Frame.kt`, `Keys.kt` | The interface: what the keys do, its pages, the terminal while it is up, a screen drawn, keys and mouse read |
 | `Repl.kt` | The prompt: lines and blocks, its colon commands, JLine's editing and history |
 | `ScriptRun.kt` | A script as `main.kts`, the wait for a model left serving |
 | `Commands.kt`, `ModelCommands.kt` | The commands |

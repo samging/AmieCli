@@ -79,10 +79,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
             "list" -> {
                 // The labels shortened, so a model with forty of them doesn't push every column off the screen; model info names
                 // them all. The managed file last: the one initMod opens, or the folder of a model that is a folder of files
-                val folders = ModelFolders.amp
-                val rows = builtModels().map { (name, m) -> listOf(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), labelsCell(m.labels), checkCell(name), File(intentDir(name), m.model).shown) } +
-                    TextModels.names().map { listOf(it, "text", "", "", "", checkCell(it), TextModels.folder(it).shown) } +
-                    ImportedList.list(folders).map { listOf(it.name, it.type, it.format?.label ?: "", it.source?.repo ?: "", labelsCell(it.labels), checkCell(it.name), importedFile(it).shown) }
+                val rows = models().map { listOf(it.name, it.kind, it.version, it.origin, labelsCell(it.labels), it.check, it.file.shown) }
                 if (rows.isEmpty()) println("No models in ${ModelFolders.amp.root.shown}") else printTable(rows)
                 Amie.EXIT_OK
             }
@@ -221,6 +218,15 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
         })
     }
 
+    /** A model of the AMP folder as the list has it: [version] is an import's format, [origin] the day a model was built or the repo it came from */
+    data class Listed(val name: String, val kind: String, val version: String, val origin: String, val labels: List<String>, val check: String, val file: File)
+
+    /** Every model of the AMP folder: the built ones, the text models, then the imported */
+    fun models(): List<Listed> =
+        builtModels().map { (name, m) -> Listed(name, "intent", m.version?.let { "v$it" } ?: "", m.createdAt.take(10), m.labels, checkCell(name), File(intentDir(name), m.model)) } +
+            TextModels.names().map { Listed(it, "text", "", "", emptyList(), checkCell(it), TextModels.folder(it)) } +
+            ImportedList.list(ModelFolders.amp).map { Listed(it.name, it.type, it.format?.label ?: "", it.source?.repo ?: "", it.labels, checkCell(it.name), importedFile(it)) }
+
     /** The built intent models by name, their manifests read as stored */
     /** The folder an intent model is kept in: the one the registry names, else its own name's */
     /** Whether the model passed its check for the files it has now: checked, failed, or blank when it wasn't checked since */
@@ -314,8 +320,8 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
                 }
                 "open" -> {
                     val group = flags.requireWord(0, "the group's name") ?: return Amie.EXIT_USAGE
-                    if (ModelGroups.find(group, env) == null && ModelGroups.find(group) == null) return fail("No group '$group'; group list names them")
-                    val swarm = Output.withInternalShown { ModelGroups.open(group) }
+                    val found = ModelGroups.find(group, env) ?: ModelGroups.find(group) ?: return fail("No group '$group'; group list names them")
+                    val swarm = Output.withInternalShown { ModelGroups.open(group, found.env) }
                     try {
                         val texts = flags.words.drop(1).ifEmpty { generateSequence { readLine() }.toList() }
                         // One ask a text: each model's answer is a console line of the swarm's own, then the vote

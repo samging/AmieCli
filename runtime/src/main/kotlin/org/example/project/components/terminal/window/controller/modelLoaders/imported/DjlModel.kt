@@ -18,6 +18,7 @@ import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.modelLoaders.DjlTelemetry
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.CancellationException
@@ -331,8 +332,8 @@ class DjlModel private constructor(
                     }
                 }
                 .build()
-            val model = try {
-                criteria.loadModel()
+            val (model, grew) = try {
+                ModelMemory.measuring { criteria.loadModel() }
             } catch (e: Throwable) {
                 if (e is Error && e !is UnsatisfiedLinkError && e !is NoClassDefFoundError) throw e
                 throw IllegalStateException("'$name': ${ModelEngines.explain(format, e)}", e)
@@ -342,6 +343,7 @@ class DjlModel private constructor(
                 predictor = model.newPredictor()
                 val tokenizer = ModelText.tokenizer(homes)
                 return DjlModel(DjlSessions.nextId(), name, format, path, homes, model, predictor, tokenizer).also {
+                    ModelMemory.remember(it, grew, it.bytes)
                     DjlSessions.add(it)
                     logInternal("importModel: '$name' opened with $engine in ${(System.nanoTime() - began) / 1_000_000} ms as #${it.id}, " +
                         "${it.inputs.ifEmpty { null }?.joinToString() ?: "inputs known after the first run"}, labels ${it.labels.size}")

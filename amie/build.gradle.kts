@@ -7,6 +7,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinJvm)
     application
+    // Coverage of both modules in one report: ./gradlew coverage
+    `jacoco-report-aggregation`
 }
 
 java {
@@ -69,7 +71,36 @@ tasks.startScripts {
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    // Only the test classes: the helpers beside them are not tests
+    include("**/*Test.class")
     maxHeapSize = "1g"
     // A folder of its own, never the user's AMP
     environment("AMIE_AMP_DIR", layout.buildDirectory.dir("test-amp").get().asFile.path)
+}
+
+jacoco { toolVersion = libs.versions.jacoco.get() }
+
+// ./gradlew coverage: every test of both modules, then one report of what they reached, in amie/build/reports/jacoco,
+// checked against leastLinesCovered
+tasks.testCodeCoverageReport {
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        csv.required.set(true)
+    }
+}
+// Fails when the tests of both modules together reach less than this much of the lines: raise it as they reach more
+val leastLinesCovered = "0.65".toBigDecimal()
+val checkCoverage = tasks.register<JacocoCoverageVerification>("checkCoverage") {
+    val report = tasks.testCodeCoverageReport.get()
+    dependsOn(report)
+    executionData.from(report.executionData)
+    classDirectories.from(report.classDirectories)
+    sourceDirectories.from(report.sourceDirectories)
+    violationRules { rule { limit { counter = "LINE"; minimum = leastLinesCovered } } }
+}
+tasks.register("coverage") {
+    group = "verification"
+    description = "Runs the tests of both modules, writes the coverage report and checks it against the least allowed"
+    dependsOn(checkCoverage)
 }
