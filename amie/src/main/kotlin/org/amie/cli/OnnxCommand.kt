@@ -2,6 +2,7 @@ package org.amie.cli
 
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.GraphViewer
+import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.conversion.OnnxMerges
 import org.example.project.components.terminal.window.controller.console.LiveSessions
 import modelrt.python.PythonCallException
@@ -11,8 +12,8 @@ import java.io.File
 /** `amie onnx`: a model's graph in the browser, and several graphs merged into one */
 object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Netron, and several merged into one model") {
     override val actions = listOf(
-        "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph at http://localhost:8080, or a free port when that is taken, until ctrl-c (at the prompt, until amie is left or served stop closes it); a model by its name in AMP, or a file. Only this machine can open it. Netron is downloaded the first time",
-        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins the graphs one after another: the outputs of each feed the inputs of the next, by their names or by what fits, or as --map says. Only what initModOptim runs on ExecuTorch is merged: each model is tried first, then the result, which takes minutes; when one fails nothing is written. merged.json says what was merged, each model under a key of its own",
+        "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph at http://localhost:8080, or a free port when that is taken, until ctrl-c (at the prompt, until amie is left or served stop closes it); a model by its name in AMP, a merged one by its name (group list), or a file. Only this machine can open it. Netron is downloaded the first time",
+        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins the graphs one after another: the outputs of each feed the inputs of the next, by their names or by what fits, or as --map says. Only what initModOptim runs on ExecuTorch is merged: each model is tried first, then the result, which takes minutes; when one fails nothing is written. merged.json says what was merged, each model under a key of its own, and group list has it from then on",
         "onnx merge <a> <b> [more] -o merged.onnx --parallel [--share-inputs]" to "puts the graphs side by side in one model; --share-inputs feeds inputs of the same name once",
         "onnx merge ... --force --view" to "--force writes over merged.onnx and merged.json, --view shows the result",
     )
@@ -38,6 +39,8 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
     internal fun view(name: String, flags: Flags): Int {
         val port = flags.valueOf("--port")?.let { p -> p.toIntOrNull()?.takeIf { it in 1..65535 } ?: return failUsage("--port needs a number from 1 to 65535") }
         val model = modelFile(name) ?: return Amie.EXIT_OK
+        // One merged elsewhere, or by an amie that kept no list, is listed from now on
+        MergedGraphs.remember(model)
         // A model of AMP by its name: its file is often just model.onnx
         return view(model, port, open = !flags.has("--no-open"), title = if (File(name).exists()) model.name else name)
     }
@@ -79,6 +82,7 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
         } catch (e: OnnxMerges.Refused) {
             return fail(e.message!!)
         }
+        MergedGraphs.remember(done.model)
         done.merged.connected.forEach { println("  $it") }
         println("${done.model.path}: ${done.merged.nodes} operators, runs on ExecuTorch with initModOptim")
         println("  inputs   ${done.merged.inputs.joinToString(", ")}")
@@ -93,17 +97,21 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
         out to into
     }
 
+    /** The ONNX files of the folder [dir], sorted */
+    internal fun graphsIn(dir: File): List<File> = dir.walkTopDown().filter { it.isFile && it.extension == "onnx" }.sorted().toList()
+
     /** The file [name] is, or the ONNX file of AMP's model of that name; of several, the one picked (null when the pick is left), or without a terminal an error that lists them */
     private fun modelFile(name: String): File? {
         File(name).takeIf { it.isFile }?.let { return it.absoluteFile }
         val dir = File(name).takeIf { it.isDirectory } ?: ModelFolders.amp.modelDir(name)
-            ?: throw IllegalArgumentException("No file and no model '$name'; amie model list names the models")
-        val files = dir.walkTopDown().filter { it.isFile && it.extension == "onnx" }.sorted().toList()
+        val merged = if (dir == null) MergedGraphs.named(name).map { it.file } else emptyList()
+        if (dir == null && merged.isEmpty()) throw IllegalArgumentException("No file and no model '$name'; amie model list names the models, amie group list the merged ones")
+        val files = dir?.let(::graphsIn) ?: merged
         return when (files.size) {
-            0 -> throw IllegalArgumentException("'$name' has no .onnx file in ${dir.path}")
+            0 -> throw IllegalArgumentException("'$name' has no .onnx file in ${dir?.path}, and the graph is drawn from one")
             1 -> files.single().absoluteFile
             else -> if (Picker.possible) Picker.pick(
-                "'$name' has several graphs", files.mapIndexed { i, f -> Picker.Line.Row(i, "${f.relativeTo(dir)}  ${bytes(f.length())}") }, taken = setOf(0), several = false,
+                "'$name' has several graphs", files.mapIndexed { i, f -> Picker.Line.Row(i, "${dir?.let(f::relativeTo) ?: f}  ${bytes(f.length())}") }, taken = setOf(0), several = false,
                 status = { rows -> rows.firstOrNull()?.let { files[it].path }.orEmpty() }, enter = "takes the one under the cursor",
             )?.firstOrNull()?.let { files[it].absoluteFile } else throw IllegalArgumentException("'$name' has several graphs, give one of them:\n" + files.joinToString("\n") { "  ${it.path}" })
         }

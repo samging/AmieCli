@@ -13,6 +13,7 @@
  */
 package org.amie.cli
 
+import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.huggingFace.HfSize
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedModel
@@ -68,6 +69,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
         "model serve <name> [--port <n>] [--host <h>] [--path <p>]" to "serves the model over HTTP until stopped",
         "model metric <name> [--last] [--file]" to "the model's metrics.json as it is stored, one entry per build: accuracy, macro F1, each label's precision, recall, F1 and support; --last only the latest build, --file only where the file is",
         "model info <name>" to "what is known of the model: its labels, encoder, version, how it was trained",
+        "model graph <name> [--port 8080] [--no-open]" to "opens the model's ONNX graph in the browser, as onnx view does",
         "model remove <name>" to "removes the model's folder from AMP/models, whatever its kind (intent, text, speech or imported); a session of it open here is closed first, and its serving stopped",
     )
     override val valued = setOf("--name", "--test", "--port", "--host", "--path")
@@ -163,6 +165,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 Serving.waitWhileListening("amie model serve $name")
                 Amie.EXIT_OK
             }
+            "graph" -> OnnxCommand.view(flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE, flags)
             "info" -> {
                 val name = flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE
                 val m = builtModels().firstOrNull { it.first == name }?.second
@@ -256,24 +259,43 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
     }
 }
 
-object GroupsCommand : Command("group", "Model groups: models asked together, kept per env in AMP/env/<env>/groups.json") {
+object GroupsCommand : Command("group", "Model groups: models asked together, kept per env in AMP/env/<env>/groups.json, and the graphs merged from several models") {
     override val actions = listOf(
-        "group list" to "every group of every env, with its models",
+        "group list" to "every group of every env, with its models, then the graphs onnx merge made, with the models in each and its file",
+        "group graph <name> [--port 8080] [--no-open]" to "opens a merged graph in the browser; of a group, the graph of one of its models, picked from a list",
         "group add <group> <model>..." to "makes the group, or adds the models to it; --env for another env than the default",
         "group remove <group> [<model>]" to "takes the model out of the group, or removes the group when no model is given",
         "group open <group> [text...]" to "opens the group and asks it: each text given, else every line of standard input; each model's answer, then the vote",
     )
-    override val valued = setOf("--env")
+    override val valued = setOf("--env", "--port")
+
+    /** The merged graph called [name], else one of the models of the group of that name */
+    private fun graph(name: String, env: String, flags: Flags): Int {
+        val models = (ModelGroups.find(name, env) ?: ModelGroups.find(name))?.models.orEmpty()
+        val merged = MergedGraphs.named(name)
+        val model = when {
+            merged.size == 1 -> merged.single().file.path
+            merged.isNotEmpty() || models.isEmpty() -> name
+            models.size == 1 -> models.single()
+            !Picker.possible -> return fail("'$name' is a group, its models aren't one graph; say which: ${models.joinToString(", ") { "amie model graph $it" }}")
+            else -> Picker.pick("Which model of '$name'?", models.mapIndexed { i, m -> Picker.Line.Row(i, m) }, setOf(0), several = false, status = { "" }, enter = "opens its graph")
+                ?.firstOrNull()?.let(models::get) ?: return Amie.EXIT_OK
+        }
+        return OnnxCommand.view(model, flags)
+    }
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         val env = flags.valueOf("--env") ?: options.env ?: DEFAULT_ENV
         return when (action) {
                 "list" -> {
                     val groups = ModelGroups.all()
-                    if (groups.isEmpty()) println("No groups; group add <group> <model>... makes one")
-                    else printTable(groups.map { g -> listOf(g.name, g.env, g.models.joinToString(", ")) })
+                    val merged = MergedGraphs.all()
+                    if (groups.isEmpty() && merged.isEmpty()) println("No groups; group add <group> <model>... makes one, onnx merge <a> <b> -o ab.onnx one graph of several models")
+                    else printTable(groups.map { g -> listOf(g.name, g.env, g.models.joinToString(", "), "") } +
+                        merged.map { m -> listOf(m.name, "merged (${m.how})", m.parts.joinToString(", ") { it.key }, m.file.shown) })
                     Amie.EXIT_OK
                 }
+                "graph" -> graph(flags.requireWord(0, "the name of a merged graph or a group") ?: return Amie.EXIT_USAGE, env, flags)
                 "add" -> {
                     val group = flags.requireWord(0, "the group's name") ?: return Amie.EXIT_USAGE
                     val models = flags.words.drop(1)

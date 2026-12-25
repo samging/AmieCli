@@ -350,13 +350,15 @@ Every command prints its help with `--help`. `-e`, `--amp` and `-v` go before th
 ./amie model metric intents                       its metrics.json as stored, one entry per build (--last the latest, --file its path)
 ./amie model serve intents --port 8765            serves it over HTTP until Ctrl-C; POST {"text": "hi"} at /models/intents/predict
 ./amie model info intents                         labels, encoder, version, how it was trained, its groups, its serving address
+./amie model graph resnet-18                      its ONNX graph in the browser, as onnx view shows it
 ./amie model remove intents                       removes the model's folder, whatever its kind; a session of it is closed first
 ```
 
 ### group
 
 ```
-./amie group list                                 every group of every env
+./amie group list                                 every group of every env, and the graphs onnx merge made
+./amie group graph both                           opens the merged graph in the browser; of a group, one of its models' graphs
 ./amie group add weather intents places           makes the group, or adds the models; --env prod for another env
 ./amie group remove weather places                takes a model out; without a model, removes the group
 ./amie group open weather "is it raining"         asks the group: each model's answer, then the vote; without texts, every line of standard input
