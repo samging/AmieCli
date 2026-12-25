@@ -374,8 +374,9 @@ fun readModule(name: String): Pair<File, ModuleManifest>? {
     val dir = registeredDir(name)
     val manifestFile = File(dir, "module.json")
     if (!manifestFile.exists()) {
-        // A text or imported model of that name is not a module and not an error: initMod opens it on its own path
-        if (!TextModels.has(name) && !ImportedModels.has(name)) logInternal("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text or imported model; amie model list shows what is there, amie hf import <repo> brings one from Hugging Face", LogLevel.ERROR)
+        // A text or imported model of that name, or a model file by its path, is not a module and not an error: initMod opens it on its own path
+        val file = ImportedModels.looksLikePath(name) && ImportedModels.expand(name).exists()
+        if (!file && !TextModels.has(name) && !ImportedModels.has(name)) logInternal("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text or imported model; amie model list shows what is there, amie hf import <repo> brings one from Hugging Face", LogLevel.ERROR)
         return null
     }
     val manifest = moduleJson.decodeFromString<ModuleManifest>(manifestFile.readText())

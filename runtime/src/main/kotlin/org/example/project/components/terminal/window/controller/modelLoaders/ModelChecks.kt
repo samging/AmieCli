@@ -93,7 +93,8 @@ object ModelChecks {
             hasModule(n) -> registeredDir(n)
             TextModels.has(n) -> TextModels.folder(n)
             ImportedModels.has(n) -> ImportedModels.folder(n)
-            ImportedModels.looksLikePath(n) -> ImportedModels.expand(n)
+            // Absolute: a bare left.onnx has no folder to look beside it in
+            ImportedModels.looksLikePath(n) -> ImportedModels.expand(n).absoluteFile
             else -> null
         }
         val key = files?.let { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) } ?: "name:$n"

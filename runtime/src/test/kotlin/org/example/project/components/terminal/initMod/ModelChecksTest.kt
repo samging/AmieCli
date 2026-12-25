@@ -4,11 +4,14 @@ import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.console.headlessConsole
+import org.example.project.components.terminal.window.controller.modules.readModule
 import java.io.File
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -101,6 +104,34 @@ class ModelChecksTest {
         val t = target(file.path)
         assertEquals(file.canonicalPath, t.key)
         assertEquals(ModelChecks.CHECKED, ModelChecks.currentRecord(t)!!.state)
+    }
+
+    /** initMod("left.onnx") beside the script: a file name with no folder in front */
+    @Test
+    fun aBareFileNameIsCheckedAsItsPathIs() {
+        val file = File("bare-${System.nanoTime()}.onnx").absoluteFile
+        file.writeBytes(ModelFixtures.denseOnnx())
+        try {
+            assertEquals(ModelChecks.stampOf(target(file.path)), ModelChecks.stampOf(target(file.name)))
+            assertEquals(target(file.path).key, target(file.name).key)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** A model file is no intent model: looking for one by its path says nothing, by a name or a path of nothing it does */
+    @Test
+    fun aModelFileIsNotSaidToBeMissing() {
+        fun said(name: String): Boolean {
+            val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val before = headlessConsole
+            headlessConsole = { lines += it.message.orEmpty() }
+            try { assertNull(readModule(name)) } finally { headlessConsole = before }
+            return lines.any { "no model '$name'" in it }
+        }
+        val file = ModelFixtures.onnxFile("not-missing.onnx")
+        assertFalse(said(file.path))
+        assertTrue(said(file.path + ".gone.onnx") && said("no-such-model"))
     }
 
     @Test
