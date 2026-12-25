@@ -27,12 +27,7 @@ object AdapterCommand : Command("adapter", "One local URL for whichever model an
         "adapter remove <name>" to "forgets an adapter that isn't running",
     )
     override val valued = setOf("--port", "--path", "--field", "--host", "--key")
-    private val switches = setOf("--optim", "--keep")
-
-    override fun run(args: List<String>, options: Options): Int {
-        args.firstOrNull { it.startsWith("--") && '=' !in it && it !in valued && it !in switches && it != "--help" }?.let { return failUsage("Unknown option $it for adapter") }
-        return super.run(args, options)
-    }
+    override val switches = setOf("--optim", "--keep")
 
     override fun perform(action: String, flags: Flags, options: Options): Int? = when (action) {
         "serve" -> serve(flags)

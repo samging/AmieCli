@@ -34,9 +34,47 @@ class CommandsTest {
         }
         for (command in listOf("model", "group", "env", "session")) {
             amie("$command nonsense").fails("No action 'nonsense' for $command", Amie.EXIT_USAGE)
-            amie("$command list --nonsense=1").fails("Unknown option --nonsense", Amie.EXIT_USAGE)
+            for (option in listOf("--nonsense", "--nonsense=1", "-n")) amie("$command list $option").fails("Unknown option ${option.substringBefore('=')} for $command list", Amie.EXIT_USAGE)
             assertEquals(Amie.EXIT_USAGE, amie(command).code)
         }
+    }
+
+    /** What a help names is taken, and what the code reads is named: a new option is refused until its command has it */
+    @Test
+    fun `the options of the help are the ones taken`() {
+        val option = Regex("--[a-z][a-z-]+")
+        for (command in Commands.all) {
+            val told = command.actions.flatMap { (usage, what) -> option.findAll("$usage $what").map { it.value } }.toSet() - "--help"
+            assertEquals(emptySet(), told - command.valued - command.switches, command.name)
+            assertEquals(emptySet(), command.valued.intersect(command.switches), command.name)
+        }
+    }
+
+    @Test
+    fun `a mistyped option is refused before anything is done`() {
+        ScriptTemplates.save("args $stamp", "log(\"given \" + System.getProperty(\"amie.args\"))")
+        amie("env new $env --nw").fails("Unknown option --nw for env new", Amie.EXIT_USAGE)
+        assertFalse(env in ScriptEnvironments.names())
+        amie("model graph x --no-opne").fails("Unknown option --no-opne for model graph", Amie.EXIT_USAGE)
+        amie("adapter list --nonsense").fails("Unknown option --nonsense for adapter list", Amie.EXIT_USAGE)
+        amie("onnx merge a b --forse").fails("Unknown option --forse for onnx merge", Amie.EXIT_USAGE)
+        amie("model graph x --port").fails("--port needs a value", Amie.EXIT_USAGE)
+        amie("model graph x --no-open=1").fails("--no-open takes no value", Amie.EXIT_USAGE)
+        // One of amie's own, in the wrong place: it says where it goes
+        amie("model list --amp /tmp").fails("it goes before the command: amie --amp ... model", Amie.EXIT_USAGE)
+        amie("model list -h").ok("usage: amie model")
+        // What a script is given is the script's
+        amie("template run \"args $stamp\" one --its-own -x").ok("given one\n--its-own\n-x")
+        amie("template run --mine \"args $stamp\"").fails("Unknown option --mine", Amie.EXIT_USAGE)
+    }
+
+    /** The export itself ends the process with its own code, so here is only what it is given */
+    @Test
+    fun `the systems of an export are read as its value`() {
+        val flags = Flags(listOf("t", "--platform", "linux-x64", "--pte"), TemplatesCommand.valued, TemplatesCommand.switches)
+        assertEquals(listOf("t"), flags.words)
+        assertEquals("linux-x64", flags.valueOf("--platform"))
+        assertTrue(flags.has("--pte") && flags.problem == null)
     }
 
     @Test

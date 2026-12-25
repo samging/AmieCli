@@ -12,6 +12,7 @@ package org.amie.cli
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CommandLineTest {
@@ -80,13 +81,20 @@ class CommandLineTest {
 
     @Test
     fun `flags read options, values and words`() {
-        val flags = Flags(listOf("bert", "--format", "onnx", "--limit=5", "--dry", "more"), valued = setOf("--format", "--limit"))
+        val flags = Flags(listOf("bert", "--format", "onnx", "--limit=5", "--dry", "more"), valued = setOf("--format", "--limit"), switches = setOf("--dry"))
         assertEquals(listOf("bert", "more"), flags.words)
         assertEquals("onnx", flags.valueOf("--format"))
         assertEquals("5", flags.valueOf("--limit"))
         assertTrue(flags.has("--dry"))
-        assertEquals(emptyList(), flags.unknown)
-        assertEquals(listOf("--other"), Flags(listOf("--other=1"), valued = emptySet()).unknown)
+        assertNull(flags.problem)
+        assertEquals("Unknown option --other", Flags(listOf("--other=1"), valued = emptySet()).problem)
+    }
+
+    @Test
+    fun `a text, a number and all after two dashes are words`() {
+        val flags = Flags(listOf("-5", "-", "--well, yes", "- a", "--", "--dry", "-x"), valued = emptySet())
+        assertNull(flags.problem)
+        assertEquals(listOf("-5", "-", "--well, yes", "- a", "--dry", "-x"), flags.words)
     }
 
     @Test

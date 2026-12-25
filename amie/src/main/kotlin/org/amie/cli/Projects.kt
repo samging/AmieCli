@@ -96,6 +96,7 @@ object ProjectsCommand : Command("project", "Projects: each a group of templates
         "project edit <project>" to "opens templates.txt, the order the templates run in, in \$VISUAL or \$EDITOR",
     )
     override val valued = setOf("--at")
+    override fun passesOn(action: String) = action == "run"
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {

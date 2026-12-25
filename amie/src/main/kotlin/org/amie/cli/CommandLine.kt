@@ -51,6 +51,8 @@ sealed interface Invocation {
 }
 
 object CommandLine {
+    /** amie's own options, read before the command */
+    val OPTIONS = setOf("-e", "--env", "--amp", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
     const val SHORT_USAGE = "usage: amie [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry amie --help for more."
 
     val USAGE: String = """usage: amie [options] [-c code | script.kts [args] | command [args]]
@@ -146,29 +148,35 @@ Licensed under the GNU General Public License, version 3 or later: see LICENSE."
 }
 
 /** A command's own arguments: `--flag`, `--option value` or `--option=value`, and the words that are neither */
-class Flags(args: List<String>, valued: Set<String>) {
+class Flags(args: List<String>, valued: Set<String>, switches: Set<String> = emptySet(), passesOn: Boolean = false) {
     val words: List<String>
     private val values = mutableMapOf<String, String>()
     private val set = mutableSetOf<String>()
-    /** An option given that the command doesn't know, so it can refuse instead of ignoring it */
-    val unknown: List<String>
+    /** What is wrong with the options given, for the command to refuse instead of ignoring them; null when nothing is */
+    val problem: String?
 
     init {
         val positional = mutableListOf<String>()
-        val strange = mutableListOf<String>()
+        val problems = mutableListOf<String>()
         var i = 0
         while (i < args.size) {
-            val a = args[i]
+            val a = args[i++]
+            val name = a.substringBefore('=')
             when {
-                a.startsWith("--") && '=' in a -> a.substringBefore('=').let { name -> if (name in valued) values[name] = a.substringAfter('=') else strange += name }
-                a in valued -> args.getOrNull(i + 1)?.let { values[a] = it; i++ } ?: strange.add(a)
-                a.startsWith("--") -> set += a
-                else -> positional += a
+                a == "--" -> { positional += args.drop(i); i = args.size }
+                name in valued && '=' in a -> values[name] = a.substringAfter('=')
+                a in valued -> if (i < args.size) values[a] = args[i++] else problems += "$a needs a value"
+                a in switches -> set += a
+                name in switches -> problems += "$name takes no value"
+                OPTION.matches(name) -> problems += "Unknown option $name"
+                else -> {
+                    positional += a
+                    if (passesOn) { positional += args.drop(i); i = args.size }
+                }
             }
-            i++
         }
         words = positional
-        unknown = strange
+        problem = problems.firstOrNull()
     }
 
     /** The value of `--name`, null when it wasn't given */
@@ -176,4 +184,9 @@ class Flags(args: List<String>, valued: Set<String>) {
 
     /** Whether `--name` was given */
     fun has(name: String): Boolean = name in set
+
+    private companion object {
+        /** `--name` or `-n`; not a number such as -5, nor a text that happens to begin with a dash */
+        val OPTION = Regex("--?[A-Za-z][A-Za-z0-9_-]*")
+    }
 }

@@ -382,6 +382,10 @@ Every command prints its help with `--help`. `-e`, `--amp` and `-v` go before th
 ./amie model remove intents                       removes the model's folder, whatever its kind; a session of it is closed first
 ```
 
+An option a command doesn't know is refused with exit code 2, before anything is done. What follows the name in
+`amie run`, `template run` and `project run` belongs to the script, options too. Elsewhere a word that looks like an
+option goes after `--`.
+
 ### group
 
 ```

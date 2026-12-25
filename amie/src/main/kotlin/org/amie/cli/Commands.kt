@@ -33,6 +33,10 @@ abstract class Command(val name: String, val summary: String) {
 
     /** The options the actions take a value for (`--port 8765`), so [Flags] reads them as such */
     open val valued: Set<String> = emptySet()
+    /** The options the actions take without a value (`--no-open`); one in neither set is refused */
+    open val switches: Set<String> = emptySet()
+    /** Whether what follows [action]'s first word belongs to the script it runs, options too */
+    protected open fun passesOn(action: String): Boolean = false
 
     /** The action `amie <name>` alone does; without one, the bare name prints the help */
     open val defaultAction: String? = null
@@ -50,12 +54,15 @@ abstract class Command(val name: String, val summary: String) {
 
     open fun run(args: List<String>, options: Options): Int {
         defaultAction?.let { if (args.isEmpty()) return run(listOf(it), options) }
-        if (args.isEmpty() || args.first() in setOf("--help", "-h") || "--help" in args) {
+        if (args.isEmpty() || args.any { it == "--help" || it == "-h" }) {
             println(help)
             return if (args.isEmpty()) Amie.EXIT_USAGE else Amie.EXIT_OK
         }
-        val flags = Flags(args.drop(1), valued)
-        if (flags.unknown.isNotEmpty()) return failUsage("Unknown option ${flags.unknown.first()} for $name ${args.first()}")
+        val flags = Flags(args.drop(1), valued, switches, passesOn(args.first()))
+        flags.problem?.let { problem ->
+            val before = CommandLine.OPTIONS.any { it == problem.removePrefix("Unknown option ") }
+            return failUsage("$problem for $name ${args.first()}" + if (before) "; it goes before the command: amie ${problem.substringAfterLast(' ')} ... $name" else "")
+        }
         return try {
                 perform(args.first(), flags, options) ?: failUsage("No action '${args.first()}' for $name")
             } catch (e: Exception) {
@@ -255,7 +262,9 @@ object TemplatesCommand : Command("template", "The script templates of AMP/templ
         "template edit <name or id>" to "opens its file in \$VISUAL or \$EDITOR and takes the edit; prints the file's path when neither is set",
         "template delete <name or id>" to "removes the template, its code and its entry",
     )
-    override val valued = setOf("--out", "--description", "--project")
+    override val valued = setOf("--out", "--description", "--project", "--platform")
+    override val switches = setOf("--no-jars", "--mlpackage", "--pte")
+    override fun passesOn(action: String) = action == "run"
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {

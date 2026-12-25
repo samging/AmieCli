@@ -73,6 +73,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
         "model remove <name>" to "removes the model's folder from AMP/models, whatever its kind (intent, text, speech or imported); a session of it open here is closed first, and its serving stopped",
     )
     override val valued = setOf("--name", "--test", "--port", "--host", "--path")
+    override val switches = setOf("--last", "--file", "--no-open")
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {
@@ -271,9 +272,10 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
         "group graph <name> [--port 8080] [--no-open]" to "opens a merged graph in the browser; of a group, the graph of one of its models, picked from a list",
         "group add <group> <model>..." to "makes the group, or adds the models to it; --env for another env than the default",
         "group remove <group> [<model>]" to "takes the model out of the group, or removes the group when no model is given",
-        "group open <group> [text...]" to "opens the group and asks it: each text given, else every line of standard input; each model's answer, then the vote",
+        "group open <group> [text...]" to "opens the group and asks it: each text given, else every line of standard input; each model's answer, then the vote; a text that begins with a dash goes after --",
     )
     override val valued = setOf("--env", "--port")
+    override val switches = setOf("--no-open")
 
     /** The merged graph called [name], else one of the models of the group of that name */
     private fun graph(name: String, env: String, flags: Flags): Int {
@@ -351,6 +353,7 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
         "package setup <x.jar>" to "asks for each key at the terminal with its hint, Enter keeping a value; offers the values another jar already has in a file of that name",
     )
     override val valued = setOf("--env", "--repo", "--file", "--from")
+    override val switches = setOf("--add", "--all-jars", "--edit")
 
     private val pluginDir: File get() = File(AmpFolder.dir, "pluginDir")
     private const val LABEL = 14
