@@ -6,6 +6,7 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.TensorInfo
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.integrations.amiePilot.Seen
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -15,6 +16,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Or
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.modelLoaders.modelProps
 import java.io.File
 import java.nio.DoubleBuffer
@@ -29,7 +31,8 @@ import kotlin.concurrent.write
 /**
  * A fixed, untrainable ONNX model with the same interface as initMod: inference(text), getStatus(), close().
  * Transformer models (an input_ids input) tokenize with the tokenizer.json next to the model;
- * other models read the text as comma-separated numbers for a [batch, n] float input.
+ * a model with an image input takes the path of a photo; other models read the text as comma-separated numbers for a
+ * [batch, n] float input.
  * Labels come from a Hugging Face config.json (id2label) next to the model when there is one. [homes] are where those
  * two files are looked for, nearest first: the model's folder, and for an imported repo its folder too, since a repo
  * keeps them at its top and the model in `onnx/`. Any ONNX model also answers tensors: [inputs], [outputs] and [run].
@@ -94,7 +97,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     private fun generates(session: ManagedSession): Boolean = "input_ids" in session.inputNames &&
         session.inputNames.any { it.startsWith("past_key_values") || it == "position_ids" } && "decoder_input_ids" !in session.inputNames
 
-    override val abilities: Set<String> get() = if (generator != null) setOf("run", "chat", "generate") else setOf("run")
+    override val abilities: Set<String> get() = if (generator != null) setOf("run", "chat", "generate") else if (managed != null && tokenizer == null && PhotoInput.takes(inputs)) setOf("run", "image") else setOf("run")
 
     override fun inference(text: String): List<String> = closing.read {
         session()
@@ -106,7 +109,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         val res = when {
             tokenizer != null && "decoder_input_ids" in session.inputNames -> seq2seq(session, text)
             tokenizer != null -> textInference(session, text)
-            else -> vectorInference(session, text)
+            else -> photoInference(text) ?: vectorInference(session, text)
         }
         logInternal("importModelOnnx: '$name' -> ${res.take(10).joinToString()}${if (res.size > 10) " …" else ""}")
         return res
@@ -119,12 +122,13 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         val feeds = LinkedHashMap<String, OnnxTensor>()
         try {
             session.inputNames.forEach { input ->
-                val values = when (input) {
+                val length = (session.inputs[input]?.info as? TensorInfo)?.shape?.getOrNull(1)?.toInt() ?: -1
+                val values = ModelText.fitted(when (input) {
                     "input_ids" -> ids
                     "attention_mask" -> encoded.attentionMask
                     "token_type_ids" -> encoded.typeIds ?: LongArray(ids.size)
                     else -> throw IllegalArgumentException("$name has an input '$input' that text can't fill")
-                }
+                }, length)
                 feeds[input] = OrtFeeds.tensor(values, longArrayOf(1, values.size.toLong()), OrtFeeds.declared(session.inputs, input), input)
             }
             session.run(feeds).use { result ->
@@ -138,7 +142,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
                         if (labels.isEmpty() && ModelText.isLanguageLogits(session.outputs.keys.firstOrNull(), width, languageHead))
                             ModelText.languageAnswer(languageHead, perToken.toList(), ids, encoded.tokens.toList(), { tokenizer!!.decode(it, true) }) { seq -> lastRow(session, seq) }
                         else if (labels.isEmpty()) listOf("hidden state [1, ${perToken.size}, $width]")
-                        else perToken.mapIndexed { i, logits -> "${encoded.tokens[i]}:${labels[ModelText.argmax(logits)] ?: ModelText.argmax(logits)}" }
+                        else perToken.take(ids.size).mapIndexed { i, logits -> "${encoded.tokens[i]}:${labels[ModelText.argmax(logits)] ?: ModelText.argmax(logits)}" }
                     }
                     // [1, classes]: one label for the text
                     out is Array<*> -> ModelText.classScores(out[0] as FloatArray, labels)
@@ -213,6 +217,16 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         } finally {
             feeds.values.forEach { it.close() }
         }
+    }
+
+    /** The answer to the photo [text] names; null when this model takes none, or [text] is numbers */
+    private fun photoInference(text: String): List<String>? = PhotoInput.named(text, inputs)?.let { see(it)?.answer }
+
+    override fun see(file: File): Seen? {
+        val specs = inputs
+        if (tokenizer != null || !PhotoInput.takes(specs)) return null
+        val out = run(PhotoInput.feeds(shownName, file, specs, path.toFile(), homes))
+        return Seen(out, PhotoInput.answer(out, labels))
     }
 
     private fun vectorInference(session: ManagedSession, text: String): List<String> {

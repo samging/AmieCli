@@ -116,6 +116,10 @@ class ModelChecksTest {
         assertEquals(listOf(1L, 224L, 224L, 3L), ModelChecks.openSizes("images", listOf(-1, -1, -1, 3)).toList())
         assertEquals(listOf(1L, 3L, 48L, 224L), ModelChecks.openSizes("x", listOf(-1, 3, 48, -1)).toList())
         assertEquals(listOf(1L, 224L, 224L), ModelChecks.openSizes("pixel_mask", listOf(-1, -1, -1), image = true).toList())
+        // What the weights and the configs say goes before the usual sizes: a grayscale model of 28 pixels
+        val gray = modelrt.digest.ImageHints(mapOf("x" to modelrt.digest.ImageHints.Channels(1, 1)), null, 28, 28)
+        assertEquals(listOf(1L, 1L, 28L, 28L), ModelChecks.openSizes("x", listOf(-1, -1, -1, -1), images = gray).toList())
+        assertEquals(listOf(1L, 28L, 28L), ModelChecks.openSizes("pixel_mask", listOf(-1, -1, -1), image = true, images = gray).toList())
         assertEquals(listOf(1L, 16_000L), ModelChecks.openSizes("input_values", listOf(-1, -1)).toList())
         assertEquals(listOf(1L, 16L), ModelChecks.openSizes("input_ids", listOf(-1, -1)).toList())
         assertEquals(listOf(1L, 16L, 80L), ModelChecks.openSizes("feats", listOf(-1, -1, 80)).toList())

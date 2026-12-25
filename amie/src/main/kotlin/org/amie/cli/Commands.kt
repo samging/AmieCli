@@ -48,7 +48,7 @@ abstract class Command(val name: String, val summary: String) {
             "\n\n  --help on any action prints this."
     }
 
-    fun run(args: List<String>, options: Options): Int {
+    open fun run(args: List<String>, options: Options): Int {
         defaultAction?.let { if (args.isEmpty()) return run(listOf(it), options) }
         if (args.isEmpty() || args.first() in setOf("--help", "-h") || "--help" in args) {
             println(help)
@@ -88,7 +88,7 @@ abstract class Command(val name: String, val summary: String) {
 }
 
 object Commands {
-    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, LearnCommand, LibCommand) }
+    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, AdapterCommand, OnnxCommand, LearnCommand, LibCommand) }
 
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }

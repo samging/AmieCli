@@ -24,8 +24,11 @@ sealed interface Optimized {
     /** A text model on its ExecuTorch program, exported from its Hugging Face weights ([TextOptim]); [new]: opened by this call */
     data class TextOnExecuTorch(val session: ModelSession, val new: Boolean) : Optimized
 
-    /** ExecuTorch was ruled out, by the digest or by the conversion: [reasons]. Its ONNX runs on ONNX Runtime instead */
-    data class OnOnnxRuntime(val source: ModelSource, val reasons: List<String>) : Optimized
+    /**
+     * ExecuTorch was ruled out, by the digest or by the conversion: [reasons]. Its ONNX runs on ONNX Runtime instead.
+     * [kept]: nothing failed, it is left there because it runs faster ([InitModOptim.FASTER_THERE])
+     */
+    data class OnOnnxRuntime(val source: ModelSource, val reasons: List<String>, val kept: Boolean = false) : Optimized
 }
 
 /**
@@ -39,6 +42,9 @@ sealed interface Optimized {
  *            is Route.Closed -> ONNX Runtime, as initMod runs it, with the reasons said
  *        }
  * ```
+ * An ONNX model that computes in 8-bit integers stays on ONNX Runtime and is not converted: ExecuTorch runs their
+ * operators on its reference kernels (convertMod still converts one that is asked for).
+ *
  * A conversion or a check that fails also sends an ONNX model to ONNX Runtime, and is remembered (by AmieConversion,
  * and in AMP/models/checks.json), so the next open goes there at once. An ExportedProgram or a `.pte` has no ONNX to
  * fall back on: its failure is the answer. initMod runs models as they are; initModOptim converts:
@@ -50,6 +56,9 @@ sealed interface Optimized {
  * ```
  */
 object InitModOptim {
+    /** Why an 8-bit model is not converted: of 45 image models, ExecuTorch took 4 to 290 times as long, 33 at the median */
+    const val FASTER_THERE = "it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch"
+
     /** [what] (an imported model's name or a model file's path) on ExecuTorch, or why not; [say] hears each step */
     fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized {
         // A text model's ONNX is an ONNX Runtime GenAI build: its program comes from the weights it was built from
@@ -63,8 +72,15 @@ object InitModOptim {
 
         // A .pte is taken as it is; the others are digested and planned
         if (converted) {
-            val plan = ModelConversions.plan(source, options)
+            // No converters, or none of their Python environments: said, and the ONNX runs as it is
+            val plan = try {
+                ModelConversions.plan(source, options)
+            } catch (e: IllegalStateException) {
+                if (fallback) return OnOnnxRuntime(source, listOf(e.message ?: "its digest failed"))
+                throw e
+            }
             say("initModOptim: ${source.name}: ${plan.digest}")
+            if (fallback && plan.digest.quantized) return Optimized.OnOnnxRuntime(source, listOf(FASTER_THERE), kept = true)
             note = failureNote(source, options, Rules.tolerance(plan.digest, "executorch", options.dtype).toString())
             ModelChecks.currentRecord(note)?.takeIf { !it.passed }?.let { failed ->
                 val reason = "its ExecuTorch program failed its check on ${failed.at.take(10)} (${failed.reason}) and was removed; " +

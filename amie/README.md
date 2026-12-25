@@ -62,6 +62,10 @@ digest -> plan -> when (plan.route(PTE)) {
 }
 ```
 
+An ONNX model that computes in 8-bit integers (`model_quantized.onnx`, `model_int8.onnx`) stays on ONNX Runtime and isn't
+converted: ExecuTorch took 4 to 290 times as long on the 45 measured (`model-tests/vision`). For ExecuTorch, import the
+full model (`hf import <repo> --take onnx/model.onnx`); `convertMod` still converts an 8-bit one by hand.
+
 A conversion or a check that fails also sends an ONNX model to ONNX Runtime, and is remembered, so the next open goes
 there at once. The program is kept in `AMP/models/ptdPte/<name>` (see "Where models are" below) and never converted
 again while its source is unchanged; only the ExportedProgram between is cached in `~/.cache/modelrt`. Shapes are fixed by the conversion: `inputShape` pins the first input, and the rules give every open
@@ -116,7 +120,7 @@ own (`bert-portable.pte`, `bert-seq256.pte`). A `.pte` put in `ptdPte/<name>` by
 is. Every sort, conversion, change, touch and removal is a line of `AMP/models/changes.log`.
 
 AmieConversion is found at `MODELRT_ROOT`, else `~/GitHubRepository/AmieConversion`; its `setupEnvs.sh` makes the
-converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.2.0`, which this
+converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.1`, which this
 build depends on. AOTInductor packages also need its `runtime/build.sh`, which builds `libaoti_runtime` against
 AOTI4onnx's libtorch.
 
@@ -125,6 +129,16 @@ a text of its kind, and, last, an answer in the background. A model that passes 
 `AMP/models/checks.json` and opens at once after that. A model that fails is closed and refused, then and on every
 later `initMod`, until its files change (a rebuild, a new import, its quantized version) or `amie model check <name>`
 checks it again. `amie model list` shows each model's check.
+
+### Photos
+
+A model with one image input takes the path of a photo: `initMod("resnet-18").inference("cat.jpg")` answers
+`label:probability` lines, most likely first, with the names of its `config.json`; `initModOptim`'s model does too. The
+photo is resized, cropped and normalized as its `preprocessor_config.json` says, with Pillow's filters, into the size the
+model declares; without that file, to 0 to 1. Sizes and channels a model leaves open are read from its first
+convolution (1 for grayscale, 3, 4) and its configs. A detector's `pixel_mask` and `orig_target_sizes` are filled too.
+For a model that is no classifier (detectors, masks, embeddings) the answer says what each output is, and `run(...)` gives
+the numbers. jpg, png, gif and bmp are read.
 
 ## Try it
 
@@ -279,6 +293,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `initModOptim("name")`, `initModOptim("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModOptim("bert", sequenceLength = 256)`, `initModOptim("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initMod`'s models do |
 | `convertMod("name", "pte")`, `convertMod("name", "coreml", "out/")` | The model converted by hand to `"pt2"`, `"pte"`, `"mlpackage"` or `"aoti"`, checked; `.path`, `.files`. `initMod(converted.path)` runs an `.mlpackage` or `"aoti"` package |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
+| `adapter("app", "name")`, `.use("other")`, `.url` | One local URL for whichever model answers now; the model changes while it answers |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
 | `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background |
 | `shell("ls")`, `shellScript("x.sh", args)` | A command in the login shell: `.out`, `.err`, `.exit` |
@@ -472,6 +487,48 @@ val files = initMod("files.jar")                                // found through
    `List<String> run(String)` and `close()` fails the first step; missing metadata is only a note. The tests run on Linux without keys, so declare ones that
    answer without them, such as `help`.
 5. Merge when the check passes. From then on `initMod("<jar>")` finds it on any machine that can read the repository.
+
+### adapter
+
+One local URL for whichever model answers now. The application keeps calling it while the model behind it changes.
+
+```
+./amie adapter serve app resnet-18               answers POST at http://127.0.0.1:8770/adapters/app/predict until Ctrl-C
+./amie adapter use app greetings                 from another terminal: another model answers from now on
+./amie adapter use app resnet-18 --keep          the same, the model before kept in memory to go back to at once
+./amie adapter list                              the adapters, their models, and which are answering
+```
+
+```
+curl --data-binary @cat.jpg http://127.0.0.1:8770/adapters/app/predict
+{"adapter":"app","model":"resnet-18","answer":"tabby","predictions":[{"label":"tabby","score":0.47},...],"outputs":{},"ms":21}
+```
+
+- **What a request holds**: `{"text": "..."}`, `{"image": "<base64>"}`, `{"audio": "<base64>"}`, `{"inputs": {"name": [[...]]}}`, or a
+  file's bytes. It may hold several: each model gets what it takes, encoded as it wants it (tokens, a photo in its size, a
+  spectrogram, a tensor of its shape and type). `--field review=text` names what the application calls it.
+- **What it answers**: always `model`, `answer`, `predictions` and `outputs`. A classifier fills the first three, a text model `answer`, and
+  a model that is neither (a detector, an embedder) `outputs`, its tensors. What the model can't take is a 422 that says what it does.
+- **Changing the model**: the new one is opened beside the old, which finishes the requests it has and is then closed. No request
+  waits or is refused. One that doesn't open changes nothing. Both are in memory for that moment.
+- `PUT <url without /predict>/model` with `{"model": "name", "keep": true}` changes it over HTTP, and `GET` there says what answers.
+- `--path /models/greetings` answers at the address a `serve` had. `--optim` runs the model on ExecuTorch when it can.
+- It answers this machine only. `--host` with another address needs `--key '$ENV:NAME'`, sent as `Authorization: Bearer <key>`.
+
+In a script: `val a = adapter("app", "resnet-18"); a.use("greetings"); a.use(model)`, the last with a model the script has open.
+
+### onnx
+
+```
+./amie onnx view model.onnx                      the graph in the browser, drawn by Netron from this machine (Ctrl-C ends it)
+./amie onnx merge a.onnx b.onnx -o both.onnx     one graph of both, the outputs of a into the inputs of b they fit
+./amie onnx merge a.onnx b.onnx -o both.onnx --parallel   side by side, each with its own inputs and outputs
+```
+
+`view` fetches Netron once (a pinned version, its SHA-256 checked) and serves it on localhost only; the model never leaves the
+machine. `merge` first runs each model, then the merged one, through `initModOptim`, and writes nothing when one can't run on
+ExecuTorch (an 8-bit one, which `initModOptim` leaves on ONNX Runtime, must run there). Beside the model it writes `both.json`, which holds each merged model under a key of its own, with its
+file, inputs, outputs and nodes.
 
 ### env
 

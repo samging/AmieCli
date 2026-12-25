@@ -14,6 +14,7 @@
 package org.amie.cli
 
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
+import org.example.project.components.terminal.window.controller.runtime.Adapters
 import org.example.project.components.terminal.window.controller.runtime.ModelServer
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import org.example.project.components.terminal.window.controller.script.ScriptTemplates
@@ -60,9 +61,9 @@ object ScriptRun {
 /** A model left serving is what the script was for: the process stays up until it is told to stop */
 object Serving {
     fun waitWhileListening() {
-        if (!ModelServer.anyListening) return
+        if (!ModelServer.anyListening && !Adapters.anyListening) return
         val stopped = CountDownLatch(1)
-        Runtime.getRuntime().addShutdownHook(Thread { ModelServer.stopAll(); stopped.countDown() })
+        Runtime.getRuntime().addShutdownHook(Thread { ModelServer.stopAll(); Adapters.closeAll(); stopped.countDown() })
         System.err.println(Style.error("Serving. Stop with Ctrl-C or SIGTERM."))
         stopped.await()
     }

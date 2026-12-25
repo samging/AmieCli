@@ -17,6 +17,7 @@ import org.example.project.components.terminal.window.controller.console.headles
 import org.example.project.components.terminal.window.controller.console.logToConsole
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.aoti.BundledAoti
+import org.example.project.components.terminal.window.controller.runtime.Adapters
 import org.example.project.components.terminal.window.controller.runtime.ModelServer
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.console.text
@@ -247,10 +248,10 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
         // is the script's own and may be piped
         meter.stop().lines().forEach(System.err::println)
         // A model left serving is what the script was for: it answers until the process is told to stop
-        if (ModelServer.anyListening) {
+        if (ModelServer.anyListening || Adapters.anyListening) {
             flushLogFile()
             val stopped = CountDownLatch(1)
-            Runtime.getRuntime().addShutdownHook(Thread { ModelServer.stopAll(); stopped.countDown() })
+            Runtime.getRuntime().addShutdownHook(Thread { ModelServer.stopAll(); Adapters.closeAll(); stopped.countDown() })
             System.err.println("Serving. Stop with Ctrl-C or SIGTERM.")
             stopped.await()
         }

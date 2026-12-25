@@ -62,3 +62,19 @@ def custom_domain(path: str) -> str:
     model.ir_version = 10
     onnx.save(model, path)
     return path
+
+
+def eight_bit(path: str) -> str:
+    """x [1, 4] times a weight in 8-bit integers, as dynamic quantization writes it"""
+    import numpy as np
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    nodes = [
+        helper.make_node("DynamicQuantizeLinear", ["x"], ["q", "s", "z"]), helper.make_node("MatMulInteger", ["q", "w", "z"], ["i"]),
+        helper.make_node("Cast", ["i"], ["f"], to=TensorProto.FLOAT), helper.make_node("Mul", ["f", "s"], ["y"]),
+    ]
+    value = lambda name: helper.make_tensor_value_info(name, TensorProto.FLOAT, [1, 4])
+    graph = helper.make_graph(nodes, "eight_bit", [value("x")], [value("y")], [numpy_helper.from_array(np.eye(4, dtype=np.int8), "w")])
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8), path)
+    return path

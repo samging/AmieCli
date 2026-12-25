@@ -99,6 +99,9 @@ interface InteractionModel : ModelAnswers, AutoCloseable {
      */
     fun run(feeds: Map<String, Any>): Map<String, Tensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
 
+    /** What it gives for the photo in [file], made into its input: every output, and the lines `inference("photo.jpg")` answers; null when it takes no photo */
+    fun see(file: File): Seen? = null
+
     /** The encoder of an encoder and decoder pair, a model that takes tensors; every other model refuses */
     val encoder: InteractionModel get() = throw UnsupportedOperationException("this model is one session, not an encoder and decoder pair")
 
@@ -143,6 +146,9 @@ interface InteractionModel : ModelAnswers, AutoCloseable {
 }
 
 private val emptyLongArray = LongArray(0)
+
+/** What a model gave for a photo: its [outputs] by name, and its [answer] in lines, a classifier's `label:score` */
+class Seen(val outputs: Map<String, Tensor>, val answer: List<String>)
 
 /** What an encoder gave: its outputs by name, [hidden] the states a decoder takes, [mask] the attention mask of what went in, when there was one */
 class Encoded(val outputs: Map<String, Tensor>, val mask: LongArray? = null) {

@@ -1,6 +1,7 @@
 package org.example.project.components.terminal.window.controller.modelLoaders
 
 import kotlinx.serialization.Serializable
+import modelrt.digest.ImageHints
 import kotlinx.serialization.json.Json
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
@@ -63,6 +64,8 @@ object ModelChecks {
         /** What the check asked of it and how it answered */
         val steps: List<String> = emptyList(),
         val millis: Long = 0,
+        /** The [RULES] it was checked by; a record of before they were counted is 1 */
+        val rules: Int = 1,
     ) {
         val passed: Boolean get() = state == CHECKED
     }
@@ -72,6 +75,9 @@ object ModelChecks {
 
     const val CHECKED = "checked"
     const val FAILED = "failed"
+
+    /** Raised when the check asks models something else: what failed the older one is checked again, what passed stays passed */
+    const val RULES = 2
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -114,7 +120,7 @@ object ModelChecks {
     fun recordOf(target: Target): Record? = read().models[target.key]
 
     /** The record of [target] when it still holds for its files as they are now */
-    fun currentRecord(target: Target): Record? = recordOf(target)?.takeIf { it.stamp == stampOf(target) }
+    fun currentRecord(target: Target): Record? = recordOf(target)?.takeIf { (it.passed || it.rules == RULES) && it.stamp == stampOf(target) }
 
     /** Throws when [target] failed its check and its files are as they were then: initMod doesn't open it */
     fun refuseIfFailed(target: Target) {
@@ -141,7 +147,7 @@ object ModelChecks {
         }
         val millis = (System.nanoTime() - started) / 1_000_000
         // The stamp of before the check: a file the model wrote while it answered doesn't make the record a stale one
-        record(target, Record(target.name, if (reason == null) CHECKED else FAILED, stamp, Instant.now().toString(), reason, steps, millis))
+        record(target, Record(target.name, if (reason == null) CHECKED else FAILED, stamp, Instant.now().toString(), reason, steps, millis, RULES))
         if (reason != null) {
             runCatching { model.close() }
             throw ModelCheckFailedException(target.name, reason, recorded = false)
@@ -152,7 +158,7 @@ object ModelChecks {
 
     /** Records that [target] failed with [reason], as its files are now: what a check that ran elsewhere found */
     fun failed(target: Target, reason: String, steps: List<String> = emptyList()) =
-        record(target, Record(target.name, FAILED, stampOf(target), Instant.now().toString(), reason, steps))
+        record(target, Record(target.name, FAILED, stampOf(target), Instant.now().toString(), reason, steps, rules = RULES))
 
     /** Forgets [target]'s record, so the next initMod checks it again; whether there was one */
     fun forget(target: Target): Boolean = update { it - target.key }.let { (before, _) -> target.key in before }
@@ -168,16 +174,21 @@ object ModelChecks {
         if (model.can("encoder") && model.can("decoder")) return probePair(model, steps)
 
         val inputs = runCatching { model.inputs }.getOrDefault(emptyList())
-        val feeds = zeroFeeds(inputs)
+        val images = imageHints(model)
+        var feeds = zeroFeeds(inputs, images)
         if (feeds != null) {
             val out = try {
                 model.run(feeds)
             } catch (e: Exception) {
-                return "it refused zeros in the shapes it declares (${feeds.entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, open sizes filled): ${e.message}"
+                // An image size no file says is a guess: the other usual ones are tried before the model is refused
+                val other = if (images.sized || inputs.none { opensImageSize(it) }) null else OTHER_SIDES.firstNotNullOfOrNull { side ->
+                    zeroFeeds(inputs, images, side)?.let { f -> runCatching { f to model.run(f) }.getOrNull() }
+                }
+                other?.let { (taken, gave) -> feeds = taken; gave } ?: return "it refused zeros in the shapes it declares (${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, open sizes filled): ${e.message}"
             }
             if (out.isEmpty()) return "it gave nothing for the inputs it declares"
             out.forEach { (name, tensor) -> if (!finite(tensor)) return "its output \"$name\" is NaN or infinite on zeros" }
-            steps += "takes ${feeds.entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
+            steps += "takes ${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
         }
 
         val text = probeText(model, inputs)
@@ -268,11 +279,11 @@ object ModelChecks {
      * sizes it leaves open filled as [openSizes] says. Null when one is of a type a probe can't make (a string, a bool)
      * or would be over [MAX_PROBE] values.
      */
-    private fun zeroFeeds(inputs: List<TensorSpec>): Map<String, Any>? {
+    private fun zeroFeeds(inputs: List<TensorSpec>, images: ImageHints, side: Long = ImageHints.DEFAULT_SIDE): Map<String, Any>? {
         if (inputs.isEmpty()) return null
         val image = inputs.any { it.shape?.size == 4 }
         return inputs.associate { spec ->
-            val dims = openSizes(spec.name, spec.shape ?: return null, image)
+            val dims = openSizes(spec.name, spec.shape ?: return null, image, images, side)
             val count = dims.fold(1L) { a, b -> a * b }
             if (count > MAX_PROBE) return null
             // Ones for a mask, and for a factor a model divides by (a TTS's speed, a length scale): zero would be no answer
@@ -290,30 +301,39 @@ object ModelChecks {
 
     /**
      * [shape] with its open sizes (-1) filled for a probe: the batch 1; an image's ([1, 3, H, W] or [1, H, W, 3]) channels
-     * 3 and sides 224 (a multiple of the 14, 16 and 32 pixels ViT, DINO, YOLO and DETR cut an image into), and so a mask
+     * and sides what [images] read from the model's weights and configs, else 3 and [side], 224 (a multiple of the 14, 16
+     * and 32 pixels ViT, DINO, YOLO and DETR cut an image into), and so a mask
      * beside an image ([1, H, W]); a decoder's KV cache (past_key_values.*) 0 past tokens; a sound's samples ([1, samples]: input_values, audio, waveform) 16000, a second; any
      * other length 16 (tokens, frames)
      */
-    internal fun openSizes(name: String, shape: List<Long>, image: Boolean = shape.size == 4): LongArray {
+    internal fun openSizes(
+        name: String, shape: List<Long>, image: Boolean = shape.size == 4, images: ImageHints = ImageHints.NONE, side: Long = ImageHints.DEFAULT_SIDE,
+    ): LongArray {
         val lower = name.lowercase()
-        val channelsLast = shape.size == 4 && shape[3] == 3L
         val sound = shape.size == 2 && listOf("input_values", "audio", "waveform", "wav", "speech").any { it in lower }
         // A decoder's KV cache (past_key_values.0.key [batch, heads, past, head size]) starts empty: no past tokens
         val past = lower.startsWith("past")
+        if (shape.size == 4 && !past) return images.fill(name, shape, side = side).toLongArray()
         return LongArray(shape.size) { i ->
             val d = shape[i]
             when {
                 d > 0 -> d
                 i == 0 -> 1L
                 past -> 0L
-                shape.size == 4 && i == (if (channelsLast) 3 else 1) -> 3L
-                shape.size == 4 -> 224L
-                shape.size == 3 && image && "mask" in lower -> 224L
+                shape.size == 3 && image && "mask" in lower -> (if (i == 1) images.height else images.width) ?: side
                 sound -> 16_000L
                 else -> 16L
             }
         }
     }
+
+    /** What the ONNX file of [model] and the configs beside it say of its images; nothing for a model of another kind */
+    private fun imageHints(model: InteractionModel): ImageHints {
+        val path = (runCatching { model.getStatus() }.getOrNull() as? Map<*, *>)?.get("path") as? String ?: return ImageHints.NONE
+        return if (path.endsWith(".onnx", ignoreCase = true)) runCatching { ImageHints.of(File(path).toPath()) }.getOrDefault(ImageHints.NONE) else ImageHints.NONE
+    }
+
+    private fun opensImageSize(spec: TensorSpec): Boolean = spec.shape?.let { it.size == 4 && it.drop(1).any { d -> d <= 0 } } == true && !spec.name.lowercase().startsWith("past")
 
     private fun finite(tensor: Tensor): Boolean = when (val data = tensor.data) {
         is FloatArray -> data.all { it.isFinite() }
@@ -353,6 +373,9 @@ object ModelChecks {
         file.writeBytes(header.array() + ByteArray(data))
         return file
     }
+
+    /** Image sides tried when 224 is refused and no config says one: MobileViT's, ViT's and CLIP's larger ones, YOLO's */
+    private val OTHER_SIDES = listOf(256L, 384L, 512L, 640L)
 
     private const val MAX_PROBE = 16L * 1024 * 1024
     private const val MAX_TEXT_VALUES = 4096L

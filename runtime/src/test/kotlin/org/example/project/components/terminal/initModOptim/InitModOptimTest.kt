@@ -5,6 +5,7 @@ import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
 import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.conversion.NativeSessions
+import org.example.project.components.terminal.conversion.OnnxMerges
 import org.example.project.components.terminal.conversion.OptimOptions
 import org.example.project.components.terminal.initMod.ModelFixtures
 import org.example.project.components.terminal.initMod.ModelFixtures.IN
@@ -399,6 +400,35 @@ class InitModOptimTest {
         model.use {
             assertTrue(it !is NativeModel, "on ONNX Runtime")
             assertEquals(3, it.run(FloatArray(3) { 0.5f }).values.single().shape.last().toInt())
+        }
+    }
+
+    @Test
+    fun anEightBitModelStaysOnOnnxRuntimeUnconverted() {
+        assumeConverters()
+        ModelFixtures.importedFolder("optim-8bit", emptyMap()) { fixture("eight_bit", File(it, "model.onnx")) }
+        val before = ModelConversions.pipeline.conversionsRun
+        val kept = assertIs<Optimized.OnOnnxRuntime>(InitModOptim.open("optim-8bit"))
+        assertTrue(kept.kept && kept.reasons == listOf(InitModOptim.FASTER_THERE), "$kept")
+        assertEquals(before, ModelConversions.pipeline.conversionsRun, "nothing converted")
+        val model: InteractionModel = amie.initModOptim("optim-8bit")
+        model.use {
+            assertTrue(it !is NativeModel, "on ONNX Runtime")
+            assertEquals(4, it.run(FloatArray(4) { 0.5f }).values.single().shape.last().toInt())
+        }
+    }
+
+    @Test
+    fun eightBitModelsAreMerged() {
+        assumeConverters()
+        val dir = Files.createTempDirectory("merge-8bit").toFile()
+        try {
+            val parts = listOf("a", "b").map { n -> File(dir, "$n.onnx").let { fixture("eight_bit", it); OnnxMerges.Part(n, it) } }
+            val done = OnnxMerges.merge(parts, File(dir, "out/ab.onnx"))
+            val record = done.record.readText()
+            assertEquals(3, Regex("\"initModOptim\": *\"onnxruntime\"").findAll(record).count(), record)
+        } finally {
+            dir.deleteRecursively()
         }
     }
 
