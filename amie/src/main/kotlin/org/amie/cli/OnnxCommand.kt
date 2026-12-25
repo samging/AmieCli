@@ -18,12 +18,7 @@ object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Net
         "onnx merge ... --force --view" to "--force writes over merged.onnx and merged.json, --view shows the result",
     )
     override val valued = setOf("--port", "-o", "--map")
-    private val switches = setOf("--no-open", "--parallel", "--share-inputs", "--force", "--view")
-
-    override fun run(args: List<String>, options: Options): Int {
-        args.firstOrNull { it.startsWith("--") && '=' !in it && it !in valued && it !in switches && it != "--help" }?.let { return failUsage("Unknown option $it for onnx") }
-        return super.run(args, options)
-    }
+    override val switches = setOf("--no-open", "--parallel", "--share-inputs", "--force", "--view")
 
     override fun perform(action: String, flags: Flags, options: Options): Int? = when (action) {
         "view" -> {

@@ -29,6 +29,7 @@ object ServedCommand : Command("served", "What answers now, in every amie proces
     override val usage = "amie served [action] [args]"
     override val defaultAction = "list"
     override val valued = setOf("--port")
+    override val switches = setOf("--no-open")
 
     /** Something of the list: [pid] is its process, null when it answers but doesn't say which, or doesn't answer ([running] false) */
     data class Found(val entry: Served.Entry, val pid: Long?, val label: String, val running: Boolean = true)
