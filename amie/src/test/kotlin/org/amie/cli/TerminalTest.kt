@@ -88,7 +88,7 @@ class TerminalTest {
                 "config":[{"file":"$stem.properties","required":true,"template":"# where\nplace=\n# the secret\napi_key=\n"},{"file":"cert.json","required":false,"description":"a certificate"}]}""".toByteArray())
             out.closeEntry()
         }
-        assertEquals(Amie.EXIT_OK, amie("package add '${file.path}'").code)
+        assertEquals(Amie.EXIT_OK, vektor("package add '${file.path}'").code)
         file.delete()
     }
     private fun config(name: String, file: String) = File(pluginDir, "config/${name.removeSuffix(".jar")}/$file")
@@ -99,33 +99,33 @@ class TerminalTest {
         val two = "$stem-2.jar"
         add(one); add(two)
         val cert = File(AmpFolder.dir, "$stem-cert.json").apply { writeText("{}") }
-        val (first, asked) = typing("here\rs3cret\r${cert.path}\r") { amie("package setup $one") }
+        val (first, asked) = typing("here\rs3cret\r${cert.path}\r") { vektor("package setup $one") }
         assertEquals(Amie.EXIT_OK, first.code, first.err)
         assertTrue("place=here" in config(one, "$stem.properties").readText() && "api_key=s3cret" in config(one, "$stem.properties").readText())
         assertEquals("{}", config(one, "cert.json").readText())
         assertFalse("s3cret" in asked || "s3cret" in first.out, "the secret is typed unseen")
         assertTrue("is read from the environment" in first.out)
         // The other jar's values are offered, then each can be kept, changed or emptied
-        val (second, _) = typing("y\r-\r\r\r") { amie("package setup $two") }
+        val (second, _) = typing("y\r-\r\r\r") { vektor("package setup $two") }
         assertTrue("Took 2 values" in second.out, second.out)
         val now = config(two, "$stem.properties").readText()
         assertTrue("place=\n" in now && "api_key=s3cret" in now, now)
-        val (left, _) = typing("\u0003", whenShown = "Take them?") { amie("package setup $two") }
+        val (left, _) = typing("\u0003", whenShown = "Take them?") { vektor("package setup $two") }
         assertTrue("Left." in left.out, left.out)
         assertEquals(now, config(two, "$stem.properties").readText())
-        assertTrue("setup asks at a terminal" in amie("package setup $two").err)
+        assertTrue("setup asks at a terminal" in vektor("package setup $two").err)
         cert.delete()
     }
 
     @Test
     fun `the config files are printed when there is no editor to open them in`() {
         add("$stem-1.jar")
-        val shown = amie("package config $stem-1.jar --edit")
+        val shown = vektor("package config $stem-1.jar --edit")
         assertTrue("$stem.properties" in shown.out, shown.out + shown.err)
-        assertTrue("required, still its template" in amie("package config").out)
-        assertTrue("not set, required" in amie("package config $stem-1.jar").out)
-        assertNotEquals(Amie.EXIT_OK, amie("package config $stem-1.jar --file none.txt").code)
-        assertNotEquals(Amie.EXIT_OK, amie("package config $stem-1.jar novalue").code)
+        assertTrue("required, still its template" in vektor("package config").out)
+        assertTrue("not set, required" in vektor("package config $stem-1.jar").out)
+        assertNotEquals(Amie.EXIT_OK, vektor("package config $stem-1.jar --file none.txt").code)
+        assertNotEquals(Amie.EXIT_OK, vektor("package config $stem-1.jar novalue").code)
     }
 
     @Test
@@ -136,16 +136,16 @@ class TerminalTest {
         try {
             listOf("a.onnx", "b.onnx").forEach { File(dir, it).writeBytes(byteArrayOf(8, 8)) }
             val before = GraphViewer.all.size
-            val (shown, drawn) = typing("j\r") { amie("onnx view '${dir.path}' --no-open") }
+            val (shown, drawn) = typing("j\r") { vektor("onnx view '${dir.path}' --no-open") }
             assertEquals(Amie.EXIT_OK, shown.code, shown.err)
-            assertTrue("has several graphs" in drawn && "until amie is left" in shown.out, shown.out)
+            assertTrue("has several graphs" in drawn && "until vektor is left" in shown.out, shown.out)
             assertEquals(File(dir, "b.onnx").canonicalFile, GraphViewer.all.last().model.canonicalFile)
-            val (again, _) = typing("") { amie("onnx view '${File(dir, "b.onnx").path}' --no-open") }
+            val (again, _) = typing("") { vektor("onnx view '${File(dir, "b.onnx").path}' --no-open") }
             assertTrue(" is at http://" in again.out, again.out)
             assertEquals(before + 1, GraphViewer.all.size, "the same graph is shown once")
-            assertTrue("give one of them" in amie("onnx view '${dir.path}' --no-open").err)
-            assertTrue("No file and no model" in amie("onnx view no-such-$stem").err)
-            assertTrue("shows one model" in amie("onnx view a b").err && "ending in .onnx" in amie("onnx merge a b -o x.txt").err && "output=input" in amie("onnx merge a b -o x.onnx --map a").err)
+            assertTrue("give one of them" in vektor("onnx view '${dir.path}' --no-open").err)
+            assertTrue("No file and no model" in vektor("onnx view no-such-$stem").err)
+            assertTrue("shows one model" in vektor("onnx view a b").err && "ending in .onnx" in vektor("onnx merge a b -o x.txt").err && "output=input" in vektor("onnx merge a b -o x.onnx --map a").err)
         } finally {
             GraphViewer.all.filter { stem in it.model.path }.forEach { it.close() }
             dir.deleteRecursively()

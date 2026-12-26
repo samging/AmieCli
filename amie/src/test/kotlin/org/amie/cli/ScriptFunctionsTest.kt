@@ -73,16 +73,16 @@ class ScriptFunctionsTest {
     fun `adapters kept, changed and forgotten while none runs`() {
         val name = "adapter-$stamp"
         val port = ServerSocket(0).use { it.localPort }
-        assertEquals(Amie.EXIT_ERROR, amie("adapter use $name m").code)
-        assertEquals(Amie.EXIT_USAGE, amie("adapter serve $name").code)
-        assertEquals(Amie.EXIT_USAGE, amie("adapter serve $name m --port 0").code)
-        assertEquals(Amie.EXIT_USAGE, amie("adapter serve $name m --field x").code)
-        assertEquals(Amie.EXIT_USAGE, amie("adapter list --nonsense").code)
-        assertEquals(Amie.EXIT_ERROR, amie("adapter remove $name").code)
+        assertEquals(Amie.EXIT_ERROR, vektor("adapter use $name m").code)
+        assertEquals(Amie.EXIT_USAGE, vektor("adapter serve $name").code)
+        assertEquals(Amie.EXIT_USAGE, vektor("adapter serve $name m --port 0").code)
+        assertEquals(Amie.EXIT_USAGE, vektor("adapter serve $name m --field x").code)
+        assertEquals(Amie.EXIT_USAGE, vektor("adapter list --nonsense").code)
+        assertEquals(Amie.EXIT_ERROR, vektor("adapter remove $name").code)
         Adapters.save(AdapterSettings(name, "first", port = port))
-        assertTrue(amie("adapter use $name second").out.contains("it starts with 'second' the next time"))
-        assertTrue(amie("adapter list").out.lines().any { name in it && "second" in it && "answering" !in it })
-        assertTrue("is forgotten" in amie("adapter remove $name").out)
+        assertTrue(vektor("adapter use $name second").out.contains("it starts with 'second' the next time"))
+        assertTrue(vektor("adapter list").out.lines().any { name in it && "second" in it && "answering" !in it })
+        assertTrue("is forgotten" in vektor("adapter remove $name").out)
         assertEquals(mapOf("a" to "text", "b" to "image"), AdapterCommand.fields("a=text, b=image"))
         assertNull(AdapterCommand.fields("a"))
     }

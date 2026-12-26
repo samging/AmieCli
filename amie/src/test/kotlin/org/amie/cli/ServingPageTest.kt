@@ -10,9 +10,9 @@ import kotlin.test.assertTrue
 class ServingPageTest {
     private val closed = mutableListOf<Act.Close>()
     private val found = listOf(
-        ServedCommand.Found(Served.Entry(Served.MODEL, "maid", "maid", "http://127.0.0.1:8765/models/maid/predict", takes = listOf("text"), requests = 2), 7, "amie run a.kts"),
-        ServedCommand.Found(Served.Entry(Served.ADAPTER, "app", "dummy", "http://127.0.0.1:8770/adapters/app/predict", kept = listOf("maid"), locked = true), 8, "amie adapter serve app"),
-        ServedCommand.Found(Served.Entry(Served.GRAPH, "model.onnx", "/m/maid/model.onnx", "http://localhost:8080/"), 9, "amie onnx view"),
+        ServedCommand.Found(Served.Entry(Served.MODEL, "maid", "maid", "http://127.0.0.1:8765/models/maid/predict", takes = listOf("text"), requests = 2), 7, "vektor run a.kts"),
+        ServedCommand.Found(Served.Entry(Served.ADAPTER, "app", "dummy", "http://127.0.0.1:8770/adapters/app/predict", kept = listOf("maid"), locked = true), 8, "vektor adapter serve app"),
+        ServedCommand.Found(Served.Entry(Served.GRAPH, "model.onnx", "/m/maid/model.onnx", "http://localhost:8080/"), 9, "vektor onnx view"),
         ServedCommand.Found(Served.Entry(Served.ADAPTER, "old", "maid", "http://127.0.0.1:8770/adapters/old/predict"), null, "", running = false),
     )
     private val page = ServingPage.page(found)

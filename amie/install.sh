@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs the amie interpreter so that amie runs from any shell, on a Mac or on Linux: the built distribution goes
-# to PREFIX/lib/amie and PREFIX/bin/amie links to its bin/amie. PREFIX is ~/.local unless --prefix says otherwise;
+# Installs the vektor interpreter so that vektor runs from any shell, on a Mac or on Linux: the built distribution goes
+# to PREFIX/lib/amie and PREFIX/bin/vektor links to its bin/vektor, and PREFIX/bin/amie, its name before, too. PREFIX is ~/.local unless --prefix says otherwise;
 # /usr/local needs sudo, so build as yourself first and then: sudo amie/install.sh --prefix /usr/local --no-build
 #
 #   install.sh [--prefix DIR] [--envs] [--no-build] [--no-jdk] [--uninstall]
@@ -9,7 +9,7 @@
 # Not run from a checkout, as in the second line, it first clones AmieCli (AMIE_BRANCH, else main) into
 # ${XDG_DATA_HOME:-~/.local/share}/amie/source, or brings that clone up to date, and goes on from there.
 #
-# amie runs on a JDK 25. Without one, install.sh gets one first: Homebrew's openjdk@25 on a Mac, the openjdk-25
+# vektor runs on a JDK 25. Without one, install.sh gets one first: Homebrew's openjdk@25 on a Mac, the openjdk-25
 # package on Debian and Ubuntu (apt, with sudo), and where neither can, Eclipse Temurin's JDK unpacked under
 # PREFIX/lib/jdk-25, which needs no root. --no-jdk skips that and stops instead.
 # --envs also installs the converters initModOptim uses, each by the script its installer.txt names, side by side (about
@@ -43,31 +43,42 @@ while [ $# -gt 0 ]; do
     shift
 done
 home="$prefix/lib/amie"
-link="$prefix/bin/amie"
-# An install of amie: its own jar is in lib/cli, before 1.2.0's last builds in lib
+link="$prefix/bin/vektor"
+before="$prefix/bin/amie"
+# An install of vektor: its own jar is in lib/cli, before 1.2.0's last builds in lib
 installed() { [ -f "$home/lib/cli/amie.jar" ] || [ -f "$home/lib/amie.jar" ]; }
 
 if [ "$uninstall" = yes ]; then
-    [ -L "$link" ] && rm "$link"
+    for l in "$link" "$before"; do
+        case "$(readlink "$l" 2>/dev/null)" in ../lib/amie/*) rm "$l" ;; esac
+    done
     if installed; then rm -r "$home"; fi
-    echo "amie is no longer installed under $prefix."
+    echo "vektor is no longer installed under $prefix."
     exit 0
 fi
 
+# Another program of that name is left alone
+if [ -e "$link" ] || [ -L "$link" ]; then
+    case "$(readlink "$link")" in
+        ../lib/amie/*) ;;
+        *) echo "install.sh: $link exists and isn't this vektor; choose another --prefix or move it away." >&2; exit 1 ;;
+    esac
+fi
+
 if [ "$checkout" = no ]; then
-    command -v git >/dev/null || { echo "install.sh: git is needed to fetch amie's source; install it first." >&2; exit 1; }
+    command -v git >/dev/null || { echo "install.sh: git is needed to fetch vektor's source; install it first." >&2; exit 1; }
     source="$data/source"
     branch="${AMIE_BRANCH:-main}"
     if [ -d "$source/.git" ]; then
-        echo "Updating amie's source in $source..." >&2
+        echo "Updating vektor's source in $source..." >&2
         # Refused when files there were changed by hand, which are then left as they are
         git -C "$source" fetch --quiet --depth 1 origin "$branch" && git -C "$source" checkout --quiet --detach FETCH_HEAD ||
             { echo "install.sh: $source couldn't be brought to $branch; see above, or move it away and run this again." >&2; exit 1; }
     elif [ -e "$source" ]; then
-        echo "install.sh: $source exists and isn't a clone of amie; move it away and run this again." >&2
+        echo "install.sh: $source exists and isn't a clone of vektor; move it away and run this again." >&2
         exit 1
     else
-        echo "Fetching amie's source into $source..." >&2
+        echo "Fetching vektor's source into $source..." >&2
         mkdir -p "$data"
         git clone --quiet --depth 1 --branch "$branch" "${AMIE_SOURCE_URL:-https://github.com/samging/AmieCli.git}" "$source"
     fi
@@ -83,7 +94,7 @@ fi
 has_jdk() { (. "$here/jdk.sh") >/dev/null 2>&1; }
 
 # The converters (AmieConversion) into the add-on folder: a process of its own, whose failure is a warning, since
-# amie runs without them
+# vektor runs without them
 addOn() {
     script="$here/sharedLibrariesImport.sh"
     if [ ! -r "$script" ]; then
@@ -92,20 +103,20 @@ addOn() {
     fi
     if [ "$envs" = yes ]; then set -- --envs; else set --; fi
     bash "$script" "$@" && return 0
-    echo "install.sh: amie is installed; the converters aren't complete (above), so initModOptim runs models on ONNX Runtime until they are." >&2
+    echo "install.sh: vektor is installed; the converters aren't complete (above), so initModOptim runs models on ONNX Runtime until they are." >&2
     # A warning, unless they were asked for
     [ "$envs" = no ]
 }
 
-# modelrt, the Kotlin library of AmieConversion that amie is built with, is in no public repository: where the local Maven one
-# doesn't have the version amie names, it is built from the converters' source at the commit this source goes with.
+# modelrt, the Kotlin library of AmieConversion that vektor is built with, is in no public repository: where the local Maven one
+# doesn't have the version vektor names, it is built from the converters' source at the commit this source goes with.
 # Built so it has no ExecuTorch in it, which AmieConversion's runtime/build.sh makes from C++
 modelrt() {
     version=$(sed -n 's/.*"modelrt:modelrt:\([0-9][0-9.]*\)".*/\1/p' "$here/../runtime/build.gradle.kts" | head -1)
     [ -z "$version" ] || [ -f "$HOME/.m2/repository/modelrt/modelrt/$version/modelrt-$version.jar" ] && return 0
     addon="$data/addOn/amieConvertor"
     [ -d "$addon/.git" ] || bash "$here/sharedLibrariesImport.sh" || return 1
-    echo "Building modelrt $version, which amie is built with..." >&2
+    echo "Building modelrt $version, which vektor is built with..." >&2
     commit=$(git -C "$here/.." ls-tree HEAD amie/AmieConversion 2>/dev/null | awk '{ print $3 }')
     git -C "$addon" cat-file -e "$commit^{commit}" 2>/dev/null || commit=HEAD
     made=$(mktemp -d)
@@ -144,7 +155,7 @@ temurin() {
 }
 
 install_jdk() {
-    echo "amie needs a JDK 25 and none was found." >&2
+    echo "vektor needs a JDK 25 and none was found." >&2
     case "$(uname -s)" in
         Darwin)
             if command -v brew >/dev/null; then
@@ -167,7 +178,7 @@ install_jdk() {
 
 if ! has_jdk; then
     if [ "$jdk" = no ]; then
-        echo "install.sh: amie needs a JDK 25 and found none; without --no-jdk it would install one." >&2
+        echo "install.sh: vektor needs a JDK 25 and found none; without --no-jdk it would install one." >&2
         exit 2
     fi
     mkdir -p "$prefix/lib"
@@ -180,10 +191,10 @@ fi
 . "$here/jdk.sh"
 built="$here/build/install/amie"
 if [ "$build" = yes ]; then
-    modelrt || { echo "install.sh: modelrt couldn't be built (above), and amie can't be without it." >&2; exit 1; }
-    echo "Building amie..." >&2
+    modelrt || { echo "install.sh: modelrt couldn't be built (above), and vektor can't be without it." >&2; exit 1; }
+    echo "Building vektor..." >&2
     (cd "$here/.." && ./gradlew -q :amie:installDist)
-elif [ ! -x "$built/bin/amie" ]; then
+elif [ ! -x "$built/bin/vektor" ]; then
     echo "install.sh: nothing is built yet, so --no-build has nothing to install: run it without." >&2
     exit 1
 fi
@@ -191,17 +202,18 @@ fi
 mkdir -p "$prefix/lib" "$prefix/bin"
 # Only what an earlier install left is replaced; another lib/amie is left alone
 if [ -e "$home" ] && ! installed; then
-    echo "install.sh: $home exists and isn't an amie install; choose another --prefix or move it away." >&2
+    echo "install.sh: $home exists and isn't a vektor install; choose another --prefix or move it away." >&2
     exit 1
 fi
 rm -rf "$home"
 cp -R "$built" "$home"
-ln -sf "../lib/amie/bin/amie" "$link"
+ln -sf "../lib/amie/bin/vektor" "$link"
+if [ -L "$before" ] || [ ! -e "$before" ]; then ln -sf "../lib/amie/bin/amie" "$before"; fi
 
 echo "Installed $("$link" --version | head -1) at $link"
-# A session still open reads the jars again by their path, so its next line fails until amie is started again
+# A session still open reads the jars again by their path, so its next line fails until vektor is started again
 if pgrep -f "$home/lib/(cli/)?amie.jar" >/dev/null 2>&1; then
-    echo "An amie session is still open: leave it with :quit and start amie again, it can't read the new version's classes."
+    echo "A vektor session is still open: leave it with :quit and start vektor again, it can't read the new version's classes."
 fi
 case ":$PATH:" in
     *":$prefix/bin:"*) ;;

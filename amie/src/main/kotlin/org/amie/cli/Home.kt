@@ -18,7 +18,7 @@ sealed interface Act {
     /** Goes to the interpreter and runs [line] there as typed; its bare prompt when null */
     data class Type(val line: String?) : Act
 
-    /** Runs the command line `amie [line]` on the plain screen, then comes back */
+    /** Runs the command line `vektor [line]` on the plain screen, then comes back */
     data class Command(val line: String) : Act
 
     /** Closes [what] in the process [pid], this one when null; [name] is how the message calls it */
@@ -84,7 +84,7 @@ class Home(pages: List<Page>, private val about: () -> List<Pair<String, String>
         /** When it came up, in the time of [press] */
         var since: Long? = null
 
-        class Main : Screen("amie")
+        class Main : Screen("vektor")
         class More : Screen("More")
         class Listed(val page: String) : Screen(page)
         class One(val page: String, val key: String, name: String) : Screen(name)
@@ -143,7 +143,7 @@ class Home(pages: List<Page>, private val about: () -> List<Pair<String, String>
         path += Screen.Listed(title)
     }
 
-    /** What [key] does; not null when it leaves the interface: what to do then, or [Act.Back] to leave amie */
+    /** What [key] does; not null when it leaves the interface: what to do then, or [Act.Back] to leave vektor */
     fun press(key: Key, now: Long = System.currentTimeMillis()): Act? {
         val wasLeaving = leaving
         if (key !is Key.Moved) { said = ""; leaving = false }

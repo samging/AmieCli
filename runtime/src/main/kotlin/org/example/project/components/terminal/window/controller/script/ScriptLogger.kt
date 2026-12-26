@@ -121,7 +121,7 @@ interface ScriptLogger {
      * Every model is checked the first time it opens with the files it has (ModelChecks): zeros in the shapes it
      * declares, a text of its kind, and an answer in the background. One that passes is recorded as checked in
      * AMP/models/checks.json and opens at once after; one that fails is closed and refused, now and on every initMod,
-     * until its files change or `amie model check <name>` checks it again.
+     * until its files change or `vektor model check <name>` checks it again.
      * initMod converts nothing: ONNX runs on ONNX Runtime as it is, and what convertMod wrote that is no .pte on
      * AmieConversion's runtimes: a CoreML .mlpackage (macOS) and an AOTInductor .pt2 (libtorch), checked like any
      * other model. A .pte is initModOptim's, which converts to ExecuTorch and runs it
@@ -661,7 +661,7 @@ interface ScriptLogger {
      * model behind it while it answers: requests running end on the model before, none is refused, and one that doesn't
      * open leaves the old answering. keep = true leaves the model before in memory to go back to at once; a.use(model)
      * takes one the script has open. [optim] opens it as initModOptim does; [path] is where it answers, such as the path a serve() had;
-     * [fields] are the application's own names, mapOf("review" to "text"). `amie adapter use vision yolov10n` changes it
+     * [fields] are the application's own names, mapOf("review" to "text"). `vektor adapter use vision yolov10n` changes it
      * from another terminal. An adapter of that name already open changes to [modelName]. a.close() stops it
      */
     fun adapter(name: String, modelName: String, port: Int? = null, optim: Boolean = false, path: String? = null, fields: Map<String, String> = emptyMap()): Adapter {

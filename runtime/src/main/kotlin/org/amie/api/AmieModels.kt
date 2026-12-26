@@ -37,9 +37,9 @@ fun interface AmieBlock<T> {
  * same API with nothing managed.
  *
  * It runs only from an installed interpreter: its classes must come from the install's lib folder or its Maven repository
- * (`amie lib` and `amie lib repo` print them), so a program and the `amie` beside it are one version. From its first use the process answers the
- * interpreter on a socket of its own (LiveSessions): `amie session list` shows its sessions while it runs, and
- * `amie session terminate <pid>#<id>` closes one in it.
+ * (`vektor lib` and `vektor lib repo` print them), so a program and the `vektor` beside it are one version. From its first use the process answers the
+ * interpreter on a socket of its own (LiveSessions): `vektor session list` shows its sessions while it runs, and
+ * `vektor session terminate <pid>#<id>` closes one in it.
  *
  * ```java
  * import org.amie.api.AmieModels;
@@ -85,8 +85,8 @@ object AmieModels {
     }
 
     /**
-     * Where the install is that these classes came from: the folder with bin/amie, whose lib/ (`amie lib`) or repo/
-     * (`amie lib repo`, the Maven repository a Gradle build names) they are in; null outside an install
+     * Where the install is that these classes came from: the folder with bin/vektor (bin/amie before), whose lib/ (`vektor lib`) or repo/
+     * (`vektor lib repo`, the Maven repository a Gradle build names) they are in; null outside an install
      */
     @JvmStatic
     fun home(): File? = runCatching { File(AmieModels::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull()?.let(::installOf)
@@ -96,17 +96,17 @@ object AmieModels {
         if (!jar.isFile) return null
         // repo/org/amie/amie-runtime/<version>/<jar> is the deepest place
         return generateSequence(jar.parentFile) { it.parentFile }.take(5).firstOrNull { it.name == "lib" || it.name == "repo" }
-            ?.parentFile?.takeIf { File(it, "bin/amie").isFile }
+            ?.parentFile?.takeIf { home -> listOf("bin/vektor", "bin/amie").any { File(home, it).isFile } }
     }
 
     /** Refuses a program whose amie classes aren't the installed interpreter's; the runtime's own tests say they may */
     private fun requireInstalled() {
         if (System.getProperty("amie.library.anywhere") == "true") return
         checkNotNull(home()) {
-            "amie's library runs from the installed interpreter, and these classes come from " +
+            "Vektor's library runs from the installed interpreter, and these classes come from " +
                 (runCatching { AmieModels::class.java.protectionDomain.codeSource.location.toString() }.getOrNull() ?: "elsewhere") +
-                ": install amie (amie/install.sh), then take org.amie:amie-runtime from the Maven repository `amie lib repo` names, " +
-                "or put the jars of `amie lib` on the program's classpath"
+                ": install Vektor (amie/install.sh), then take org.amie:amie-runtime from the Maven repository `vektor lib repo` names, " +
+                "or put the jars of `vektor lib` on the program's classpath"
         }
     }
 
@@ -186,13 +186,13 @@ object AmieModels {
         headlessConsole = lines?.let { take -> { dto: ResponseDto -> dto.message?.let(take::accept) } }
     }
 
-    /** The sessions open in this process, one line each, as `amie session list` shows them: `#id  name  kind  scope` */
+    /** The sessions open in this process, one line each, as `vektor session list` shows them: `#id  name  kind  scope` */
     @JvmStatic
     fun sessions(): List<String> = HeadlessAmie.listSessions().map { s ->
         listOf("#${s.id}", s.owner, s.kind, s.scope.orEmpty()).joinToString("  ").trimEnd()
     }
 
-    /** Closes the session of [what] (its name or #id), or every one for `all`; how many closed, as `amie session terminate` */
+    /** Closes the session of [what] (its name or #id), or every one for `all`; how many closed, as `vektor session terminate` */
     @JvmStatic
     fun terminate(what: String): Int =
         if (what.equals("all", ignoreCase = true)) HeadlessAmie.terminateAll() else HeadlessAmie.terminate(what)

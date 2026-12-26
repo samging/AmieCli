@@ -164,7 +164,7 @@ object ModelsCommand : Command("model", "Your models") {
                 val started = Output.withInternalShown { ModelServer.start(name, settings) }
                 if (!started) return fail("'$name' could not start serving")
                 println("'$name' answers ${settings.methods.joinToString("/")} at ${settings.url(name)}")
-                Serving.waitWhileListening("amie model serve $name")
+                Serving.waitWhileListening("vektor model serve $name")
                 Amie.EXIT_OK
             }
             "graph" -> OnnxCommand.view(flags.requireWord(0, "the model's name") ?: return Amie.EXIT_USAGE, flags)
@@ -217,7 +217,7 @@ object ModelsCommand : Command("model", "Your models") {
         if (start != null || end != null) println("  tokens: " + listOfNotNull(start?.let { "start $it" }, end?.let { "end $it" }).joinToString(", "))
         if (i.labels.isNotEmpty()) println("  labels: ${i.labels.joinToString(", ")}")
         println("  initMod(\"${i.name}\"): " + when {
-            pair != null -> "an encoder and decoder pair: .encoder and .decoder are its sessions (.decoderWithPast too when the file is there), .inputs names their tensors, .startToken and .endToken bound the decoding; a script wires the two (amie docs, the pairs section)"
+            pair != null -> "an encoder and decoder pair: .encoder and .decoder are its sessions (.decoderWithPast too when the file is there), .inputs names their tensors, .startToken and .endToken bound the decoding; a script wires the two (vektor docs, the pairs section)"
             i.labels.isNotEmpty() -> ".predict(text) the label, .scores(text) every label with its score, .inputs/.outputs/.run(…) the tensors"
             else -> ".inputs and .outputs name its tensors, .run(mapOf(…)) feeds them; .inference(text) when a tokenizer fills its inputs"
         })
@@ -359,7 +359,7 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
             merged.size == 1 -> merged.single().file.path
             merged.isNotEmpty() || models.isEmpty() -> name
             models.size == 1 -> models.single()
-            !Picker.possible -> return fail("'$name' is a group, its models aren't one graph; say which: ${models.joinToString(", ") { "amie model graph $it" }}")
+            !Picker.possible -> return fail("'$name' is a group, its models aren't one graph; say which: ${models.joinToString(", ") { "vektor model graph $it" }}")
             else -> Picker.pick("Which model of '$name'?", models.mapIndexed { i, m -> Picker.Line.Row(i, m) }, setOf(0), several = false, status = { "" }, enter = "opens its graph")
                 ?.firstOrNull()?.let(models::get) ?: return Amie.EXIT_OK
         }
@@ -557,7 +557,7 @@ object PackagesCommand : Command("package", "Package jars") {
             val rest = row[4].let { d -> if (d.length > width - used) d.take((width - used - 1).coerceAtLeast(0)).trimEnd() + "…" else d }
             println((head + "  " + Style.dim(rest)).trimEnd())
         }
-        println(Style.dim("amie package info <x.jar> downloads one and says what it holds; amie package add <x.jar> keeps it in AMP/pluginDir"))
+        println(Style.dim("vektor package info <x.jar> downloads one and says what it holds; vektor package add <x.jar> keeps it in AMP/pluginDir"))
         return if (problems.isEmpty()) Amie.EXIT_OK else Amie.EXIT_ERROR
     }
 
@@ -587,7 +587,7 @@ object PackagesCommand : Command("package", "Package jars") {
             c.description?.let { more(Style.dim(wrapped(it))) }
             if (d.file.isFile) more(Style.dim(d.file.shown))
         }
-        if (meta?.config?.isNotEmpty() == true) more(Style.dim("amie package setup ${file.name} fills them in"))
+        if (meta?.config?.isNotEmpty() == true) more(Style.dim("vektor package setup ${file.name} fills them in"))
         meta?.env?.forEach { v ->
             val set = !System.getenv(v.name).isNullOrEmpty()
             row("Environment", "\$${v.name}  " + when { set -> Style.ok("set"); v.required -> Style.error("not set, required"); else -> Style.dim("not set, optional") })
@@ -657,7 +657,7 @@ object HfCommand : Command("hf", "Find and import from Hugging Face") {
                         ?: return fail("No model '$name' from the Hub in ${ModelFolders.amp.root.shown}: none of that name, or it has no source.json to check by")
                     if (problems.isNotEmpty()) {
                         problems.forEach { println("  $it") }
-                        return fail("'$name' is not as it was imported: remove it (amie model remove $name) and import it again")
+                        return fail("'$name' is not as it was imported: remove it (vektor model remove $name) and import it again")
                     }
                     println("'$name' is as it was imported: every file of its source.json is there, of the size and SHA-256 it came with")
                     Amie.EXIT_OK

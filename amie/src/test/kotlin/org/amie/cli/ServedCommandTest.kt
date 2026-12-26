@@ -8,7 +8,7 @@ import org.example.project.components.terminal.window.controller.runtime.Served
 
 class ServedCommandTest {
     private fun found(kind: String, name: String, pid: Long?, running: Boolean = true, locked: Boolean = false, note: String? = null) =
-        ServedCommand.Found(Served.Entry(kind, name, "m-$name", "http://127.0.0.1:1/$name", takes = listOf("text"), kept = if (kind == Served.ADAPTER) listOf("old") else emptyList(), requests = 3, note = note, locked = locked), pid, "amie run x.kts", running)
+        ServedCommand.Found(Served.Entry(kind, name, "m-$name", "http://127.0.0.1:1/$name", takes = listOf("text"), kept = if (kind == Served.ADAPTER) listOf("old") else emptyList(), requests = 3, note = note, locked = locked), pid, "vektor run x.kts", running)
 
     private val all = listOf(
         found(Served.MODEL, "app", 10), found(Served.ADAPTER, "app", 11, note = "runs on ONNX Runtime"),

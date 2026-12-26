@@ -19,14 +19,14 @@ import org.example.project.components.terminal.window.controller.runtime.Adapter
 import org.example.project.components.terminal.window.controller.runtime.Served
 import java.io.File
 
-/** `amie served`: what answers now in every amie process of this AMP folder, the models, the adapters and the graphs */
+/** `vektor served`: what answers now in every vektor process of this AMP folder, the models, the adapters and the graphs */
 object ServedCommand : Command("served", "What is serving now") {
     override val actions = listOf(
         "served" to "every address answering now",
         "served graph <name> [--port 8080] [--no-open]" to "its graph, in the browser",
         "served stop <name>" to "stops it; all stops everything",
     )
-    override val usage = "amie served [action] [args]"
+    override val usage = "vektor served [action] [args]"
     override val defaultAction = "list"
     override val valued = setOf("--port")
     override val switches = setOf("--no-open")
@@ -54,14 +54,14 @@ object ServedCommand : Command("served", "What is serving now") {
     }
 
     internal fun lines(found: List<Found>): List<String> {
-        if (found.isEmpty()) return listOf("Nothing answers now. amie model serve <name>, amie adapter serve <name> <model> and amie onnx view <model> start something")
+        if (found.isEmpty()) return listOf("Nothing answers now. vektor model serve <name>, vektor adapter serve <name> <model> and vektor onnx view <model> start something")
         val rows = found.map { f ->
             val e = f.entry
             listOf(
                 e.kind, e.name,
                 if (e.kind == Served.GRAPH) shortened(File(e.model)) else e.model + if (e.kept.isEmpty()) "" else " (${e.kept.joinToString()} kept)",
                 e.takes.joinToString(), if (e.kind == Served.GRAPH || !f.running) "" else "${e.requests}" + if (e.errors > 0) ", ${e.errors} failed" else "",
-                if (!f.running) "not running" else f.pid?.let { "${f.label.ifEmpty { "amie" }}, pid $it" } ?: "answering",
+                if (!f.running) "not running" else f.pid?.let { "${f.label.ifEmpty { "vektor" }}, pid $it" } ?: "answering",
                 e.url + if (e.locked) "  (needs its key)" else "",
             )
         }
@@ -86,7 +86,7 @@ object ServedCommand : Command("served", "What is serving now") {
     private fun stop(what: String): Int {
         val running = all().filter { it.running }
         val chosen = if (what == "all") running else named(what, running)
-        if (chosen.isEmpty()) return if (what == "all") Amie.EXIT_OK.also { println("Nothing answers now") } else fail("Nothing called '$what' answers now; amie served lists what does")
+        if (chosen.isEmpty()) return if (what == "all") Amie.EXIT_OK.also { println("Nothing answers now") } else fail("Nothing called '$what' answers now; vektor served lists what does")
         if (what != "all" && chosen.size > 1) return fail("'$what' is several, say which: " + chosen.joinToString(", ") { if (chosen.count { o -> o.entry.key == it.entry.key } > 1) "${it.pid}:${it.entry.key}" else it.entry.key })
         // Each is tried, whatever came of the one before
         val left = chosen.map { f ->
@@ -109,7 +109,7 @@ object ServedCommand : Command("served", "What is serving now") {
             return Amie.EXIT_OK
         }
         val models = found.map { it.entry.model }.distinct()
-        if (models.isEmpty()) return fail("Nothing called '$what' is served; amie served lists what is, and amie onnx view shows any model's graph")
+        if (models.isEmpty()) return fail("Nothing called '$what' is served; vektor served lists what is, and vektor onnx view shows any model's graph")
         if (models.size > 1) return fail("'$what' is several, say which: ${found.joinToString(", ") { it.entry.key }}")
         return OnnxCommand.view(models.single(), flags)
     }

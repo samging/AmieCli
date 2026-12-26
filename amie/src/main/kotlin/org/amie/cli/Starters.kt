@@ -21,7 +21,7 @@ import org.example.project.components.terminal.window.controller.script.ScriptTe
 import java.io.File
 
 /**
- * The starter scripts, what amie can do with each ready to run: the app's examples, seeded into `AMP/templates` as the
+ * The starter scripts, what vektor can do with each ready to run: the app's examples, seeded into `AMP/templates` as the
  * app does it (source "starter", tagged with their group), with what they run on beside them, the model called dummy
  * and `sample-intents.csv`, so every one runs on a fresh AMP folder.
  */

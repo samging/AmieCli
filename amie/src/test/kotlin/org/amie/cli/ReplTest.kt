@@ -25,7 +25,7 @@ class ReplTest {
     @Test
     fun `its own commands`() {
         val help = typed(":help").out
-        for (command in listOf(":ui", ":served", ":graph x", "amie <command>")) assertTrue(command in help, command)
+        for (command in listOf(":ui", ":served", ":graph x", "vektor <command>")) assertTrue(command in help, command)
         assertTrue("fineTune(" in typed("help(fineTune)").out)
         assertTrue("Nothing of the API" in typed(":api zzzqqq").out)
         assertTrue("No command :nonsense" in typed(":nonsense").err)
@@ -41,12 +41,12 @@ class ReplTest {
     }
 
     @Test
-    fun `a command line of amie runs in the prompt`() {
-        assertTrue("default" in typed("amie env list").out)
-        assertTrue("usage: amie model" in typed("amie model --help").out)
-        assertTrue("usage: amie" in typed("amie --help").out)
-        assertTrue("This is the prompt" in typed("amie -q").out)
-        assertTrue(Banner.versionLine in typed("amie --version").out)
-        assertTrue(typed("amie --nonsense").err.isNotEmpty())
+    fun `a command line of vektor runs in the prompt`() {
+        assertTrue("default" in typed("vektor env list").out)
+        assertTrue("usage: vektor model" in typed("vektor model --help").out)
+        assertTrue("usage: vektor" in typed("vektor --help").out)
+        assertTrue("This is the prompt" in typed("vektor -q").out)
+        assertTrue(Banner.versionLine in typed("vektor --version").out)
+        assertTrue(typed("vektor --nonsense").err.isNotEmpty())
     }
 }

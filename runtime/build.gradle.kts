@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /*
  * The engine: the script runtime and everything a script reaches (the models and their store, groups, packages, envs,
- * templates, the Hub imports, the model server, the AMP folder), with no window. The amie interpreter runs on it, as
+ * templates, the Hub imports, the model server, the AMP folder), with no window. The vektor interpreter runs on it, as
  * the amie pilot desktop app does in its own repository; nothing here references Compose, Swing or Jewel.
  */
 plugins {
@@ -46,7 +46,7 @@ val modelrtFiles = configurations.detachedConfiguration(dependencies.create(mode
 val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
 tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }
 val libraryRepo = tasks.register<Sync>("libraryRepo") {
-    description = "The Maven repository an install carries for the programs that use amie as a library"
+    description = "The Maven repository an install carries for the programs that use vektor as a library"
     dependsOn("publishRuntimePublicationToLibraryRepository")
     from(layout.buildDirectory.dir("library-repo"))
     // The jar's folder in the local Maven repository has its POM and Gradle's metadata beside it

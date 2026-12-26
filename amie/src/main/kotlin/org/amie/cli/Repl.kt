@@ -32,8 +32,8 @@ import java.util.logging.Logger
 
 /**
  * What the lines typed at a prompt mean, as python's prompt reads them: a line beginning with `:` is a command of
- * the prompt (`help`, `help(word)`, `quit` and `exit` are too, bare or with `()`, as python has them, and `amie ...` is
- * a command line of amie run here), a whole piece of script runs, and one that isn't whole yet waits at `...` for the rest. A blank line
+ * the prompt (`help`, `help(word)`, `quit` and `exit` are too, bare or with `()`, as python has them, and `vektor ...` is
+ * a command line of vektor run here), a whole piece of script runs, and one that isn't whole yet waits at `...` for the rest. A blank line
  * sends a block as it is, unless a bracket is still open. Pure, so a test can type at it.
  */
 class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isComplete, private val hasClosedBrackets: (String) -> Boolean = HeadlessAmie::hasClosedBrackets) {
@@ -65,7 +65,7 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
                 return Action.Command(words[0].lowercase(), words.getOrElse(1) { "" }.trim())
             }
             bare(text)?.let { return it }
-            COMMAND_LINE.matchEntire(text)?.let { return Action.Command("amie", it.groupValues[1].trim()) }
+            COMMAND_LINE.matchEntire(text)?.let { return Action.Command("vektor", it.groupValues[1].trim()) }
         }
         pending += line.trimEnd()
         val code = block
@@ -93,8 +93,8 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
     }
 
     private companion object {
-        /** `amie env new prod`: the interpreter's own command line, typed where a script line goes */
-        val COMMAND_LINE = Regex("""amie\s+(\S.*)""")
+        /** `vektor env new prod`: the interpreter's own command line, typed where a script line goes */
+        val COMMAND_LINE = Regex("""(?:vektor|amie)\s+(\S.*)""")
         val BARE = Regex("""(help|quit|exit)(?:\(\s*([^()]*?)\s*\))?""")
     }
 }
@@ -107,7 +107,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
     private val input = ReplInput()
     /** The interface, once it was shown: it comes back on the page it was left on */
     private var screen: HomeScreen? = null
-    /** Whether the interface is to have the screen before the next line is read: at the start of a plain `amie`, and after :ui */
+    /** Whether the interface is to have the screen before the next line is read: at the start of a plain `vektor`, and after :ui */
     private var toInterface = false
     private var terminal: Terminal? = null
         set(value) { field = value; currentTerminal = value; terminalWidth = value?.width?.takeIf { it > 20 } }
@@ -142,7 +142,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         ":reset" to "forgets what you defined",
         ":clear" to "clears the screen",
         ":quit" to "leaves, as Ctrl-D does",
-        "amie <command>" to "any amie command; amie --help lists them",
+        "vektor <command>" to "any vektor command; vektor --help lists them",
     )
 
     /** Reads lines until :quit or the end of input; the exit code */
@@ -199,7 +199,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         while (true) {
             when (val act = screen.show()) {
                 is Act.Command -> {
-                    println(Style.dim("$ amie ${act.line}"))
+                    println(Style.dim("$ vektor ${act.line}"))
                     runCommandLine(act.line)
                     println(Style.dim("\nPress a key to go back"))
                     if (screen.awaitKey() == Key.Named.END_OF_INPUT) return false
@@ -250,7 +250,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             "clear" -> clearScreen()
             "ui" -> if (terminal?.let(HomeScreen::fits) == true) toInterface = true
                 else System.err.println(Style.error("The interface needs a terminal of ${Home.LEAST_WIDTH} by ${Home.LEAST_HEIGHT} or larger"))
-            "amie" -> runCommandLine(rest)
+            "vektor" -> runCommandLine(rest)
             "config" -> config(rest)
             "setup" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the jar's name, :setup x.jar")) else runCommandLine("package setup $rest")
             "reset" -> println(if (HeadlessAmie.reset()) "Forgotten: what the lines typed here defined" else "Nothing to forget: no line has run yet")
@@ -259,7 +259,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         return true
     }
 
-    /** `:config [x.jar] [key=value...]`: `amie package config` at the prompt; `:config --help` its lines */
+    /** `:config [x.jar] [key=value...]`: `vektor package config` at the prompt; `:config --help` its lines */
     private fun config(rest: String) {
         val words = CommandLine.split(rest)
         if ("--help" !in words && "-h" !in words) return runCommandLine("package config $rest")
@@ -280,7 +280,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         lines.forEach { (command, what) -> println(Style.accent(command.padEnd(column)) + wrap(what, terminalWidth() - 1, pad, pad).removePrefix(pad)) }
     }
 
-    /** `amie model list` typed at the prompt: the command line as the shell would run it, in this process */
+    /** `vektor model list` typed at the prompt: the command line as the shell would run it, in this process */
     private fun runCommandLine(line: String) {
         when (val parsed = CommandLine.parse(CommandLine.split(line))) {
             is Invocation.Command -> {

@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /*
- * The amie interpreter: the engine module (runtime) at a terminal, with no window and nothing of the app on its class
- * path. bin/amie at the repository root builds and runs it; install.sh puts it on the PATH.
+ * The vektor interpreter: the engine module (runtime) at a terminal, with no window and nothing of the app on its class
+ * path. bin/vektor at the repository root builds and runs it; install.sh puts it on the PATH.
  */
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -60,7 +60,7 @@ dependencies {
 
 application {
     mainClass = "org.amie.cli.MainKt"
-    applicationName = "amie"
+    applicationName = "vektor"
     applicationDefaultJvmArgs = listOf(
         "-Damie.version=$amieVersion",
         "-Djava.awt.headless=true",
@@ -74,8 +74,8 @@ application {
     ) + (System.getenv("AMIE_JVM_ARGS")?.split(' ')?.filter { it.isNotBlank() } ?: emptyList())
 }
 
-// The start script Gradle writes takes the java JAVA_HOME or the PATH names, whatever its version; amie needs a 21,
-// and jdk.sh finds one first. ./amie at the repository root and install.sh source the same file.
+// The start script Gradle writes takes the java JAVA_HOME or the PATH names, whatever its version; vektor needs a 21,
+// and jdk.sh finds one first. ./vektor at the repository root and install.sh source the same file.
 // The learn book (learn/index.html) rides in the jar: :docs copies it to AMP/learn and open it
 tasks.processResources {
     from("learn") { into("learn") }
@@ -83,7 +83,7 @@ tasks.processResources {
 
 //
 // lib/ holds the library and what it runs with, and lib/cli what is the interpreter's alone (its commands, the line
-// editor, the logger): a program that puts the jars of `amie lib` on its classpath gets no second logger or terminal
+// editor, the logger): a program that puts the jars of `vektor lib` on its classpath gets no second logger or terminal
 val libraryJars = libraryRuntime.elements.map { files -> files.map { it.asFile.name }.toSet() }
 tasks.startScripts {
     val jdk = file("jdk.sh")
@@ -100,11 +100,16 @@ tasks.startScripts {
         }
         unixScript.writeText(moved(unixScript.readText(), "\$APP_HOME/lib/", "\$APP_HOME/lib/cli/").replace(mark, jdk.readText() + "\n" + mark))
         windowsScript.writeText(moved(windowsScript.readText(), "%APP_HOME%\\lib\\", "%APP_HOME%\\lib\\cli\\"))
+        // The command's name before it was vektor: builds and scripts that call it go on working
+        unixScript.copyTo(unixScript.resolveSibling("amie"), overwrite = true)
+        windowsScript.copyTo(windowsScript.resolveSibling("amie.bat"), overwrite = true)
     }
 }
 
 distributions {
     main {
+        // The folder builds name to reach repo/, so it keeps its name
+        distributionBaseName = "amie"
         contents {
             from(libraryRepo) { into("repo") }
         }

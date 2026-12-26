@@ -32,7 +32,7 @@ object ScriptRun {
         if (f.isFile) return f.readText()
         Projects.mainScript(file)?.let { return it.readText() }
         Starters.template(file)?.let { t -> return ScriptTemplates.code(t.id) }
-        System.err.println(Style.error("amie: can't open file '$file': no such file, project, starter or template (amie example lists the starters)"))
+        System.err.println(Style.error("vektor: can't open file '$file': no such file, project, starter or template (vektor example lists the starters)"))
         return null
     }
 
@@ -64,7 +64,7 @@ object ScriptRun {
 /** A model left serving is what the script was for: the process stays up until it is told to stop */
 object Serving {
     /** [what] is how the other terminals see this process, when it isn't known to them yet */
-    fun waitWhileListening(what: String = "amie") {
+    fun waitWhileListening(what: String = "vektor") {
         // At the prompt the process stays up anyway, and the prompt is wanted back
         if (Repl.running || (!ModelServer.anyListening && !Adapters.anyListening)) return
         if (!LiveSessions.answering) LiveSessions.start(what)

@@ -10,7 +10,7 @@ import modelrt.python.PythonCallException
 import org.example.project.components.terminal.window.controller.util.bytes
 import java.io.File
 
-/** `amie onnx`: a model's graph in the browser, and several graphs merged into one */
+/** `vektor onnx`: a model's graph in the browser, and several graphs merged into one */
 object OnnxCommand : Command("onnx", "Show and merge ONNX graphs") {
     override val actions = listOf(
         "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph in the browser",
@@ -35,7 +35,7 @@ object OnnxCommand : Command("onnx", "Show and merge ONNX graphs") {
     internal fun view(name: String, flags: Flags): Int {
         val port = flags.valueOf("--port")?.let { p -> p.toIntOrNull()?.takeIf { it in 1..65535 } ?: return failUsage("--port needs a number from 1 to 65535") }
         val model = modelFile(name) ?: return Amie.EXIT_OK
-        // One merged elsewhere, or by an amie that kept no list, is listed from now on
+        // One merged elsewhere, or by a vektor that kept no list, is listed from now on
         MergedGraphs.remember(model)
         // A model of AMP by its name: its file is often just model.onnx
         return view(model, port, open = !flags.has("--no-open"), title = if (File(name).exists()) model.name else name)
@@ -51,12 +51,12 @@ object OnnxCommand : Command("onnx", "Show and merge ONNX graphs") {
         if (!File(GraphViewer.home, "index.html").isFile) println("Downloading Netron ${GraphViewer.VERSION}, which draws the graph (4 MB, once)")
         val viewer = GraphViewer.open(model, port, title = title)
         if (Repl.running) {
-            println("${viewer.name} is at ${viewer.url} until amie is left; amie served stop ${viewer.name} closes it before")
+            println("${viewer.name} is at ${viewer.url} until vektor is left; vektor served stop ${viewer.name} closes it before")
             if (open) LearnBook.openInBrowser(viewer.url)
             return Amie.EXIT_OK
         }
         viewer.use {
-            if (!LiveSessions.answering) LiveSessions.start("amie onnx view")
+            if (!LiveSessions.answering) LiveSessions.start("vektor onnx view")
             println("${viewer.name} is at ${viewer.url} until ctrl-c")
             if (open) LearnBook.openInBrowser(viewer.url)
             viewer.awaitClose()
@@ -107,7 +107,7 @@ object OnnxCommand : Command("onnx", "Show and merge ONNX graphs") {
         File(name).takeIf { it.isFile }?.let { return it.absoluteFile }
         val dir = File(name).takeIf { it.isDirectory } ?: ModelFolders.amp.modelDir(name)
         val merged = if (dir == null) MergedGraphs.named(name).map { it.file } else emptyList()
-        if (dir == null && merged.isEmpty()) throw IllegalArgumentException("No file and no model '$name'; amie model list names the models, amie group list the merged ones")
+        if (dir == null && merged.isEmpty()) throw IllegalArgumentException("No file and no model '$name'; vektor model list names the models, vektor group list the merged ones")
         val files = dir?.let(::graphsIn) ?: merged
         return when (files.size) {
             0 -> throw IllegalArgumentException("'$name' has no .onnx file in ${dir?.path}, and the graph is drawn from one")

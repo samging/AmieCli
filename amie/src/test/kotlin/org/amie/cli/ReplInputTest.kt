@@ -71,9 +71,9 @@ class ReplInputTest {
     }
 
     @Test
-    fun `a command line of amie is run as one, a call on amie is script`() {
-        assertEquals(ReplInput.Action.Command("amie", "env new prod"), ReplInput().feed("amie env new prod"))
-        assertEquals(ReplInput.Action.Command("amie", "--help"), ReplInput().feed("  amie --help "))
+    fun `a command line of vektor is run as one, a call on vektor is script`() {
+        assertEquals(ReplInput.Action.Command("vektor", "env new prod"), ReplInput().feed("vektor env new prod"))
+        assertEquals(ReplInput.Action.Command("vektor", "--help"), ReplInput().feed("  vektor --help "))
         assertEquals(ReplInput.Action.Run("amie.log(\"x\")"), ReplInput().feed("amie.log(\"x\")"))
     }
 

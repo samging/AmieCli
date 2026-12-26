@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Learn amie</title>
-<meta name="description" content="The learn book of the amie interpreter: the prompt, scripts, models, groups, packages, envs, templates and serving, chapter by chapter.">
+<title>Learn Vektor</title>
+<meta name="description" content="The learn book of the Vektor interpreter: the prompt, scripts, models, groups, packages, envs, templates and serving, chapter by chapter.">
 <style>
   :root {
     --bg: #ffffff;
@@ -113,14 +113,14 @@
 </head>
 <body>
 <header>
-  <span class="name">amie</span>
+  <span class="name">Vektor</span>
   <span class="sub">The learn book</span>
 </header>
 <div class="layout">
 <nav aria-label="Chapters">
   <p>Chapters</p>
   <ol>
-    <li><a href="#welcome">What amie is</a></li>
+    <li><a href="#welcome">What Vektor is</a></li>
     <li><a href="#install">Install and the first run</a></li>
     <li><a href="#prompt">The prompt</a></li>
     <li><a href="#lines">The first lines of script</a></li>
@@ -136,58 +136,58 @@
     <li><a href="#style">Style guide: sessions and scopes</a></li>
     <li><a href="#errors">When something goes wrong</a></li>
     <li><a href="#reference">Reference</a></li>
-    <li><a href="#inside">Inside amie</a></li>
+    <li><a href="#inside">Inside Vektor</a></li>
   </ol>
 </nav>
 <main>
 
-<h1>Learn amie</h1>
+<h1>Learn Vektor</h1>
 <p class="lead">An interpreter for scripts that train, ask and serve intent models, from the first line at the prompt to a model served over HTTP, one chapter at a time. Every example runs as it is written.</p>
 
-<h2 id="welcome">What amie is</h2>
+<h2 id="welcome">What Vektor is</h2>
 <pre class="banner"> ______     __    __     __     ______
 /\  __ \   /\ "-./  \   /\ \   /\  ___\
 \ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
  \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
   \/_/\/_/   \/_/  \/_/   \/_/   \/_____/</pre>
-<p>amie trains small intent models on your own labeled text, runs them, groups them, serves them over HTTP and scripts all of it in Kotlin. A script is <code>main.kts</code>, and the functions it calls (<code>initMod</code>, <code>modelBuilder</code>, <code>group</code>, <code>database</code>, <code>log</code> and the rest) are in scope with nothing to import.</p>
+<p>Vektor trains small intent models on your own labeled text, runs them, groups them, serves them over HTTP and scripts all of it in Kotlin. A script is <code>main.kts</code>, and the functions it calls (<code>initMod</code>, <code>modelBuilder</code>, <code>group</code>, <code>database</code>, <code>log</code> and the rest) are in scope with nothing to import.</p>
 <p>It works the way the Python interpreter does: a prompt where each line runs as you type it, script files, <code>-c</code> for a line of code, and a command for every feature. Everything a script makes lives in one folder, the AMP, so a model built by one script is there for the next, and a package added at the command line opens in a script.</p>
-<p>amie is free software under the GNU General Public License, version 3 or later. The full text is the LICENSE file at the root of the repository; <code>amie --version</code> says so too.</p>
+<p>Vektor is free software under the GNU General Public License, version 3 or later. The full text is the LICENSE file at the root of the repository; <code>vektor --version</code> says so too.</p>
 
 <h2 id="install">Install and the first run</h2>
-<p>The install script builds the interpreter and puts it on the PATH: the distribution under <code>~/.local/lib/amie</code>, and <code>~/.local/bin/amie</code> linked to it.</p>
+<p>The install script builds the interpreter and puts it on the PATH: the distribution under <code>~/.local/lib/amie</code>, and <code>~/.local/bin/vektor</code> linked to it. The command was <code>amie</code> before; that name still runs it.</p>
 <pre>$ amie/install.sh
-Building amie...
-Installed amie 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64 at /Users/me/.local/bin/amie</pre>
-<p><code>--prefix /usr/local</code> installs it for every user (build as yourself first, then <code>sudo</code> it with <code>--no-build</code>); <code>--uninstall</code> takes it out again. A JDK 21 is needed, to run as well as to build, and <code>amie</code> finds one on its own: <code>AMIE_JAVA_HOME</code>, <code>JAVA_HOME</code> when it is one, the Mac's <code>java_home</code>, Homebrew's <code>openjdk@21</code>, sdkman's, <code>/usr/lib/jvm</code>, or one Gradle downloaded.</p>
+Building vektor...
+Installed vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64 at /Users/me/.local/bin/vektor</pre>
+<p><code>--prefix /usr/local</code> installs it for every user (build as yourself first, then <code>sudo</code> it with <code>--no-build</code>); <code>--uninstall</code> takes it out again. A JDK 21 is needed, to run as well as to build, and <code>vektor</code> finds one on its own: <code>AMIE_JAVA_HOME</code>, <code>JAVA_HOME</code> when it is one, the Mac's <code>java_home</code>, Homebrew's <code>openjdk@21</code>, sdkman's, <code>/usr/lib/jvm</code>, or one Gradle downloaded.</p>
 <p>From the checkout, the launcher at the root of the repository runs it without installing, building it the first time and again whenever the sources changed:</p>
-<pre>./amie --version
-amie 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
-amie is free software under the GNU GPL, version 3 or later: see LICENSE.</pre>
-<p>Built by hand, <code>./gradlew :amie:installDist</code> at the repository root leaves it in <code>amie/build/install/amie</code>, the folder the install script copies. The rest of this book writes <code>amie</code> for any of these.</p>
+<pre>./vektor --version
+vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
+vektor is free software under the GNU GPL, version 3 or later: see LICENSE.</pre>
+<p>Built by hand, <code>./gradlew :amie:installDist</code> at the repository root leaves it in <code>amie/build/install/amie</code>, the folder the install script copies. The rest of this book writes <code>vektor</code> for any of these.</p>
 <h3>The AMP folder</h3>
-<p>Everything amie knows is in one folder, the AMP: models, envs, packages, templates, the log. By default:</p>
+<p>Everything Vektor knows is in one folder, the AMP: models, envs, packages, templates, the log. By default:</p>
 <table>
   <tr><th>Where</th><th>Folder</th></tr>
   <tr><td>macOS</td><td><code>~/Library/Application Support/amie pilot/AMP</code></td></tr>
   <tr><td>Windows</td><td><code>%APPDATA%\amie pilot\AMP</code></td></tr>
   <tr><td>Elsewhere</td><td><code>~/.local/share/amie-pilot/AMP</code></td></tr>
 </table>
-<p>Another folder is one option away: <code>amie --amp ~/scratch/amp</code>, or the environment variable <code>AMIE_AMP_DIR</code>. A folder that doesn't exist yet is made, empty, which is a fine way to try things without touching the default one. The main menu says which AMP is in use.</p>
+<p>Another folder is one option away: <code>vektor --amp ~/scratch/amp</code>, or the environment variable <code>AMIE_AMP_DIR</code>. A folder that doesn't exist yet is made, empty, which is a fine way to try things without touching the default one. The main menu says which AMP is in use.</p>
 <p>Intent models train on a BERT encoder, read from <code>AMP/models/bert</code>, or from the folder <code>AMIE_MODELS_DIR</code> names. A scratch AMP needs one or the other before its first build.</p>
 <h3>The first run</h3>
-<pre>$ amie
+<pre>$ vektor
  ______     __    __     __     ______
 /\  __ \   /\ "-./  \   /\ \   /\  ___\
 \ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
  \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
   \/_/\/_/   \/_/  \/_/   \/_/   \/_____/
-amie 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
+vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
 :help  :ui  :api  :docs  :quit
 &gt;&gt;&gt; log("hello")
 hello
 &gt;&gt;&gt; :quit</pre>
-<p><code>amie -h</code> prints the whole command line, and every command prints its own help with <code>--help</code>.</p>
+<p><code>vektor -h</code> prints the whole command line, and every command prints its own help with <code>--help</code>.</p>
 
 <h2 id="prompt">The prompt</h2>
 <p>At <code>&gt;&gt;&gt;</code> each line is a piece of script, run in one interpreter kept from line to line. What a line defines (a <code>val</code>, a <code>fun</code>, a <code>class</code>, an <code>import</code>) is there for the lines after it. The value a line ends with is printed.</p>
@@ -221,19 +221,19 @@ TURN THE LIGHTS ON!</pre>
   <tr><td><code>:runs</code></td><td>The recorded runs of <code>main.kts</code>, <code>AMP/pluginDir/runs.jsonl</code></td></tr>
   <tr><td><code>:reset</code></td><td>Forgets what the lines typed here defined</td></tr>
   <tr><td><code>:clear</code></td><td>Clears the screen</td></tr>
-  <tr><td><code>:ui</code></td><td>The interface <code>amie</code> opens with: sessions, models, groups, packages and the machine's memory, with the arrow keys or the mouse</td></tr>
+  <tr><td><code>:ui</code></td><td>The interface <code>vektor</code> opens with: sessions, models, groups, packages and the machine's memory, with the arrow keys or the mouse</td></tr>
   <tr><td><code>:quit</code></td><td>Leaves; <code>:exit</code>, <code>:q</code> and Ctrl-D do too</td></tr>
 </table>
-<p><code>help</code>, <code>help(group)</code>, <code>quit</code> and <code>exit</code> work without the colon too, with or without the parentheses, as they do at Python's prompt. A line that starts with <code>amie</code> and a space is amie's own command line, run right here: <code>amie env new prod</code>, <code>amie model list</code>, <code>amie hf search bert</code>. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey and errors are red; a piped output or <code>NO_COLOR</code> in the environment leaves everything plain.</p>
+<p><code>help</code>, <code>help(group)</code>, <code>quit</code> and <code>exit</code> work without the colon too, with or without the parentheses, as they do at Python's prompt. A line that starts with <code>vektor</code> and a space is Vektor's own command line, run right here: <code>vektor env new prod</code>, <code>vektor model list</code>, <code>vektor hf search bert</code>. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey and errors are red; a piped output or <code>NO_COLOR</code> in the environment leaves everything plain.</p>
 <p><code>:api</code> is the fastest way to find a function. The description of each comes from the list the script API is generated from, so what it says is what the function does:</p>
 <pre>&gt;&gt;&gt; :api vote
 fun group(name: String): ModelSwarm
     The models of a group opened together: predict is the best score across them, vote the label most give, ...</pre>
 
 <h2 id="lines">The first lines of script</h2>
-<p>The console has levels. <code>log</code> and <code>info</code> are the script's own output, <code>data</code> is what it produced, <code>error</code> is a problem. Internal lines, the engine's own, are hidden unless amie runs with <code>-v</code>.</p>
-<pre>&gt;&gt;&gt; log("hello from amie")
-hello from amie
+<p>The console has levels. <code>log</code> and <code>info</code> are the script's own output, <code>data</code> is what it produced, <code>error</code> is a problem. Internal lines, the engine's own, are hidden unless Vektor runs with <code>-v</code>.</p>
+<pre>&gt;&gt;&gt; log("hello from vektor")
+hello from vektor
 &gt;&gt;&gt; data(mapOf("lights" to 0.9f, "weather" to 0.1f))
 lights: 0.9
 weather: 0.1
@@ -284,28 +284,28 @@ asdf qwerty: not sure (greeting 0.41)</pre>
 val m = initMod("intents")
 val lines = generateSequence { input() }        // standard input, a line at a time, until it ends
 lines.forEach { log("${m.predict(it)}\t$it") }</pre>
-<pre>$ printf 'lights off\nis it raining\n' | amie label.kts
+<pre>$ printf 'lights off\nis it raining\n' | vektor label.kts
 lights	lights off
 weather	is it raining</pre>
 <p>The forms of a run:</p>
 <table>
   <tr><th>Command line</th><th>What happens</th></tr>
-  <tr><td><code>amie label.kts</code></td><td>Runs the file</td></tr>
-  <tr><td><code>amie label.kts a b</code></td><td>With arguments, read as <code>System.getProperty("amie.args")</code>, one a line</td></tr>
-  <tr><td><code>amie -c 'log(initMod("intents").predict("hi"))'</code></td><td>Runs the code given</td></tr>
-  <tr><td><code>amie -i label.kts</code></td><td>Runs it, then opens the prompt with its models still open and its values defined</td></tr>
-  <tr><td><code>amie -e prod label.kts</code></td><td>In the env <code>prod</code>, over the one the script names</td></tr>
-  <tr><td><code>amie -v label.kts</code></td><td>With the internal lines: the env sourcing, a build's phases, what the run used</td></tr>
-  <tr><td><code>amie run label.kts</code></td><td>The same as the bare file</td></tr>
-  <tr><td><code>amie new reader</code></td><td>A project: <code>AMP/projects/reader</code>, a group of templates run in order in an env named <code>reader</code> (<a href="#projects">projects</a>)</td></tr>
-  <tr><td><code>amie run reader</code></td><td>Runs the project by its name, as a starter or a template by its title</td></tr>
+  <tr><td><code>vektor label.kts</code></td><td>Runs the file</td></tr>
+  <tr><td><code>vektor label.kts a b</code></td><td>With arguments, read as <code>System.getProperty("amie.args")</code>, one a line</td></tr>
+  <tr><td><code>vektor -c 'log(initMod("intents").predict("hi"))'</code></td><td>Runs the code given</td></tr>
+  <tr><td><code>vektor -i label.kts</code></td><td>Runs it, then opens the prompt with its models still open and its values defined</td></tr>
+  <tr><td><code>vektor -e prod label.kts</code></td><td>In the env <code>prod</code>, over the one the script names</td></tr>
+  <tr><td><code>vektor -v label.kts</code></td><td>With the internal lines: the env sourcing, a build's phases, what the run used</td></tr>
+  <tr><td><code>vektor run label.kts</code></td><td>The same as the bare file</td></tr>
+  <tr><td><code>vektor new reader</code></td><td>A project: <code>AMP/projects/reader</code>, a group of templates run in order in an env named <code>reader</code> (<a href="#projects">projects</a>)</td></tr>
+  <tr><td><code>vektor run reader</code></td><td>Runs the project by its name, as a starter or a template by its title</td></tr>
 </table>
 <p>Standard output carries the console, standard error the errors, with the script's line in front:</p>
-<pre>$ amie bad.kts
+<pre>$ vektor bad.kts
 main.kts:2:5: Unresolved reference: initMode
 $ echo $?
 1</pre>
-<p>The exit code is 0 when the script finished, 1 when it failed, and 2 for a command line amie can't read. A script that leaves a model serving keeps the process up until Ctrl-C.</p>
+<p>The exit code is 0 when the script finished, 1 when it failed, and 2 for a command line Vektor can't read. A script that leaves a model serving keeps the process up until Ctrl-C.</p>
 <p><code>-i</code> is the way to work on a script: run it, then poke at what it built from the prompt, and <code>:load</code> runs a file into the prompt the same way without leaving.</p>
 
 <h2 id="models">Train a model</h2>
@@ -321,7 +321,7 @@ hello there,greeting
 good morning,greeting
 hi how are you,greeting</pre>
 <p>The command does the whole thing and prints the validation:</p>
-<pre>$ amie model build intents.csv --name intents
+<pre>$ vektor model build intents.csv --name intents
 Building intents: embedding 9 rows, training, exporting
 accuracy 1.00  macro F1 1.00
 label     precision  recall  f1  support
@@ -329,13 +329,13 @@ greeting  1.00       1.00    1.00  3
 lights    1.00       1.00    1.00  3
 weather   1.00       1.00    1.00  3</pre>
 <p>The model is in <code>AMP/models/intents/intents</code>, ready for <code>initMod("intents")</code>. Validated on a split of its own rows by default, it validates on a test file instead with <code>--test test.csv</code>.</p>
-<p>The same build as script, which is what the command runs for you. <code>intents.csv</code> stands for your own file: <code>source()</code> finds it as given, relative to the folder amie was started in, then in <code>AMP/</code>, then in <code>AMP/pluginDir/</code>. A new AMP folder has <code>sample-intents.csv</code> to try.</p>
+<p>The same build as script, which is what the command runs for you. <code>intents.csv</code> stands for your own file: <code>source()</code> finds it as given, relative to the folder Vektor was started in, then in <code>AMP/</code>, then in <code>AMP/pluginDir/</code>. A new AMP folder has <code>sample-intents.csv</code> to try.</p>
 <pre>val train = source("intents.csv")          // the text and label columns are inferred
 relate(train, "intents-test.csv")          // optional: a test file to validate on
 val built = modelBuilder("intents", train)  // embeds with BERT, trains a small head, exports ONNX
 built.modelStatus()                         // precision, recall, F1 for each label</pre>
 <p>A file named in a script is looked up as given, then in the AMP folder, then in <code>AMP/pluginDir</code>.</p>
-<p><code>log(source("x.csv"))</code>, <code>logInfo(source("x.csv"))</code> or <code>source("x.csv").info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether amie reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
+<p><code>log(source("x.csv"))</code>, <code>logInfo(source("x.csv"))</code> or <code>source("x.csv").info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether Vektor reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
 <pre>&gt;&gt;&gt; log(source("demo.csv"))
 &lt;class 'DataSource'&gt; demo.csv
 RangeIndex: 5 entries, 0 to 4
@@ -350,12 +350,12 @@ dtypes: float64(1), int64(1), object(2)
 file size: 135 bytes
 labels (3): greet 2, bye 2, time 1</pre>
 <h3>Look at what was built</h3>
-<pre>$ amie model list
+<pre>$ vektor model list
 intent    intents    3 labels    v1
-$ amie model validate intents
-$ amie model metric intents --last
-$ amie model info intents
-$ amie model remove intents</pre>
+$ vektor model validate intents
+$ vektor model metric intents --last
+$ vektor model info intents
+$ vektor model remove intents</pre>
 <p><code>validate</code> prints the stored validation again; <code>info</code> the labels, the encoder, the version, how it was trained, the groups it is in and where it is served, if anywhere. In script, <code>validateMetrics("intents")</code>, <code>confusionMatrix("intents")</code> and <code>mistakes("intents")</code> show the same as tables.</p>
 <h3>Teach it more</h3>
 <p>A trained model learns from new rows without starting over. Rows of labels it knows correct it, a label it doesn't know gets an output of its own, and what it knew is replayed so it keeps it. The model before stays as a version.</p>
@@ -366,10 +366,10 @@ $ amie model remove intents</pre>
 
 <h2 id="groups">Groups</h2>
 <p>A group is a named set of models, kept in the env, that is asked as one. <code>vote</code> is the label most of them give, <code>predict</code> the best score across them, <code>each</code> every model's own answer.</p>
-<pre>$ amie group add house intents dummy
-$ amie group list
+<pre>$ vektor group add house intents dummy
+$ vektor group list
 house    intents, dummy    env default
-$ amie group open house "turn the lights on"
+$ vektor group open house "turn the lights on"
 intents: lights
 dummy: lights
 vote: lights</pre>
@@ -385,25 +385,25 @@ weather
 
 <h2 id="packages">Packages</h2>
 <p>A package is a jar with a class that answers text, kept in <code>AMP/pluginDir</code>. It is opened like a model, by its file name, and asked with <code>run</code> or <code>answer</code>, since it has no labels of its own:</p>
-<pre>$ amie package search google
+<pre>$ vektor package search google
 6 jars in samging/jar-jar matching 'google'
-$ amie package add spotify.jar
-$ amie package add ~/build/greeter.jar
+$ vektor package add spotify.jar
+$ vektor package add ~/build/greeter.jar
 greeter.jar: Greeter 1.2, a package class found
-$ amie package test greeter.jar
-$ amie package info greeter.jar
-$ amie package setup spotify.jar
+$ vektor package test greeter.jar
+$ vektor package info greeter.jar
+$ vektor package setup spotify.jar
     clientId: 
     clientSecret: </pre>
-<p>A jar's settings are files in <code>AMP/pluginDir/config/&lt;jar&gt;/</code>. <code>amie package setup</code> asks for each key with the hint the file gives, Enter keeping a value, and offers the values another jar already has, so one Google client fills every Google package. <code>amie package config spotify.jar clientId=abc</code> sets a key from a script, <code>--all-jars</code> sets it for every jar with that file, and <code>amie package config</code> alone shows every jar's files and whether each is filled in.</p>
+<p>A jar's settings are files in <code>AMP/pluginDir/config/&lt;jar&gt;/</code>. <code>vektor package setup</code> asks for each key with the hint the file gives, Enter keeping a value, and offers the values another jar already has, so one Google client fills every Google package. <code>vektor package config spotify.jar clientId=abc</code> sets a key from a script, <code>--all-jars</code> sets it for every jar with that file, and <code>vektor package config</code> alone shows every jar's files and whether each is filled in.</p>
 <pre>&gt;&gt;&gt; val greeter = initMod("greeter.jar")
 &gt;&gt;&gt; greeter.answer("hello")
 Hello to you</pre>
 <p><code>add</code> checks that the jar has a package class before copying it in. <code>test</code> runs the tests the jar declares in <code>META-INF/amie/package.json</code>, or one call with "hello" when it declares none. <code>info</code> says what the jar is, where it came from, whether it opens here and how its last test went.</p>
 <h3 id="writing-packages">Writing a package: run and close</h3>
-<p>A package class fulfils the <code>AmiePackage</code> interface: <code>List&lt;String&gt; run(String)</code> and <code>close()</code>, both required, and a public no-arg constructor. Implementing the interface is the easiest way, but any class with the same methods qualifies, so a jar needs no amie library to compile against:</p>
+<p>A package class fulfils the <code>AmiePackage</code> interface: <code>List&lt;String&gt; run(String)</code> and <code>close()</code>, both required, and a public no-arg constructor. Implementing the interface is the easiest way, but any class with the same methods qualifies, so a jar needs no Vektor library to compile against:</p>
 <table>
-  <tr><th>Member</th><th>What amie does with it</th></tr>
+  <tr><th>Member</th><th>What Vektor does with it</th></tr>
   <tr><td>The no-arg constructor</td><td>Every <code>initMod("x.jar")</code> makes a new instance, in a class loader of its own</td></tr>
   <tr><td><code>configure(File dir)</code>, if there</td><td>Called after the constructor with <code>AMP/pluginDir/config/&lt;jar&gt;/</code>; <code>Path</code>, <code>String</code> and <code>Map</code> work too</td></tr>
   <tr><td><code>List&lt;String&gt; run(String text)</code></td><td>What <code>.run</code> and <code>.answer</code> call; each element is one line</td></tr>
@@ -416,19 +416,19 @@ Hello to you</pre>
 
     public void close() {}
 }</pre>
-<p>Two sessions of one jar never share an instance or a static field. <code>run</code> runs on amie's <code>amie-package-call</code> thread while the script waits; Ctrl-C interrupts it, and an exception it throws becomes the script's error. The classes must be compiled for Java 21 or older, and a Kotlin package can rely on amie's own standard library. When a jar has several classes that fit, <code>"entry"</code> in its <code>META-INF/amie/package.json</code> names the one.</p>
+<p>Two sessions of one jar never share an instance or a static field. <code>run</code> runs on Vektor's <code>amie-package-call</code> thread while the script waits; Ctrl-C interrupts it, and an exception it throws becomes the script's error. The classes must be compiled for Java 21 or older, and a Kotlin package can rely on Vektor's own standard library. When a jar has several classes that fit, <code>"entry"</code> in its <code>META-INF/amie/package.json</code> names the one.</p>
 <h3 id="github-packages">Packages from GitHub</h3>
-<p>A script asks for a jar in a GitHub repository with <code>github:</code>. amie downloads it, checks it as <code>package add</code> does, and keeps it in <code>AMP/pluginDir</code> with where it came from:</p>
+<p>A script asks for a jar in a GitHub repository with <code>github:</code>. Vektor downloads it, checks it as <code>package add</code> does, and keeps it in <code>AMP/pluginDir</code> with where it came from:</p>
 <pre>&gt;&gt;&gt; val notes = initMod("github:samging/jar-jar/memory.jar")
 &gt;&gt;&gt; notes.answer("help")
 remember &lt;text&gt;  keeps it
 &gt;&gt;&gt; val files = initMod("files.jar")</pre>
-<p>A plain name like <code>files.jar</code> is looked for in the env, <code>AMP/pluginDir</code>, as a path, and last in the repositories of <code>AMP/github.json</code>, which starts with <code>samging/jar-jar</code>. <code>@main</code>, a tag or a commit after the name pins a version, and a release's assets are found too. A <code>github:</code> open downloads again only when the file changed; a plain name uses the copy already in <code>AMP/pluginDir</code>. A private repository needs <code>GITHUB_TOKEN</code> or a <code>"token"</code> in <code>AMP/github.json</code>; without one the jar is reported as not found. <code>amie package search</code> lists what those repositories hold, and <code>amie package add &lt;x.jar&gt;</code> downloads one by its name.</p>
-<p>To upload a jar, check it with <code>amie package add</code> and <code>amie package test</code>, then open a pull request that adds it at the top of samging/jar-jar. Its Check jars workflow first checks every jar the way amie checks a download, running none of its code, then opens each one as <code>amie package test</code> does: it calls <code>run()</code> with every test the jar declares and then <code>close()</code>. The jar is there for everyone once the pull request is merged.</p>
+<p>A plain name like <code>files.jar</code> is looked for in the env, <code>AMP/pluginDir</code>, as a path, and last in the repositories of <code>AMP/github.json</code>, which starts with <code>samging/jar-jar</code>. <code>@main</code>, a tag or a commit after the name pins a version, and a release's assets are found too. A <code>github:</code> open downloads again only when the file changed; a plain name uses the copy already in <code>AMP/pluginDir</code>. A private repository needs <code>GITHUB_TOKEN</code> or a <code>"token"</code> in <code>AMP/github.json</code>; without one the jar is reported as not found. <code>vektor package search</code> lists what those repositories hold, and <code>vektor package add &lt;x.jar&gt;</code> downloads one by its name.</p>
+<p>To upload a jar, check it with <code>vektor package add</code> and <code>vektor package test</code>, then open a pull request that adds it at the top of samging/jar-jar. Its Check jars workflow first checks every jar the way Vektor checks a download, running none of its code, then opens each one as <code>vektor package test</code> does: it calls <code>run()</code> with every test the jar declares and then <code>close()</code>. The jar is there for everyone once the pull request is merged.</p>
 <h3>Maven packages</h3>
 <p>A library from Maven Central goes into the env, so a script can import it:</p>
-<pre>$ amie package maven org.jsoup:jsoup:1.17.2
-$ amie package list</pre>
+<pre>$ vektor package maven org.jsoup:jsoup:1.17.2
+$ vektor package list</pre>
 <pre>&gt;&gt;&gt; import org.jsoup.Jsoup
 &gt;&gt;&gt; Jsoup.parse("&lt;p&gt;hi&lt;/p&gt;").text()
 hi</pre>
@@ -436,58 +436,58 @@ hi</pre>
 
 <h2 id="envs">Envs</h2>
 <p>An env is a folder under <code>AMP/env</code> holding its Maven packages and its groups. Scripts run in <code>default</code> unless told otherwise. A second env keeps one project's packages away from another's.</p>
-<pre>$ amie env new prod
-$ amie env list
+<pre>$ vektor env new prod
+$ vektor env list
 default    2 packages    1 group    AMP/env/default
 prod       0 packages    0 groups   AMP/env/prod
-$ amie env show prod</pre>
+$ vektor env show prod</pre>
 <p>Three ways to run in an env:</p>
 <ul>
-  <li><code>amie -e prod script.kts</code>, or <code>-e prod</code> before any command, for this run.</li>
+  <li><code>vektor -e prod script.kts</code>, or <code>-e prod</code> before any command, for this run.</li>
   <li><code>:env prod</code> at the prompt, for the lines after it.</li>
-  <li><code>amie env use prod</code>, which rewrites the <code>environment(...)</code> line of the saved <code>main.kts</code> in <code>AMP/pluginDir</code>, or makes one with it.</li>
+  <li><code>vektor env use prod</code>, which rewrites the <code>environment(...)</code> line of the saved <code>main.kts</code> in <code>AMP/pluginDir</code>, or makes one with it.</li>
 </ul>
 <p>A script names its own env with <code>environment(SettingsEnv("prod"))</code>, read before it compiles; <code>-e</code> wins over it.</p>
 
 <h2 id="templates">Templates and the background</h2>
-<p>A template is a script saved under a name in <code>AMP/templates</code>: the starters that come with amie, and the scripts you save.</p>
-<pre>$ amie template list
+<p>A template is a script saved under a name in <code>AMP/templates</code>: the starters that come with Vektor, and the scripts you save.</p>
+<pre>$ vektor template list
 Hello: log at every level          first steps, starter
 Train a model from a csv           models, starter
 Serve a model and call it          serving, starter
-$ amie template show "Train a model from a csv"
-$ amie template run "Train a model from a csv"</pre>
+$ vektor template show "Train a model from a csv"
+$ vektor template run "Train a model from a csv"</pre>
 <p><code>export</code> turns a template into a bundle that runs on its own, a folder with a <code>run.jar</code>:</p>
-<pre>$ amie template save reader ~/reader.kts     keeps the file as the template "reader"; a name taken is saved again
-$ amie template edit reader                  opens it in $VISUAL or $EDITOR, or prints the path when neither is set
-$ amie template delete reader                removes it</pre>
-<pre>$ amie template export talk --out ~/bundles/talk
+<pre>$ vektor template save reader ~/reader.kts     keeps the file as the template "reader"; a name taken is saved again
+$ vektor template edit reader                  opens it in $VISUAL or $EDITOR, or prints the path when neither is set
+$ vektor template delete reader                removes it</pre>
+<pre>$ vektor template export talk --out ~/bundles/talk
 $ java -jar ~/bundles/talk/run.jar</pre>
 <p>The bundle carries the env's Maven jars and the package jars the script uses. <code>--no-jars</code> leaves them out, for a bundle to send where they are already, or to keep it small: <code>require.txt</code> then lists each file with the path to put it at under the bundle (a Maven jar from Maven Central or the exporting machine's <code>AMP/env/caches</code>, a package jar from its <code>AMP/pluginDir</code>), <code>run.jar --check</code> says which are still missing, and a run with a Maven jar missing fetches it from Maven Central when it can reach it; with a package jar missing it stops and names it.</p>
-<pre>$ amie template export talk --out ~/bundles/talk --no-jars
+<pre>$ vektor template export talk --out ~/bundles/talk --no-jars
 $ cat ~/bundles/talk/require.txt
 $ java -jar ~/bundles/talk/run.jar --check</pre>
 <h3 id="projects">Templates grouped into a project</h3>
-<p>The templates are what you write; a project groups them. <code>amie template new</code> makes a template and opens it in <code>$VISUAL</code> or <code>$EDITOR</code> (with neither set, it prints the file's path to open yourself), and <code>--project</code> puts it at the end of a project, running in the project's env:</p>
-<pre>$ amie new house                                    a project: AMP/projects/house, in an env named house
-$ amie template new reader --project house          writes the template "reader", the first of house
-$ amie template new notifier --project house        and "notifier", the second
-$ amie template edit reader                         opens it again
-$ amie project show house
+<p>The templates are what you write; a project groups them. <code>vektor template new</code> makes a template and opens it in <code>$VISUAL</code> or <code>$EDITOR</code> (with neither set, it prints the file's path to open yourself), and <code>--project</code> puts it at the end of a project, running in the project's env:</p>
+<pre>$ vektor new house                                    a project: AMP/projects/house, in an env named house
+$ vektor template new reader --project house          writes the template "reader", the first of house
+$ vektor template new notifier --project house        and "notifier", the second
+$ vektor template edit reader                         opens it again
+$ vektor project show house
 project: house  env: house
   1. reader  3 lines
   2. notifier  3 lines
-$ amie run house
+$ vektor run house
 house: 1/2 reader
 house: 2/2 notifier</pre>
-<p><code>amie run house</code> runs the templates one after another in the env <code>house</code>, then the project's own <code>main.kts</code> when you wrote more in it than the line <code>amie new</code> puts there, and stops at the first that fails. Background templates they start are waited for, and a model one of them left serving keeps the run up, as with a single script.</p>
+<p><code>vektor run house</code> runs the templates one after another in the env <code>house</code>, then the project's own <code>main.kts</code> when you wrote more in it than the line <code>vektor new</code> puts there, and stops at the first that fails. Background templates they start are waited for, and a model one of them left serving keeps the run up, as with a single script.</p>
 <p>A template can be in several projects, and taking one out of a project leaves the template itself in <code>AMP/templates</code>:</p>
-<pre>$ amie new garden reader notifier                   a project made with two templates already in it
-$ amie project add house speaker                    puts "speaker" at the end of house
-$ amie project add house speaker --at 1             moves it to the front
-$ amie project remove house notifier                takes it out of house
-$ amie project edit house                           the order itself, templates.txt, in your editor
-$ amie project list</pre>
+<pre>$ vektor new garden reader notifier                   a project made with two templates already in it
+$ vektor project add house speaker                    puts "speaker" at the end of house
+$ vektor project add house speaker --at 1             moves it to the front
+$ vektor project remove house notifier                takes it out of house
+$ vektor project edit house                           the order itself, templates.txt, in your editor
+$ vektor project list</pre>
 <p>The order is <code>AMP/projects/&lt;name&gt;/templates.txt</code>, one template id a line, so it can be edited by hand too.</p>
 
 <h3>A template in the background</h3>
@@ -514,29 +514,29 @@ weather
 
 <h2 id="serving">Serve a model</h2>
 <p>A model served answers over HTTP. The command keeps the process up until Ctrl-C:</p>
-<pre>$ amie model serve intents --port 8765
+<pre>$ vektor model serve intents --port 8765
 Serving intents at http://127.0.0.1:8765/models/intents/predict
 Serving. Stop with Ctrl-C or SIGTERM.</pre>
 <p>From another terminal:</p>
 <pre>$ curl -X POST http://127.0.0.1:8765/models/intents/predict -d '{"text": "turn the lights on"}'
 lights:0.97
 $ curl 'http://127.0.0.1:8765/models/intents/predict?text=is+it+raining'</pre>
-<p>Every request is appended to the model's <code>incoming.jsonl</code>. In script, <code>serve("intents", port = 8765)</code> returns the address or null when it couldn't start, and <code>stopServing("intents")</code> ends it; a script that leaves a model serving keeps amie running after its last line.</p>
+<p>Every request is appended to the model's <code>incoming.jsonl</code>. In script, <code>serve("intents", port = 8765)</code> returns the address or null when it couldn't start, and <code>stopServing("intents")</code> ends it; a script that leaves a model serving keeps Vektor running after its last line.</p>
 
 <h2 id="hub">Models from the Hub</h2>
 <p>Models of the Hugging Face Hub that run here, ONNX among them, are searched, looked at and imported into <code>AMP/models/imported</code>:</p>
-<pre>$ amie hf search sentiment --format onnx
-$ amie hf search whisper --task asr --limit 5
-$ amie hf search qwen --size 100M-1B
-$ amie hf info onnx-community/whisper-tiny.en
-$ amie hf import onnx-community/whisper-tiny.en --model-name whisper-tiny</pre>
+<pre>$ vektor hf search sentiment --format onnx
+$ vektor hf search whisper --task asr --limit 5
+$ vektor hf search qwen --size 100M-1B
+$ vektor hf info onnx-community/whisper-tiny.en
+$ vektor hf import onnx-community/whisper-tiny.en --model-name whisper-tiny</pre>
 <pre>&gt;&gt;&gt; val whisper = initMod("whisper-tiny")
 &gt;&gt;&gt; huggingFace.search("bert", format = "onnx")
 &gt;&gt;&gt; val m = huggingFace("owner/repo")</pre>
 <p>The tasks narrow a search: text-classification, ner, tts, asr, embeddings and more; <code>info</code> says which files run here and which one an import takes. A repo with several files that run here (a full <code>model.onnx</code> beside quantized and fp16 ones, say) is picked at the terminal with the arrow keys: the same list, the one import takes under the cursor, up and down move it, Enter imports, <code>n</code> leaves. <code>--take 3</code> picks for a pipe or a script. A gated repo needs <code>HF_TOKEN</code> in the environment. An ONNX, TorchScript or TensorFlow model already on disk is opened by its path with <code>importModel("/path/model.onnx")</code>.</p>
 <h3 id="pairs">Encoder and decoder pairs</h3>
 <p>A sequence-to-sequence export (T5, BART, Marian translation, Whisper) is two ONNX files in one folder, <code>encoder_model.onnx</code> with <code>decoder_model.onnx</code> and often <code>decoder_with_past_model.onnx</code>. Neither answers a text alone: the encoder turns the input into hidden states, the decoder takes those with the ids written so far and gives the next token's scores, one step at a time. The import offers every encoder and decoder of the folder as a numbered menu, the companion files beneath, and at a terminal waits for the choice:</p>
-<pre>$ amie hf import google-t5/t5-small
+<pre>$ vektor hf import google-t5/t5-small
 google-t5/t5-small is an encoder and decoder pair; the import takes the files marked:
   encoders
   [x]  1  onnx/encoder_model.onnx (134.9 MB)
@@ -612,7 +612,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 #2  house    group    running  opened 14:05:40
 &gt;&gt;&gt; :terminate house
 &gt;&gt;&gt; :terminate all</pre>
-<p>From the command line, <code>amie session list</code> shows the sessions of that process, and <code>amie session runs</code> the recorded runs of <code>main.kts</code>.</p>
+<p>From the command line, <code>vektor session list</code> shows the sessions of that process, and <code>vektor session runs</code> the recorded runs of <code>main.kts</code>.</p>
 <h3>Scope functions</h3>
 <p>A block decides how long what it opens lives:</p>
 <table>
@@ -644,10 +644,10 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 
 <h2 id="style">Style guide: sessions and scopes</h2>
 <p>How to write a script so that what it opens lives exactly as long as it is needed. Every example here is a template of the project <code>ort-scopes</code>, which runs in an env of its own, so you can read and run them without touching anything else:</p>
-<pre>$ amie project show ort-scopes
-$ amie template show "ort 2: lazy function in ortClosable"
-$ amie template run "ort 1: ortClosable"
-$ amie run ort-scopes                       all seven, in order; each leaves nothing open</pre>
+<pre>$ vektor project show ort-scopes
+$ vektor template show "ort 2: lazy function in ortClosable"
+$ vektor template run "ort 1: ortClosable"
+$ vektor run ort-scopes                       all seven, in order; each leaves nothing open</pre>
 <table>
   <tr><th>Template</th><th>Shows</th></tr>
   <tr><td><code>ort 1: ortClosable</code></td><td>What the block opens is closed when it ends, however it ends; a handle kept past it fails as closed; a session open before the block is used and left open</td></tr>
@@ -734,7 +734,7 @@ block ends / ortScopes.free / ortLimited makes room / ortRequired lets go
   <li><strong>The JVM side</strong> (strings, a tokenizer's parse) is given back only by a garbage collection, which nothing forces.</li>
 </ul>
 
-<h3 id="style-types">Classes and interfaces, as amie's own are written</h3>
+<h3 id="style-types">Classes and interfaces, as Vektor's own are written</h3>
 <table>
   <tr><th>Type</th><th>Kind</th><th>What it is for</th></tr>
   <tr><td><code>ModelAnswers</code></td><td>interface</td><td>What a model can be asked (<code>inference</code>; <code>predict</code>, <code>scores</code>, <code>answer</code> as default methods) and nothing that closes or changes it. <code>SessionMod</code> is only this</td></tr>
@@ -950,7 +950,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
 
 <h2 id="reference">Reference</h2>
 <h3>The command line</h3>
-<pre>amie [options] [script.kts [args] | -c code | command ...]
+<pre>vektor [options] [script.kts [args] | -c code | command ...]
 
   -c code          runs the code
   -i               the prompt after the script, with its values defined
@@ -959,7 +959,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   -v, --verbose    the internal lines too
   -q, --quiet      no banner at the prompt
   --version, -V    the version and the license line
-  -h, --help       this; amie &lt;command&gt; --help for a command</pre>
+  -h, --help       this; vektor &lt;command&gt; --help for a command</pre>
 <h3>The commands</h3>
 <table>
   <tr><th>Command</th><th>Actions</th></tr>
@@ -999,13 +999,13 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   <tr><th>Code</th><th>Meaning</th></tr>
   <tr><td>0</td><td>The script finished, or the command did what it was asked</td></tr>
   <tr><td>1</td><td>The script failed, or the command couldn't</td></tr>
-  <tr><td>2</td><td>A command line amie can't read</td></tr>
+  <tr><td>2</td><td>A command line Vektor can't read</td></tr>
 </table>
 
-<h2 id="inside">Inside amie</h2>
-<p>amie is a Gradle module, <code>amie</code>, and reimplements nothing: the script engine, the model groups, the packages, the envs, the templates, the Hub imports and the model server live in the engine module it depends on, <code>runtime</code>, reached through one facade there, <code>HeadlessAmie</code>, the script runtime for a program with no window. No UI toolkit is on its class path.</p>
-<p>The sources are short. <code>Main.kt</code> is the entry point and the exit codes, <code>CommandLine.kt</code> reads the command line, <code>Repl.kt</code> is the prompt, <code>ScriptRun.kt</code> runs a file as <code>main.kts</code>, and <code>Commands.kt</code>, <code>ModelCommands.kt</code> and <code>Learn.kt</code> are the commands. <code>jdk.sh</code> is the JDK 21 lookup, spliced into the built <code>bin/amie</code> and sourced by the launcher, and <code>install.sh</code> the install onto the PATH. The tests run against a folder of their own, never your AMP.</p>
-<p>amie is free software: you can redistribute it and modify it under the GNU General Public License, version 3 or any later version. Its text is the LICENSE file at the root of the repository.</p>
+<h2 id="inside">Inside Vektor</h2>
+<p>Vektor is a Gradle module, <code>amie</code>, and reimplements nothing: the script engine, the model groups, the packages, the envs, the templates, the Hub imports and the model server live in the engine module it depends on, <code>runtime</code>, reached through one facade there, <code>HeadlessAmie</code>, the script runtime for a program with no window. No UI toolkit is on its class path.</p>
+<p>The sources are short. <code>Main.kt</code> is the entry point and the exit codes, <code>CommandLine.kt</code> reads the command line, <code>Repl.kt</code> is the prompt, <code>ScriptRun.kt</code> runs a file as <code>main.kts</code>, and <code>Commands.kt</code>, <code>ModelCommands.kt</code> and <code>Learn.kt</code> are the commands. <code>jdk.sh</code> is the JDK 21 lookup, spliced into the built <code>bin/vektor</code> and sourced by the launcher, and <code>install.sh</code> the install onto the PATH. The tests run against a folder of their own, never your AMP.</p>
+<p>Vektor is free software: you can redistribute it and modify it under the GNU General Public License, version 3 or any later version. Its text is the LICENSE file at the root of the repository.</p>
 
 </main>
 </div>

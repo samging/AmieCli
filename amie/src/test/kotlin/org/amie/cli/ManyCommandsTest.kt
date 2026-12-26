@@ -33,29 +33,29 @@ class ManyCommandsTest {
     @Test
     fun `the templates of a project are put in order, moved, taken out and run`() {
         listOf("one", "two", "three").forEach { ScriptTemplates.save("$it $stamp", "log(\"ran $it\")") }
-        amie("new $name").ok()
-        amie("project run $name").fails("has no templates yet")
-        amie("project add $name \"one $stamp\" \"two $stamp\"").ok("runs 2 templates: one $stamp, two $stamp")
-        amie("project add $name \"three $stamp\" --at 1").ok("three $stamp, one $stamp, two $stamp")
-        amie("project add $name \"two $stamp\" --at 2").ok("three $stamp, two $stamp, one $stamp")
-        amie("project add $name \"two $stamp\"").ok("runs 3 templates")
-        amie("project show $name").ok("1. three $stamp", "3. one $stamp", "env: $name")
-        amie("project remove $name \"THREE $stamp\"").ok("taken out of '$name'")
-        amie("project remove $name nothing").fails("has no template 'nothing'")
-        val ran = amie("project run $name").ok("1/2 two $stamp", "2/2 one $stamp", "ran two", "ran one")
+        vektor("new $name").ok()
+        vektor("project run $name").fails("has no templates yet")
+        vektor("project add $name \"one $stamp\" \"two $stamp\"").ok("runs 2 templates: one $stamp, two $stamp")
+        vektor("project add $name \"three $stamp\" --at 1").ok("three $stamp, one $stamp, two $stamp")
+        vektor("project add $name \"two $stamp\" --at 2").ok("three $stamp, two $stamp, one $stamp")
+        vektor("project add $name \"two $stamp\"").ok("runs 3 templates")
+        vektor("project show $name").ok("1. three $stamp", "3. one $stamp", "env: $name")
+        vektor("project remove $name \"THREE $stamp\"").ok("taken out of '$name'")
+        vektor("project remove $name nothing").fails("has no template 'nothing'")
+        val ran = vektor("project run $name").ok("1/2 two $stamp", "2/2 one $stamp", "ran two", "ran one")
         assertTrue(ran.out.indexOf("ran two") < ran.out.indexOf("ran one"))
         // One that fails stops the ones after it
         ScriptTemplates.save("two $stamp", "error(\"it broke\"); throw IllegalStateException(\"it broke\")")
-        assertFalse("ran one" in amie("project run $name").fails("stopped: two $stamp failed").out)
+        assertFalse("ran one" in vektor("project run $name").fails("stopped: two $stamp failed").out)
         ScriptTemplates.delete(ScriptTemplates.list().single { it.name == "two $stamp" }.id)
-        amie("project show $name").ok("gone from AMP/templates")
-        amie("project list").ok("(gone)", name)
-        amie("project run $name").fails("it is gone from AMP/templates")
-        amie("project edit $name").ok("templates.txt")
-        amie("project add $name").fails("the template to add")
-        amie("project add $name \"one $stamp\" --at 0").fails("--at needs a place")
-        amie("project add $name none-$stamp").fails("No template")
-        for (bad in listOf("nobody-$stamp", "..", ".", "a/b")) amie("project show $bad").fails("No project")
+        vektor("project show $name").ok("gone from AMP/templates")
+        vektor("project list").ok("(gone)", name)
+        vektor("project run $name").fails("it is gone from AMP/templates")
+        vektor("project edit $name").ok("templates.txt")
+        vektor("project add $name").fails("the template to add")
+        vektor("project add $name \"one $stamp\" --at 0").fails("--at needs a place")
+        vektor("project add $name none-$stamp").fails("No template")
+        for (bad in listOf("nobody-$stamp", "..", ".", "a/b")) vektor("project show $bad").fails("No project")
     }
 
     @Test
@@ -66,13 +66,13 @@ class ManyCommandsTest {
         listOf("encoder_model.onnx", "decoder_model.onnx", "decoder_with_past_model.onnx").forEach { put(it, "graph") }
         put("config.json", """{"decoder_start_token_id": 3, "eos_token_id": [5, 6]}""")
         put("tokenizer.json", "{}")
-        amie("model info $name").ok("from some/speech (01234567), 2026-01-02", "task: Speech recognition", "encoder: encoder_model.onnx", "decoder with past:", "start 3 (decoder_start_token_id), end 5", "labels: yes, no", "an encoder and decoder pair")
+        vektor("model info $name").ok("from some/speech (01234567), 2026-01-02", "task: Speech recognition", "encoder: encoder_model.onnx", "decoder with past:", "start 3 (decoder_start_token_id), end 5", "labels: yes, no", "an encoder and decoder pair")
         listOf("encoder_model.onnx", "decoder_model.onnx", "decoder_with_past_model.onnx").forEach { File(dir, it).delete() }
         put("model.onnx", "graph")
-        amie("model info $name").ok("model: model.onnx", ".predict(text) the label")
-        amie("model list").ok("some/speech")
-        amie("model check $name").fails("did not open")
-        amie("model remove $name").ok("removed, with what was converted from it")
+        vektor("model info $name").ok("model: model.onnx", ".predict(text) the label")
+        vektor("model list").ok("some/speech")
+        vektor("model check $name").fails("did not open")
+        vektor("model remove $name").ok("removed, with what was converted from it")
         assertFalse(dir.exists())
     }
 
@@ -84,8 +84,8 @@ class ManyCommandsTest {
         val shared = File(AmpFolder.dir, "shared-$stamp").apply { mkdirs() }
         File(shared, "weights.bin").writeText("mine")
         java.nio.file.Files.createSymbolicLink(File(dir, "weights").toPath(), shared.toPath())
-        amie("model info $name").ok("a text model")
-        amie("model remove $name").ok("text model '$name' removed")
+        vektor("model info $name").ok("a text model")
+        vektor("model remove $name").ok("text model '$name' removed")
         assertFalse(dir.exists())
         assertEquals("mine", File(shared, "weights.bin").readText())
         shared.deleteRecursively()
@@ -94,11 +94,11 @@ class ManyCommandsTest {
     @Test
     fun `a model is served until it is stopped`() {
         buildSwitch(name)
-        amie("model serve $name --port x").fails("--port needs a number")
-        amie("model serve nobody-$stamp").fails("No built model")
+        vektor("model serve $name --port x").fails("--port needs a number")
+        vektor("model serve nobody-$stamp").fails("No built model")
         lateinit var printed: Printed
         val port = java.net.ServerSocket(0).use { it.localPort }
-        val serving = thread { printed = amie("model serve $name --port $port") }
+        val serving = thread { printed = vektor("model serve $name --port $port") }
         val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
         while (!ModelServer.isListening(name) && serving.isAlive && System.nanoTime() < until) Thread.sleep(20)
         if (serving.isAlive) {
@@ -114,7 +114,7 @@ class ManyCommandsTest {
 
     @Test
     fun `the book is written once and its place is printed`() {
-        val book = File(amie("docs path").ok().out.trim())
+        val book = File(vektor("docs path").ok().out.trim())
         val at = book.lastModified()
         assertTrue("<html" in book.readText().lowercase())
         assertEquals(book, LearnBook.writeToAmp())
@@ -142,7 +142,7 @@ class ManyCommandsTest {
             while ("up" !in log.readText() && other.isAlive && System.nanoTime() < until) Thread.sleep(50)
             assertTrue(other.isAlive, log.readText())
             assertTrue(LiveView.lines().any { "pid ${other.pid()}" in it }, LiveView.lines().toString())
-            amie("session list").ok("pid ${other.pid()}")
+            vektor("session list").ok("pid ${other.pid()}")
             assertTrue("Nothing named 'nobody' is open" in LiveView.terminate("${other.pid()}:nobody"))
             File(AmpFolder.dir, "stop-$stamp").writeText("")
             assertTrue(other.waitFor(60, TimeUnit.SECONDS))

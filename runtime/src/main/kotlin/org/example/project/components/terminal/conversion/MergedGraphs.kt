@@ -17,7 +17,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * The models `amie onnx merge` made: each is a group of the models in it. A merge is kept among the models, in
+ * The models `vektor onnx merge` made: each is a group of the models in it. A merge is kept among the models, in
  * AMP/models/onnx/<name> ([keep]), where `model list` and initMod find it as any other; one that is only somewhere else is
  * remembered by its path in AMP/merges.json. What it holds is read from the record beside it ([OnnxMerges.recordOf]),
  * so one that was deleted or lost its record is no longer listed.
@@ -112,7 +112,7 @@ object MergedGraphs {
     @Synchronized
     fun rename(merged: Merged, name: String): Merged {
         requireName(name)
-        val dir = requireNotNull(folderOf(merged.file)) { "'${merged.name}' is not in ${onnx.path}: amie group import ${merged.file.path} brings it in" }
+        val dir = requireNotNull(folderOf(merged.file)) { "'${merged.name}' is not in ${onnx.path}: vektor group import ${merged.file.path} brings it in" }
         require(!folders.modelExists(name)) { "There is a model '$name' already" }
         val inside = merged.file.canonicalFile.relativeTo(dir)
         folders.typesOf(dir.name).forEach { (type, from) -> Files.move(from.toPath(), File(folders.typeDir(type), name).toPath()) }

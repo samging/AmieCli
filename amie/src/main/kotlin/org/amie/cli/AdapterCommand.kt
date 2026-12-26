@@ -17,7 +17,7 @@ import org.example.project.components.terminal.window.controller.runtime.Adapter
 import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.util.Secrets
 
-/** `amie adapter`: one local address in front of a model that can be changed while it answers */
+/** `vektor adapter`: one local address in front of a model that can be changed while it answers */
 object AdapterCommand : Command("adapter", "One URL for any model") {
     override val actions = listOf(
         "adapter serve <name> [model] [--port <n>] [--optim] [--path <p>]" to "http://127.0.0.1:8770/adapters/<name>/predict",
@@ -48,7 +48,7 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
     private fun serve(flags: Flags): Int {
         val name = flags.requireWord(0, "the adapter's name") ?: return Amie.EXIT_USAGE
         val saved = Adapters.saved(name)
-        val model = flags.words.getOrNull(1) ?: saved?.model ?: return failUsage("Which model answers first? amie adapter serve $name <model>")
+        val model = flags.words.getOrNull(1) ?: saved?.model ?: return failUsage("Which model answers first? vektor adapter serve $name <model>")
         val port = flags.valueOf("--port")?.let { p -> p.toIntOrNull()?.takeIf { it in 1..65535 } ?: return failUsage("--port needs a number from 1 to 65535") }
         val fields = flags.valueOf("--field")?.let { fields(it) ?: return failUsage("--field is yours=text, more of them after commas") }
         val before = saved ?: AdapterSettings(name, model)
@@ -64,9 +64,9 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
         println("'$model' answers POST at ${adapter.url}")
         println("  takes    ${adapter.takes.joinToString()}")
         adapter.note?.let { println("  note     it $it") }
-        println("  change   amie adapter use $name <model>")
-        if (Repl.running) println("  stop     amie served stop ${Served.ADAPTER}:$name")
-        Serving.waitWhileListening("amie adapter serve $name")
+        println("  change   vektor adapter use $name <model>")
+        if (Repl.running) println("  stop     vektor served stop ${Served.ADAPTER}:$name")
+        Serving.waitWhileListening("vektor adapter serve $name")
         return Amie.EXIT_OK
     }
 
@@ -74,12 +74,12 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
         val name = flags.requireWord(0, "the adapter's name") ?: return Amie.EXIT_USAGE
         val given = flags.words.getOrNull(1)
         if (given == null && !Picker.possible) return Amie.EXIT_USAGE.also { flags.requireWord(1, "the model to change to") }
-        val saved = Adapters.saved(name) ?: return fail("No adapter '$name'; amie adapter serve $name ${given ?: "<model>"} starts one")
+        val saved = Adapters.saved(name) ?: return fail("No adapter '$name'; vektor adapter serve $name ${given ?: "<model>"} starts one")
         val model = given ?: pickModel(name, status(saved)?.model ?: saved.model) ?: return Amie.EXIT_OK.also { println("Nothing changed") }
         val optim = flags.has("--optim")
         val (status, reply) = ask(saved, "PUT", "/model", buildJsonObject { put("model", model); put("optim", optim); put("keep", flags.has("--keep")) }) ?: run {
             Adapters.save(saved.copy(model = model, optim = optim))
-            println("'$name' isn't running; it starts with '$model' the next time: amie adapter serve $name")
+            println("'$name' isn't running; it starts with '$model' the next time: vektor adapter serve $name")
             return Amie.EXIT_OK
         }
         if (status != 200) return fail(reply.word("error").ifEmpty { "'$name' answered $status" })
@@ -94,7 +94,7 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
             val now = ask(a, "GET", "")?.takeIf { it.first == 200 }?.second
             listOf(a.name, now?.word("model") ?: a.model, if (now != null) "answering" else "", now?.words("takes") ?: "", a.url)
         }
-        if (rows.isEmpty()) println("No adapters; amie adapter serve <name> <model> starts one") else printTable(listOf("Name", "Model", "State", "Takes", "URL"), rows)
+        if (rows.isEmpty()) println("No adapters; vektor adapter serve <name> <model> starts one") else printTable(listOf("Name", "Model", "State", "Takes", "URL"), rows)
         return Amie.EXIT_OK
     }
 
