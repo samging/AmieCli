@@ -31,9 +31,9 @@ object Banner {
             Class.forName("org.jetbrains.kotlin.config.KotlinCompilerVersion").getField("VERSION").get(null) as String
         }.getOrDefault(KotlinVersion.CURRENT.toString())
 
-    /** `amie 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64` */
+    /** `vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64` */
     val versionLine: String get() =
-        "amie ${AmieBuild.version} (Kotlin $kotlinVersion) on " +
+        "vektor ${AmieBuild.version} (Kotlin $kotlinVersion) on " +
             "${System.getProperty(
                 "java.vm.name",
             )} ${System.getProperty("java.version")}, ${System.getProperty("os.name")} ${System.getProperty("os.arch")}"

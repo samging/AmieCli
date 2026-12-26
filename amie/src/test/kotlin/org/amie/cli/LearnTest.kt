@@ -32,9 +32,9 @@ class LearnTest {
         assertTrue(book.isFile, book.path)
         assertEquals(File(AmpFolder.dir, "learn/index.html").canonicalPath, book.canonicalPath)
         val text = book.readText()
-        assertTrue(text.contains("<title>Learn amie</title>"), "the book's title")
+        assertTrue(text.contains("<title>Learn Vektor</title>"), "the book's title")
         assertTrue(text.contains("id=\"models\""), "the chapter on models")
-        // Written again when it changed, so an older AMP gets the book of the amie that runs
+        // Written again when it changed, so an older AMP gets the book of the vektor that runs
         book.writeText("stale")
         assertEquals(text, LearnBook.writeToAmp().readText())
     }

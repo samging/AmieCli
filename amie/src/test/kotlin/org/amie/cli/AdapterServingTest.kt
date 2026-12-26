@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.*
 
-/** `amie adapter` and `amie served` around an address that answers, with graphs that give back what they get */
+/** `vektor adapter` and `vektor served` around an address that answers, with graphs that give back what they get */
 class AdapterServingTest {
     private val stamp = System.nanoTime()
     private val name = "app-$stamp"
@@ -41,7 +41,7 @@ class AdapterServingTest {
         val port = ServerSocket(0).use { it.localPort }
         lateinit var printed: Printed
         // printed() swaps the process's output, so the server's own lines are read once it has ended
-        val serving = thread { printed = amie("adapter serve $name $first --port $port") }
+        val serving = thread { printed = vektor("adapter serve $name $first --port $port") }
         val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
         while (Adapters.all.none { it.name == name } && serving.isAlive && System.nanoTime() < until) Thread.sleep(20)
         val url = Adapters.all.firstOrNull { it.name == name }?.url ?: run { serving.join(5000); fail(printed.out + printed.err) }
@@ -52,32 +52,32 @@ class AdapterServingTest {
         assertTrue(post(url, "{\"inputs\":{\"x\":$deep}}").first in 400..499)
         assertEquals(200, post(url, """{"inputs":{"x":[3,4]}}""").first)
 
-        amie("adapter list").ok(name, first, "answering")
-        amie("served").ok("adapter", name, first)
-        amie("adapter use $name $second --keep").ok("answers with '$second' now, before it '$first'")
-        amie("served list").ok(second, "($first kept)")
-        amie("adapter use $name nobody-$stamp").fails("nobody-$stamp")
-        amie("adapter list").ok(second)
-        amie("adapter remove $name").fails("stop it first")
-        amie("served stop nobody-$stamp").fails("Nothing called")
-        amie("served graph nobody-$stamp").fails("Nothing called")
-        amie("served stop adapter:$name").ok("Stopped the adapter $name")
+        vektor("adapter list").ok(name, first, "answering")
+        vektor("served").ok("adapter", name, first)
+        vektor("adapter use $name $second --keep").ok("answers with '$second' now, before it '$first'")
+        vektor("served list").ok(second, "($first kept)")
+        vektor("adapter use $name nobody-$stamp").fails("nobody-$stamp")
+        vektor("adapter list").ok(second)
+        vektor("adapter remove $name").fails("stop it first")
+        vektor("served stop nobody-$stamp").fails("Nothing called")
+        vektor("served graph nobody-$stamp").fails("Nothing called")
+        vektor("served stop adapter:$name").ok("Stopped the adapter $name")
         serving.join(30_000)
         assertFalse(serving.isAlive, "it ends once it was stopped")
-        amie("served").ok("not running")
-        amie("adapter use $name $first").ok("isn't running; it starts with '$first'")
-        amie("adapter remove $name").ok("is forgotten")
-        amie("adapter remove $name").fails("No adapter")
-        amie("adapter use $name $first").fails("No adapter")
+        vektor("served").ok("not running")
+        vektor("adapter use $name $first").ok("isn't running; it starts with '$first'")
+        vektor("adapter remove $name").ok("is forgotten")
+        vektor("adapter remove $name").fails("No adapter")
+        vektor("adapter use $name $first").fails("No adapter")
     }
 
     @Test
     fun `what can't be served says why`() {
-        amie("adapter serve $name").fails("Which model answers first?")
-        amie("adapter serve $name m --port 0").fails("--port needs a number")
-        amie("adapter serve $name m --field a").fails("--field is yours=text")
-        amie("adapter serve $name nobody-$stamp --port ${ServerSocket(0).use { it.localPort }}").fails("nobody-$stamp")
-        amie("adapter serve $name ${models[0]} --host 0.0.0.0").fails("needs a key")
+        vektor("adapter serve $name").fails("Which model answers first?")
+        vektor("adapter serve $name m --port 0").fails("--port needs a number")
+        vektor("adapter serve $name m --field a").fails("--field is yours=text")
+        vektor("adapter serve $name nobody-$stamp --port ${ServerSocket(0).use { it.localPort }}").fails("nobody-$stamp")
+        vektor("adapter serve $name ${models[0]} --host 0.0.0.0").fails("needs a key")
         assertTrue(Adapters.all.none { it.name == name })
     }
 }

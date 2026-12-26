@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * The other processes that use this AMP folder, as the interpreter shows them: programs through AmieModels, other
- * `amie run`s and prompts, each with its open sessions, asked live over its socket (LiveSessions). A session in one
+ * `vektor run`s and prompts, each with its open sessions, asked live over its socket (LiveSessions). A session in one
  * of them is closed by `<pid>#<id>`, `<pid>:<name>` or `<pid>:all`, and the process goes on running.
  */
 object LiveView {
@@ -29,7 +29,7 @@ object LiveView {
         val m = target.matchEntire(what.trim()) ?: return "Not a session of another process: <pid>#<id>, <pid>:<name> or <pid>:all"
         val pid = m.groupValues[1].toLong()
         val inside = if (m.groupValues[2].isNotEmpty()) "#${m.groupValues[2]}" else m.groupValues[3]
-        val closed = LiveSessions.terminate(pid, inside) ?: return "No process $pid answers for this AMP folder; amie session list shows those that do"
+        val closed = LiveSessions.terminate(pid, inside) ?: return "No process $pid answers for this AMP folder; vektor session list shows those that do"
         return if (closed == 0) "Nothing named '$inside' is open in process $pid" else "$closed session${if (closed == 1) "" else "s"} closed in process $pid"
     }
 }

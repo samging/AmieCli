@@ -72,7 +72,7 @@ class CommandLineTest {
     @Test
     fun `every command has help and a summary`() {
         Commands.all.forEach { c ->
-            assertTrue(c.help.startsWith("usage: amie ${c.name}"), c.name)
+            assertTrue(c.help.startsWith("usage: vektor ${c.name}"), c.name)
             assertTrue(c.summary.isNotBlank(), c.name)
             assertTrue(c.actions.isNotEmpty(), c.name)
         }

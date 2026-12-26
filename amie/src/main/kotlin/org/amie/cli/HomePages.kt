@@ -42,7 +42,7 @@ object HomePages {
             // A process with nothing open is on the Resources page only
             processes.filter { (p, _) -> p.sessions.isNotEmpty() }.flatMap { (p, own) -> listOf(process(p, own)) + p.sessions.map { session(p, own, it) } },
             empty = "Nothing open.",
-            starts = listOf("val model = initMod(\"name\")" to "open a model", "amie run main.kts" to "run a script"),
+            starts = listOf("val model = initMod(\"name\")" to "open a model", "vektor run main.kts" to "run a script"),
             count = processes.sumOf { it.first.sessions.size },
             live = "open", columns = listOf("Name", "Id", "Kind", "State"),
         )
@@ -50,7 +50,7 @@ object HomePages {
 
     private fun process(p: LiveSessions.Process, own: Boolean): Item {
         val n = p.sessions.size
-        val name = if (own) "This amie" else p.label.ifEmpty { "a process" }
+        val name = if (own) "This vektor" else p.label.ifEmpty { "a process" }
         return Item(
             "process:${p.pid}", name, "pid ${p.pid} · " + if (n == 0) "nothing open" else "$n open",
             cells = listOf("pid ${p.pid}", "process", if (n == 0) "nothing open" else "$n open"),
@@ -66,9 +66,9 @@ object HomePages {
         mark = open, indent = 2,
         details = listOfNotNull(
             "Kind" to s.kind, "State" to if (s.running) "running" else "open, idle", "Open for" to since(s.openedAt),
-            s.scope.takeIf { it.isNotEmpty() }?.let { "Held by" to it }, "Session" to "#${s.id}", "Process" to "${p.pid}, " + if (own) "this amie" else p.label,
+            s.scope.takeIf { it.isNotEmpty() }?.let { "Held by" to it }, "Session" to "#${s.id}", "Process" to "${p.pid}, " + if (own) "this vektor" else p.label,
         ),
-        // A process of an earlier amie gives no key: there the id has to do
+        // A process of an earlier vektor gives no key: there the id has to do
         choices = listOf(Choice("Terminate", Act.Close(p.pid.takeIf { !own }, s.key.ifEmpty { "#${s.id}" }, s.name), Ink.RED), back),
     )
 
@@ -94,7 +94,7 @@ object HomePages {
             )
         },
         empty = "No models yet.",
-        starts = listOf("amie hf import owner/name" to "from Hugging Face", "amie model build data.csv" to "train one"),
+        starts = listOf("vektor hf import owner/name" to "from Hugging Face", "vektor model build data.csv" to "train one"),
         count = listed.size, columns = listOf("Name", "Kind", "Version", "Check", "From"), stays = true,
     )
 
@@ -113,7 +113,7 @@ object HomePages {
             )
         },
         empty = "No groups yet.",
-        starts = listOf("amie group add name model model" to "ask models together", "amie onnx merge a b -o ab.onnx" to "merge graphs"),
+        starts = listOf("vektor group add name model model" to "ask models together", "vektor onnx merge a b -o ab.onnx" to "merge graphs"),
         count = asked.size + merged.size, columns = listOf("Name", "Kind", "Models", "Env"),
     )
 
@@ -154,7 +154,7 @@ object HomePages {
                 )
             },
             empty = "No packages yet.",
-            starts = listOf("amie package search" to "find one", "amie package add x.jar" to "add one"),
+            starts = listOf("vektor package search" to "find one", "vektor package add x.jar" to "add one"),
             count = jars.size, columns = listOf("Jar", "Version", "Size", "About"),
         )
     }
@@ -180,9 +180,9 @@ object HomePages {
                     "Memory" to about(loaded),
                     "Models" to loaded.sortedByDescending { it.bytes }.joinToString(", ") { "${it.name} ${about(listOf(it))}" }.ifEmpty { "none loaded" },
                     "Runs" to "${loaded.sumOf { it.runs }}, ${loaded.sumOf { it.running }} now",
-                    every.count { it.models == null }.takeIf { it > 0 }?.let { "Not counted" to "$it of an earlier amie" },
+                    every.count { it.models == null }.takeIf { it > 0 }?.let { "Not counted" to "$it of an earlier vektor" },
                 )),
-            Item("own", "This amie", bytes(own), share = share(own),
+            Item("own", "This vektor", bytes(own), share = share(own),
                 details = listOfNotNull("Process" to "${here.pid}", "Sessions" to "${here.sessions.size}", "Serving" to "${stats.listening}") + models(here)),
         ) + here.models.orEmpty().map { model(here, it, total, ::share) } + others.flatMap { p ->
             val memory = MemoryNow.footprintOf(p.pid)
@@ -195,7 +195,7 @@ object HomePages {
     private fun about(models: List<LiveSessions.Model>): String = (if (models.all { it.measured }) "" else "~") + bytes(models.sumOf { it.bytes })
 
     private fun models(p: LiveSessions.Process): List<Pair<String, String>> =
-        listOf("Models" to when { p.models == null -> "not said by this earlier amie"; p.models.orEmpty().isEmpty() -> "none loaded"; else -> "${about(p.models.orEmpty())} in ${p.models.orEmpty().size}" })
+        listOf("Models" to when { p.models == null -> "not said by this earlier vektor"; p.models.orEmpty().isEmpty() -> "none loaded"; else -> "${about(p.models.orEmpty())} in ${p.models.orEmpty().size}" })
 
     private fun model(p: LiveSessions.Process, m: LiveSessions.Model, total: Long, share: (Long) -> Double) = Item(
         "usage:${p.pid}:${m.key}", m.name, "${about(listOf(m))} · ${m.runs} run${if (m.runs == 1) "" else "s"}" + if (m.running > 0) " · running" else "",

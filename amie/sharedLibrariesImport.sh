@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Puts AmieConversion, the converters initModOptim and convertMod use, into amie's add-on folder:
+# Puts AmieConversion, the converters initModOptim and convertMod use, into vektor's add-on folder:
 # ${XDG_DATA_HOME:-~/.local/share}/amie/addOn/amieConvertor. Cloned the first time, brought up to date after, with
 # its submodules (AOTI4onnx, pt2Topte, pt2ToMlmodel). AMIE_CONVERTORS_URL clones from elsewhere, a local checkout too.
 #
-# install.sh runs it as a process of its own, and a failure here is a warning only: amie runs without the
+# install.sh runs it as a process of its own, and a failure here is a warning only: vektor runs without the
 # converters (initModOptim then runs a model on ONNX Runtime and says why). They are installed, which takes about
 # 1.3 GB of Python packages (1.9 GB on a Mac, with CoreML's), only when asked: --envs has AmieConversion's setupEnvs.sh run the script each
 # converter's installer.txt names, side by side, and convert a small model with the result. It needs uv.

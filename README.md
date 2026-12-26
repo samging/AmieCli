@@ -1,10 +1,10 @@
 An interpreter for Kotlin scripts that train, ask, group, and serve neural network models on your own machine (headless). \
 Open models in ONNX, TorchScript, and TensorFlow.  \
 You can import models from Hugging Face.  \
-Add your own functionality (backend service) amie can use jars (they’re defined with certain interface [jars](www.github.com/samging/jar-jar). 
+Add your own functionality (backend service) Vektor can use jars (they’re defined with certain interface [jars](www.github.com/samging/jar-jar). 
 
 ```bash
->>> amie package --help # lists the public GitHub jar-jars (runs on workflow)
+>>> vektor package --help # lists the public GitHub jar-jars (runs on workflow)
 ```
 
 #### Build 
@@ -17,13 +17,13 @@ Mac's `java_home`, Homebrew, sdkman, `/usr/lib/jvm`).
 ./gradlew :amie:installDist      # the distribution under amie/build/install/amie
 ./gradlew test                   # the tests of the engine and the command line; no model or network needed
 ./gradlew coverage               # the same, then the coverage report in amie/build/reports/jacoco and its least allowed
-amie/install.sh                  # builds and installs it: ~/.local/lib/amie, ~/.local/bin/amie
-bin/amie --version               # from the checkout: builds when the sources change, then runs
+amie/install.sh                  # builds and installs it: ~/.local/lib/amie, ~/.local/bin/vektor
+bin/vektor --version               # from the checkout: builds when the sources change, then runs
 ```
 
 `amie/install.sh --prefix /usr/local, --no-build and --uninstall are the other forms.
 ```bash
-amie # after successful installation should prompt something like
+vektor # after successful installation should prompt something like
 ```
 <img width="1756" height="662" alt="gitImg" src="https://github.com/user-attachments/assets/eba3d2c0-9d15-42f0-9058-6af7adf9d311" />
 
@@ -34,10 +34,10 @@ at another copy.
 #### Documentation
 
 ```bash
-amie :docs # OR:
+vektor :docs # OR:
 ```
 [amie/README.md](amie/README.md) guide: every command line, the prompt, the scripting functions, the
-exit codes. `amie docs` opens the learn book, chapter by chapter from the first line to a model served.
+exit codes. `vektor docs` opens the learn book, chapter by chapter from the first line to a model served.
 
 
 
@@ -46,7 +46,7 @@ exit codes. `amie docs` opens the learn book, chapter by chapter from the first 
 Whole projects in [examples/](examples), each with a README and a `setup.sh` that adds it to the AMP folder.
 
 The commands: `run`, `new`, `example`, `model`, `group`, `package`, `env`, `template`, `project`, `session`, `hf`
-(Hugging Face) and `docs`, the learn book. Everything amie reads or writes is in the AMP folder: `--amp`, else.
+(Hugging Face) and `docs`, the learn book. Everything Vektor reads or writes is in the AMP folder: `--amp`, else.
 `AMIE_AMP_DIR`, else the user's data folder (`~/Library/Application Support/amie pilot/AMP` on a Mac).
 
 

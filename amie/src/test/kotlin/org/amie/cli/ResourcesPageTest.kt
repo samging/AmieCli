@@ -20,7 +20,7 @@ class ResourcesPageTest {
         assertEquals(listOf("pool", "own", "usage:1:ort:1", "process:2", "usage:2:ort:2", "process:3"), items.map { it.key }.dropWhile { it != "pool" })
         val pool = items.single { it.key == "pool" }
         assertEquals("~400.0 MB · 2 loaded", pool.note)
-        assertEquals("1 of an earlier amie", pool.details.toMap()["Not counted"])
+        assertEquals("1 of an earlier vektor", pool.details.toMap()["Not counted"])
         val said = items.single { it.key == "usage:1:ort:1" }.details.toMap()
         assertEquals("75%", said["Share"])
         assertEquals("40 ms, 10.0 ms a run", said["Run time"])

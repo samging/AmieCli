@@ -6,7 +6,7 @@ import org.example.project.components.terminal.window.controller.console.logInte
 
 /**
  * What answers at an address of this process now: the models serve() left listening, the adapters and the graphs shown.
- * LiveSessions tells it to the other processes of the AMP folder, so one terminal can list them all (`amie served`).
+ * LiveSessions tells it to the other processes of the AMP folder, so one terminal can list them all (`vektor served`).
  */
 object Served {
     const val MODEL = "model"

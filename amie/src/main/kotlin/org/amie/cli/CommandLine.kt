@@ -29,21 +29,21 @@ data class Options(
 sealed interface Invocation {
     val options: Options
 
-    /** `amie`: the prompt */
+    /** `vektor`: the prompt */
     data class Repl(override val options: Options) : Invocation
 
-    /** `amie script.kts [args]` or `amie run script.kts`: the file as main.kts; -i then the prompt */
+    /** `vektor script.kts [args]` or `vektor run script.kts`: the file as main.kts; -i then the prompt */
     data class Script(val file: String, val args: List<String>, val interactive: Boolean, override val options: Options) : Invocation
 
-    /** `amie -c "code"`: the code as main.kts; -i then the prompt */
+    /** `vektor -c "code"`: the code as main.kts; -i then the prompt */
     data class Code(val code: String, val interactive: Boolean, override val options: Options) : Invocation
 
-    /** `amie model list`: one of [Commands] with its own arguments */
+    /** `vektor model list`: one of [Commands] with its own arguments */
     data class Command(val name: String, val args: List<String>, override val options: Options) : Invocation
 
     data class Version(override val options: Options = Options()) : Invocation
 
-    /** `-h`, or `amie model --help` */
+    /** `-h`, or `vektor model --help` */
     data class Help(val command: String? = null, override val options: Options = Options()) : Invocation
 
     /** Something the command line can't mean, with why; the exit code is 2 */
@@ -51,14 +51,14 @@ sealed interface Invocation {
 }
 
 object CommandLine {
-    /** amie's own options, read before the command */
+    /** vektor's own options, read before the command */
     val OPTIONS = setOf("-e", "--env", "--amp", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
-    const val SHORT_USAGE = "usage: amie [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry amie --help for more."
+    const val SHORT_USAGE = "usage: vektor [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry vektor --help for more."
 
     private val forms = listOf(
-        "amie" to "the interface and the prompt",
-        "amie script.kts" to "runs a script",
-        "amie -c \"log(1 + 1)\"" to "runs a line of code",
+        "vektor" to "the interface and the prompt",
+        "vektor script.kts" to "runs a script",
+        "vektor -c \"log(1 + 1)\"" to "runs a line of code",
     )
     private val options = listOf(
         "-e, --env NAME" to "the env to run in",
@@ -68,16 +68,16 @@ object CommandLine {
         "-q, --quiet" to "no banner",
         "--version" to "version and license",
     )
-    /** What `amie --help` prints */
+    /** What `vektor --help` prints */
     val USAGE: String get() {
         // One column for every section
         val entries = Table.entries(forms + Commands.all.map { it.name to it.summary } + options, proseWidth()).lines()
         val sizes = listOf(forms.size) + Commands.sections.map { it.second.size } + options.size
         val titles = listOf("Start") + Commands.sections.map { it.first } + "Options"
         var from = 0
-        return "usage: amie [options] [script.kts | command] [args]\n\n" + titles.zip(sizes).joinToString("\n\n") { (title, n) ->
+        return "usage: vektor [options] [script.kts | command] [args]\n\n" + titles.zip(sizes).joinToString("\n\n") { (title, n) ->
             Style.strong(title) + "\n" + entries.subList(from, from + n).joinToString("\n").also { from += n }
-        } + "\n\n" + Style.dim("amie COMMAND --help lists what a command does.")
+        } + "\n\n" + Style.dim("vektor COMMAND --help lists what a command does.")
     }
 
     /** The words of [line] as a shell splits them: on spaces, with "..." and '...' kept together */

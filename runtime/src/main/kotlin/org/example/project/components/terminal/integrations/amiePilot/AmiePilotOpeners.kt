@@ -51,7 +51,7 @@ object AmiePilotOpeners {
     }
 
     private fun moduleModel(name: String): InteractionModel {
-        val (dir, manifest) = readModule(name) ?: throw IllegalArgumentException("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text, speech or imported model; amie model list shows what is there, amie hf import <repo> brings one from Hugging Face")
+        val (dir, manifest) = readModule(name) ?: throw IllegalArgumentException("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text, speech or imported model; vektor model list shows what is there, vektor hf import <repo> brings one from Hugging Face")
         if (manifest.format != "onnx") {
             val warning = unsupportedWarning("module '$name'", manifest.format)
             logInternal(warning, LogLevel.ERROR)

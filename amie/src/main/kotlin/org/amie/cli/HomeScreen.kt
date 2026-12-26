@@ -42,7 +42,7 @@ class HomeScreen(private val terminal: Terminal) {
     private var settled = 0L
     private var worker: ScheduledExecutorService? = null
 
-    /** Shows the interface until something in it leaves it: what to do then, [Act.Back] to leave amie */
+    /** Shows the interface until something in it leaves it: what to do then, [Act.Back] to leave vektor */
     fun show(): Act {
         val saved = enterRaw()
         val before = terminal.handle(Terminal.Signal.WINCH) { resized = true }
@@ -200,7 +200,7 @@ class HomeScreen(private val terminal: Terminal) {
         /** Whether [terminal] can show the interface: large enough, and not a dumb one */
         fun fits(terminal: Terminal): Boolean = terminal.width >= Home.LEAST_WIDTH && terminal.height >= Home.LEAST_HEIGHT && !terminal.type.startsWith("dumb")
 
-        /** Whether a plain `amie` opens with it: AMIE_UI=off in the environment keeps the bare prompt */
+        /** Whether a plain `vektor` opens with it: AMIE_UI=off in the environment keeps the bare prompt */
         val opensFirst: Boolean get() = !System.getenv("AMIE_UI").equals("off", ignoreCase = true)
     }
 }

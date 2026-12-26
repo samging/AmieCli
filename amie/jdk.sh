@@ -1,6 +1,6 @@
-# amie runs on a JDK 25. Sourced by a sh script, this finds one and exports JAVA_HOME to it: AMIE_JAVA_HOME, JAVA_HOME
+# vektor runs on a JDK 25. Sourced by a sh script, this finds one and exports JAVA_HOME to it: AMIE_JAVA_HOME, JAVA_HOME
 # when it already is one, the Mac's java_home, Homebrew's openjdk@25, the Temurin install.sh unpacks under ~/.local/lib
-# or /usr/local/lib, sdkman's, /usr/lib/jvm, one Gradle downloaded; else the java on the PATH when that is a 25. Gradle splices it into the built bin/amie; ./amie at the repository root
+# or /usr/local/lib, sdkman's, /usr/lib/jvm, one Gradle downloaded; else the java on the PATH when that is a 25. Gradle splices it into the built bin/vektor; ./vektor at the repository root
 # sources it. Finding none, it says so and exits with 2.
 amie_is25() { [ -n "$1" ] && [ -x "$1/bin/java" ] && "$1/bin/java" -version 2>&1 | head -1 | grep -q '"25[.\"]'; }
 amie_jdk=""
@@ -16,6 +16,6 @@ if [ -n "$amie_jdk" ]; then
 elif java -version 2>&1 | head -1 | grep -q '"25[.\"]'; then
     unset JAVA_HOME
 else
-    echo "amie needs a JDK 25 and found none: install one (Temurin, Homebrew's openjdk@25, sdkman's 25-tem, ...) or set AMIE_JAVA_HOME to its folder." >&2
+    echo "vektor needs a JDK 25 and found none: install one (Temurin, Homebrew's openjdk@25, sdkman's 25-tem, ...) or set AMIE_JAVA_HOME to its folder." >&2
     exit 2
 fi

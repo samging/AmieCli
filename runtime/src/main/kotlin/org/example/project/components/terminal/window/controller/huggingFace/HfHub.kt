@@ -72,7 +72,7 @@ interface HuggingFaceHub {
  * an LFS file, by the git blob id for any other ([HfVerify]). A file whose bytes are not those (a connection that broke
  * mid-file and resumed onto bad bytes, a disk error) is thrown away and downloaded once more from the start, then
  * refused as [HfProblem.CORRUPT]. The finished folder records each file's SHA-256 in `source.json`, and its files are
- * made read-only ([ModelSeal]), so a change to them later is noticed by `amie hf verify`.
+ * made read-only ([ModelSeal]), so a change to them later is noticed by `vektor hf verify`.
  */
 class HfHub(private val http: HttpClient, val base: String = BASE, private val token: String? = null) : HuggingFaceHub {
     private val host = URI(base).host
@@ -222,7 +222,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
                 Files.move(staging.toPath(), target.toPath())
             }
             // Only the app writes a model in AMP: its files are read-only from here on, and source.json says what they hash to
-            if (!ModelSeal.seal(target)) logInternal("huggingFace: $name: this file system has no POSIX permissions, so its files are left writable; amie hf verify $name still checks them")
+            if (!ModelSeal.seal(target)) logInternal("huggingFace: $name: this file system has no POSIX permissions, so its files are left writable; vektor hf verify $name still checks them")
         }
         return target
     }

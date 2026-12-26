@@ -25,8 +25,8 @@ fun printed(input: String = "", block: () -> Int): Printed {
     }
 }
 
-/** `amie <line>` as the shell would run it */
-fun amie(line: String, input: String = ""): Printed = printed(input) {
+/** `vektor <line>` as the shell would run it */
+fun vektor(line: String, input: String = ""): Printed = printed(input) {
     val command = CommandLine.parse(CommandLine.split(line)) as Invocation.Command
     Commands.find(command.name)!!.run(command.args, command.options)
 }

@@ -9,7 +9,7 @@ import java.nio.file.attribute.PosixFilePermission
  * Locks a model folder's files once they are in AMP: readable by the account the app runs as and writable by no one
  * (`r--------`), so nothing edits a model by accident and no other account reads it. The folders stay writable, so the
  * app can still remove or rename the model. This is tamper-evident, not tamper-proof: the owner of the files can chmod
- * them back, which is why the import also records each file's SHA-256 for a check later (`amie hf verify`).
+ * them back, which is why the import also records each file's SHA-256 for a check later (`vektor hf verify`).
  */
 object ModelSeal {
     private val readOnly = setOf(PosixFilePermission.OWNER_READ)

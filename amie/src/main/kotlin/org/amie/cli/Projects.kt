@@ -21,7 +21,7 @@ import java.io.File
 
 /**
  * The templates a project groups: AMP/projects/<name>/templates.txt, one template id a line, in the order they run.
- * `amie run <project>` runs them one after another in the project's env, then the project's main.kts.
+ * `vektor run <project>` runs them one after another in the project's env, then the project's main.kts.
  */
 object ProjectTemplates {
     private fun listFile(project: String) = File(Projects.dir(project), "templates.txt")
@@ -39,13 +39,13 @@ object ProjectTemplates {
 
     fun write(project: String, ids: List<String>) {
         Projects.dir(project).mkdirs()
-        listFile(project).writeText("# The templates of project $project, run in this order by amie run $project; one template id a line\n" + ids.joinToString("") { "$it\n" })
+        listFile(project).writeText("# The templates of project $project, run in this order by vektor run $project; one template id a line\n" + ids.joinToString("") { "$it\n" })
     }
 
-    /** The project's env: the folder name, as amie new makes it */
+    /** The project's env: the folder name, as vektor new makes it */
     fun env(project: String): String = project
 
-    /** Whether the project's main.kts holds more than the line amie new wrote */
+    /** Whether the project's main.kts holds more than the line vektor new wrote */
     fun ownScript(project: String): File? = Projects.mainScript(project)?.takeIf { it.readText().trim() != Projects.starter(project).trim() }
 
     /**
@@ -59,7 +59,7 @@ object ProjectTemplates {
             t.name to code
         } + listOfNotNull(ownScript(project)?.let { "main.kts" to it.readText() })
         if (steps.isEmpty()) {
-            System.err.println(Style.error("Project '$project' has no templates yet: amie project add $project <template>, or amie template new <name> --project $project"))
+            System.err.println(Style.error("Project '$project' has no templates yet: vektor project add $project <template>, or vektor template new <name> --project $project"))
             return Amie.EXIT_ERROR
         }
         for ((i, step) in steps.withIndex()) {
@@ -84,12 +84,12 @@ internal fun openInEditor(file: File): Boolean? {
     return if (code == 0) true else null
 }
 
-/** `amie project`: projects as groups of templates */
+/** `vektor project`: projects as groups of templates */
 object ProjectsCommand : Command("project", "Projects") {
     override val actions = listOf(
         "project list" to "every project",
         "project show <project>" to "its templates, env and folder",
-        "project new <project> [template ...]" to "makes one, as amie new does",
+        "project new <project> [template ...]" to "makes one, as vektor new does",
         "project add <project> <template> [template ...]" to "adds templates; --at <n> says where",
         "project remove <project> <template>" to "takes a template out",
         "project run <project> [args]" to "runs it",
@@ -103,7 +103,7 @@ object ProjectsCommand : Command("project", "Projects") {
             "list" -> {
                 Starters.seed()
                 val all = ProjectTemplates.names()
-                if (all.isEmpty()) println("No projects in ${Projects.root.shown}; amie new <name> makes one")
+                if (all.isEmpty()) println("No projects in ${Projects.root.shown}; vektor new <name> makes one")
                 printTable(listOf("Project", "Env", "Runs"), all.map { p ->
                     val steps = ProjectTemplates.templates(p).map { (id, t) -> t?.name ?: "$id (gone)" } + listOfNotNull("main.kts".takeIf { ProjectTemplates.ownScript(p) != null })
                     listOf(p, ProjectTemplates.env(p), steps.joinToString(", ").ifEmpty { "nothing yet" })
@@ -116,7 +116,7 @@ object ProjectsCommand : Command("project", "Projects") {
                 println(Style.dim("  env: ") + ProjectTemplates.env(p))
                 println(Style.dim("  folder: ") + Projects.dir(p).shown)
                 val ts = ProjectTemplates.templates(p)
-                if (ts.isEmpty()) println(Style.dim("  no templates yet: amie project add $p <template>"))
+                if (ts.isEmpty()) println(Style.dim("  no templates yet: vektor project add $p <template>"))
                 ts.forEachIndexed { i, (id, t) ->
                     println("  ${i + 1}. " + (t?.let { Style.accent(it.name) + Style.dim("  ${it.lines} lines" + (it.description.lines().first().takeIf(String::isNotEmpty)?.let { d -> "  $d" } ?: "")) } ?: Style.error("$id: gone from AMP/templates")))
                 }
@@ -170,7 +170,7 @@ object ProjectsCommand : Command("project", "Projects") {
 
     private fun project(flags: Flags): String? {
         val p = flags.requireWord(0, "the project's name") ?: return null
-        return p.takeIf(ProjectTemplates::exists) ?: null.also { System.err.println(Style.error("No project '$p'; project list names them, amie new $p makes it")) }
+        return p.takeIf(ProjectTemplates::exists) ?: null.also { System.err.println(Style.error("No project '$p'; project list names them, vektor new $p makes it")) }
     }
 
     private fun find(wanted: String): ScriptTemplate? =

@@ -11,7 +11,7 @@ class EchoPackage {
     fun close() = Unit
 }
 
-/** `amie package`: a jar added, described, tested and its config files filled in */
+/** `vektor package`: a jar added, described, tested and its config files filled in */
 class PackageConfigTest {
     private val stem = "echo-${System.nanoTime()}"
     private val jar = "$stem.jar"
@@ -31,7 +31,7 @@ class PackageConfigTest {
                     out.closeEntry()
                 }
             }
-            assertEquals(Amie.EXIT_OK, amie("package add '${File(temp, name).path}'").code)
+            assertEquals(Amie.EXIT_OK, vektor("package add '${File(temp, name).path}'").code)
         }
     }
 
@@ -45,33 +45,33 @@ class PackageConfigTest {
 
     @Test
     fun `an added jar is listed, described and tested`() {
-        amie("package list").let { assertTrue(jar in it.out && "says it again" in it.out, it.out) }
-        amie("package info $jar").let { assertEquals(Amie.EXIT_OK, it.code, it.err); assertTrue("2.0" in it.out && "EchoPackage" in it.out, it.out) }
-        amie("package test $jar").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
+        vektor("package list").let { assertTrue(jar in it.out && "says it again" in it.out, it.out) }
+        vektor("package info $jar").let { assertEquals(Amie.EXIT_OK, it.code, it.err); assertTrue("2.0" in it.out && "EchoPackage" in it.out, it.out) }
+        vektor("package test $jar").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
     }
 
     @Test
     fun `its keys are set, for it alone and for every jar with the file`() {
-        assertTrue(jar in amie("package config").out)
-        val shown = amie("package config $jar")
+        assertTrue(jar in vektor("package config").out)
+        val shown = vektor("package config $jar")
         assertTrue("place" in shown.out && "where it is" in shown.out, shown.out)
-        amie("package config $jar place=here client_secret=s3cret").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
+        vektor("package config $jar place=here client_secret=s3cret").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
         assertTrue("place=here" in config(jar) && "client_secret=s3cret" in config(jar))
-        assertFalse("s3cret" in amie("package config $jar").out, "a secret isn't shown")
-        assertNotEquals(Amie.EXIT_OK, amie("package config $jar nokey=1").code)
+        assertFalse("s3cret" in vektor("package config $jar").out, "a secret isn't shown")
+        assertNotEquals(Amie.EXIT_OK, vektor("package config $jar nokey=1").code)
         assertFalse("nokey" in config(jar))
-        assertEquals(Amie.EXIT_OK, amie("package config $jar nokey=1 --add").code)
+        assertEquals(Amie.EXIT_OK, vektor("package config $jar nokey=1 --add").code)
         assertTrue("nokey=1" in config(jar))
-        assertEquals(Amie.EXIT_OK, amie("package config $jar place=both --all-jars").code)
+        assertEquals(Amie.EXIT_OK, vektor("package config $jar place=both --all-jars").code)
         assertTrue("place=both" in config(jar) && "place=both" in config(twin))
     }
 
     @Test
     fun `a file is copied in`() {
         val from = File(temp, "mine.json").apply { writeText("{}") }
-        amie("package config $jar --file credentials.json --from '${from.path}'").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
+        vektor("package config $jar --file credentials.json --from '${from.path}'").let { assertEquals(Amie.EXIT_OK, it.code, it.err) }
         assertEquals("{}", File(pluginDir, "config/$stem/credentials.json").readText())
-        assertNotEquals(Amie.EXIT_OK, amie("package config $jar --file credentials.json --from none.json").code)
-        assertNotEquals(Amie.EXIT_OK, amie("package config no-such-$stem").code)
+        assertNotEquals(Amie.EXIT_OK, vektor("package config $jar --file credentials.json --from none.json").code)
+        assertNotEquals(Amie.EXIT_OK, vektor("package config no-such-$stem").code)
     }
 }

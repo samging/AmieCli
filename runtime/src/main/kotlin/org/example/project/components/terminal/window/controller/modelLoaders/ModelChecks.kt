@@ -26,7 +26,7 @@ import java.util.concurrent.TimeoutException
 class ModelCheckFailedException(val model: String, val reason: String, recorded: Boolean) : IllegalStateException(
     "initMod(\"$model\") won't run it: it failed its check, $reason. " +
         (if (recorded) "It failed when it was checked before and its files have not changed since; " else "") +
-        "AMP/models/${ModelChecks.FILE} records it. It is checked again once its files change, or with amie model check $model",
+        "AMP/models/${ModelChecks.FILE} records it. It is checked again once its files change, or with vektor model check $model",
 )
 
 /**
@@ -35,7 +35,7 @@ class ModelCheckFailedException(val model: String, val reason: String, recorded:
  * and, as the last step, answer in the background as a listener or a template would ask it. A model that passes is
  * recorded as checked in `AMP/models/checks.json` and opens at once from then on; one that fails is closed, recorded
  * as failed with the reason, and every initMod of it is refused without opening it until its files change (a new
- * build, a new import, its quantized version) or `amie model check <name>` checks it again.
+ * build, a new import, its quantized version) or `vektor model check <name>` checks it again.
  *
  * What is checked is the model's own files ([Target]): the folder of an intent, text, speech or imported model, or
  * the file a path names. Logs and dot files are left out of its stamp, so asking a model never makes it look changed.

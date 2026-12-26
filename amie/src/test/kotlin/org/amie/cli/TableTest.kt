@@ -76,7 +76,7 @@ class TableTest {
 
     @Test
     fun `an empty page says what fills it`() {
-        val drawn = Home(listOf(Page("Models", emptyList(), "No models yet.", starts = listOf("amie hf import owner/name" to "brings one in")))).apply { open("Models") }.draw(100, 24).plain().joinToString("\n")
-        assertTrue("No models yet." in drawn && "amie hf import owner/name" in drawn)
+        val drawn = Home(listOf(Page("Models", emptyList(), "No models yet.", starts = listOf("vektor hf import owner/name" to "brings one in")))).apply { open("Models") }.draw(100, 24).plain().joinToString("\n")
+        assertTrue("No models yet." in drawn && "vektor hf import owner/name" in drawn)
     }
 }

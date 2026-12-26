@@ -29,7 +29,7 @@ object ServingPage {
     fun page(found: List<ServedCommand.Found>) = Page(
         TITLE, found.map(::item),
         empty = "Nothing serving.",
-        starts = listOf("amie adapter serve app model" to "one URL for any model", "amie model serve model" to "serve a model"),
+        starts = listOf("vektor adapter serve app model" to "one URL for any model", "vektor model serve model" to "serve a model"),
         count = found.count { it.running }, live = "answering", columns = listOf("Name", "Kind", "Model", "State", "Requests"),
     )
 

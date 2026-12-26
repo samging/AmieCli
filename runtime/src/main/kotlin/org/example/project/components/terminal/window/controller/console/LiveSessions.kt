@@ -24,8 +24,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The sessions of every process that uses amie with the same AMP folder, live, for the interpreter to show and stop
- * while those processes keep running. Each such process (a program through AmieModels, `amie run`, the prompt) answers
- * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `amie session list` asks each one.
+ * while those processes keep running. Each such process (a program through AmieModels, `vektor run`, the prompt) answers
+ * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `vektor session list` asks each one.
  *
  * Two requests, one line each, and nothing else: `list` (the process, its sessions and its models, as JSON) and
  * `terminate <name, #id, key or all>` (how many closed). No code runs through it, and the folder is its user's alone (0700).
@@ -86,7 +86,7 @@ object LiveSessions {
     fun socket(): File = File(dir(), "$pid.sock")
 
     /**
-     * Answers on this process's socket from now on, as [what] (`library demo.Main`, `amie run main.kts`, `amie prompt`);
+     * Answers on this process's socket from now on, as [what] (`library demo.Main`, `vektor run main.kts`, `amie prompt`);
      * once per process, a later call only renames it. False when the socket can't be opened, which leaves the process
      * as it was: only the interpreter's view of it is missing then
      */

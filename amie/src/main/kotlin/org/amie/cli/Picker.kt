@@ -9,7 +9,7 @@ import org.jline.utils.InfoCmp
 /**
  * A list picked with the arrow keys at the terminal: up and down move the cursor over the rows, space takes the row
  * under it or leaves it again (a choice of several), Enter answers, n, q or Esc leave. The lines are redrawn in place
- * on every key. The prompt's terminal is used when amie runs at it, else one is opened for the pick.
+ * on every key. The prompt's terminal is used when vektor runs at it, else one is opened for the pick.
  */
 object Picker {
     sealed interface Line {

@@ -18,7 +18,7 @@ import org.example.project.components.terminal.window.controller.script.Headless
 import java.io.File
 import kotlin.system.exitProcess
 
-/** `amie`: the entry point of the interpreter; what it was asked decides the exit code, as python's does */
+/** `vektor`: the entry point of the interpreter; what it was asked decides the exit code, as python's does */
 fun main(args: Array<String>) {
     exitProcess(Amie.main(args.toList()))
 }
@@ -50,11 +50,11 @@ object Amie {
         AmpFolder.resolve(parsed.options.amp)
         HeadlessAmie.readInputFromStandardInput()
         ConversionBar.install()
-        // The interpreter's own runs answer the others' amie session list, as a program through the library does
+        // The interpreter's own runs answer the others' vektor session list, as a program through the library does
         when (parsed) {
-            is Invocation.Repl -> LiveSessions.start("amie prompt")
-            is Invocation.Script -> LiveSessions.start("amie run ${File(parsed.file).name}")
-            is Invocation.Code -> LiveSessions.start("amie -c")
+            is Invocation.Repl -> LiveSessions.start("vektor prompt")
+            is Invocation.Script -> LiveSessions.start("vektor run ${File(parsed.file).name}")
+            is Invocation.Code -> LiveSessions.start("vektor -c")
             else -> {}
         }
         return try {

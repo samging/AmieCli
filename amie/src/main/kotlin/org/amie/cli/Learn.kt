@@ -15,7 +15,7 @@ package org.amie.cli
 
 import java.io.File
 
-/** `amie docs`: the learn book, amie chapter by chapter from the first line to a model served, as HTML in the browser */
+/** `vektor docs`: the learn book, vektor chapter by chapter from the first line to a model served, as HTML in the browser */
 object LearnCommand : Command("docs", "The learn book") {
     override val actions = listOf(
         "docs" to "opens the book in the browser",
@@ -37,7 +37,7 @@ object LearnCommand : Command("docs", "The learn book") {
 
 /**
  * The book itself: learn/index.html of the module, in the jar as a resource. It is copied to AMP/learn to be opened,
- * and copied again when this build's differs, so an older AMP gets the book of the amie that runs.
+ * and copied again when this build's differs, so an older AMP gets the book of the vektor that runs.
  */
 object LearnBook {
     private const val RESOURCE = "/learn/index.html"

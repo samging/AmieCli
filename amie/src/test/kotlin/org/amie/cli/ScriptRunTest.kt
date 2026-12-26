@@ -49,10 +49,10 @@ class ScriptRunTest {
 
     @Test
     fun `a script that logs finishes with its lines on standard output`() {
-        val code = captured { ScriptRun.runCode("log(\"hi from amie\")\nlog(1 + 1)", env = null, name = "-c") }
+        val code = captured { ScriptRun.runCode("log(\"hi from vektor\")\nlog(1 + 1)", env = null, name = "-c") }
         assertEquals(Amie.EXIT_OK, code, err.toString())
         val lines = out.toString().lines()
-        assertTrue(lines.contains("hi from amie"), out.toString())
+        assertTrue(lines.contains("hi from vektor"), out.toString())
         assertTrue(lines.contains("2"), out.toString())
         assertTrue(File(getDirectory().toString(), "logs.txt").isFile)
     }
@@ -81,7 +81,7 @@ class ScriptRunTest {
     @Test
     fun `version and usage`() {
         assertEquals(Amie.EXIT_OK, captured { Amie.main(listOf("--version")) })
-        assertTrue(out.toString().startsWith("amie "), out.toString())
+        assertTrue(out.toString().startsWith("vektor "), out.toString())
         assertTrue(out.toString().contains("GPL"))
         assertEquals(Amie.EXIT_USAGE, captured { Amie.main(listOf("--nope")) })
         assertEquals(Amie.EXIT_USAGE, captured { Amie.main(listOf("model")) })

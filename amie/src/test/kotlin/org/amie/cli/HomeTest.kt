@@ -51,7 +51,7 @@ class HomeTest {
     fun `the mouse over a line chooses it, a click on the way here goes back`() {
         at("three").let { (x, y) -> press(Key.Moved(x, y)) }
         assertEquals("three", home.selected?.key)
-        click("amie", 1_000)
+        click("vektor", 1_000)
         assertNull(home.page)
         click("Models", 2_000)
         assertEquals("Models", home.page)
@@ -60,15 +60,15 @@ class HomeTest {
     @Test
     fun `the menu has what there is something in, and More the rest`() {
         press(Key.Named.LEFT)
-        home.pages += Page("Groups", emptyList(), "No groups yet.", starts = listOf("amie group add" to "make one"))
+        home.pages += Page("Groups", emptyList(), "No groups yet.", starts = listOf("vektor group add" to "make one"))
         assertEquals(listOf("Sessions", "Models", "Prompt", "More...", "Exit"), home.items.map { it.text })
         assertTrue(home.draw(100, 30).plain().any { "Sessions" in it && "3 open" in it })
         press(Key.Named.END, Key.Named.UP, Key.Named.ENTER)
         assertEquals(listOf("Groups", "prompt"), home.items.map { it.text })
         // On an empty page, what fills it is put in the line to finish
         assertNull(press(Key.Named.ENTER, Key.Named.ENTER))
-        assertEquals("amie group add", home.typed)
-        assertEquals(Act.Type("amie group add"), press(Key.Named.ENTER))
+        assertEquals("vektor group add", home.typed)
+        assertEquals(Act.Type("vektor group add"), press(Key.Named.ENTER))
         press(Key.Named.ESCAPE, Key.Named.ESCAPE, Key.Named.END)
         assertEquals(Act.Back, press(Key.Named.ENTER))
     }

@@ -26,7 +26,7 @@ import org.example.project.components.terminal.window.controller.script.ScriptTe
 import java.io.File
 
 /**
- * A subcommand: `amie <name> <action> [args]`, each with --help. [actions] are its forms, one line each, which the
+ * A subcommand: `vektor <name> <action> [args]`, each with --help. [actions] are its forms, one line each, which the
  * help lists and [run] dispatches on the first word.
  */
 abstract class Command(val name: String, /** What it is for, in a few words */ val summary: String) {
@@ -40,11 +40,11 @@ abstract class Command(val name: String, /** What it is for, in a few words */ v
     /** Whether what follows [action]'s first word belongs to the script it runs, options too */
     protected open fun passesOn(action: String): Boolean = false
 
-    /** The action `amie <name>` alone does; without one, the bare name prints the help */
+    /** The action `vektor <name>` alone does; without one, the bare name prints the help */
     open val defaultAction: String? = null
 
     /** The first line of the help, what the command line looks like */
-    open val usage: String get() = "amie $name <action> [args]"
+    open val usage: String get() = "vektor $name <action> [args]"
 
     /** The usage and what it is for, then the actions, each with what it does beside it, or under it where it is long */
     val help: String get() = "usage: $usage\n$summary\n\n" + Table.entries(actions, proseWidth())
@@ -58,7 +58,7 @@ abstract class Command(val name: String, /** What it is for, in a few words */ v
         val flags = Flags(args.drop(1), valued, switches, passesOn(args.first()))
         flags.problem?.let { problem ->
             val before = CommandLine.OPTIONS.any { it == problem.removePrefix("Unknown option ") }
-            return failUsage("$problem for $name ${args.first()}" + if (before) "; it goes before the command: amie ${problem.substringAfterLast(' ')} ... $name" else "")
+            return failUsage("$problem for $name ${args.first()}" + if (before) "; it goes before the command: vektor ${problem.substringAfterLast(' ')} ... $name" else "")
         }
         return try {
                 perform(args.first(), flags, options) ?: failUsage("No action '${args.first()}' for $name")
@@ -104,7 +104,7 @@ object Commands {
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }
 
-/** `amie run script.kts`: the command line reads it as the bare file, so this only holds its help */
+/** `vektor run script.kts`: the command line reads it as the bare file, so this only holds its help */
 object RunCommand : Command("run", "Run a script, template or project") {
     override val actions = listOf(
         "run script.kts [args]" to "runs the file; -i then opens the prompt",
@@ -114,16 +114,16 @@ object RunCommand : Command("run", "Run a script, template or project") {
     override fun perform(action: String, flags: Flags, options: Options): Int? = null
 }
 
-/** `amie new <name> [template ...]`: a project, a folder of AMP/projects grouping templates, with an env of its name */
+/** `vektor new <name> [template ...]`: a project, a folder of AMP/projects grouping templates, with an env of its name */
 object NewCommand : Command("new", "New project") {
     override val actions = listOf(
         "new <name> [template ...]" to "makes the project and its env",
     )
-    override val usage = "amie new <name> [template ...]"
+    override val usage = "vektor new <name> [template ...]"
 
     override fun perform(action: String, flags: Flags, options: Options): Int? = make(action, flags.words)
 
-    /** Makes the project [name] with [templates] in it, by name or id; also `amie project new` */
+    /** Makes the project [name] with [templates] in it, by name or id; also `vektor project new` */
     fun make(name: String, templates: List<String>): Int {
         val found = templates.map { w -> Starters.template(w)?.id ?: return fail("No template '$w'; template list names them, template new $w makes it") }
         if (!name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))) return fail("A project's name is letters, digits, dots, dashes and underscores; '$name' isn't")
@@ -133,7 +133,7 @@ object NewCommand : Command("new", "New project") {
         dir.mkdirs()
         File(dir, "main.kts").writeText(Projects.starter(name))
         ProjectTemplates.write(name, found.distinct())
-        println("project '$name' made at ${dir.shown}, in env '$name'" + (if (found.isEmpty()) "; amie template new <name> --project $name writes its first template" else " with ${found.distinct().size} template${if (found.distinct().size == 1) "" else "s"}") + "; amie run $name runs it")
+        println("project '$name' made at ${dir.shown}, in env '$name'" + (if (found.isEmpty()) "; vektor template new <name> --project $name writes its first template" else " with ${found.distinct().size} template${if (found.distinct().size == 1) "" else "s"}") + "; vektor run $name runs it")
         return Amie.EXIT_OK
     }
 }
@@ -155,7 +155,7 @@ object Projects {
         |""".trimMargin()
 }
 
-/** `amie example`: the starter scripts by group; a title prints one, `amie run "<title>"` runs it */
+/** `vektor example`: the starter scripts by group; a title prints one, `vektor run "<title>"` runs it */
 object ExamplesCommand : Command("example", "Starter scripts") {
     override val actions = listOf(
         "example list" to "every starter",
@@ -172,11 +172,11 @@ object ExamplesCommand : Command("example", "Starter scripts") {
                 Starters.inGroup(group).forEach { println("  ${it.title}") }
             }
             println()
-            println(Style.dim("amie example \"<title>\" prints one, amie run \"<title>\" runs it; they are in AMP/templates too (amie template list)"))
+            println(Style.dim("vektor example \"<title>\" prints one, vektor run \"<title>\" runs it; they are in AMP/templates too (vektor template list)"))
             return Amie.EXIT_OK
         }
         val title = if (action == "show") flags.requireWord(0, "the starter's title") ?: return Amie.EXIT_USAGE else action
-        val starter = Starters.find(title) ?: return fail("No starter '$title'; amie example lists them")
+        val starter = Starters.find(title) ?: return fail("No starter '$title'; vektor example lists them")
         println(starter.code)
         return Amie.EXIT_OK
     }
@@ -194,7 +194,7 @@ object SessionsCommand : Command("session", "What is open now") {
             "list" -> {
                 val open = HeadlessAmie.listSessions()
                 val others = LiveView.lines()
-                if (open.isEmpty() && others.isEmpty()) println("No open sessions: no process that uses this AMP folder has one (a program through the library, an amie run or a prompt shows here while it runs)")
+                if (open.isEmpty() && others.isEmpty()) println("No open sessions: no process that uses this AMP folder has one (a program through the library, a vektor run or a prompt shows here while it runs)")
                 if (open.isNotEmpty()) printTable(listOf("Id", "Name", "Kind", "Held by", "State"), open.map { s -> listOf("#${s.id}", s.owner, s.kind, s.scope ?: "", if (s.running) "running" else "") })
                 others.forEach(::println)
                 Amie.EXIT_OK
@@ -234,7 +234,7 @@ object EnvsCommand : Command("env", "Packages and groups a script uses") {
                 if (name in ScriptEnvironments.names()) return fail("env '$name' exists already")
                 // An env is its folder under AMP/env; its lock file comes with the first package sourced into it
                 ScriptEnvironments.peek(name).dir.mkdirs()
-                println("env '$name' made at ${ScriptEnvironments.peek(name).dir.shown}; environment(SettingsEnv(\"$name\")) in a script sources it, or amie -e $name")
+                println("env '$name' made at ${ScriptEnvironments.peek(name).dir.shown}; environment(SettingsEnv(\"$name\")) in a script sources it, or vektor -e $name")
                 Amie.EXIT_OK
             }
             "use" -> {
@@ -293,7 +293,7 @@ object TemplatesCommand : Command("template", "Saved scripts") {
                         if (d.isNotEmpty()) println(Style.dim("  " + Table.cut(d, width - 2)))
                     }
                     println()
-                    println(Style.dim("amie template show \"<name>\" prints one, run runs it, export makes a bundle of it; a name or its id, as the file in AMP/templates. Running means in this process"))
+                    println(Style.dim("vektor template show \"<name>\" prints one, run runs it, export makes a bundle of it; a name or its id, as the file in AMP/templates. Running means in this process"))
                 }
                 Amie.EXIT_OK
             }
@@ -327,7 +327,7 @@ object TemplatesCommand : Command("template", "Saved scripts") {
             "new" -> {
                 val name = flags.requireWord(0, "the template's name") ?: return Amie.EXIT_USAGE
                 if (Starters.template(name) != null) return fail("A template '$name' exists already; template edit \"$name\" opens it")
-                val project = flags.valueOf("--project")?.let { p -> p.takeIf(ProjectTemplates::exists) ?: return fail("No project '$p'; amie new $p makes it") }
+                val project = flags.valueOf("--project")?.let { p -> p.takeIf(ProjectTemplates::exists) ?: return fail("No project '$p'; vektor new $p makes it") }
                 val code = (project?.let { "environment(SettingsEnv(\"${ProjectTemplates.env(it)}\"))\n\n" } ?: "") + "log(\"$name: hello\")\n"
                 val t = ScriptTemplates.save(name, code, flags.valueOf("--description").orEmpty(), emptyList(), "new")
                 project?.let { ProjectTemplates.write(it, ProjectTemplates.ids(it) + t.id) }
@@ -450,7 +450,7 @@ object LibCommand : Command("lib", "Use it from your own program") {
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
-        val home = AmieModels.home() ?: return fail("This amie doesn't run from an install, so it has no library to give: install it with amie/install.sh")
+        val home = AmieModels.home() ?: return fail("This vektor doesn't run from an install, so it has no library to give: install it with amie/install.sh")
         val lib = File(home, "lib")
         return when (action) {
             "repo" -> println(File(home, "repo").path).let { Amie.EXIT_OK }
