@@ -32,18 +32,19 @@ import java.time.Instant
 /** The interface's pages, read from the AMP folder, this process and the others that answer on it */
 object HomePages {
     private val back = Choice("Back", Act.Back)
-    private val open = "●" to Ink.GREEN
-    private val nothing = "○" to Ink.DIM
+    private val open = Home.ON to Ink.GREEN
+    private val nothing = Home.OFF to Ink.LINE
 
     fun sessions(here: LiveSessions.Process, others: List<LiveSessions.Process>): Page {
         val processes = listOf(here to true) + others.map { it to false }
         return Page(
             "Sessions",
-            // This process is shown once something is open in it: before that the interface itself is all there is to it
-            processes.filter { (p, own) -> !own || p.sessions.isNotEmpty() }.flatMap { (p, own) -> listOf(process(p, own)) + p.sessions.map { session(p, own, it) } },
-            empty = "Nothing is open. What a script, a program or the interpreter opens (a model, a group, a package) shows here while it is open, from every process that uses this AMP folder.",
+            // A process with nothing open is on the Resources page only
+            processes.filter { (p, _) -> p.sessions.isNotEmpty() }.flatMap { (p, own) -> listOf(process(p, own)) + p.sessions.map { session(p, own, it) } },
+            empty = "Nothing open.",
+            starts = listOf("val model = initMod(\"name\")" to "open a model", "amie run main.kts" to "run a script"),
             count = processes.sumOf { it.first.sessions.size },
-            live = true,
+            live = "open", columns = listOf("Name", "Id", "Kind", "State"),
         )
     }
 
@@ -52,14 +53,16 @@ object HomePages {
         val name = if (own) "This amie" else p.label.ifEmpty { "a process" }
         return Item(
             "process:${p.pid}", name, "pid ${p.pid} · " + if (n == 0) "nothing open" else "$n open",
+            cells = listOf("pid ${p.pid}", "process", if (n == 0) "nothing open" else "$n open"),
             mark = if (n == 0) nothing else open,
-            details = listOf("Process" to "${p.pid}", "Runs for" to since(p.startedAt), "Open" to "$n") + listOfNotNull(MemoryNow.footprintOf(p.pid)?.let { "Memory" to bytes(it) }),
-            choices = if (n == 0) emptyList() else listOf(Choice(if (n == 1) "Terminate its session" else "Terminate its $n sessions", Act.Close(p.pid.takeIf { !own }, "all", "every session of $name"), Ink.RED), back),
+            details = listOf("Process" to "${p.pid}", "Up for" to since(p.startedAt), "Open" to "$n") + listOfNotNull(MemoryNow.footprintOf(p.pid)?.let { "Memory" to bytes(it) }),
+            choices = if (n == 0) emptyList() else listOf(Choice(if (n == 1) "Terminate" else "Terminate all $n", Act.Close(p.pid.takeIf { !own }, "all", "every session of $name"), Ink.RED), back),
         )
     }
 
     private fun session(p: LiveSessions.Process, own: Boolean, s: LiveSessions.Row) = Item(
         "session:${p.pid}:${s.key.ifEmpty { "${s.kind}:${s.id}" }}", s.name, "#${s.id} · ${s.kind}" + if (s.running) " · running" else "",
+        cells = listOf("#${s.id}", s.kind, if (s.running) "running" else "idle"),
         mark = open, indent = 2,
         details = listOfNotNull(
             "Kind" to s.kind, "State" to if (s.running) "running" else "open, idle", "Open for" to since(s.openedAt),
@@ -73,24 +76,26 @@ object HomePages {
         "Models",
         listed.map { m ->
             Item(
-                "model:${m.kind}:${m.name}", m.name, listOf(m.kind, m.version, m.origin).filter { it.isNotEmpty() }.joinToString(" · "),
-                mark = when (m.check) { "checked" -> "✓" to Ink.GREEN; "failed" -> "✗" to Ink.RED; else -> "·" to Ink.DIM },
+                "model:${m.kind}:${m.name}", m.name,
+                cells = listOf(m.kind, m.version, m.check.ifEmpty { "–" }, m.origin),
+                mark = when (m.check) { "checked" -> Home.ON to Ink.GREEN; "failed" -> "✗" to Ink.RED; else -> nothing },
                 details = listOfNotNull(
                     "Kind" to m.kind, m.version.takeIf { it.isNotEmpty() }?.let { (if (m.kind == "intent") "Version" else "Format") to it }, m.origin.takeIf { it.isNotEmpty() }?.let { "From" to it },
-                    "Check" to m.check.ifEmpty { "not checked yet" }, m.labels.takeIf { it.isNotEmpty() }?.let { "Labels" to labelsCell(it) }, "File" to m.file.path,
+                    m.check.takeIf { it.isNotEmpty() }?.let { "Check" to it }, m.labels.takeIf { it.isNotEmpty() }?.let { "Labels" to labelsCell(it) }, "File" to inAmp(m.file),
                 ),
                 choices = listOfNotNull(
-                    Choice("Open in the interpreter", Act.Type("val model = initMod(${m.name.quoted()})"), Ink.ACCENT),
-                    Choice("Everything known of it", command("model", "info", m.name)),
-                    Choice("Open its graph", command("model", "graph", m.name)).takeIf { OnnxCommand.graphsIn(ModelFolders.amp.modelDir(m.name) ?: m.file).isNotEmpty() },
-                    Choice("Its last validation", command("model", "validate", m.name)).takeIf { m.kind == "intent" },
-                    Choice("Check that it opens", command("model", "check", m.name)),
+                    Choice("Open", Act.Type("val model = initMod(${m.name.quoted()})"), Ink.ACCENT),
+                    Choice("Info", command("model", "info", m.name)),
+                    Choice("Graph", command("model", "graph", m.name)).takeIf { OnnxCommand.graphsIn(ModelFolders.amp.modelDir(m.name) ?: m.file).isNotEmpty() },
+                    Choice("Validation", command("model", "validate", m.name)).takeIf { m.kind == "intent" },
+                    Choice("Check", command("model", "check", m.name)),
                     back,
                 ),
             )
         },
-        empty = "No models yet. amie hf import owner/name brings one in from Hugging Face, amie model build data.csv trains one.",
-        count = listed.size,
+        empty = "No models yet.",
+        starts = listOf("amie hf import owner/name" to "from Hugging Face", "amie model build data.csv" to "train one"),
+        count = listed.size, columns = listOf("Name", "Kind", "Version", "Check", "From"), stays = true,
     )
 
     /** The groups of models asked together, and the graphs merged from several: each merge is the group of the models in it */
@@ -98,30 +103,33 @@ object HomePages {
         "Groups",
         merged.map(::merged) + asked.map { g ->
             Item(
-                "group:${g.env}:${g.name}", g.name, "${g.models.size} model${if (g.models.size == 1) "" else "s"} · env ${g.env}", mark = "·" to Ink.DIM,
+                "group:${g.env}:${g.name}", g.name, "${g.models.size} model${if (g.models.size == 1) "" else "s"} · env ${g.env}",
+                cells = listOf("asked together", "${g.models.size}", g.env),
                 details = listOf("Env" to g.env, "Models" to g.models.joinToString(", ").ifEmpty { "none" }),
                 choices = listOfNotNull(
-                    Choice("Open in the interpreter", Act.Type("val swarm = group(${g.name.quoted()})"), Ink.ACCENT),
-                    Choice("Open the graph of one of its models", command("group", "graph", g.name, "--env", g.env)).takeIf { g.models.isNotEmpty() }, back,
+                    Choice("Open", Act.Type("val swarm = group(${g.name.quoted()})"), Ink.ACCENT),
+                    Choice("Graph", command("group", "graph", g.name, "--env", g.env)).takeIf { g.models.isNotEmpty() }, back,
                 ),
             )
         },
-        empty = "No groups. amie group add name model model makes one of models asked together, amie onnx merge a b -o ab.onnx one graph of several.",
-        count = asked.size + merged.size,
+        empty = "No groups yet.",
+        starts = listOf("amie group add name model model" to "ask models together", "amie onnx merge a b -o ab.onnx" to "merge graphs"),
+        count = asked.size + merged.size, columns = listOf("Name", "Kind", "Models", "Env"),
     )
 
     private fun merged(m: MergedGraphs.Merged) = Item(
-        "merged:${m.file.path}", m.name, "merged graph · ${m.parts.size} models · ${m.how}", mark = "◆" to Ink.PURPLE,
+        "merged:${m.file.path}", m.name, "merged graph · ${m.parts.size} models · ${m.how}",
+        cells = listOf("merged graph", "${m.parts.size}", ""),
         details = listOf(
             "Models" to m.parts.joinToString(", ") { it.key }, "Joined" to if (m.how == "parallel") "side by side" else "one after another", "Operators" to "${m.nodes}",
-            "Ran on" to m.runtime, "Merged" to m.createdAt.take(10), "File" to m.file.path,
+            "Ran on" to m.runtime, "Merged" to m.createdAt.take(10), "File" to inAmp(m.file),
         ),
         choices = listOf(
-            Choice("Open its graph", command("onnx", "view", m.file.path), Ink.ACCENT),
-            Choice("Open in the interpreter", Act.Type("val model = initModOptim(${m.file.path.quoted()})")),
-            Choice("Check it against its models", command("group", "check", m.name)),
-            Choice("What its record says", command("group", "info", m.name)),
-        ) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Open the graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
+            Choice("Graph", command("onnx", "view", m.file.path), Ink.ACCENT),
+            Choice("Open", Act.Type("val model = initModOptim(${m.file.path.quoted()})")),
+            Choice("Check", command("group", "check", m.name)),
+            Choice("Info", command("group", "info", m.name)),
+        ) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
     )
 
     /** A menu has room for so many of a merge's models */
@@ -134,18 +142,20 @@ object HomePages {
             jars.map { jar ->
                 val meta = PackageMetadata.read(jar)
                 Item(
-                    "package:${jar.name}", jar.name, listOfNotNull(meta?.version, bytes(jar.length())).joinToString(" · "), mark = "·" to Ink.DIM,
-                    details = listOfNotNull(meta?.name?.let { "Name" to it }, meta?.version?.let { "Version" to it }, meta?.description?.let { "About" to it }, "Size" to bytes(jar.length()), "File" to jar.path),
+                    "package:${jar.name}", jar.name, listOfNotNull(meta?.version, bytes(jar.length())).joinToString(" · "),
+                    cells = listOf(meta?.version.orEmpty(), bytes(jar.length()), meta?.description.orEmpty()),
+                    details = listOfNotNull(meta?.name?.let { "Name" to it }, meta?.version?.let { "Version" to it }, meta?.description?.let { "About" to it }, "Size" to bytes(jar.length()), "File" to inAmp(jar)),
                     choices = listOf(
-                        Choice("Open in the interpreter", Act.Type("val pack = initMod(${jar.name.quoted()})"), Ink.ACCENT),
-                        Choice("Everything known of it", command("package", "info", jar.name)),
-                        Choice("Its config", command("package", "config", jar.name)),
+                        Choice("Open", Act.Type("val pack = initMod(${jar.name.quoted()})"), Ink.ACCENT),
+                        Choice("Info", command("package", "info", jar.name)),
+                        Choice("Config", command("package", "config", jar.name)),
                         back,
                     ),
                 )
             },
-            empty = "No package jars. amie package search lists those there are, amie package add x.jar brings one in.",
-            count = jars.size,
+            empty = "No packages yet.",
+            starts = listOf("amie package search" to "find one", "amie package add x.jar" to "add one"),
+            count = jars.size, columns = listOf("Jar", "Version", "Size", "About"),
         )
     }
 
@@ -158,29 +168,26 @@ object HomePages {
         val every = listOf(here) + others
         val loaded = every.flatMap { it.models.orEmpty() }
         val total = loaded.sumOf { it.bytes }
-        return Page("Resources", listOf(
-            Item("ram", "Machine RAM", "${bytes(taken)} of ${bytes(stats.physicalBytes)}", share = share(taken),
-                details = listOf("In use" to bytes(taken), "To be had" to bytes(stats.physicalBytes - taken), "In all" to bytes(stats.physicalBytes))),
-            Item("cpu", "Machine CPU", percent(stats.systemCpu), share = stats.systemCpu.coerceAtLeast(0.0),
+        return Page(Home.RESOURCES, listOf(
+            Item("ram", "Memory", "${bytes(taken)} of ${bytes(stats.physicalBytes)}", share = share(taken),
+                details = listOf("Used" to bytes(taken), "Free" to bytes(stats.physicalBytes - taken), "Total" to bytes(stats.physicalBytes))),
+            Item("cpu", "CPU", "${stats.processors} cores", share = stats.systemCpu.coerceAtLeast(0.0),
                 details = listOf("Load" to percent(stats.systemCpu), "Cores" to "${stats.processors}")),
-            Item("heap", "This amie's heap", "${bytes(stats.heapUsedBytes)} of ${bytes(stats.heapMaxBytes)}", share = stats.heapShare,
-                details = listOf("In use" to bytes(stats.heapUsedBytes), "May grow to" to bytes(stats.heapMaxBytes), "Runs for" to uptime(stats.uptime), "Threads" to "${stats.threads}", "CPU" to percent(stats.processCpu))),
-            Item("pool", "Model pool", if (loaded.isEmpty()) "no model loaded" else "${about(loaded)} · ${loaded.size} loaded", mark = if (loaded.isEmpty()) nothing else open, share = share(total),
+            Item("heap", "Heap", "${bytes(stats.heapUsedBytes)} of ${bytes(stats.heapMaxBytes)}", share = stats.heapShare,
+                details = listOf("Used" to bytes(stats.heapUsedBytes), "Limit" to bytes(stats.heapMaxBytes), "Up for" to uptime(stats.uptime), "Threads" to "${stats.threads}", "CPU" to percent(stats.processCpu))),
+            Item("pool", "Model pool", if (loaded.isEmpty()) "no model loaded" else "${about(loaded)} · ${loaded.size} loaded", share = share(total),
                 details = listOfNotNull(
-                    "Memory" to "${about(loaded)}, ${percent(share(total))} of the machine's",
+                    "Memory" to about(loaded),
                     "Models" to loaded.sortedByDescending { it.bytes }.joinToString(", ") { "${it.name} ${about(listOf(it))}" }.ifEmpty { "none loaded" },
-                    "On disk" to bytes(loaded.sumOf { it.fileBytes }),
                     "Runs" to "${loaded.sumOf { it.runs }}, ${loaded.sumOf { it.running }} now",
-                    "Processes" to "${every.count { !it.models.isNullOrEmpty() }}",
-                    "Holds" to every.flatMap { it.pooled }.joinToString(", ").ifEmpty { "nothing" },
                     every.count { it.models == null }.takeIf { it > 0 }?.let { "Not counted" to "$it of an earlier amie" },
                 )),
-            Item("own", "This amie", bytes(own), mark = if (here.sessions.isEmpty()) nothing else open, share = share(own),
-                details = listOfNotNull("Process" to "${here.pid}", "Resident" to bytes(now?.residentBytes ?: stats.residentBytes), now?.footprintBytes?.let { "Footprint" to bytes(it) }, "Sessions" to "${here.sessions.size}", "Serving" to "${stats.listening}") + models(here)),
+            Item("own", "This amie", bytes(own), share = share(own),
+                details = listOfNotNull("Process" to "${here.pid}", "Sessions" to "${here.sessions.size}", "Serving" to "${stats.listening}") + models(here)),
         ) + here.models.orEmpty().map { model(here, it, total, ::share) } + others.flatMap { p ->
             val memory = MemoryNow.footprintOf(p.pid)
             val line = process(p, own = false)
-            listOf(line.copy(note = memory?.let(::bytes) ?: "", share = memory?.let(::share), details = line.details + models(p))) + p.models.orEmpty().map { model(p, it, total, ::share) }
+            listOf(line.copy(mark = " " to Ink.PLAIN, note = memory?.let(::bytes) ?: "", share = memory?.let(::share), details = line.details + models(p))) + p.models.orEmpty().map { model(p, it, total, ::share) }
         })
     }
 
@@ -192,37 +199,43 @@ object HomePages {
 
     private fun model(p: LiveSessions.Process, m: LiveSessions.Model, total: Long, share: (Long) -> Double) = Item(
         "usage:${p.pid}:${m.key}", m.name, "${about(listOf(m))} · ${m.runs} run${if (m.runs == 1) "" else "s"}" + if (m.running > 0) " · running" else "",
-        mark = open, indent = 2, share = share(m.bytes),
+        indent = 2, share = share(m.bytes),
         details = listOfNotNull(
             "Kind" to m.kind,
-            "Memory" to if (m.measured) "${bytes(m.bytes)}, measured as it loaded" else "~${bytes(m.bytes)}, what its files weigh: its load could not be measured",
-            "Share" to "${percent(if (total <= 0) 0.0 else m.bytes.toDouble() / total)} of what the models take",
+            "Memory" to if (m.measured) bytes(m.bytes) else "~${bytes(m.bytes)}, from its files",
+            "Share" to percent(if (total <= 0) 0.0 else m.bytes.toDouble() / total),
             "On disk" to bytes(m.fileBytes),
             "Runs" to "${m.runs}, ${m.running} now",
             m.runMillis?.let { "Run time" to "$it ms" + if (m.runs > 0) ", %.1f ms a run".format(java.util.Locale.US, it.toDouble() / m.runs) else "" },
-            "Used by" to m.usedBy.joinToString(", ").ifEmpty { "nothing in the pool" },
+            "Used by" to m.usedBy.joinToString(", ").ifEmpty { "nothing" },
             "Process" to "${p.pid}",
         ),
     )
 
+    /** What More... has under its pages */
     fun interpreter() = Page(Home.INTERPRETER, listOf(
-        entry("The interpreter", "lines of Kotlin script, kept from one to the next; :ui comes back here", Act.Type(null), ">" to Ink.PURPLE),
-        entry("Its commands", ":help", Act.Type(":help")),
-        entry("The script's functions", ":api", Act.Type(":api")),
-        entry("Recorded runs", ":runs", Act.Type(":runs")),
-        entry("Examples", "amie example", Act.Command("example")),
-        entry("The command line", "amie --help", Act.Command("--help")),
-        entry("The learn book", ":docs", Act.Type(":docs")),
+        entry("Functions", Act.Type(":api"), "Scripts"),
+        entry("Examples", Act.Command("example"), "Scripts"),
+        entry("Runs", Act.Type(":runs"), "Scripts"),
+        entry("Learn", Act.Type(":docs"), "Help"),
+        entry("Prompt commands", Act.Type(":help"), "Help"),
+        entry("Command line", Act.Command("--help"), "Help"),
     ))
 
-    private fun entry(name: String, note: String, act: Act, mark: Pair<String, Ink> = "·" to Ink.DIM) =
-        Item(name, name, note, mark, details = listOf("Does" to note), choices = listOf(Choice(name, act)))
+    private fun entry(name: String, act: Act, section: String) = Item(name, name, choices = listOf(Choice(name, act)), section = section)
 
-    /** What stands beside the logo */
-    fun about(): List<String> = listOf("amie ${org.example.project.AmieBuild.version} · Kotlin ${Banner.kotlinVersion}", "env ${ScriptEnvironments.current?.name ?: "default"}", AmpFolder.dir.path)
+    /** The status over the main menu, under what is open and serving */
+    fun about(): List<Pair<String, String>> = listOf(
+        "Env" to (ScriptEnvironments.current?.name ?: "default"),
+        "AMP" to homely(AmpFolder.dir.path),
+        "Version" to "${org.example.project.AmieBuild.version} · Kotlin ${Banner.kotlinVersion}",
+    )
 
     /** A command line whose words may hold spaces, as [CommandLine.split] reads it back */
     internal fun command(vararg words: String) = Act.Command(words.joinToString(" ") { w -> if (w.all { !it.isWhitespace() && it != '"' && it != '\'' }) w else if ('"' in w) "'$w'" else "\"$w\"" })
+
+    /** A file by its way from the AMP folder, which stands over the page */
+    private fun inAmp(file: File): String = if (file.startsWith(AmpFolder.dir)) file.relativeTo(AmpFolder.dir).path else homely(file.path)
 
     private fun since(at: String): String = runCatching { uptime(Duration.between(Instant.parse(at), Instant.now())) }.getOrDefault("")
 }

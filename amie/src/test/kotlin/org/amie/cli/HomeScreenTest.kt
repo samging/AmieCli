@@ -40,9 +40,9 @@ class HomeScreenTest {
         assertTrue(HomeScreen.fits(terminal))
         val before = terminal.attributes.getLocalFlag(Attributes.LocalFlag.ISIG)
         val left = CompletableFuture.supplyAsync { screen.show() }
-        for (page in listOf("Sessions", "Models", "Groups", "Packages", "Resources", "Serving")) waitFor(page)
+        for (page in listOf("Sessions", "Serving", "Models", "Prompt", "More...", "Exit")) waitFor(page)
         type("\t"); type("\t"); type("\u0012")
-        waitFor("Reading the AMP folder again")
+        waitFor("Reading…")
         type("\u0004")
         assertEquals(Act.Back, left.get(20, TimeUnit.SECONDS))
         assertTrue(shown.toString().trimEnd().endsWith("\u001b[?1049l"), "the plain screen is back")

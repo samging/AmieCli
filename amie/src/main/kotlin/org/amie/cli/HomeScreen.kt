@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  */
 class HomeScreen(private val terminal: Terminal) {
     private val keys = KeyReader { wait -> terminal.reader().read(wait) }
-    private val home = Home(listOf(Page("Sessions", emptyList(), LOADING), Page("Models", emptyList(), LOADING), Page("Groups", emptyList(), LOADING), Page("Packages", emptyList(), LOADING), Page("Resources", emptyList(), LOADING), Page(ServingPage.TITLE, emptyList(), LOADING), HomePages.interpreter()), HomePages::about) { closing(it) }
+    private val home = Home(listOf("Sessions", ServingPage.TITLE, "Models", "Groups", "Packages", Home.RESOURCES).map { Page(it, emptyList(), LOADING, stays = it == "Models", live = "open".takeIf { _ -> it == "Sessions" || it == ServingPage.TITLE }) } + HomePages.interpreter(), HomePages::about) { closing(it) }
 
     /** The pages as last read, by their place; what the reading thread says when it closed something */
     @Volatile private var fresh: Map<Int, Page> = emptyMap()
@@ -93,9 +93,9 @@ class HomeScreen(private val terminal: Terminal) {
                 key = next
             }
             clicked = key is Key.Clicked
-            if (key == Key.Named.REFRESH) { worker?.execute(::readFolder); home.said = "Reading the AMP folder again…" }
+            if (key == Key.Named.REFRESH) { worker?.execute(::readFolder); home.said = "Reading…" }
             else home.press(key)?.let { return it }
-            val resources = home.page == RESOURCES
+            val resources = home.page == Home.RESOURCES
             if (resources && !onResources) { onResources = true; worker?.execute(::readLive) }
             onResources = resources
             changed = true
@@ -177,11 +177,11 @@ class HomeScreen(private val terminal: Terminal) {
 
     companion object {
         private const val SESSIONS = 0
-        private const val MODELS = 1
-        private const val GROUPS = 2
-        private const val PACKAGES = 3
-        private const val RESOURCES = 4
-        private const val SERVING = 5
+        private const val SERVING = 1
+        private const val MODELS = 2
+        private const val GROUPS = 3
+        private const val PACKAGES = 4
+        private const val RESOURCES = 5
         private const val LOADING = "Reading…"
         private const val LOOK_MS = 200L
         private const val GROWN = 24L shl 20

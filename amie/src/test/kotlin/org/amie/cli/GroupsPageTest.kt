@@ -27,19 +27,19 @@ class GroupsPageTest {
         assertEquals(3, page.count)
         val offered = choices("both")
         // The folder has a space in it: the command line is read back as one word
-        assertEquals(listOf("onnx", "view", both.path), CommandLine.split((offered["Open its graph"] as Act.Command).line))
-        assertEquals(listOf("onnx", "view", left.path), CommandLine.split((offered["Open the graph of a"] as Act.Command).line))
-        assertTrue("Open the graph of b" !in offered)
+        assertEquals(listOf("onnx", "view", both.path), CommandLine.split((offered["Graph"] as Act.Command).line))
+        assertEquals(listOf("onnx", "view", left.path), CommandLine.split((offered["Graph of a"] as Act.Command).line))
+        assertTrue("Graph of b" !in offered)
     }
 
     @Test
     fun `a group offers the graphs of its models when it has any`() {
-        assertEquals(Act.Command("group graph weather --env default"), choices("weather")["Open the graph of one of its models"])
-        assertEquals(setOf("Open in the interpreter", "Back"), choices("none").keys)
+        assertEquals(Act.Command("group graph weather --env default"), choices("weather")["Graph"])
+        assertEquals(setOf("Open", "Back"), choices("none").keys)
     }
 
     @Test
     fun `it draws with what was merged`() {
-        for (width in listOf(60, 96, 200)) assertTrue(Home(listOf(page)).draw(width, 30).plain().any { "both" in it && "merged graph" in it }, "$width")
+        for (width in listOf(60, 96, 200)) assertTrue(Home(listOf(page)).apply { open("Groups") }.draw(width, 30).plain().any { "both" in it && "merged graph" in it }, "$width")
     }
 }

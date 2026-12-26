@@ -28,8 +28,9 @@ object ServingPage {
 
     fun page(found: List<ServedCommand.Found>) = Page(
         TITLE, found.map(::item),
-        empty = "Nothing answers now. A model served, an adapter or a graph shows here with its URL, whichever amie started it: amie adapter serve app <model> starts an adapter, and Models has each model's graph.",
-        count = found.count { it.running }, live = true,
+        empty = "Nothing serving.",
+        starts = listOf("amie adapter serve app model" to "one URL for any model", "amie model serve model" to "serve a model"),
+        count = found.count { it.running }, live = "answering", columns = listOf("Name", "Kind", "Model", "State", "Requests"),
     )
 
     private fun item(f: ServedCommand.Found): Item {
@@ -39,20 +40,21 @@ object ServingPage {
         return Item(
             "served:${f.pid}:${e.key}", e.name,
             when { !f.running -> "adapter · $behind · not running"; graph -> "graph"; e.kind == Served.ADAPTER -> "adapter · $behind · ${e.requests} requests"; else -> "model · ${e.requests} requests" },
-            mark = if (f.running) "●" to Ink.GREEN else "○" to Ink.DIM,
+            cells = listOf(e.kind, if (graph) File(behind).name else behind, if (f.running) "answering" else "not running", if (graph || !f.running) "" else "${e.requests}"),
+            mark = if (f.running) Home.ON to Ink.GREEN else Home.OFF to Ink.LINE,
             details = listOfNotNull(
                 "URL" to e.url, "Kind" to e.kind, (if (graph) "Folder" else "Model") to behind,
-                e.takes.joinToString().takeIf { it.isNotEmpty() }?.let { "Takes" to it }, e.kept.joinToString().takeIf { it.isNotEmpty() }?.let { "Kept" to "$it, in memory to go back to" },
+                e.takes.joinToString().takeIf { it.isNotEmpty() }?.let { "Takes" to it }, e.kept.joinToString().takeIf { it.isNotEmpty() }?.let { "Kept" to "$it" },
                 "Requests".takeIf { f.running && !graph }?.let { it to "${e.requests}" + if (e.errors > 0) ", ${e.errors} failed" else "" },
                 "Changed".takeIf { f.running && e.kind == Served.ADAPTER }?.let { it to "${e.switches} times" },
-                e.note?.let { "Note" to "it $it" }, "Key".takeIf { e.locked }?.let { it to "a request needs it" },
+                e.note?.let { "Note" to "it $it" }, "Key".takeIf { e.locked }?.let { it to "required" },
                 runCatching { uptime(Duration.between(Instant.parse(e.since), Instant.now())) }.getOrNull()?.let { "Up for" to it },
                 "Process" to if (!f.running) "none" else f.pid?.let { "$it, ${f.label}" } ?: "one that doesn't say which",
             ),
             choices = listOfNotNull(
-                if (graph) Choice("Open its page", HomePages.command("served", "graph", "${f.pid}:${e.key}"), Ink.ACCENT) else Choice("Open its graph", HomePages.command("onnx", "view", e.model)),
-                Choice("Change its model", HomePages.command("adapter", "use", e.name), Ink.ACCENT).takeIf { e.kind == Served.ADAPTER },
-                Choice("Start it here", HomePages.command("adapter", "serve", e.name), Ink.ACCENT).takeIf { !f.running },
+                if (graph) Choice("Open", HomePages.command("served", "graph", "${f.pid}:${e.key}"), Ink.ACCENT) else Choice("Graph", HomePages.command("onnx", "view", e.model)),
+                Choice("Change model", HomePages.command("adapter", "use", e.name), Ink.ACCENT).takeIf { e.kind == Served.ADAPTER },
+                Choice("Start", HomePages.command("adapter", "serve", e.name), Ink.ACCENT).takeIf { !f.running },
                 f.pid?.let { Choice("Stop", Act.Close(it, CLOSES + e.key, e.name), Ink.RED) },
                 Choice("Back", Act.Back),
             ),

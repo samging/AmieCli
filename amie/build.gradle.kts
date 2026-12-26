@@ -26,8 +26,27 @@ kotlin {
 // The interpreter's version
 val amieVersion = "1.2.0"
 
+// The Maven repository of the library (runtime's libraryRepo), which goes into the distribution as repo/
+val libraryRepo = configurations.create("libraryRepo") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+// What a program that uses the library runs with: the rest of the class path is the interpreter's own
+val libraryRuntime = configurations.create("libraryRuntime") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+
 dependencies {
     implementation(project(":runtime"))
+    libraryRepo(project(path = ":runtime", configuration = "libraryRepoElements"))
+    libraryRuntime(project(":runtime"))
+    // The engine keeps its own dependencies to itself; these two the interpreter's code calls as well
+    implementation("modelrt:modelrt:0.3.2")
     // Line editing and history at the REPL's prompt
     implementation("org.jline:jline:3.27.1")
     // The bar a conversion shows while it runs (initModOptim, convertMod)
@@ -35,6 +54,8 @@ dependencies {
     // The engine's loggers write through slf4j-simple, at the levels Output.install sets
     runtimeOnly(libs.slf4j.simple)
     testImplementation(kotlin("test"))
+    // getDirectory() answers an okio path
+    testImplementation(libs.okio)
 }
 
 application {
@@ -60,12 +81,44 @@ tasks.processResources {
     from("learn") { into("learn") }
 }
 
+//
+// lib/ holds the library and what it runs with, and lib/cli what is the interpreter's alone (its commands, the line
+// editor, the logger): a program that puts the jars of `amie lib` on its classpath gets no second logger or terminal
+val libraryJars = libraryRuntime.elements.map { files -> files.map { it.asFile.name }.toSet() }
 tasks.startScripts {
     val jdk = file("jdk.sh")
     inputs.file(jdk)
+    val library = libraryJars
+    inputs.property("libraryJars", library)
+    val all = classpath!!.elements.map { files -> files.map { it.asFile.name } }
     doLast {
         val mark = "# Determine the Java command to use to start the JVM."
-        unixScript.writeText(unixScript.readText().replace(mark, jdk.readText() + "\n" + mark))
+        val own = all.get().filter { it !in library.get() }
+        fun moved(script: String, from: String, to: String) = own.fold(script) { text, jar ->
+            check(from + jar in text) { "the start script names no $jar" }
+            text.replace(from + jar, to + jar)
+        }
+        unixScript.writeText(moved(unixScript.readText(), "\$APP_HOME/lib/", "\$APP_HOME/lib/cli/").replace(mark, jdk.readText() + "\n" + mark))
+        windowsScript.writeText(moved(windowsScript.readText(), "%APP_HOME%\\lib\\", "%APP_HOME%\\lib\\cli\\"))
+    }
+}
+
+distributions {
+    main {
+        contents {
+            from(libraryRepo) { into("repo") }
+        }
+    }
+}
+// Said to each task and not to the distribution's contents, whose jars come from a spec of the application plugin's own
+listOf(tasks.installDist, tasks.distZip, tasks.distTar).forEach { task ->
+    task.configure {
+        val library = libraryJars
+        inputs.property("libraryJars", library)
+        eachFile {
+            val folder = relativePath.parent
+            if (folder.lastName == "lib" && name.endsWith(".jar") && name !in library.get()) relativePath = folder.append(false, "cli").append(true, name)
+        }
     }
 }
 

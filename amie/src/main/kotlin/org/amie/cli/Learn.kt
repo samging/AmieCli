@@ -16,10 +16,10 @@ package org.amie.cli
 import java.io.File
 
 /** `amie docs`: the learn book, amie chapter by chapter from the first line to a model served, as HTML in the browser */
-object LearnCommand : Command("docs", "The learn book: the prompt, scripts, models, groups, packages, envs, templates and serving, chapter by chapter") {
+object LearnCommand : Command("docs", "The learn book") {
     override val actions = listOf(
         "docs" to "opens the book in the browser",
-        "docs path" to "prints where the book is, for a browser of your own",
+        "docs path" to "prints where it is",
     )
     override val defaultAction = "open"
 

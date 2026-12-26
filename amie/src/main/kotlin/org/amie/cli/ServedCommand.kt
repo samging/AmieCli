@@ -20,11 +20,11 @@ import org.example.project.components.terminal.window.controller.runtime.Served
 import java.io.File
 
 /** `amie served`: what answers now in every amie process of this AMP folder, the models, the adapters and the graphs */
-object ServedCommand : Command("served", "What answers now, in every amie process that uses this AMP folder: the models served, the adapters and the graphs shown, each with its URL") {
+object ServedCommand : Command("served", "What is serving now") {
     override val actions = listOf(
-        "served" to "every address answering now: a model (model serve, or serve() in a script), an adapter with the model behind it, a graph (onnx view), and the process each is in; the saved adapters that aren't running too",
-        "served graph <name> [--port 8080] [--no-open]" to "shows the ONNX graph of the model behind that name; for a graph shown already, opens its page again",
-        "served stop <name>" to "stops it, in whichever process it is; a process that was only serving it ends. adapter:<name>, model:<name> or <pid>:<name> when several have the name; all stops everything",
+        "served" to "every address answering now",
+        "served graph <name> [--port 8080] [--no-open]" to "its graph, in the browser",
+        "served stop <name>" to "stops it; all stops everything",
     )
     override val usage = "amie served [action] [args]"
     override val defaultAction = "list"

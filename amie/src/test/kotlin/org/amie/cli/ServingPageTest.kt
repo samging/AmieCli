@@ -19,6 +19,7 @@ class ServingPageTest {
     private val home = Home(listOf(page)) { closed += it }
 
     private fun choose(row: Int, label: String): Act? {
+        home.open(ServingPage.TITLE)
         repeat(found.size) { home.press(Key.Named.UP) }
         repeat(row) { home.press(Key.Named.DOWN) }
         home.press(Key.Named.ENTER)
@@ -28,22 +29,23 @@ class ServingPageTest {
 
     @Test
     fun `the graph, the change of model and the stop`() {
-        assertEquals(Act.Command("onnx view maid"), choose(0, "Open its graph"))
-        assertEquals(Act.Command("adapter use app"), choose(1, "Change its model"))
-        assertEquals(Act.Command("served graph 9:graph:model.onnx"), choose(2, "Open its page"))
+        assertEquals(Act.Command("onnx view maid"), choose(0, "Graph"))
+        assertEquals(Act.Command("adapter use app"), choose(1, "Change model"))
+        assertEquals(Act.Command("served graph 9:graph:model.onnx"), choose(2, "Open"))
         assertNull(choose(1, "Stop"))
         assertEquals(Act.Close(8, "served:adapter:app", "app"), closed.single())
     }
 
     @Test
     fun `an adapter that isn't running can be started and not stopped`() {
-        assertEquals(Act.Command("adapter serve old"), choose(3, "Start it here"))
+        assertEquals(Act.Command("adapter serve old"), choose(3, "Start"))
         assertTrue(page.items[3].choices.none { it.label == "Stop" })
         assertEquals(3, page.count)
     }
 
     @Test
     fun `it draws at every size`() {
+        home.open(ServingPage.TITLE)
         for (width in listOf(60, 96, 200)) assertTrue(home.draw(width, 30).plain().any { "app" in it && "dummy" in it }, "$width")
     }
 }

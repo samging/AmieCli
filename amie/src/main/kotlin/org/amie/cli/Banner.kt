@@ -39,7 +39,7 @@ object Banner {
             )} ${System.getProperty("java.version")}, ${System.getProperty("os.name")} ${System.getProperty("os.arch")}"
 
     /** The banner, the version line and how to get help, as python's greeting goes */
-    fun greetingFor(amp: String): String =
+    fun greeting(): String =
         Style.logo(LOGO) + "\n" + versionLine + "\n" +
-            Style.dim("Type :help for the commands, :ui for the interface, :api for the script's functions, :docs for the book, :quit to leave. AMP: $amp")
+            Style.dim(":help  :ui  :api  :docs  :quit")
 }

@@ -36,8 +36,8 @@ fun interface AmieBlock<T> {
  * runs, in the env asked for, and what it opened closed when it ends, as an ortClosable block's is. [script] is the
  * same API with nothing managed.
  *
- * It runs only from an installed interpreter: its classes must come from the install's lib folder (`amie lib` prints
- * it), so a program and the `amie` beside it are one version. From its first use the process answers the
+ * It runs only from an installed interpreter: its classes must come from the install's lib folder or its Maven repository
+ * (`amie lib` and `amie lib repo` print them), so a program and the `amie` beside it are one version. From its first use the process answers the
  * interpreter on a socket of its own (LiveSessions): `amie session list` shows its sessions while it runs, and
  * `amie session terminate <pid>#<id>` closes one in it.
  *
@@ -84,10 +84,20 @@ object AmieModels {
         return folder
     }
 
-    /** Where the install is that these classes came from: the folder with bin/amie and lib/; null outside an install */
+    /**
+     * Where the install is that these classes came from: the folder with bin/amie, whose lib/ (`amie lib`) or repo/
+     * (`amie lib repo`, the Maven repository a Gradle build names) they are in; null outside an install
+     */
     @JvmStatic
-    fun home(): File? = runCatching { File(AmieModels::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull()
-        ?.takeIf { it.isFile && it.parentFile?.name == "lib" }?.parentFile?.parentFile?.takeIf { File(it, "bin/amie").isFile }
+    fun home(): File? = runCatching { File(AmieModels::class.java.protectionDomain.codeSource.location.toURI()) }.getOrNull()?.let(::installOf)
+
+    /** The install [jar] is in the lib/ or repo/ of, or null */
+    internal fun installOf(jar: File): File? {
+        if (!jar.isFile) return null
+        // repo/org/amie/amie-runtime/<version>/<jar> is the deepest place
+        return generateSequence(jar.parentFile) { it.parentFile }.take(5).firstOrNull { it.name == "lib" || it.name == "repo" }
+            ?.parentFile?.takeIf { File(it, "bin/amie").isFile }
+    }
 
     /** Refuses a program whose amie classes aren't the installed interpreter's; the runtime's own tests say they may */
     private fun requireInstalled() {
@@ -95,7 +105,8 @@ object AmieModels {
         checkNotNull(home()) {
             "amie's library runs from the installed interpreter, and these classes come from " +
                 (runCatching { AmieModels::class.java.protectionDomain.codeSource.location.toString() }.getOrNull() ?: "elsewhere") +
-                ": install amie (amie/install.sh), then put the jars of `amie lib` on the program's classpath"
+                ": install amie (amie/install.sh), then take org.amie:amie-runtime from the Maven repository `amie lib repo` names, " +
+                "or put the jars of `amie lib` on the program's classpath"
         }
     }
 
