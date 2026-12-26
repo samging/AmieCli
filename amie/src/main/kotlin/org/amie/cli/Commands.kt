@@ -13,6 +13,8 @@
  */
 package org.amie.cli
 
+import org.amie.api.AmieModels
+import org.example.project.AmieBuild
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.export.BundleManifest
@@ -27,7 +29,7 @@ import java.io.File
  * A subcommand: `amie <name> <action> [args]`, each with --help. [actions] are its forms, one line each, which the
  * help lists and [run] dispatches on the first word.
  */
-abstract class Command(val name: String, val summary: String) {
+abstract class Command(val name: String, /** What it is for, in a few words */ val summary: String) {
     /** Each action's usage line and what it does, in the help's order */
     abstract val actions: List<Pair<String, String>>
 
@@ -44,13 +46,8 @@ abstract class Command(val name: String, val summary: String) {
     /** The first line of the help, what the command line looks like */
     open val usage: String get() = "amie $name <action> [args]"
 
-    /** The usage, the summary, then each action on a line of its own with what it does wrapped beneath it */
-    val help: String get() {
-        val width = terminalWidth() - 1
-        return "usage: $usage\n\n" + wrap(summary, width) + "\n\n" +
-            actions.joinToString("\n\n") { (usage, what) -> "  $usage\n" + wrap(what, width, "      ") } +
-            "\n\n  --help on any action prints this."
-    }
+    /** The usage and what it is for, then the actions, each with what it does beside it, or under it where it is long */
+    val help: String get() = "usage: $usage\n$summary\n\n" + Table.entries(actions, proseWidth())
 
     open fun run(args: List<String>, options: Options): Int {
         defaultAction?.let { if (args.isEmpty()) return run(listOf(it), options) }
@@ -87,33 +84,40 @@ abstract class Command(val name: String, val summary: String) {
     /** The positional word at [index], or null after saying what was missing */
     protected fun Flags.requireWord(index: Int, what: String): String? = words.getOrNull(index) ?: null.also { System.err.println(Style.error("Missing: $what")) }
 
-    protected fun printTable(rows: List<List<String>>) {
-        if (rows.isEmpty()) return
-        val widths = rows.first().indices.map { c -> rows.maxOf { it.getOrElse(c) { "" }.length } }
-        rows.forEach { row -> println(row.mapIndexed { c, cell -> if (c == row.lastIndex) cell else cell.padEnd(widths[c]) }.joinToString("  ").trimEnd()) }
-    }
+    /** [rows] in columns, [titles] above them at a terminal */
+    protected fun printTable(titles: List<String>, rows: List<List<String>>) = Table(titles, rows).print()
 }
 
 object Commands {
-    val all: List<Command> by lazy { listOf(RunCommand, NewCommand, ExamplesCommand, ModelsCommand, GroupsCommand, PackagesCommand, EnvsCommand, TemplatesCommand, ProjectsCommand, SessionsCommand, HfCommand, AdapterCommand, ServedCommand, OnnxCommand, LearnCommand, LibCommand) }
+    /** The commands by what they are for, as the help lists them */
+    val sections: List<Pair<String, List<Command>>> by lazy {
+        listOf(
+            "Scripts" to listOf(RunCommand, ExamplesCommand, TemplatesCommand, NewCommand, ProjectsCommand, LearnCommand),
+            "Models" to listOf(ModelsCommand, GroupsCommand, HfCommand, OnnxCommand),
+            "Serving" to listOf(ServedCommand, AdapterCommand, SessionsCommand),
+            "Packages and the library" to listOf(EnvsCommand, PackagesCommand, LibCommand),
+        )
+    }
+
+    val all: List<Command> by lazy { sections.flatMap { it.second } }
 
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }
 
 /** `amie run script.kts`: the command line reads it as the bare file, so this only holds its help */
-object RunCommand : Command("run", "Runs a script file, a starter or a template as main.kts, in the env it names (or -e's)") {
+object RunCommand : Command("run", "Run a script, template or project") {
     override val actions = listOf(
-        "run script.kts [args]" to "the same as amie script.kts; -i then opens the prompt",
-        "run \"<title>\" [args]" to "a starter or a template by its title, as amie example lists them",
-        "run <project> [args]" to "a project: its templates one after another in its env, then its main.kts",
+        "run script.kts [args]" to "runs the file; -i then opens the prompt",
+        "run \"<title>\" [args]" to "runs a starter or a template",
+        "run <project> [args]" to "runs a project",
     )
     override fun perform(action: String, flags: Flags, options: Options): Int? = null
 }
 
 /** `amie new <name> [template ...]`: a project, a folder of AMP/projects grouping templates, with an env of its name */
-object NewCommand : Command("new", "A project: AMP/projects/<name>, a group of templates run in order in an env of the same name, then its main.kts; amie run <name> runs it") {
+object NewCommand : Command("new", "New project") {
     override val actions = listOf(
-        "new <name> [template ...]" to "makes the project's folder, its list of templates (these, when given), its main.kts and its env; nothing on a name taken",
+        "new <name> [template ...]" to "makes the project and its env",
     )
     override val usage = "amie new <name> [template ...]"
 
@@ -152,21 +156,23 @@ object Projects {
 }
 
 /** `amie example`: the starter scripts by group; a title prints one, `amie run "<title>"` runs it */
-object ExamplesCommand : Command("example", "The starter scripts, by group: what amie can do, each ready to run") {
+object ExamplesCommand : Command("example", "Starter scripts") {
     override val actions = listOf(
-        "example list" to "every starter by group, with its title",
-        "example \"<title>\"" to "prints the starter's code; amie run \"<title>\" runs it",
+        "example list" to "every starter",
+        "example \"<title>\"" to "prints a starter's code",
     )
     override val defaultAction = "list"
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         if (action == "list") {
             Starters.seed()
-            Starters.groups.forEach { group ->
-                println(group)
+            Starters.groups.forEachIndexed { i, group ->
+                if (i > 0) println()
+                println(Style.strong(group))
                 Starters.inGroup(group).forEach { println("  ${it.title}") }
             }
-            println("amie example \"<title>\" prints one, amie run \"<title>\" runs it; they are in AMP/templates too (amie template list)")
+            println()
+            println(Style.dim("amie example \"<title>\" prints one, amie run \"<title>\" runs it; they are in AMP/templates too (amie template list)"))
             return Amie.EXIT_OK
         }
         val title = if (action == "show") flags.requireWord(0, "the starter's title") ?: return Amie.EXIT_USAGE else action
@@ -176,11 +182,11 @@ object ExamplesCommand : Command("example", "The starter scripts, by group: what
     }
 }
 
-object SessionsCommand : Command("session", "The sessions open now in every process that uses this AMP folder (programs through the library, amie run, prompts), and the recorded runs of main.kts") {
+object SessionsCommand : Command("session", "What is open now") {
     override val actions = listOf(
-        "session list" to "every session open now, in every process that uses this AMP folder: a program through the library, an amie run, a prompt; each with its pid (a model, a group, a package, a template in the background)",
-        "session runs" to "the recorded runs of main.kts, AMP/pluginDir/runs.jsonl",
-        "session terminate <pid>#<id>" to "closes that session in the process <pid>, which keeps running; <pid>:<name> and <pid>:all too",
+        "session list" to "what is open, in every process",
+        "session runs" to "recorded runs of main.kts",
+        "session terminate <pid>#<id>" to "closes one; <pid>:all closes all",
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
@@ -189,7 +195,7 @@ object SessionsCommand : Command("session", "The sessions open now in every proc
                 val open = HeadlessAmie.listSessions()
                 val others = LiveView.lines()
                 if (open.isEmpty() && others.isEmpty()) println("No open sessions: no process that uses this AMP folder has one (a program through the library, an amie run or a prompt shows here while it runs)")
-                if (open.isNotEmpty()) printTable(open.map { s -> listOf("#${s.id}", s.owner, s.kind, s.scope ?: "", if (s.running) "running" else "") })
+                if (open.isNotEmpty()) printTable(listOf("Id", "Name", "Kind", "Held by", "State"), open.map { s -> listOf("#${s.id}", s.owner, s.kind, s.scope ?: "", if (s.running) "running" else "") })
                 others.forEach(::println)
                 Amie.EXIT_OK
             }
@@ -206,18 +212,18 @@ object SessionsCommand : Command("session", "The sessions open now in every proc
     }
 }
 
-object EnvsCommand : Command("env", "The envs of AMP/env: each keeps the Maven packages, jars and model groups a script sources") {
+object EnvsCommand : Command("env", "Packages and groups a script uses") {
     override val actions = listOf(
-        "env list" to "every env, with what it holds",
-        "env new <name>" to "makes an env, empty",
-        "env use <name>" to "the env the saved main.kts runs in from now on: its environment line is rewritten, or a main.kts made with one",
-        "env show <name>" to "what the env holds: its packages, where each came from, its groups",
+        "env list" to "every env",
+        "env new <name>" to "makes an empty env",
+        "env use <name>" to "the env main.kts runs in from now on",
+        "env show <name>" to "its packages and groups",
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
         return when (action) {
             "list" -> {
-                printTable(ScriptEnvironments.names().map { name ->
+                printTable(listOf("Env", "Packages", "Groups", "Folder"), ScriptEnvironments.names().map { name ->
                     val env = ScriptEnvironments.peek(name)
                     listOf(name, "${env.packages.size} package${if (env.packages.size == 1) "" else "s"}", "${env.groups().size} group${if (env.groups().size == 1) "" else "s"}", env.dir.path)
                 })
@@ -251,16 +257,16 @@ object EnvsCommand : Command("env", "The envs of AMP/env: each keeps the Maven p
     }
 }
 
-object TemplatesCommand : Command("template", "The script templates of AMP/templates: the starters and the scripts saved there") {
+object TemplatesCommand : Command("template", "Saved scripts") {
     override val actions = listOf(
-        "template list" to "every template: its name, lines, env and what it opens, and which run in this process",
-        "template show <name or id>" to "prints the template's code",
-        "template run <name or id> [args]" to "runs the template as main.kts",
-        "template export <name or id> --out <folder> [--no-jars] [--platform <names>] [--mlpackage] [--pte]" to "exports it as a bundle that runs on its own (java -jar run.jar); --no-jars leaves the env's Maven packages and the package jars out, listed in the bundle's require.txt; --platform keeps the natives of the platforms named (macos-arm64, linux-x64, linux-arm64, windows-x64, comma separated, or all), and macos-arm64 converts its .pt2 models to CoreML; --mlpackage converts them to CoreML on any machine; --pte converts them to ExecuTorch .pte files (pt2Topte). The pt2, mlpackage and pte formats might not be stable, and the export says so",
-        "template new <name> [--description <text>] [--project <project>]" to "a new template, opened in \$VISUAL or \$EDITOR to write (its path printed when neither is set); --project puts it at the end of that project and runs it in the project's env",
-        "template save <name> <file> [--description <text>]" to "keeps a script file (or a project or starter by its name) as the template <name>; a name taken is saved again, its id kept",
-        "template edit <name or id>" to "opens its file in \$VISUAL or \$EDITOR and takes the edit; prints the file's path when neither is set",
-        "template delete <name or id>" to "removes the template, its code and its entry",
+        "template list" to "every template",
+        "template show <name or id>" to "prints its code",
+        "template run <name or id> [args]" to "runs it",
+        "template export <name or id> --out <folder> [--no-jars] [--platform <names>] [--mlpackage] [--pte]" to "a bundle that runs on its own; platforms: macos-arm64, linux-x64, linux-arm64, windows-x64, all",
+        "template new <name> [--description <text>] [--project <project>]" to "opens a new one in your editor",
+        "template save <name> <file> [--description <text>]" to "saves a script as a template",
+        "template edit <name or id>" to "opens it in your editor",
+        "template delete <name or id>" to "deletes it",
     )
     override val valued = setOf("--out", "--description", "--project", "--platform")
     override val switches = setOf("--no-jars", "--mlpackage", "--pte")
@@ -273,22 +279,20 @@ object TemplatesCommand : Command("template", "The script templates of AMP/templ
                 val templates = ScriptTemplates.list()
                 if (templates.isEmpty()) println("No templates in ${ScriptTemplates.dir().shown}")
                 else {
-                    // One template two lines: its labelled fields, then the description fitted to the terminal
+                    // One template two lines: its name with its figures in columns, then the description fitted to the terminal
                     val width = terminalWidth() - 1
                     val running = HeadlessAmie.listSessions().filter { it.kind == "Background template" }.map { it.owner }.toSet()
+                    val names = templates.maxOf { it.name.length }.coerceAtMost(width / 2)
                     templates.forEach { t ->
                         val uses = if (t.uses.size > 2) "${t.uses.first()} … (${t.uses.size})" else t.uses.joinToString(", ")
-                        val fields = listOfNotNull(
-                            Style.dim("name: ") + Style.accent(t.name),
-                            Style.dim("lines: ") + t.lines,
-                            t.env?.let { Style.dim("env: ") + it },
-                            uses.takeIf { it.isNotEmpty() }?.let { Style.dim("opens: ") + it },
-                            if (t.name in running) Style.ok("running") else null,
-                        )
-                        println(fields.joinToString("  "))
+                        val figures = listOfNotNull(
+                            lines(t.lines).padStart(LINES), t.env?.let { "env $it" }, uses.takeIf { it.isNotEmpty() }?.let { "opens $it" },
+                        ).joinToString("  ")
+                        println(Style.accent(t.name.padEnd(names)) + "  " + figures + if (t.name in running) "  " + Style.ok("running") else "")
                         val d = t.description.lines().first()
-                        if (d.isNotEmpty()) println(Style.dim("  " + if (d.length > width - 2) d.take((width - 3).coerceAtLeast(0)).trimEnd() + "…" else d))
+                        if (d.isNotEmpty()) println(Style.dim("  " + Table.cut(d, width - 2)))
                     }
+                    println()
                     println(Style.dim("amie template show \"<name>\" prints one, run runs it, export makes a bundle of it; a name or its id, as the file in AMP/templates. Running means in this process"))
                 }
                 Amie.EXIT_OK
@@ -378,6 +382,8 @@ object TemplatesCommand : Command("template", "The script templates of AMP/templ
         }
     }
 
+    /** As wide as "100 lines" */
+    private const val LINES = 9
     private fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
 
     private fun findTemplate(flags: Flags): ScriptTemplate? {
@@ -434,21 +440,22 @@ object TemplatesCommand : Command("template", "The script templates of AMP/templ
     }
 }
 
-/** The installed interpreter's jars, for a program that uses amie as a library: they are its classpath */
-object LibCommand : Command("lib", "The folder of the installed interpreter's jars: a program that uses amie as a library puts them on its classpath, so it runs the same amie as this command") {
+/** The library in the install, for a program that uses it: a Maven repository for a build, a folder of jars without one */
+object LibCommand : Command("lib", "Use it from your own program") {
     override val defaultAction = "path"
     override val actions = listOf(
-        "lib path" to "the folder of the jars (also plain amie lib)",
-        "lib classpath" to "every jar of it, joined with the path separator, for java -cp",
+        "lib repo" to "its Maven repository: org.amie:amie-runtime:${AmieBuild.version}",
+        "lib path" to "the folder of its jars",
+        "lib classpath" to "its jars, joined for java -cp",
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
-        val lib = runCatching { java.io.File(Amie::class.java.protectionDomain.codeSource.location.toURI()).parentFile }.getOrNull()
-            ?.takeIf { it.name == "lib" && java.io.File(it.parentFile, "bin/amie").isFile }
-            ?: return fail("This amie doesn't run from an install, so it has no lib folder to give: install it with amie/install.sh")
+        val home = AmieModels.home() ?: return fail("This amie doesn't run from an install, so it has no library to give: install it with amie/install.sh")
+        val lib = File(home, "lib")
         return when (action) {
+            "repo" -> println(File(home, "repo").path).let { Amie.EXIT_OK }
             "path" -> println(lib.path).let { Amie.EXIT_OK }
-            "classpath" -> println(lib.listFiles { f -> f.name.endsWith(".jar") }.orEmpty().sortedBy { it.name }.joinToString(java.io.File.pathSeparator) { it.path }).let { Amie.EXIT_OK }
+            "classpath" -> println(lib.listFiles { f -> f.name.endsWith(".jar") }.orEmpty().sortedBy { it.name }.joinToString(File.pathSeparator) { it.path }).let { Amie.EXIT_OK }
             else -> null
         }
     }

@@ -22,7 +22,7 @@ class ResourcesPageTest {
         assertEquals("~400.0 MB · 2 loaded", pool.note)
         assertEquals("1 of an earlier amie", pool.details.toMap()["Not counted"])
         val said = items.single { it.key == "usage:1:ort:1" }.details.toMap()
-        assertEquals("75% of what the models take", said["Share"])
+        assertEquals("75%", said["Share"])
         assertEquals("40 ms, 10.0 ms a run", said["Run time"])
         assertEquals("intent model a, intent model b", said["Used by"])
         assertTrue(items.single { it.key == "usage:2:ort:2" }.note.startsWith("~"))

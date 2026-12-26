@@ -104,9 +104,6 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessAmie::isCo
  * API in scope as main.kts has it. Line editing and the history (`~/.amie_history`) are JLine's.
  */
 class Repl(private val options: Options, private var banner: Boolean = !options.quiet) {
-    /** Where a help line's description starts, past the longest command, "amie template --help" */
-    private val HELP_COLUMN = 23
-
     private val input = ReplInput()
     /** The interface, once it was shown: it comes back on the page it was left on */
     private var screen: HomeScreen? = null
@@ -128,27 +125,25 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             private set
     }
 
-    /** The prompt's commands, each with what it does; the command lines of amie after them */
-    val help: List<String> = (listOf(
-        ":help"               to "these lines",
-        ":ui"                 to "the interface: sessions, models, groups, packages and what the machine has, with the arrow keys or the mouse",
-        ":api [word]"         to "the script's functions, those with the word in their name or description",
-        ":env [name]"         to "the env the lines run in; with a name, that env from now on (what was defined is forgotten)",
-        ":load file.kts"      to "runs the file's lines here, so what it defines stays",
-        ":session"            to "every open session: models, groups, packages, templates in the background, here and in the other processes that use this AMP folder",
-        ":config [x.jar]"     to "package config files: every jar's and whether each is filled in, or one jar's keys; key=value sets keys; :config --help for all of it",
-        ":setup x.jar"        to "asks for each config key of the jar, with its hint; Enter keeps a value",
-        ":served"             to "what answers now, here and in the other processes: models served, adapters, graphs, each with its URL; :served stop x stops one",
-        ":graph x"            to "the ONNX graph of a model, or of a .onnx file, in the browser",
-        ":docs"               to "opens the learn book in the browser: amie chapter by chapter, from the first line to a model served",
-        ":terminate x"        to "closes the session named x, or #id; :terminate all closes every one",
-        ":runs"               to "the recorded runs of main.kts, AMP/pluginDir/runs.jsonl",
-        ":reset"              to "forgets what the lines typed here defined",
-        ":clear"              to "clears the screen",
-        ":quit"               to "leaves; Ctrl-D does too, Ctrl-C stops the line running or drops the block being typed",
-        "help, help(x), quit" to "the same without the colon, as python has them: help(group) is :api group",
-        "amie <command>"      to "a command line of amie, run here as the shell would (amie --help for its options), one of:",
-    ) + Commands.all.map { "amie ${it.name}" + (if (it.actions.size > 1) " --help" else "") to it.summary }).map { (command, what) -> command.padEnd(HELP_COLUMN) + what }
+    /** The prompt's commands, each with what it does */
+    val help: List<Pair<String, String>> = listOf(
+        ":ui" to "the interface",
+        ":api [word]" to "the script's functions",
+        ":load file.kts" to "runs a file here",
+        ":env [name]" to "shows or changes the env",
+        ":session" to "what is open",
+        ":terminate x" to "closes a session, or all",
+        ":served" to "what is serving; :served stop x stops one",
+        ":graph x" to "a model's ONNX graph",
+        ":config [x.jar]" to "package config; key=value sets a key",
+        ":setup x.jar" to "asks for each config key",
+        ":runs" to "recorded runs",
+        ":docs" to "the learn book",
+        ":reset" to "forgets what you defined",
+        ":clear" to "clears the screen",
+        ":quit" to "leaves, as Ctrl-D does",
+        "amie <command>" to "any amie command; amie --help lists them",
+    )
 
     /** Reads lines until :quit or the end of input; the exit code */
     fun start(): Int {
@@ -175,7 +170,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
                 }
                 greet()
                 val line = try {
-                    reader.readLine(Style.prompt(if (input.continuing) "... " else ">>> "))
+                    reader.readLine(Style.accent(if (input.continuing) "... " else ">>> "))
                 } catch (e: UserInterruptException) {
                     println("KeyboardInterrupt")
                     input.drop()
@@ -194,7 +189,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
 
     /** The banner, before the first prompt */
     private fun greet() {
-        if (banner) println(Banner.greetingFor(AmpFolder.dir.path))
+        if (banner) println(Banner.greeting())
         banner = false
     }
 
@@ -212,7 +207,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
                 is Act.Type -> {
                     greet()
                     val line = act.line ?: return true
-                    println(Style.prompt(">>> ") + line)
+                    println(Style.accent(">>> ") + line)
                     reader.history.add(line)
                     return handleLine(line)
                 }
@@ -242,10 +237,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
     fun runCommand(name: String, rest: String): Boolean {
         when (name) {
             "quit", "exit", "q" -> return false
-            "help", "h", "?" -> help.forEach { line ->
-                val column = " ".repeat(HELP_COLUMN)
-                println(Style.accent(line.take(HELP_COLUMN)) + wrap(line.drop(HELP_COLUMN), terminalWidth() - 1, column, column).removePrefix(column))
-            }
+            "help", "h", "?" -> println(Table.entries(help, proseWidth()))
             "api" -> describeApi(rest).forEach(::println)
             "env" -> if (rest.isNotEmpty()) useEnv(rest) else ScriptEnvironments.current?.let { env -> Output.withInternalShown { env.print() } } ?: println("env 'default'")
             "load" -> ScriptRun.readScript(rest)?.let { runCode(it) }

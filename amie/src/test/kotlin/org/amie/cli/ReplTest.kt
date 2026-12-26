@@ -25,7 +25,7 @@ class ReplTest {
     @Test
     fun `its own commands`() {
         val help = typed(":help").out
-        for (command in listOf(":ui", ":served", ":graph x", "amie model --help")) assertTrue(command in help, command)
+        for (command in listOf(":ui", ":served", ":graph x", "amie <command>")) assertTrue(command in help, command)
         assertTrue("fineTune(" in typed("help(fineTune)").out)
         assertTrue("Nothing of the API" in typed(":api zzzqqq").out)
         assertTrue("No command :nonsense" in typed(":nonsense").err)

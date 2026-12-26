@@ -64,17 +64,17 @@ internal fun String.quoted(): String = "\"" + replace("\\", "\\\\").replace("\""
 internal fun labelsCell(labels: List<String>, shown: Int = 6): String =
     if (labels.size <= shown + 2) labels.joinToString(", ") else labels.take(shown).joinToString(", ") + ", … (${labels.size} labels)"
 
-object ModelsCommand : Command("model", "The models of the AMP folder: built intent models, text and speech models, and those imported from Hugging Face") {
+object ModelsCommand : Command("model", "Your models") {
     override val actions = listOf(
-        "model list" to "every model: its kind, version, date, first labels, whether it passed its check and the file the app manages for it (what initMod opens)",
-        "model check <name>" to "checks the model again as initMod does the first time (zeros in its shapes, a text of its kind, an answer in the background) and records it in AMP/models/checks.json: checked, or failed with the reason, which initMod then refuses",
-        "model build <data.csv> [--name <name>] [--test <test.csv>]" to "trains an intent model on the labeled rows, as modelBuilder does; the name is the file's unless given",
-        "model validate <name>" to "the model's last stored validation: accuracy, macro F1 and each label's figures",
-        "model serve <name> [--port <n>] [--host <h>] [--path <p>]" to "serves the model over HTTP until stopped",
-        "model metric <name> [--last] [--file]" to "the model's metrics.json as it is stored, one entry per build: accuracy, macro F1, each label's precision, recall, F1 and support; --last only the latest build, --file only where the file is",
-        "model info <name>" to "what is known of the model: its labels, encoder, version, how it was trained",
-        "model graph <name> [--port 8080] [--no-open]" to "opens the model's ONNX graph in the browser, as onnx view does",
-        "model remove <name>" to "removes the model's folder from AMP/models, whatever its kind (intent, text, speech or imported); a session of it open here is closed first, and its serving stopped",
+        "model list" to "every model",
+        "model check <name>" to "checks that it opens and answers",
+        "model build <data.csv> [--name <name>] [--test <test.csv>]" to "trains an intent model on labeled rows",
+        "model validate <name>" to "its last validation",
+        "model serve <name> [--port <n>] [--host <h>] [--path <p>]" to "serves it over HTTP",
+        "model metric <name> [--last] [--file]" to "its metrics, one entry per build",
+        "model info <name>" to "labels, encoder, version, training",
+        "model graph <name> [--port 8080] [--no-open]" to "its ONNX graph, in the browser",
+        "model remove <name>" to "deletes it from AMP/models",
     )
     override val valued = setOf("--name", "--test", "--port", "--host", "--path")
     override val switches = setOf("--last", "--file", "--no-open")
@@ -85,7 +85,7 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
                 // The labels shortened, so a model with forty of them doesn't push every column off the screen; model info names
                 // them all. The managed file last: the one initMod opens, or the folder of a model that is a folder of files
                 val rows = models().map { listOf(it.name, it.kind, it.version, it.origin, labelsCell(it.labels), it.check, it.file.shown) }
-                if (rows.isEmpty()) println("No models in ${ModelFolders.amp.root.shown}") else printTable(rows)
+                if (rows.isEmpty()) println("No models in ${ModelFolders.amp.root.shown}") else printTable(listOf("Name", "Kind", "Version", "From", "Labels", "Check", "File"), rows)
                 Amie.EXIT_OK
             }
             "check" -> {
@@ -275,17 +275,17 @@ object ModelsCommand : Command("model", "The models of the AMP folder: built int
     }
 }
 
-object GroupsCommand : Command("group", "Model groups: models asked together, kept per env in AMP/env/<env>/groups.json, and the graphs merged from several models") {
+object GroupsCommand : Command("group", "Models asked together, merged graphs") {
     override val actions = listOf(
-        "group list" to "every group of every env, with its models, then the graphs onnx merge made, with the models in each and its file",
-        "group info <merged>" to "what a merged graph's record (the .json beside it) says: each model in it, its file and SHA-256, and what its inputs and outputs became",
-        "group check <merged> [--offline] [--allow-finetuned]" to "checks a merged graph by its record: the file and each model in it are the ones that were merged; each model is as its Hugging Face repo has it at the revision it was imported at, and is no fine-tune of another; and the merged graph gives what its models give on the same input. Fails when one doesn't hold; --offline asks the Hub nothing, --allow-finetuned only says which are fine-tunes",
-        "group import <merged.onnx> [--name <name>]" to "brings a graph merged elsewhere into the models, with the record beside it, as onnx merge does by itself",
-        "group rename <merged> <name>" to "gives a merged graph another name among the models",
-        "group graph <name> [--port 8080] [--no-open]" to "opens a merged graph in the browser; of a group, the graph of one of its models, picked from a list",
-        "group add <group> <model>..." to "makes the group, or adds the models to it; --env for another env than the default",
-        "group remove <group> [<model>]" to "takes the model out of the group, or removes the group when no model is given; a merged graph by its name is deleted from the models, those it was made from stay",
-        "group open <group> [text...]" to "opens the group and asks it: each text given, else every line of standard input; each model's answer, then the vote; a text that begins with a dash goes after --",
+        "group list" to "every group and merged graph",
+        "group info <merged>" to "what was merged into it",
+        "group check <merged> [--offline] [--allow-finetuned]" to "checks it against the models it was made of",
+        "group import <merged.onnx> [--name <name>]" to "adds a graph merged elsewhere",
+        "group rename <merged> <name>" to "renames a merged graph",
+        "group graph <name> [--port 8080] [--no-open]" to "its graph, in the browser",
+        "group add <group> <model>..." to "makes a group, or adds to it; --env picks the env",
+        "group remove <group> [<model>]" to "removes a model, or the whole group",
+        "group open <group> [text...]" to "each model's answer, then the vote",
     )
     override val valued = setOf("--env", "--port", "--name")
     override val switches = setOf("--no-open", "--offline", "--allow-finetuned")
@@ -373,7 +373,7 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
                     val groups = ModelGroups.all()
                     val merged = MergedGraphs.all()
                     if (groups.isEmpty() && merged.isEmpty()) println("No groups; group add <group> <model>... makes one, onnx merge <a> <b> -o ab.onnx one graph of several models")
-                    else printTable(groups.map { g -> listOf(g.name, g.env, g.models.joinToString(", "), "") } +
+                    else printTable(listOf("Name", "Env", "Models", "File"), groups.map { g -> listOf(g.name, g.env, g.models.joinToString(", "), "") } +
                         merged.map { m -> listOf(m.name, "merged (${m.how})", m.parts.joinToString(", ") { it.key }, m.file.shown) })
                     Amie.EXIT_OK
                 }
@@ -440,19 +440,19 @@ object GroupsCommand : Command("group", "Model groups: models asked together, ke
     }
 }
 
-object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDir and the Maven packages of the env, what initMod(\"x.jar\") opens") {
+object PackagesCommand : Command("package", "Package jars") {
     override val actions = listOf(
-        "package list" to "the jars of AMP/pluginDir with their metadata, and the env's Maven packages",
-        "package search [query] [--repo owner/name]" to "the jars of the GitHub repositories in AMP/github.json (or --repo's) whose name, or description once added, has every word of the query; all of them without one",
-        "package add <file.jar | x.jar>" to "checks the jar has a package class and copies it into AMP/pluginDir; a name that is no file is downloaded from the GitHub repositories",
-        "package maven <group:module:version>" to "adds the Maven package to the env (the default, or --env's), resolved from Maven Central",
-        "package test <x.jar>" to "runs the tests the jar declares on a fresh session, else one call with hello; the report is kept beside it",
-        "package info <x.jar>" to "what the jar says of itself and whether it opens here",
-        "package config [x.jar]" to "every jar's config files and whether each is filled in; with a jar, its keys and values, a secret hidden, under the hint above each",
-        "package config <x.jar> key=value... [--file f] [--all-jars] [--add]" to "sets the keys in the jar's config file that has them; --all-jars sets them as well for every other jar with a file of that name, so one Google client fills every Google package; a key the file lacks is refused unless --add",
-        "package config <x.jar> --file f --from <path>" to "copies a file in, such as a credentials JSON",
-        "package config <x.jar> --edit" to "opens the jar's config files in \$VISUAL or \$EDITOR, else the Mac's text editor",
-        "package setup <x.jar>" to "asks for each key at the terminal with its hint, Enter keeping a value; offers the values another jar already has in a file of that name",
+        "package list" to "your jars, and the env's Maven packages",
+        "package search [query] [--repo owner/name]" to "jars on GitHub",
+        "package add <file.jar | x.jar>" to "adds a file, or downloads by name",
+        "package maven <group:module:version>" to "adds a Maven package to the env; --env picks it",
+        "package test <x.jar>" to "runs the jar's tests",
+        "package info <x.jar>" to "what it is and whether it opens",
+        "package config [x.jar]" to "its config, or that of every jar",
+        "package config <x.jar> key=value... [--file f] [--all-jars] [--add]" to "sets keys; --all-jars in every jar that has the file",
+        "package config <x.jar> --file f --from <path>" to "copies a config file in",
+        "package config <x.jar> --edit" to "opens its config in your editor",
+        "package setup <x.jar>" to "asks for each key",
     )
     override val valued = setOf("--env", "--repo", "--file", "--from")
     override val switches = setOf("--add", "--all-jars", "--edit")
@@ -465,7 +465,7 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
             "list" -> {
                 val jars = pluginDir.listFiles { f -> f.isFile && f.extension == "jar" }.orEmpty().sortedBy { it.name }
                 if (jars.isEmpty()) println("No jars in ${pluginDir.shown}")
-                else printTable(jars.map { jar ->
+                else printTable(listOf("Jar", "Name", "Version", "Size", "About"), jars.map { jar ->
                     val meta = PackageMetadata.read(jar)
                     listOf(jar.name, meta?.name ?: "", meta?.version ?: "", "${jar.length() shr 10} KB", meta?.description?.take(60) ?: "")
                 })
@@ -473,7 +473,7 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
                 val maven = env.mavenPackages()
                 if (maven.isNotEmpty()) {
                     println("Maven packages of env '${env.name}':")
-                    printTable(maven.map { listOf("  " + it.declared, it.resolved?.takeIf { r -> r != it.declared } ?: "", it.jar?.name ?: "not cached") })
+                    printTable(listOf("  Package", "Resolved", "Jar"), maven.map { listOf("  " + it.declared, it.resolved?.takeIf { r -> r != it.declared } ?: "", it.jar?.name ?: "not cached") })
                 }
                 Amie.EXIT_OK
             }
@@ -608,16 +608,12 @@ object PackagesCommand : Command("package", "Package jars: those of AMP/pluginDi
     }
 }
 
-object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here, and importing one into AMP/models/<type>") {
+object HfCommand : Command("hf", "Find and import from Hugging Face") {
     override val actions = listOf(
-        "hf search [query] [--format f] [--task t] [--size n] [--limit n]" to "the Hub's models matching the query (none: the most downloaded), each with its task, downloads, likes and formats, each format marked with whether initMod runs it. " +
-            "--format: supported (only what runs here), onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras; every format by default. " +
-            "--task: a Hugging Face task such as text-classification, feature-extraction, text-generation, automatic-speech-recognition, or a word for one (ner, tts); any by default. " +
-            "--size: by parameters, as the Hub counts them (safetensors' or GGUF's metadata): 1B up to a billion, 100M-1B between, 1B- from a billion; K, M, B, T; a repo whose count the Hub doesn't know is left out. " +
-            "--limit: how many, 20 by default",
-        "hf info <repo>" to "what a repo holds: its files that run here, the one import takes, its labels",
-        "hf verify <name>" to "checks a model brought in from the Hub against its source.json: every file there, of the size and SHA-256 it came with (the import checked each against the Hub's own hashes); anything changed, missing or corrupted is named",
-        "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads the repo's model into AMP/models/<type>/<name>; initMod(name) opens it. A repo with several files that run here is picked at the terminal with the arrow keys, the one import takes marked (a pair: its encoders and decoders, space takes or leaves one), Enter imports, n leaves; --take picks by number or file name for a pipe or a script. HF_TOKEN in the environment for a gated repo",
+        "hf search [query] [--format f] [--task t] [--size n] [--limit n]" to "models on the Hub. --format: supported, onnx, torchscript, tensorflow, tflite, safetensors, pytorch-weights, gguf, keras. --size: 1B, 100M-1B, 1B-",
+        "hf info <repo>" to "its files that run here, and its labels",
+        "hf verify <name>" to "checks the files against the Hub",
+        "hf import <repo> [--model-name <name>] [--take <number or file>]" to "downloads a model; HF_TOKEN for gated ones",
     )
     override val valued = setOf("--format", "--task", "--size", "--limit", "--model-name", "--take")
 
@@ -632,7 +628,7 @@ object HfCommand : Command("hf", "Hugging Face: models of the Hub that run here,
                     val size = flags.valueOf("--size")?.let { HfSize.parse(it) ?: return failUsage("--size is ${HfSize.FORMS}, not '$it'") }
                     val page = runBlocking { HfImports.search(query, format, kind, limit = limit, size = size) }
                     if (page.results.isEmpty()) println("Nothing on the Hub matches '$query'" + (if (format == HfSearchFormat.AnyFormat) "" else " with a ${format.label.lowercase()} file") + (size?.let { " of $it" } ?: ""))
-                    else printTable(page.results.take(limit).map { r ->
+                    else printTable(listOfNotNull("Repo", "Task", "Size".takeIf { size != null }, "Downloads", "Likes", "Formats"), page.results.take(limit).map { r ->
                         listOfNotNull(r.id, HfSearchKind.labelForPipelineTag(r.task) ?: "", r.parameters?.let { "${HfSize.count(it)} params" }.takeIf { size != null }, "${r.downloads} downloads", "${r.likes} likes", if (r.filesKnown) r.formats.sortedBy { it.importRank }.joinToString(", ") { it.shown } else "files not listed")
                     })
                     Amie.EXIT_OK

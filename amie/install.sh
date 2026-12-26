@@ -44,10 +44,12 @@ while [ $# -gt 0 ]; do
 done
 home="$prefix/lib/amie"
 link="$prefix/bin/amie"
+# An install of amie: its own jar is in lib/cli, before 1.2.0's last builds in lib
+installed() { [ -f "$home/lib/cli/amie.jar" ] || [ -f "$home/lib/amie.jar" ]; }
 
 if [ "$uninstall" = yes ]; then
     [ -L "$link" ] && rm "$link"
-    [ -f "$home/lib/amie.jar" ] && rm -r "$home"
+    if installed; then rm -r "$home"; fi
     echo "amie is no longer installed under $prefix."
     exit 0
 fi
@@ -188,7 +190,7 @@ fi
 
 mkdir -p "$prefix/lib" "$prefix/bin"
 # Only what an earlier install left is replaced; another lib/amie is left alone
-if [ -e "$home" ] && [ ! -f "$home/lib/amie.jar" ]; then
+if [ -e "$home" ] && ! installed; then
     echo "install.sh: $home exists and isn't an amie install; choose another --prefix or move it away." >&2
     exit 1
 fi
@@ -198,7 +200,7 @@ ln -sf "../lib/amie/bin/amie" "$link"
 
 echo "Installed $("$link" --version | head -1) at $link"
 # A session still open reads the jars again by their path, so its next line fails until amie is started again
-if pgrep -f "$home/lib/amie.jar" >/dev/null 2>&1; then
+if pgrep -f "$home/lib/(cli/)?amie.jar" >/dev/null 2>&1; then
     echo "An amie session is still open: leave it with :quit and start amie again, it can't read the new version's classes."
 fi
 case ":$PATH:" in

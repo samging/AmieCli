@@ -55,37 +55,31 @@ object CommandLine {
     val OPTIONS = setOf("-e", "--env", "--amp", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
     const val SHORT_USAGE = "usage: amie [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry amie --help for more."
 
-    val USAGE: String = """usage: amie [options] [-c code | script.kts [args] | command [args]]
+    private val forms = listOf(
+        "amie" to "the interface and the prompt",
+        "amie script.kts" to "runs a script",
+        "amie -c \"log(1 + 1)\"" to "runs a line of code",
+    )
+    private val options = listOf(
+        "-e, --env NAME" to "the env to run in",
+        "--amp DIR" to "the AMP folder",
+        "-i" to "opens the prompt after the script",
+        "-v, --verbose" to "internal lines too",
+        "-q, --quiet" to "no banner",
+        "--version" to "version and license",
+    )
+    /** What `amie --help` prints */
+    val USAGE: String get() {
+        // One column for every section
+        val entries = Table.entries(forms + Commands.all.map { it.name to it.summary } + options, proseWidth()).lines()
+        val sizes = listOf(forms.size) + Commands.sections.map { it.second.size } + options.size
+        val titles = listOf("Start") + Commands.sections.map { it.first } + "Options"
+        var from = 0
+        return "usage: amie [options] [script.kts | command] [args]\n\n" + titles.zip(sizes).joinToString("\n\n") { (title, n) ->
+            Style.strong(title) + "\n" + entries.subList(from, from + n).joinToString("\n").also { from += n }
+        } + "\n\n" + Style.dim("amie COMMAND --help lists what a command does.")
+    }
 
-An interpreter for Kotlin scripts that train, ask, group and serve intent models, with the script's
-functions in scope (initMod, group, modelBuilder, log, ...).
-
-  amie                 the prompt: lines of script, kept from one to the next; :help lists its commands
-  amie script.kts      runs the file as main.kts
-  amie -c "log(1 + 1)" runs the code given
-  amie -i script.kts   runs the file, then the prompt
-  amie run script.kts  the same as the bare file
-  amie new NAME        a project: a group of templates in an env of its name; amie run NAME runs them in order
-  amie example         the starter scripts by group, what amie can do; amie run "<title>" runs one
-
-Options
-  -e, --env NAME       the env to run in (AMP/env/NAME), over the one the script names
-  --amp DIR            the AMP folder to work in; the default is AMIE_AMP_DIR, else the user's data folder
-  -v, --verbose        the internal lines too: the env sourcing, a build's phases, what a run used
-  -q, --quiet          no banner at the prompt
-  -i                   the prompt after the script or the code
-  -h, --help           this; amie COMMAND --help for a command's
-  --version            the version and the license
-
-Commands
-""" + Commands.all.joinToString("\n") { "  ${it.name.padEnd(12)} ${it.summary}" } + """
-
-Console output goes to standard output, errors to standard error with the script's line; the exit code is
-0 when it finished, 1 when it failed and 2 for a command line it can't read. What input() reads is standard input.
-Script arguments after the file are the system property amie.args, one line each.
-Licensed under the GNU General Public License, version 3 or later: see LICENSE."""
-
-    /** Reads [args] as the shell gives them; never throws, a mistake is a [Invocation.Usage] */
     /** The words of [line] as a shell splits them: on spaces, with "..." and '...' kept together */
     fun split(line: String): List<String> {
         val words = mutableListOf<String>()
@@ -104,6 +98,7 @@ Licensed under the GNU General Public License, version 3 or later: see LICENSE."
         return words
     }
 
+    /** Reads [args] as the shell gives them; never throws, a mistake is a [Invocation.Usage] */
     fun parse(args: List<String>): Invocation {
         var options = Options()
         var interactive = false

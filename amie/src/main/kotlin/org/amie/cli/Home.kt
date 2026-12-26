@@ -30,9 +30,9 @@ sealed interface Act {
 data class Choice(val label: String, val act: Act, val ink: Ink = Ink.PLAIN)
 
 /**
- * A line of a page. [mark] is the sign before it and its color, [note] what stands dim after the name, [share] a bar
- * from 0 to 1; [details] is what the pane beside the list says of it, and [choices] what Enter or a click offers: one
- * alone is done at once.
+ * A line of a page. [mark] is the state's sign before it and its color, [cells] what stands after the name under the
+ * page's columns, or [note] dim where the page has none, [share] a bar from 0 to 1, and [section] the heading it is
+ * under. Its own screen says its [details] and offers its [choices]; a choice with no details to it is done at once.
  */
 data class Item(
     val key: String,
@@ -43,165 +43,191 @@ data class Item(
     val indent: Int = 0,
     val details: List<Pair<String, String>> = emptyList(),
     val choices: List<Choice> = emptyList(),
+    val cells: List<String> = emptyList(),
+    val section: String = "",
 ) {
     fun matches(words: String): Boolean = words.lowercase().split(' ').filter { it.isNotEmpty() }
-        .all { w -> w in text.lowercase() || w in note.lowercase() || details.any { w in it.second.lowercase() } }
+        .all { w -> w in text.lowercase() || w in note.lowercase() || cells.any { w in it.lowercase() } || details.any { w in it.second.lowercase() } }
 }
 
-/** A page of the interface; [count] stands by its name, green when [live], and [empty] in place of a list with nothing in it */
-data class Page(val title: String, val items: List<Item>, val empty: String = "", val count: Int? = null, val live: Boolean = false)
+/**
+ * A list of the interface. The main menu has it while there is something in it, or when it [stays]; More... has it
+ * otherwise. [empty] stands in place of its lines with [starts], the commands that fill it and what each does, and
+ * [columns] are the headings over the names and their cells. [live] is what its [count] things are ("open"), said in the status.
+ */
+data class Page(
+    val title: String, val items: List<Item>, val empty: String = "", val count: Int? = null, val live: String? = null,
+    val columns: List<String> = emptyList(), val starts: List<Pair<String, String>> = emptyList(), val stays: Boolean = false,
+)
 
 /**
- * The interface: the pages, where the cursor is, what is being typed, and what each [Key] does to them. No terminal in
- * it, so a test can press the keys and read the [Frame]. The mouse is the cursor too: a page's name or a line is
- * chosen by the mouse being over it, and a click is Enter.
+ * The interface: a menu, and the screens it leads to one below another, each a status and a list to choose from. What
+ * is on them, where the cursor is and what is being typed, and what each [Key] does to them. No terminal in it, so a
+ * test can press the keys and read the [Frame]. The mouse is the cursor too, and a click is Enter.
  *
  * Letters are always text for the interpreter, never shortcuts, so a line can be typed here as at the prompt; one that
- * starts with a single `/` narrows the page's list instead.
+ * starts with a single `/` narrows the list instead.
  */
-class Home(pages: List<Page>, private val about: () -> List<String> = { emptyList() }, private val close: (Act.Close) -> Unit = {}) {
+class Home(pages: List<Page>, private val about: () -> List<Pair<String, String>> = { emptyList() }, private val close: (Act.Close) -> Unit = {}) {
     var pages: List<Page> = pages
         set(value) {
-            // The cursor stays on its line while the lines around it come and go
-            val on = selected?.key
             field = value
-            on?.let { key -> items.indexOfFirst { it.key == key }.takeIf { it >= 0 }?.let { cursor = it } }
-            cursor = cursor.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            // What closed meanwhile has no screen any more
+            while (here is Screen.One && one(here as Screen.One) == null) leave()
         }
 
-    var page = 0
-        private set
-    var cursor = 0
-        private set
+    /** A screen; [on] is the line its cursor is on, by its key, so it stays there while the lines around it come and go */
+    private sealed class Screen(val title: String) {
+        var on: String? = null
+        var at = 0
+        var top = 0
+        /** When it came up, in the time of [press] */
+        var since: Long? = null
+
+        class Main : Screen("amie")
+        class More : Screen("More")
+        class Listed(val page: String) : Screen(page)
+        class One(val page: String, val key: String, name: String) : Screen(name)
+    }
+
+    private val path = mutableListOf<Screen>(Screen.Main())
+    private val here: Screen get() = path.last()
+
     var typed = ""
         private set
     /** The line of news at the bottom, until the next key */
     var said = ""
-
-    private class Menu(val item: Item, val openedAt: Long, var cursor: Int = 0)
-    private var menu: Menu? = null
-    private var top = 0
-    private var bodyRows = 10
     private var leaving = false
+    private var bodyRows = 10
 
     private sealed interface Spot {
-        data class OnPage(val index: Int) : Spot
         data class OnItem(val index: Int) : Spot
-        /** A choice of the menu */
-        data class OnChoice(val index: Int) : Spot
-        /** The same choice where the pane beside the list names it */
-        data class OnOffer(val index: Int) : Spot
+        /** A screen above this one, in the line that says where one is */
+        data class OnPath(val depth: Int) : Spot
     }
     private class Area(val x: IntRange, val y: Int, val spot: Spot)
     private var areas = listOf<Area>()
 
-    val choosing: Boolean get() = menu != null
+    /** The page shown, or the one the thing shown is on */
+    val page: String? get() = when (val s = here) { is Screen.Listed -> s.page; is Screen.One -> s.page; else -> null }
+    /** Whether what is chosen from is what to do with one thing */
+    val choosing: Boolean get() = here is Screen.One
     private val filter: String? get() = typed.takeIf { it.startsWith("/") && !it.startsWith("//") && !it.startsWith("/*") }?.drop(1)?.trim()
-    val items: List<Item> get() = pages[page].items.let { all -> filter?.let { f -> all.filter { it.matches(f) } } ?: all }
+    private val all: List<Item> get() = linesOf(here)
+    val items: List<Item> get() = all.let { all -> filter?.let { f -> all.filter { it.matches(f) } } ?: all }
+    val cursor: Int get() {
+        val rows = items
+        val found = rows.indexOfFirst { it.key == here.on }
+        return if (found >= 0) found else here.at.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
+    }
     val selected: Item? get() = items.getOrNull(cursor)
+
+    private fun listed(title: String) = pages.first { it.title == title }
+    private fun one(s: Screen.One): Item? = pages.firstOrNull { it.title == s.page }?.items?.firstOrNull { it.key == s.key }
+    private fun inMenu(p: Page) = p.title != INTERPRETER && (p.stays || p.items.isNotEmpty())
+
+    private fun linesOf(screen: Screen): List<Item> = when (screen) {
+        is Screen.Main -> pages.filter { inMenu(it) && it.title != RESOURCES }.map(::entry) + Item(PROMPT, "Prompt") + Item(MORE, "More...") + Item(EXIT, "Exit")
+        is Screen.More -> pages.filter { it.title != INTERPRETER && (!inMenu(it) || it.title == RESOURCES) }.map(::entry) + pages.filter { it.title == INTERPRETER }.flatMap { it.items }
+        // With nothing in it, what would fill it is what there is to choose
+        is Screen.Listed -> listed(screen.page).let { p -> p.items.ifEmpty { p.starts.map { (command, does) -> Item(START + command, command, does) } } }
+        is Screen.One -> one(screen)?.choices.orEmpty().ifEmpty { listOf(Choice("Back", Act.Back)) }.map { Item("$CHOICE${it.label}", it.label, choices = listOf(it)) }
+    }
+
+    private fun entry(p: Page) = Item(PAGE + p.title, p.title, p.count?.takeIf { p.live == null && it > 0 }?.toString().orEmpty())
+
+    /** Opens the page [title], as choosing it in the menu does */
+    fun open(title: String) {
+        if (filter != null) typed = ""
+        while (path.size > 1) path.removeLast()
+        path += Screen.Listed(title)
+    }
 
     /** What [key] does; not null when it leaves the interface: what to do then, or [Act.Back] to leave amie */
     fun press(key: Key, now: Long = System.currentTimeMillis()): Act? {
         val wasLeaving = leaving
         if (key !is Key.Moved) { said = ""; leaving = false }
-        if (key == Key.Named.END_OF_INPUT) return Act.Back
-        if (key == Key.Named.INTERRUPT) {
-            when {
-                menu != null -> menu = null
+        when (key) {
+            Key.Named.END_OF_INPUT -> return Act.Back
+            Key.Named.INTERRUPT -> when {
                 typed.isNotEmpty() -> type("")
                 wasLeaving -> return Act.Back
-                else -> { leaving = true; said = "Ctrl-C again leaves amie, and closes what is open here" }
+                else -> { leaving = true; said = "Ctrl-C again to quit" }
             }
-            return null
-        }
-        val open = menu
-        return if (open != null) pressMenu(open, key, now) else pressPage(key, now)
-    }
-
-    private fun pressMenu(open: Menu, key: Key, now: Long): Act? {
-        val choices = open.item.choices
-        when (key) {
-            Key.Named.UP, Key.Named.BACK_TAB -> open.cursor = (open.cursor - 1 + choices.size) % choices.size
-            Key.Named.DOWN, Key.Named.TAB -> open.cursor = (open.cursor + 1) % choices.size
-            Key.Named.ESCAPE, Key.Named.LEFT -> menu = null
-            Key.Named.ENTER -> return choose(choices[open.cursor])
-            is Key.Moved -> (spotAt(key.x, key.y) as? Spot.OnChoice)?.let { open.cursor = it.index }
-            // The second click of a double click lands on whatever the menu put under the mouse
-            is Key.Clicked -> if (now - open.openedAt > DOUBLE_CLICK_MS) {
-                val spot = spotAt(key.x, key.y) as? Spot.OnChoice
-                if (spot == null) menu = null else return choose(choices[spot.index])
-            }
-            else -> {}
-        }
-        return null
-    }
-
-    private fun pressPage(key: Key, now: Long): Act? {
-        when (key) {
-            Key.Named.LEFT, Key.Named.BACK_TAB -> turnTo((page - 1 + pages.size) % pages.size)
-            Key.Named.RIGHT, Key.Named.TAB -> turnTo((page + 1) % pages.size)
-            Key.Named.UP -> move(-1)
-            Key.Named.DOWN -> move(1)
-            Key.Named.PAGE_UP -> move(-bodyRows)
-            Key.Named.PAGE_DOWN -> move(bodyRows)
-            Key.Named.HOME -> move(-items.size)
-            Key.Named.END -> move(items.size)
-            Key.Named.ESCAPE, Key.Named.CLEAR_LINE -> type("")
+            Key.Named.UP, Key.Named.BACK_TAB -> turn(-1)
+            Key.Named.DOWN, Key.Named.TAB -> turn(1)
+            Key.Named.PAGE_UP -> to(cursor - bodyRows)
+            Key.Named.PAGE_DOWN -> to(cursor + bodyRows)
+            Key.Named.HOME -> to(0)
+            Key.Named.END -> to(items.size)
+            Key.Named.ESCAPE -> if (typed.isNotEmpty()) type("") else leave()
+            Key.Named.LEFT -> leave()
+            // Further in, but nothing is done by it
+            Key.Named.RIGHT -> if (!choosing) selected?.takeIf { leads(it) }?.let { return choose(it, now) }
+            Key.Named.CLEAR_LINE -> type("")
             Key.Named.BACKSPACE -> type(typed.dropLast(if (typed.lastOrNull()?.isLowSurrogate() == true) 2 else 1))
-            Key.Named.ENTER -> return if (typed.isNotBlank() && filter == null) Act.Type(typed).also { type("") } else enter(now)
+            Key.Named.ENTER -> return if (typed.isNotBlank() && filter == null) Act.Type(typed).also { type("") } else selected?.let { choose(it, now) }
             is Key.Text -> type(typed + key.text)
-            is Key.Scrolled -> move(key.by)
-            is Key.Moved -> when (val spot = spotAt(key.x, key.y)) {
-                is Spot.OnPage -> if (spot.index != page) turnTo(spot.index)
-                is Spot.OnItem -> cursor = spot.index
-                else -> {}
-            }
+            is Key.Scrolled -> to(cursor + key.by)
+            is Key.Moved -> (spotAt(key.x, key.y) as? Spot.OnItem)?.let { to(it.index) }
             is Key.Clicked -> when (val spot = spotAt(key.x, key.y)) {
-                is Spot.OnPage -> { turnTo(spot.index); if (pages[page].title == INTERPRETER) return Act.Type(null) }
-                is Spot.OnItem -> { cursor = spot.index; return enter(now) }
-                // What closes something is asked about in the menu first, the rest is done at once
-                is Spot.OnOffer -> selected?.let { item ->
-                    val choice = item.choices[spot.index]
-                    if (choice.act is Act.Close) menu = Menu(item, now, spot.index) else return choose(choice)
-                }
-                else -> {}
+                is Spot.OnPath -> while (path.size > spot.depth + 1) leave()
+                // The second click of a double click lands on whatever the first one put under the mouse
+                is Spot.OnItem -> if (here.since.let { it == null || now - it > DOUBLE_CLICK_MS }) { to(spot.index); return selected?.let { choose(it, now) } }
+                null -> {}
             }
             else -> {}
         }
         return null
     }
 
-    private fun enter(now: Long): Act? {
-        val item = selected ?: return null
-        if (item.choices.size == 1) return choose(item.choices.single())
-        if (item.choices.isNotEmpty()) menu = Menu(item, now)
+    /** Whether choosing [item] shows another screen, and does nothing yet */
+    private fun leads(item: Item): Boolean = item.key.startsWith(PAGE) || item.key == MORE || item.details.isNotEmpty() || item.choices.size > 1
+
+    private fun choose(item: Item, now: Long): Act? = when {
+        item.key == EXIT -> Act.Back
+        item.key == PROMPT -> Act.Type(null)
+        item.key == MORE -> enter(Screen.More(), now)
+        item.key.startsWith(PAGE) -> enter(Screen.Listed(item.text), now)
+        item.key.startsWith(START) -> { type(item.text); null }
+        leads(item) -> enter(Screen.One(page.orEmpty(), item.key, item.text), now)
+        else -> item.choices.singleOrNull()?.let(::act)
+    }
+
+    private fun act(choice: Choice): Act? = when (val act = choice.act) {
+        Act.Back -> { leave(); null }
+        is Act.Close -> { said = "Closing ${act.name}…"; close(act); leave(); null }
+        else -> act.also { if (filter != null) type("") }
+    }
+
+    private fun enter(screen: Screen, now: Long): Act? {
+        if (filter != null) type("")
+        path += screen.also { it.since = now }
         return null
     }
 
-    private fun choose(choice: Choice): Act? {
-        menu = null
-        return when (val act = choice.act) {
-            Act.Back -> null
-            is Act.Close -> { said = "Closing ${act.name}…"; close(act); null }
-            else -> act.also { if (filter != null) type("") }
-        }
+    private fun leave() {
+        if (filter != null) type("")
+        if (path.size > 1) path.removeLast()
     }
 
     private fun type(text: String) {
         val on = selected?.key
         typed = text
-        cursor = items.indexOfFirst { it.key == on }.coerceAtLeast(0)
+        to(items.indexOfFirst { it.key == on }.coerceAtLeast(0))
     }
 
-    private fun turnTo(index: Int) {
-        if (filter != null) typed = ""
-        page = index
-        cursor = 0
-        top = 0
+    /** To the line [index], or the nearest there is */
+    private fun to(index: Int) {
+        val rows = items
+        here.at = index.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
+        here.on = rows.getOrNull(here.at)?.key
     }
 
-    private fun move(by: Int) {
-        cursor = (cursor + by).coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    /** One line up or down; a short menu goes round */
+    private fun turn(by: Int) {
+        val n = items.size
+        if (n > 0) to(if (here is Screen.Listed) cursor + by else (cursor + by + n) % n)
     }
 
     private fun spotAt(x: Int, y: Int): Spot? = areas.lastOrNull { it.y == y && x in it.x }?.spot
@@ -211,172 +237,212 @@ class Home(pages: List<Page>, private val about: () -> List<String> = { emptyLis
         val frame = Frame(width, height)
         val spots = mutableListOf<Area>()
         if (width < LEAST_WIDTH || height < LEAST_HEIGHT) {
-            frame.put(0, 0, "This window is too small for the interface.")
-            frame.put(0, 1, "Type a line for the interpreter, Ctrl-D leaves", Ink.DIM)
-            frame.put(0, 2, ">>> $typed", Ink.PURPLE)
+            frame.put(0, 0, "Window too small")
+            frame.put(0, 1, ">>> $typed", Ink.ACCENT)
             areas = spots
             return frame
         }
-        drawTop(frame)
-        drawPages(frame, spots)
-        val bottom = height - 3
-        val split = if (width >= WIDE) width * 11 / 20 else width
-        drawList(frame, spots, BODY, bottom, split)
-        if (split < width) drawDetails(frame, spots, split, bottom)
-        frame.across(bottom, '─', Ink.LINE)
-        if (split < width) { frame.put(split, BODY - 1, "┬", Ink.LINE); frame.put(split, bottom, "┴", Ink.LINE) }
-        drawBottom(frame, bottom + 1)
-        menu?.let { drawMenu(frame, spots, it, narrow = split == width) }
+        val until = height - 3
+        var y = if (here is Screen.Main && height >= TALL) drawLogo(frame) else drawPath(frame, spots)
+        // The status gives way where the list needs the rows
+        val room = until - y - 1 - lines(items).size.coerceAtMost(LEAST_ROWS)
+        y = drawStatus(frame, y, y + room.coerceAtLeast(0))
+        drawList(frame, spots, y, until)
+        drawBottom(frame, height - 2)
         areas = spots
         return frame
     }
 
-    private fun drawTop(frame: Frame) {
+    private fun drawLogo(frame: Frame): Int {
         Banner.LOGO.forEachIndexed { i, line ->
             frame.put(MARGIN, 1 + i, line)
-            frame.put(MARGIN + Style.KT.first, 1 + i, line.substring(Style.KT), Ink.PURPLE)
+            frame.put(MARGIN + Style.KT.first, 1 + i, line.substring(Style.KT), Ink.ACCENT)
         }
-        val left = MARGIN + Banner.LOGO.maxOf { it.length } + 3
-        about().take(3).forEachIndexed { i, line ->
-            val room = frame.width - MARGIN - left
-            // The end of a path says more than its start
-            val text = if (line.length > room) "…" + line.takeLast((room - 1).coerceAtLeast(0)) else line
-            frame.put(frame.width - MARGIN - text.length, 1 + i, text, if (i == 0) Ink.PLAIN else Ink.DIM)
-        }
+        return 1 + Banner.LOGO.size + 1
     }
 
-    private fun drawPages(frame: Frame, spots: MutableList<Area>) {
-        frame.across(BODY - 1, '─', Ink.LINE)
+    /** Where one is: the screens above this one, each to click on, and how much is listed */
+    private fun drawPath(frame: Frame, spots: MutableList<Area>): Int {
         var x = MARGIN
-        // A narrow window has room for the names alone
-        val wide = 2 * MARGIN + pages.sumOf { it.title.length + 3 + (it.count?.let { n -> "$n".length + 1 } ?: 0) } <= frame.width
-        pages.forEachIndexed { i, p ->
-            val from = x
-            x = frame.put(x, BODY - 2, p.title, if (i == page) Ink.PURPLE else Ink.PLAIN, strong = i == page)
-            if (wide) p.count?.let { x = frame.put(x + 1, BODY - 2, "$it", if (p.live && it > 0) Ink.GREEN else Ink.DIM) }
-            if (i == page) frame.across(BODY - 1, '━', Ink.PURPLE, from, x)
-            for (y in BODY - 2..BODY - 1) spots += Area(from - 1..x, y, Spot.OnPage(i))
-            x += if (wide) 3 else 2
+        path.forEachIndexed { i, s ->
+            val last = i == path.lastIndex
+            val end = frame.put(x, 1, s.title, if (last) Ink.PLAIN else Ink.DIM, strong = last, until = frame.width - MARGIN)
+            spots += Area(x until end, 1, Spot.OnPath(i))
+            x = if (last) end else frame.put(end, 1, " › ", Ink.LINE)
         }
+        if (here is Screen.Listed) listed((here as Screen.Listed).page).items.size.takeIf { it > 0 }?.let { n ->
+            frame.put(x + 2, 1, if (filter != null) "${items.size} of $n" else "$n", Ink.DIM)
+        }
+        return 3
     }
 
-    private fun drawList(frame: Frame, spots: MutableList<Area>, from: Int, until: Int, width: Int) {
-        val rows = items
-        bodyRows = until - from
-        if (rows.isEmpty()) {
-            wrap(if (filter != null) "Nothing here matches '$filter'" else pages[page].empty, width - 2 * MARGIN - 1).lines()
-                .forEachIndexed { i, line -> if (from + 1 + i < until) frame.put(MARGIN, from + 1 + i, line, Ink.DIM) }
-            return
+    /** What holds now, a label and its value on each row; the first free row after it */
+    private fun drawStatus(frame: Frame, from: Int, until: Int): Int {
+        val rows: List<Triple<Boolean?, String, String>> = when (val s = here) {
+            is Screen.Main -> pages.filter { it.live != null }.map { p -> Triple((p.count ?: 0) > 0, p.title, if ((p.count ?: 0) > 0) "${p.count} ${p.live}" else "none") } +
+                about().map { (name, value) -> Triple(true, name, value) }
+            is Screen.One -> one(s)?.details.orEmpty().map { (name, value) -> Triple(null, name, value) }
+            is Screen.Listed -> { if (listed(s.page).items.isEmpty() && filter == null) { frame.put(MARGIN, from, listed(s.page).empty); return from + 2 } else return from }
+            is Screen.More -> return from
         }
-        top = top.coerceIn((cursor - bodyRows + 1).coerceAtLeast(0), cursor).coerceAtMost((rows.size - bodyRows).coerceAtLeast(0))
-        // The notes line up behind the longest name, unless one is so long that nothing would be left for them
-        val names = rows.maxOf { it.indent + it.text.length }.coerceAtMost(width / 2 - 4)
-        rows.drop(top).take(bodyRows).forEachIndexed { i, item ->
-            val index = top + i
+        if (rows.isEmpty()) return from
+        val left = if (rows.any { it.first != null }) MARGIN + 2 else MARGIN
+        val label = rows.maxOf { it.second.length } + 3
+        var y = from
+        rows.forEach { (on, name, value) ->
+            wrapped(value, frame.width - left - label - MARGIN).forEachIndexed { i, line ->
+                if (y >= until) return@forEach
+                if (i == 0) {
+                    on?.let { frame.put(MARGIN, y, if (it) ON else OFF, if (it) Ink.ACCENT else Ink.LINE) }
+                    frame.put(left, y, name, Ink.DIM)
+                }
+                frame.put(left + label, y++, line, if (on == false) Ink.DIM else inkOf(line).takeIf { it != Ink.DIM } ?: Ink.PLAIN)
+            }
+        }
+        return y + 1
+    }
+
+    /** The rows a list takes: its items by their number, with a heading (null: an empty row) where a section begins */
+    private fun lines(rows: List<Item>): List<Pair<Int?, String?>> = rows.flatMapIndexed { i, item ->
+        val begins = item.section.isNotEmpty() && item.section != rows.getOrNull(i - 1)?.section
+        (if (begins) listOfNotNull((null to null).takeIf { i > 0 }, null to item.section) else emptyList()) + (i to null)
+    }
+
+    private fun drawList(frame: Frame, spots: MutableList<Area>, start: Int, until: Int) {
+        val rows = items
+        if (rows.isEmpty()) { filter?.let { frame.put(MARGIN, start, "No match") }; return }
+        val on = cursor
+        val width = frame.width - MARGIN
+        // A sign before the names only where a line has one
+        val first = MARGIN + 2 + if (rows.any { it.mark.first.isNotBlank() }) 2 else 0
+        val columns = (here as? Screen.Listed)?.let { listed(it.page).columns }.orEmpty().takeIf { it.isNotEmpty() && rows.any { r -> r.cells.isNotEmpty() } }
+        val from = if (columns != null) start + 1 else start
+        bodyRows = (until - from).coerceAtLeast(1)
+        val lines = lines(rows)
+        val at = lines.indexOfFirst { it.first == on }
+        val top = here.top.coerceIn((at - bodyRows + 1).coerceAtLeast(0), if (on == 0) 0 else at).coerceAtMost((lines.size - bodyRows).coerceAtLeast(0))
+        here.top = top
+        val longest = maxOf(columns?.first()?.length ?: 0, rows.maxOf { it.indent + it.text.length })
+        val (names, places) = if (columns != null) columnsOf(columns, rows, longest, width - first) else longest.coerceAtMost((width - first) / if (rows.any { it.note.isNotEmpty() || it.share != null }) 2 else 1) to emptyList()
+        columns?.let { titles ->
+            frame.put(first, start, titles.first(), Ink.DIM)
+            places.forEachIndexed { i, (c, x) -> frame.put(first + x, start, titles[c + 1], Ink.DIM, until = places.getOrNull(i + 1)?.let { first + it.second - 1 } ?: width) }
+        }
+        lines.drop(top).take(bodyRows).forEachIndexed { i, (index, heading) ->
             val y = from + i
-            val here = index == cursor
-            if (here) frame.put(0, y, "▌", Ink.PURPLE, strong = true)
-            val x = MARGIN + item.indent
-            frame.put(x, y, item.mark.first, item.mark.second, strong = here)
-            frame.put(x + 2, y, item.text, if (here) Ink.PURPLE else Ink.PLAIN, strong = here, until = MARGIN + 2 + names)
-            var after = MARGIN + 2 + names + 2
-            item.share?.let { after = drawBar(frame, after, y, it) + 2 }
-            frame.put(after, y, item.note, Ink.DIM, until = width - 2)
-            spots += Area(0 until width, y, Spot.OnItem(index))
+            if (index == null) { heading?.let { frame.put(MARGIN, y, it, Ink.DIM) }; return@forEachIndexed }
+            val item = rows[index]
+            val chosen = index == on
+            if (chosen) frame.put(MARGIN, y, "›", Ink.ACCENT, strong = true)
+            frame.put(MARGIN + 2 + item.indent, y, item.mark.first, item.mark.second)
+            val ink = item.choices.singleOrNull()?.ink?.takeIf { it == Ink.RED } ?: if (chosen) Ink.ACCENT else Ink.PLAIN
+            frame.put(first + item.indent, y, item.text, ink, strong = chosen, until = first + names)
+            places.forEachIndexed { n, (c, x) ->
+                val cell = item.cells.getOrElse(c) { "" }
+                frame.put(first + x, y, cell, inkOf(cell), until = places.getOrNull(n + 1)?.let { first + it.second - 1 } ?: width)
+            }
+            if (columns == null) {
+                var after = first + names + GAP
+                item.share?.let { after = drawBar(frame, after, y, it) + 2 }
+                frame.put(after, y, item.note, Ink.DIM, until = width)
+            }
+            spots += Area(0 until frame.width, y, Spot.OnItem(index))
         }
         // What is above or below is told at the list's edge
-        if (top > 0) frame.put(width - 2, from, "↑", Ink.DIM)
-        if (top + bodyRows < rows.size) frame.put(width - 2, until - 1, "↓", Ink.DIM)
+        if (top > 0) frame.put(frame.width - 1, from, "↑", Ink.ACCENT)
+        if (top + bodyRows < lines.size) frame.put(frame.width - 1, until - 1, "↓", Ink.ACCENT)
+    }
+
+    /** How wide the names are, and the columns there is room for, each by its number and where it starts: as wide as what is in it, the last ones cut or left out */
+    private fun columnsOf(titles: List<String>, rows: List<Item>, longest: Int, room: Int): Pair<Int, List<Pair<Int, Int>>> {
+        // One nobody filled takes no room
+        val needs = titles.drop(1).mapIndexed { c, title -> c to maxOf(title.length, rows.maxOf { it.cells.getOrElse(c) { "" }.length }) }
+            .filter { (c, _) -> rows.any { it.cells.getOrElse(c) { "" }.isNotEmpty() } }.toMutableList()
+        // The last column says the least and may be cut; it goes, and then the one before it, where the names would get too little
+        fun forNames() = room - needs.withIndex().sumOf { (i, n) -> GAP + if (i == needs.lastIndex) n.second.coerceAtMost(LEAST_LAST) else n.second }
+        while (needs.isNotEmpty() && forNames() < longest.coerceAtMost(LEAST_NAME)) needs.removeLast()
+        val names = longest.coerceAtMost(forNames())
+        var x = names + GAP
+        return names to needs.map { (c, wide) -> (c to x).also { x += wide + GAP } }
+    }
+
+    /** The color of a state's word; the rest is dim, so the names stand out */
+    private fun inkOf(cell: String): Ink = when (cell) {
+        "checked", "running", "answering" -> Ink.GREEN
+        "failed" -> Ink.RED
+        else -> Ink.DIM
     }
 
     private fun drawBar(frame: Frame, x: Int, y: Int, share: Double): Int {
-        val full = (share.coerceIn(0.0, 1.0) * BAR).toInt()
-        val at = frame.put(x, y, "━".repeat(full), if (share < 0.6) Ink.GREEN else if (share < 0.85) Ink.YELLOW else Ink.RED)
-        return frame.put(at, y, "─".repeat(BAR - full), Ink.LINE)
-    }
-
-    private fun drawDetails(frame: Frame, spots: MutableList<Area>, x: Int, until: Int) {
-        for (y in BODY until until) frame.put(x, y, "│", Ink.LINE)
-        val item = selected ?: return
-        var y = BODY
-        frame.put(x + 2, y, item.text, Ink.PURPLE, strong = true, until = frame.width - 1)
-        y += 2
-        val label = (item.details.maxOfOrNull { it.first.length } ?: 0) + 2
-        item.details.forEach { (name, value) ->
-            wrapped(value, frame.width - x - label - 4).forEachIndexed { i, line ->
-                if (y < until) {
-                    if (i == 0) frame.put(x + 2, y, name, Ink.DIM)
-                    frame.put(x + 2 + label, y, line, until = frame.width - 1)
-                }
-                y++
-            }
-        }
-        y++
-        item.choices.forEachIndexed { i, c ->
-            if (c.act == Act.Back || y >= until) return@forEachIndexed
-            val end = frame.put(x + 2, y, "› ${c.label}", c.ink.takeIf { it != Ink.PLAIN } ?: Ink.ACCENT)
-            spots += Area(x + 1..end, y++, Spot.OnOffer(i))
-        }
+        val part = share.coerceIn(0.0, 1.0)
+        frame.put(x, y, "░".repeat(BAR), Ink.LINE)
+        frame.put(x, y, "█".repeat((part * BAR).toInt()), if (part < 0.6) Ink.ACCENT else if (part < 0.85) Ink.YELLOW else Ink.RED)
+        return frame.put(x + BAR + 1, y, "${(part * 100).toInt()}%".padStart(4))
     }
 
     private fun drawBottom(frame: Frame, y: Int) {
         if (said.isNotEmpty()) frame.put(MARGIN, y, said, Ink.YELLOW)
         else {
-            val x = frame.put(MARGIN, y, if (filter != null) "find " else ">>> ", Ink.PURPLE)
+            val x = frame.put(MARGIN, y, if (filter != null) "find " else ">>> ", Ink.ACCENT, strong = true)
             val text = if (filter != null) typed.drop(1) else typed
             val room = frame.width - x - 2
             val end = frame.put(x, y, if (text.length > room) text.takeLast(room) else text)
-            frame.put(end, y, "▏", Ink.PURPLE)
-            if (typed.isEmpty()) frame.put(end + 2, y, "type a line for the interpreter, :help or amie …", Ink.DIM)
+            frame.put(end, y, "▏", Ink.ACCENT)
+            if (typed.isEmpty()) frame.put(end + 2, y, "Kotlin or :help", Ink.LINE)
         }
-        frame.put(MARGIN, y + 1, when {
-            menu != null -> "↑↓ choose · Enter does it · Esc goes back"
-            filter != null -> "↑↓ move · Enter opens · Esc shows all"
-            typed.isNotEmpty() -> "Enter runs it in the interpreter · Esc clears it"
-            else -> "←→ pages · ↑↓ or mouse move · Enter or click opens · / finds · Ctrl-D leaves"
-        }, Ink.DIM)
+        val x = frame.put(MARGIN, y + 1, hints(), Ink.DIM)
+        // Which line of a list longer than the screen the cursor is on
+        val place = "${cursor + 1} of ${items.size}"
+        if (items.size > bodyRows && x + place.length + 2 < frame.width - MARGIN) frame.put(frame.width - MARGIN - place.length, y + 1, place, Ink.DIM)
     }
 
-    private fun drawMenu(frame: Frame, spots: MutableList<Area>, open: Menu, narrow: Boolean) {
-        val item = open.item
-        val lines = if (narrow) item.details.map { (name, value) -> "$name: $value" } else emptyList()
-        val choices = item.choices
-        val width = (listOf(item.text.length + 4) + lines.map { it.length + 4 } + choices.map { it.label.length + 8 }).max().coerceIn(30, frame.width - 8)
-        val shown = lines.take((frame.height - choices.size - 6).coerceAtLeast(0))
-        val height = shown.size + choices.size + (if (shown.isEmpty()) 2 else 3)
-        val x = (frame.width - width) / 2
-        val y = ((frame.height - height) / 2).coerceAtLeast(0)
-        // The page behind takes no clicks while the menu is up
-        spots.clear()
-        for (row in y until y + height) {
-            frame.put(x, row, "│" + " ".repeat(width - 2) + "│", Ink.PURPLE)
-        }
-        frame.put(x, y, "╭" + "─".repeat(width - 2) + "╮", Ink.PURPLE)
-        frame.put(x + 2, y, " ${item.text} ", Ink.PURPLE, strong = true, until = x + width - 2)
-        frame.put(x, y + height - 1, "╰" + "─".repeat(width - 2) + "╯", Ink.PURPLE)
-        shown.forEachIndexed { i, line -> frame.put(x + 2, y + 1 + i, line, Ink.DIM, until = x + width - 1) }
-        choices.forEachIndexed { i, c ->
-            val row = y + height - 1 - choices.size + i
-            val here = i == open.cursor
-            if (here) frame.put(x + 2, row, "▌", Ink.PURPLE, strong = true)
-            frame.put(x + 4, row, c.label, c.ink, strong = here, until = x + width - 1)
-            spots += Area(x + 1 until x + width - 1, row, Spot.OnChoice(i))
-        }
+    private fun hints(): String = when {
+        filter != null -> "↑↓ move · Enter select · Esc clear"
+        typed.isNotEmpty() -> "Enter run · Esc clear"
+        here is Screen.Main -> "↑↓ move · Enter select · ^D quit"
+        here is Screen.Listed && items.size > 1 -> "↑↓ move · Enter select · / find · Esc back"
+        else -> "↑↓ move · Enter select · Esc back"
     }
 
-    /** [text] in lines of [room], a word longer than one (a path) broken where the line ends */
-    private fun wrapped(text: String, room: Int): List<String> = wrap(text, room.coerceAtLeast(8)).lines().flatMap { it.chunked(room.coerceAtLeast(8)) }.ifEmpty { listOf("") }
+    /** [text] in lines of [room]; a path, or a word longer than a line, is broken after a slash where it has one */
+    private fun wrapped(text: String, room: Int): List<String> = (if (text.startsWith("/") || text.startsWith("~/")) text else wrap(text, room.coerceAtLeast(8))).lines().flatMap { broken(it, room.coerceAtLeast(8)) }.ifEmpty { listOf("") }
+
+    private fun broken(line: String, room: Int): List<String> {
+        val pieces = mutableListOf<String>()
+        var rest = line
+        while (rest.length > room) {
+            val at = (rest.lastIndexOf('/', room - 1) + 1).takeIf { it > room / 3 } ?: room
+            pieces += rest.take(at)
+            rest = rest.drop(at)
+        }
+        return pieces + rest
+    }
 
     companion object {
         const val INTERPRETER = "Interpreter"
+        const val RESOURCES = "Resources"
         const val LEAST_WIDTH = 60
         const val LEAST_HEIGHT = 16
-        /** From this width on, the pane with the line's details stands beside the list */
-        private const val WIDE = 96
+        /** A status that holds, and one that doesn't */
+        const val ON = "⣿"
+        const val OFF = "⠶"
+        // The keys of the menus' own lines
+        private const val PAGE = "page:"
+        private const val START = "start:"
+        private const val CHOICE = "choice:"
+        private const val PROMPT = "menu:prompt"
+        private const val MORE = "menu:more"
+        private const val EXIT = "menu:exit"
+        /** From this height on, the main menu is under the logo */
+        private const val TALL = 22
+        /** The rows a list gets before the status over it does */
+        private const val LEAST_ROWS = 8
         private const val MARGIN = 2
-        /** The first row of the list, under the logo, the pages' names and their line */
-        private const val BODY = 7
         private const val BAR = 20
+        /** Between two columns of a list, the least of the last one, and what the names get before it */
+        private const val GAP = 3
+        private const val LEAST_LAST = 14
+        private const val LEAST_NAME = 24
         private const val DOUBLE_CLICK_MS = 350L
     }
 }

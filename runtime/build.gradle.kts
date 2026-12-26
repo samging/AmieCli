@@ -14,8 +14,8 @@ plugins {
 
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
-// A Java or Kotlin project depends on it as org.amie:amie-runtime (./gradlew :runtime:publishToMavenLocal), its entry
-// org.amie.api.AmieModels; modelrt comes from mavenLocal too (AmieConversion/kotlin: ./gradlew publishToMavenLocal)
+// A Java or Kotlin project depends on it as org.amie:amie-runtime, from the Maven repository an install carries (repo/,
+// see libraryRepo below and amie/build.gradle.kts), its entry org.amie.api.AmieModels
 group = "org.amie"
 version = "1.2.0"
 
@@ -30,7 +30,37 @@ publishing {
             from(components["java"])
         }
     }
+    repositories {
+        maven {
+            name = "library"
+            url = uri(layout.buildDirectory.dir("library-repo"))
+        }
+    }
 }
+
+// The library as a Maven repository: amie-runtime with its POM, and modelrt, which no public repository has. Its other
+// dependencies are Maven Central's, so a program's build settles their versions with its own
+// install.sh reads the version off this line
+val modelrt = "modelrt:modelrt:0.3.2"
+val modelrtFiles = configurations.detachedConfiguration(dependencies.create(modelrt)).apply { isTransitive = false }
+val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
+tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }
+val libraryRepo = tasks.register<Sync>("libraryRepo") {
+    description = "The Maven repository an install carries for the programs that use amie as a library"
+    dependsOn("publishRuntimePublicationToLibraryRepository")
+    from(layout.buildDirectory.dir("library-repo"))
+    // The jar's folder in the local Maven repository has its POM and Gradle's metadata beside it
+    from(modelrtFiles.elements.map { files -> files.single().asFile.parentFile }) {
+        include("modelrt-*")
+        into(modelrt.replace(':', '/'))
+    }
+    into(layout.buildDirectory.dir("install-repo"))
+}
+val libraryRepoElements = configurations.create("libraryRepoElements") {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+}
+artifacts { add(libraryRepoElements.name, libraryRepo) }
 
 java {
     toolchain {
@@ -49,34 +79,36 @@ kotlin {
 // natives for other systems). DJL's PyTorch and TensorFlow 2 engines stay as the compatibility loaders: they open and
 // run the TorchScript and SavedModel files initMod and importModel are given, and train nothing.
 
-// What scripts and the modules on top see (a Tensor, an ONNX session, a coroutine scope) is api; the rest is the engine's own
+// Only the library itself is offered to who depends on it: api is what its own signatures name, and everything else is
+// implementation, there at run time and never on a program's compile classpath. No web framework belongs here
 dependencies {
-    api(libs.kotlin.scripting.jsr223)
-    api(libs.kotlin.compiler.embeddable)
-    // The script compiler's own API, which the JSR223 engine brings only at run time: the export compiles scripts to
-    // classes with it (CompiledScripts), and a compiled bundle carries none of these
-    api("org.jetbrains.kotlin:kotlin-scripting-common:${libs.versions.kotlin.get()}")
-    api("org.jetbrains.kotlin:kotlin-scripting-jvm:${libs.versions.kotlin.get()}")
-    api("org.jetbrains.kotlin:kotlin-scripting-jvm-host:${libs.versions.kotlin.get()}")
-    api("org.jetbrains.kotlin:kotlin-scripting-compiler-embeddable:${libs.versions.kotlin.get()}")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:${libs.versions.kotlinx.coroutines.get()}")
     api(libs.kotlinx.serialization.json)
-    api(libs.okio)
-    api("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
+
+    implementation(libs.kotlin.scripting.jsr223)
+    implementation(libs.kotlin.compiler.embeddable)
+    // The script compiler's own API, which the JSR223 engine brings only at run time: the export compiles scripts to
+    // classes with it (CompiledScripts), and a compiled bundle carries none of these
+    implementation("org.jetbrains.kotlin:kotlin-scripting-common:${libs.versions.kotlin.get()}")
+    implementation("org.jetbrains.kotlin:kotlin-scripting-jvm:${libs.versions.kotlin.get()}")
+    implementation("org.jetbrains.kotlin:kotlin-scripting-jvm-host:${libs.versions.kotlin.get()}")
+    implementation("org.jetbrains.kotlin:kotlin-scripting-compiler-embeddable:${libs.versions.kotlin.get()}")
+    implementation(libs.okio)
+    implementation("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
     // The Hugging Face Hub, GitHub (package jars) and Maven Central are asked with the JDK's own java.net.http
     // The model engines: intent models on ONNX Runtime with the Hub's tokenizers; models from outside (importModel,
     // initMod of AMP/models/imported) as TorchScript on DJL's PyTorch engine, whose natives (40 to 110 MB) are
     // downloaded into ~/.djl.ai on the first use on a machine
-    api("com.microsoft.onnxruntime:onnxruntime:1.31.1")
-    api("ai.djl.huggingface:tokenizers:0.31.0")
-    api("ai.djl:api:0.31.0")
-    api("ai.djl.pytorch:pytorch-engine:0.31.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime:1.31.1")
+    implementation("ai.djl.huggingface:tokenizers:0.31.0")
+    implementation("ai.djl:api:0.31.0")
+    implementation("ai.djl.pytorch:pytorch-engine:0.31.0")
     // TensorFlow SavedModels on DJL's TensorFlow 2 engine, natives downloaded on first use (130 to 150 MB)
-    api("ai.djl.tensorflow:tensorflow-engine:0.31.0")
+    implementation("ai.djl.tensorflow:tensorflow-engine:0.31.0")
 
     // initModOptim and convertMod: AmieConversion's converters (ONNX -> .pt2 -> .pte + .ptd, CoreML, AOTInductor) and
     // its ExecuTorch runtime, whose native library is bundled in the jar. From mavenLocal (see settings.gradle.kts)
-    api("modelrt:modelrt:0.3.2")
+    implementation(modelrt)
 
     testImplementation(kotlin("test"))
 }

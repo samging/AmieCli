@@ -11,12 +11,12 @@ import org.example.project.components.terminal.window.controller.util.bytes
 import java.io.File
 
 /** `amie onnx`: a model's graph in the browser, and several graphs merged into one */
-object OnnxCommand : Command("onnx", "ONNX graphs: shown in the browser with Netron, and several merged into one model") {
+object OnnxCommand : Command("onnx", "Show and merge ONNX graphs") {
     override val actions = listOf(
-        "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph at http://localhost:8080, or a free port when that is taken, until ctrl-c (at the prompt, until amie is left or served stop closes it); a model by its name in AMP, a merged one by its name (group list), or a file. Only this machine can open it. Netron is downloaded the first time",
-        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins the graphs one after another: the outputs of each feed the inputs of the next, by their names or by what fits, or as --map says. Only what initModOptim runs on ExecuTorch is merged: each model is tried first, then the result, which takes minutes; when one fails nothing is written. merged.json says what was merged, each model under a key of its own, and the result is put among the models too, by the name of its file (with a number when that is taken), for model list, group list and initMod",
-        "onnx merge <a> <b> [more] -o merged.onnx --parallel [--share-inputs]" to "puts the graphs side by side in one model; --share-inputs feeds inputs of the same name once",
-        "onnx merge ... --force --view" to "--force writes over merged.onnx and merged.json, --view shows the result",
+        "onnx view <model|file.onnx> [--port 8080] [--no-open]" to "shows the graph in the browser",
+        "onnx merge <a> <b> [more] -o merged.onnx [--map out=in,out2=in2]" to "joins them one after another",
+        "onnx merge <a> <b> [more] -o merged.onnx --parallel [--share-inputs]" to "puts them side by side",
+        "onnx merge ... --force --view" to "overwrites; shows the result",
     )
     override val valued = setOf("--port", "-o", "--map")
     override val switches = setOf("--no-open", "--parallel", "--share-inputs", "--force", "--view")

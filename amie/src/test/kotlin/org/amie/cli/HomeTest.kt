@@ -12,10 +12,10 @@ class HomeTest {
     private fun session(name: String) = Item(name, name, choices = listOf(Choice("Terminate", Act.Close(7, name, name), Ink.RED), Choice("Back", Act.Back)))
     private fun model(name: String) = Item(name, name, choices = listOf(Choice("Open", Act.Type("initMod(\"$name\")")), Choice("Info", Act.Command("model info $name"))))
     private val home = Home(listOf(
-        Page("Sessions", listOf(session("one"), session("two"), session("three")), count = 3, live = true),
+        Page("Sessions", listOf(session("one"), session("two"), session("three")), count = 3, live = "open"),
         Page("Models", listOf(model("greetings"), model("lights"))),
         Page(Home.INTERPRETER, listOf(Item("prompt", "prompt", choices = listOf(Choice("prompt", Act.Type(null)))))),
-    )) { closed += it }
+    )) { closed += it }.apply { open("Sessions") }
 
     private fun press(vararg keys: Key, now: Long = 0): Act? = keys.map { home.press(it, now) }.last()
     private fun type(text: String) = text.forEach { home.press(Key.Text(it.toString())) }
@@ -41,17 +41,45 @@ class HomeTest {
     @Test
     fun `escape and Back close nothing`() {
         press(Key.Named.ENTER, Key.Named.ESCAPE)
+        assertFalse(home.choosing)
         press(Key.Named.ENTER, Key.Named.DOWN, Key.Named.ENTER)
         assertFalse(home.choosing)
         assertTrue(closed.isEmpty())
     }
 
     @Test
-    fun `the mouse over a line or a page's name chooses it`() {
+    fun `the mouse over a line chooses it, a click on the way here goes back`() {
         at("three").let { (x, y) -> press(Key.Moved(x, y)) }
         assertEquals("three", home.selected?.key)
-        at("Models").let { (x, y) -> press(Key.Moved(x, y)) }
-        assertEquals("greetings", home.selected?.key)
+        click("amie", 1_000)
+        assertNull(home.page)
+        click("Models", 2_000)
+        assertEquals("Models", home.page)
+    }
+
+    @Test
+    fun `the menu has what there is something in, and More the rest`() {
+        press(Key.Named.LEFT)
+        home.pages += Page("Groups", emptyList(), "No groups yet.", starts = listOf("amie group add" to "make one"))
+        assertEquals(listOf("Sessions", "Models", "Prompt", "More...", "Exit"), home.items.map { it.text })
+        assertTrue(home.draw(100, 30).plain().any { "Sessions" in it && "3 open" in it })
+        press(Key.Named.END, Key.Named.UP, Key.Named.ENTER)
+        assertEquals(listOf("Groups", "prompt"), home.items.map { it.text })
+        // On an empty page, what fills it is put in the line to finish
+        assertNull(press(Key.Named.ENTER, Key.Named.ENTER))
+        assertEquals("amie group add", home.typed)
+        assertEquals(Act.Type("amie group add"), press(Key.Named.ENTER))
+        press(Key.Named.ESCAPE, Key.Named.ESCAPE, Key.Named.END)
+        assertEquals(Act.Back, press(Key.Named.ENTER))
+    }
+
+    @Test
+    fun `a screen goes when what it was about does`() {
+        press(Key.Named.DOWN, Key.Named.ENTER)
+        assertTrue(home.choosing)
+        home.pages = listOf(Page("Sessions", listOf(session("one")))) + home.pages.drop(1)
+        assertFalse(home.choosing)
+        assertEquals("one", home.selected?.key)
     }
 
     @Test
@@ -64,11 +92,12 @@ class HomeTest {
     }
 
     @Test
-    fun `a click in the pane does what it says, but asks before it closes something`() {
-        click("› Terminate", 1_000)
+    fun `the right arrow goes in and does nothing, a click does what it says`() {
+        press(Key.Named.RIGHT, Key.Named.RIGHT)
         assertTrue(home.choosing && closed.isEmpty())
-        press(Key.Named.ESCAPE, Key.Named.RIGHT)
-        assertEquals(Act.Command("model info greetings"), click("› Info", 3_000))
+        home.open("Models")
+        press(Key.Named.RIGHT, now = 1_000)
+        assertEquals(Act.Command("model info greetings"), click("Info", 3_000))
     }
 
     @Test
@@ -82,12 +111,14 @@ class HomeTest {
 
     @Test
     fun `a slash narrows the list`() {
-        press(Key.Named.RIGHT)
+        home.open("Models")
         type("/lig")
         assertEquals(listOf("lights"), home.items.map { it.key })
         press(Key.Named.ENTER)
         assertEquals(Act.Type("initMod(\"lights\")"), press(Key.Named.ENTER))
+        press(Key.Named.LEFT)
         assertEquals(2, home.items.size)
+        assertEquals("lights", home.selected?.key)
     }
 
     @Test

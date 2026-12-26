@@ -85,15 +85,15 @@ internal fun openInEditor(file: File): Boolean? {
 }
 
 /** `amie project`: projects as groups of templates */
-object ProjectsCommand : Command("project", "Projects: each a group of templates run in order, in an env of its own, then its main.kts") {
+object ProjectsCommand : Command("project", "Projects") {
     override val actions = listOf(
-        "project list" to "every project, with its templates",
-        "project show <project>" to "the project's templates in their order, its env and its folder",
-        "project new <project> [template ...]" to "makes a project, with these templates in it; the same as amie new",
-        "project add <project> <template> [template ...]" to "puts templates at the end of the project; --at <n> puts them at place n, moving one already in it",
-        "project remove <project> <template>" to "takes a template out of the project; the template itself stays",
-        "project run <project> [args]" to "runs its templates one after another, then its main.kts; the same as amie run <project>",
-        "project edit <project>" to "opens templates.txt, the order the templates run in, in \$VISUAL or \$EDITOR",
+        "project list" to "every project",
+        "project show <project>" to "its templates, env and folder",
+        "project new <project> [template ...]" to "makes one, as amie new does",
+        "project add <project> <template> [template ...]" to "adds templates; --at <n> says where",
+        "project remove <project> <template>" to "takes a template out",
+        "project run <project> [args]" to "runs it",
+        "project edit <project>" to "opens the order in your editor",
     )
     override val valued = setOf("--at")
     override fun passesOn(action: String) = action == "run"
@@ -104,16 +104,17 @@ object ProjectsCommand : Command("project", "Projects: each a group of templates
                 Starters.seed()
                 val all = ProjectTemplates.names()
                 if (all.isEmpty()) println("No projects in ${Projects.root.shown}; amie new <name> makes one")
-                all.forEach { p ->
-                    val ts = ProjectTemplates.templates(p).map { (id, t) -> t?.name ?: Style.error("$id (gone)") }
-                    println(Style.dim("name: ") + Style.accent(p) + "  " + Style.dim("templates: ") + (ts.joinToString(", ").ifEmpty { Style.dim("none") }) +
-                        (if (ProjectTemplates.ownScript(p) != null) "  " + Style.dim("and main.kts") else ""))
-                }
+                printTable(listOf("Project", "Env", "Runs"), all.map { p ->
+                    val steps = ProjectTemplates.templates(p).map { (id, t) -> t?.name ?: "$id (gone)" } + listOfNotNull("main.kts".takeIf { ProjectTemplates.ownScript(p) != null })
+                    listOf(p, ProjectTemplates.env(p), steps.joinToString(", ").ifEmpty { "nothing yet" })
+                })
                 Amie.EXIT_OK
             }
             "show" -> {
                 val p = project(flags) ?: return Amie.EXIT_ERROR
-                println(Style.dim("project: ") + Style.accent(p) + "  " + Style.dim("env: ") + ProjectTemplates.env(p) + "  " + Style.dim("folder: ") + Projects.dir(p).shown)
+                println(Style.accent(p))
+                println(Style.dim("  env: ") + ProjectTemplates.env(p))
+                println(Style.dim("  folder: ") + Projects.dir(p).shown)
                 val ts = ProjectTemplates.templates(p)
                 if (ts.isEmpty()) println(Style.dim("  no templates yet: amie project add $p <template>"))
                 ts.forEachIndexed { i, (id, t) ->

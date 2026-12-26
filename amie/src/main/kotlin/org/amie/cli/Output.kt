@@ -101,8 +101,18 @@ object Output {
     }
 }
 
-/** The terminal's width in columns: the prompt's terminal when amie runs at it, else COLUMNS, else 100 */
-fun terminalWidth(): Int = Repl.terminalWidth ?: System.getenv("COLUMNS")?.toIntOrNull()?.takeIf { it > 20 } ?: 100
+/** The terminal's width in columns: the prompt's terminal when amie runs at it, else the one it was started in, else COLUMNS, else 100 */
+fun terminalWidth(): Int = Repl.terminalWidth ?: startedIn ?: System.getenv("COLUMNS")?.toIntOrNull()?.takeIf { it > 20 } ?: 100
+
+/** The width prose is wrapped to: a line longer than [MOST_PROSE] is hard to read, however wide the window */
+fun proseWidth(): Int = (terminalWidth() - 1).coerceAtMost(MOST_PROSE)
+private const val MOST_PROSE = 100
+
+/** The width of the terminal a command line was started in, asked once; null when there is none */
+private val startedIn: Int? by lazy {
+    if (!Style.enabled) null
+    else runCatching { org.jline.terminal.TerminalBuilder.builder().system(true).dumb(false).build().use { it.width } }.getOrNull()?.takeIf { it > 20 }
+}
 
 /**
  * [text] in lines no longer than [width], broken at spaces: the first line opens with [first], every other with

@@ -14,30 +14,31 @@
 package org.amie.cli
 
 /**
- * The terminal's colors, as ANSI codes: the KT of the logo and the prompt in purple, one accent for the commands,
- * dim for hints, red for errors. None when the output isn't a terminal (a pipe, a file), when NO_COLOR is set or on a dumb
- * terminal, so what a script prints stays plain text.
+ * The terminal's colors, as ANSI codes: one accent, Kotlin's purple, for the logo's KT, the prompt and the commands, grey for
+ * hints, and green, yellow and red for states alone; [Ink] has the codes. None when the output isn't a terminal (a pipe, a
+ * file), when NO_COLOR is set or on a dumb terminal, so what a script prints stays plain text.
  */
 object Style {
     val enabled: Boolean = System.console() != null && System.getenv("NO_COLOR").isNullOrEmpty() && System.getenv("TERM") != "dumb"
 
-    fun accent(text: String): String = paint(text, "36")
+    fun accent(text: String): String = paint(text, Ink.ACCENT.code)
 
-    fun prompt(text: String): String = paint(text, "38;5;129")
+    /** Bold, for the name of a section */
+    fun strong(text: String): String = paint(text, "1")
 
-    fun error(text: String): String = paint(text, "31")
+    fun error(text: String): String = paint(text, Ink.RED.code)
 
-    fun dim(text: String): String = paint(text, "2")
+    fun dim(text: String): String = paint(text, Ink.DIM.code)
 
     /** Green, for what holds: a check that passes, a file filled in */
-    fun ok(text: String): String = paint(text, "32")
+    fun ok(text: String): String = paint(text, Ink.GREEN.code)
 
     /** Yellow, for what is fine but not done: an optional file still its template */
-    fun warn(text: String): String = paint(text, "33")
+    fun warn(text: String): String = paint(text, Ink.YELLOW.code)
 
-    /** The logo with its KT, columns [KT], in the prompt's purple */
+    /** The logo with its KT, columns [KT], in the accent */
     fun logo(lines: List<String>): String = lines.joinToString("\n") { l ->
-        l.take(KT.first) + prompt(l.drop(KT.first).take(KT.count())) + l.drop(KT.last + 1)
+        l.take(KT.first) + accent(l.drop(KT.first).take(KT.count())) + l.drop(KT.last + 1)
     }
 
     /** Where the K and the T of [Banner.LOGO] are */

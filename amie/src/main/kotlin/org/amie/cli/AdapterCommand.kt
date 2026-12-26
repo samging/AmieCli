@@ -18,13 +18,13 @@ import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.util.Secrets
 
 /** `amie adapter`: one local address in front of a model that can be changed while it answers */
-object AdapterCommand : Command("adapter", "One local URL for whichever model answers now: the model behind it changes while the application goes on") {
+object AdapterCommand : Command("adapter", "One URL for any model") {
     override val actions = listOf(
-        "adapter serve <name> [model] [--port <n>] [--optim] [--path <p>]" to "answers POST at http://127.0.0.1:8770/adapters/<name>/predict until ctrl-c, with the model named, else the one it had. A request is {\"text\"}, {\"image\": base64}, {\"audio\": base64}, {\"inputs\"} or a file's bytes; the model gets what it takes. --optim runs it on ExecuTorch when it can",
-        "adapter serve ... [--field review=text] [--host <h> --key '${'$'}ENV:NAME']" to "--field names what the application calls text, image, audio or inputs, more after commas; another host than this machine needs a key, which requests send as Authorization: Bearer <key>",
-        "adapter use <name> [model] [--optim] [--keep]" to "puts another model behind the adapter that is running, from any terminal: requests running end on the model before and none is refused. --keep leaves that one in memory, to go back to at once. Without a model, a list to pick it from",
-        "adapter list" to "the adapters, the model of each, and whether it is answering",
-        "adapter remove <name>" to "forgets an adapter that isn't running",
+        "adapter serve <name> [model] [--port <n>] [--optim] [--path <p>]" to "http://127.0.0.1:8770/adapters/<name>/predict",
+        "adapter serve ... [--field review=text] [--host <h> --key '${'$'}ENV:NAME']" to "names of your request fields; another host needs a key",
+        "adapter use <name> [model] [--optim] [--keep]" to "switches the model while it runs",
+        "adapter list" to "every adapter and its model",
+        "adapter remove <name>" to "forgets one that is not running",
     )
     override val valued = setOf("--port", "--path", "--field", "--host", "--key")
     override val switches = setOf("--optim", "--keep")
@@ -94,7 +94,7 @@ object AdapterCommand : Command("adapter", "One local URL for whichever model an
             val now = ask(a, "GET", "")?.takeIf { it.first == 200 }?.second
             listOf(a.name, now?.word("model") ?: a.model, if (now != null) "answering" else "", now?.words("takes") ?: "", a.url)
         }
-        if (rows.isEmpty()) println("No adapters; amie adapter serve <name> <model> starts one") else printTable(rows)
+        if (rows.isEmpty()) println("No adapters; amie adapter serve <name> <model> starts one") else printTable(listOf("Name", "Model", "State", "Takes", "URL"), rows)
         return Amie.EXIT_OK
     }
 

@@ -219,14 +219,16 @@ your own.
 
 ## The interface
 
-`amie` alone, on a terminal, opens on the interface: pages of the sessions open now in every process that uses this AMP
-folder, the models, the groups, the package jars, what the machine has left, and the way to the interpreter.
+`amie` alone, on a terminal, opens on the interface: what holds now (sessions open, what is serving, the env, the AMP
+folder), and a menu. Sessions, Serving, Groups and Packages are in it while there is something in them, and under
+More... otherwise, with Resources, the examples, the recorded runs and the help. Choosing a line goes one screen in: to
+the list, then to one thing, what is known of it and what can be done with it.
 
 | Key | What it does |
 |---|---|
-| Left, Right, Tab, or the mouse over a page's name | Turns to that page |
-| Up, Down, the wheel, or the mouse over a line | Moves to the line; the pane beside the list says more of it (windows of 96 columns on) |
-| Enter, a click | What can be done with it: a session is terminated, a model, group or jar opened in the interpreter |
+| Up, Down, Tab, the wheel, or the mouse over a line | Moves to the line |
+| Enter, a click | Chooses it |
+| Right, Left | One screen in, one back; Esc goes back too, and so does a click on the way shown at the top |
 | Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `amie model list` |
 | `/text` | Only the lines with that text; Esc shows all |
 | Ctrl-R | Reads the AMP folder again |
@@ -239,7 +241,7 @@ by while it loaded; `~` marks one that could not be measured (two loads at once,
 files stands in. Memory that runs take later is in the process's figure, not the model's. A process's figure is its footprint, what Activity
 Monitor calls Memory.
 
-A green dot is an open session, or a process that has one. At the prompt `:ui` comes back to the interface, with what
+A green sign is what is open, answering or checked. At the prompt `:ui` comes back to the interface, with what
 the lines defined still there. The bare prompt comes first, as it always did, with `-q` or `AMIE_UI=off`, after `-i`,
 and in a window under 60 by 16; a pipe, a script, `-c` and every command never open the interface.
 
@@ -251,7 +253,7 @@ $ ./amie
 ██▄██ ██▄▄  ██▄█▀   ██  ██▀██ ██▄█▄
  ▀█▀  ██▄▄▄ ██ ██   ██  ▀███▀ ██ ██
 amie 1.2.0 (Kotlin 2.3.21) on OpenJDK 64-Bit Server VM 25.0.2, Mac OS X aarch64
-Type :help for the commands, :ui for the interface, :api for the script's functions, :docs for the book, :quit to leave. AMP: /Users/me/Library/Application Support/amie pilot/AMP
+:help  :ui  :api  :docs  :quit
 >>> val m = initMod("greetings")
 >>> m.predict("good morning")
 greeting
@@ -265,7 +267,7 @@ Each line is a piece of script, run in one interpreter kept from line to line: w
 `class`, `import`) is there for the next, until `:reset`. A line that isn't whole waits at `...` for the rest; a blank
 line sends a block whose brackets are closed. The value a line ends with is printed. Lines are edited and recalled with
 the arrow keys; the history is `~/.amie_history`. Ctrl-C stops the line running or drops the block being typed, Ctrl-D
-leaves. On a terminal the logo's KT is purple, the commands and the prompt have a color each, errors
+leaves. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey, errors
 are red; a piped output or `NO_COLOR` in the environment leaves everything plain.
 
 | Command | What it does |
@@ -335,11 +337,23 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
 | `handleBy(handler) { }`, `handleBy(e)`, `errorLog()` | Runs on after an error with the handler's value; what the local text model makes of an error |
 
-## From Java
+## From Kotlin and Java
 
-The runtime is a library too: `./gradlew :runtime:publishToMavenLocal` publishes it as `org.amie:amie-runtime:1.2.0`
-(modelrt must be in mavenLocal already: `cd AmieConversion/kotlin && ./gradlew publishToMavenLocal`). Its entry is
-`org.amie.api.AmieModels`, four calls; a model is an `InteractionModel`, `AutoCloseable`, asked as a script asks it.
+The runtime is a library too, one dependency, and it comes with the install: `amie lib repo` prints the Maven repository
+it is in, `~/.local/lib/amie/repo` after `install.sh`. In a `build.gradle.kts` (Gradle 9, Java 25):
+
+```kotlin
+repositories {
+    maven(uri(File(System.getProperty("user.home"), ".local/lib/amie/repo")))
+    mavenCentral()
+}
+dependencies { implementation("org.amie:amie-runtime:1.2.0") }
+```
+
+It runs from the install only: a copy of its jars, in `~/.m2` too, is refused. `amie lib` prints the folder of the jars
+and `amie lib classpath` all of them joined for `java -cp`, for a program built without Gradle. The jars only the command
+uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is `org.amie.api.AmieModels`; a model is an
+`InteractionModel`, `AutoCloseable`, asked as a script asks it.
 
 ```java
 import org.amie.api.AmieModels;
@@ -361,8 +375,7 @@ try (InteractionModel m = AmieModels.open(name)) {           // initMod: checked
 | `openOptim(name)` | The same on ExecuTorch, as `initModOptim` |
 | `importFromHub(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
 
-The project needs `mavenLocal()` and `mavenCentral()` among its repositories, Java 25, and
-`--enable-native-access=ALL-UNNAMED` for ExecuTorch.
+ExecuTorch needs `--enable-native-access=ALL-UNNAMED` on the `java` command line.
 
 ## Commands
 

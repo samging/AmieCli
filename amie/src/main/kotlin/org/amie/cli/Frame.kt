@@ -17,7 +17,7 @@ import org.jline.utils.WCWidth
 
 /** A color of the interface, as [Style] has them for lines; [code] is its ANSI code */
 enum class Ink(val code: String) {
-    PLAIN(""), DIM("2"), LINE("38;5;242"), PURPLE("38;5;129"), ACCENT("36"), GREEN("32"), YELLOW("33"), RED("31")
+    PLAIN(""), DIM("38;5;245"), LINE("38;5;240"), ACCENT("38;5;99"), GREEN("38;5;71"), YELLOW("38;5;136"), RED("38;5;167")
 }
 
 /**
@@ -47,11 +47,6 @@ class Frame(val width: Int, val height: Int) {
         return at
     }
 
-    /** Row [y] from [from] until [until] in [c] */
-    fun across(y: Int, c: Char, ink: Ink, from: Int = 0, until: Int = width) {
-        put(from, y, c.toString().repeat((until - from).coerceAtLeast(0)), ink)
-    }
-
     private fun set(x: Int, y: Int, c: Int, ink: Ink, strong: Boolean) {
         if (x !in 0 until width) return
         val i = y * width + x
@@ -68,7 +63,7 @@ class Frame(val width: Int, val height: Int) {
         var now = ""
         for (i in y * width until (y + 1) * width) {
             if (chars[i] == REST) continue
-            val code = listOfNotNull("1".takeIf { bold[i] }, inks[i].code.takeIf { colors && it.isNotEmpty() }).joinToString(";")
+            val code = (listOfNotNull("1".takeIf { bold[i] }) + if (colors) listOf(inks[i].code) else emptyList()).filter { it.isNotEmpty() }.joinToString(";")
             if (codes && code != now) {
                 append("\u001b[0m")
                 if (code.isNotEmpty()) append("\u001b[").append(code).append('m')
