@@ -36,6 +36,36 @@ class GroupsTest {
     }
 
     @Test
+    fun aGroupsFileWrittenByHandLosesNothing() {
+        val file = java.io.File(ModelGroups.dirOf("prod"), "groups.json").apply { parentFile.mkdirs() }
+        fun entry(name: String, vararg models: String) = """{"name":"$name","models":[${models.joinToString { "\"$it\"" }}]}"""
+        fun held() = ModelGroups.of("prod").associate { it.name to it.models }
+        // A name twice is one group with the models of both, after a change too
+        file.writeText("""{"groups":[${entry("home", "a", "b")},${entry("home", "b", "c")},${entry("work", "a")}]}""")
+        assertEquals(mapOf("home" to listOf("a", "b", "c"), "work" to listOf("a")), held())
+        assertTrue(ModelGroups.setIcon("home", "chat", "prod"))
+        assertEquals(mapOf("home" to listOf("a", "b", "c"), "work" to listOf("a")), held())
+        // One that can't be read whole gives what it can, and nothing is written over it
+        for ((text, read) in listOf(
+            """{"groups":[${entry("home", "a")},{"models":["b"]},${entry("work", "c")}]}""" to setOf("home", "work"),
+            """{"groups":[${entry("home", "a")},${entry("work", "c")},]}""" to emptySet(),
+            """{"home":{"models":["a"]}}""" to emptySet(),
+        )) {
+            file.writeText(text)
+            assertEquals(read, held().keys)
+            assertTrue("left as it is" in assertFailsWith<IllegalStateException> { ModelGroups.create(group, names, "prod") }.message!!)
+            assertEquals(text, file.readText())
+        }
+        // A model goes though a group that names it can't be changed
+        file.writeText("""{"groups":[${entry("home", names[0])},{"models":[]}]}""")
+        assertTrue(deleteModule(names[0]))
+        buildTopics(names[0])
+        file.delete()
+        assertEquals(names, ModelGroups.create(group, names, "prod").models)
+        assertEquals(listOf("groups.json"), file.parentFile.list()!!.toList())
+    }
+
+    @Test
     fun aSwarmMergesAndVotes() {
         ModelGroups.create(group, names)
         val swarm = ModelGroups.open(group)

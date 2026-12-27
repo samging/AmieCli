@@ -3,6 +3,9 @@ package org.example.project.components.terminal.window.controller.modules
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.example.project.components.terminal.integrations.amiePilot.Ask
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.integrations.amiePilot.Prediction
@@ -17,6 +20,8 @@ import org.example.project.components.terminal.window.controller.runtime.Session
 import org.example.project.components.terminal.window.controller.runtime.TextsWithheld
 import org.example.project.components.terminal.window.controller.runtime.textForLog
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -67,10 +72,32 @@ object ModelGroups {
         return (listOf(DEFAULT_ENV, currentEnv) + dirs).distinct()
     }
 
+    /** The groups of [env]. A file that can't be read whole gives those that can, and the log says what is wrong with it */
     @Synchronized
-    fun of(env: String): List<ModelGroup> =
-        runCatching { json.decodeFromString<GroupsFile>(fileOf(env).readText()).groups }.getOrDefault(emptyList())
-            .map { it.copy(env = env) }.sortedBy { it.name }
+    fun of(env: String): List<ModelGroup> = read(env).also { (_, problem) ->
+        val file = fileOf(env)
+        if (problem != null && told.put(file.path, file.lastModified()) != file.lastModified()) logInternal("groups: ${file.path}: $problem", LogLevel.ERROR)
+    }.first
+
+    /** What was last said about a file, by when it was written: it is read often */
+    private val told = HashMap<String, Long>()
+
+    /** The groups in the file of [env], and why it isn't read whole when it isn't. Two of one name, put there by hand, are one with the models of both */
+    private fun read(env: String): Pair<List<ModelGroup>, String?> {
+        val file = fileOf(env)
+        if (!file.isFile) return emptyList<ModelGroup>() to null
+        val entries = try {
+            json.parseToJsonElement(file.readText()).jsonObject["groups"]?.jsonArray ?: throw IllegalArgumentException("it has no list \"groups\"")
+        } catch (e: Exception) {
+            return emptyList<ModelGroup>() to "not read: ${e.message?.lineSequence()?.first()}"
+        }
+        val each = entries.map { runCatching { json.decodeFromJsonElement<ModelGroup>(it).copy(env = env) } }
+        val bad = each.withIndex().filter { it.value.isFailure }.map { it.index + 1 }
+        val groups = each.mapNotNull { it.getOrNull() }.groupBy { it.name }.values.map { same ->
+            same.first().copy(models = same.flatMap { it.models }.distinct(), icon = same.firstNotNullOfOrNull { it.icon })
+        }
+        return groups.sortedBy { it.name } to if (bad.isEmpty()) null else "entry ${bad.joinToString()} is no group: one has a \"name\" and a list \"models\""
+    }
 
     /** Every group of every env, the current env's first */
     fun all(): List<ModelGroup> = envs().flatMap { of(it) }
@@ -87,9 +114,13 @@ object ModelGroups {
     /** The groups a model is in, as "name" or "name (env)" */
     fun ofModel(model: String, among: List<ModelGroup> = all()): List<String> = among.filter { model in it.models }.map { if (it.env == DEFAULT_ENV) it.name else "${it.name} (${it.env})" }
 
+    /** Writes [groups] in place of those there, whole or not at all; a file that wasn't read whole is left as it is, for its groups would be gone */
     private fun write(env: String, groups: List<ModelGroup>) {
         val file = fileOf(env).apply { parentFile.mkdirs() }
-        file.writeText(json.encodeToString(GroupsFile(groups.sortedBy { it.name })))
+        read(env).second?.let { throw IllegalStateException("${file.path} was left as it is: $it. Mend it or delete it, then try again") }
+        val next = File(file.path + ".new")
+        next.writeText(json.encodeToString(GroupsFile(groups.sortedBy { it.name })))
+        Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     /** Makes a group with these models in the env, or adds them to the one of that name; models that are not exported are refused */
@@ -144,7 +175,12 @@ object ModelGroups {
         envs().forEach { env ->
             val current = of(env)
             if (current.none { model in it.models }) return@forEach
-            write(env, current.map { g -> if (model in g.models) g.copy(models = g.models.map { if (it == model) renamedTo else it }.filterNotNull().distinct()) else g })
+            // The model is gone whether or not a groups file can be changed
+            try {
+                write(env, current.map { g -> if (model in g.models) g.copy(models = g.models.map { if (it == model) renamedTo else it }.filterNotNull().distinct()) else g })
+            } catch (e: IllegalStateException) {
+                logInternal("groups: '$model' is still named in one: ${e.message}", LogLevel.ERROR)
+            }
         }
     }
 

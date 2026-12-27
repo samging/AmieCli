@@ -14,7 +14,7 @@
 package org.amie.cli
 
 /**
- * The terminal's colors, as ANSI codes: one accent, Kotlin's purple, for the logo's KT, the prompt and the commands, grey for
+ * The terminal's colors, as ANSI codes: one accent, Kotlin's purple, for the logo's KT, the prompt and names in lists, grey for
  * hints, and green, yellow and red for states alone; [Ink] has the codes. None when the output isn't a terminal (a pipe, a
  * file), when NO_COLOR is set or on a dumb terminal, so what a script prints stays plain text.
  */
