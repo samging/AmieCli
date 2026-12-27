@@ -135,6 +135,21 @@ a text of its kind, and, last, an answer in the background. A model that passes 
 later `initMod`, until its files change (a rebuild, a new import, its quantized version) or `vektor model check <name>`
 checks it again. `vektor model list` shows each model's check.
 
+### Vectors and masks
+
+```kotlin
+m.answer("a cat") { v -> vectors += v }             // an embedding model: the text's vector, a FloatArray
+m.answer("a cat", tokens = { t -> myIds(t) })       // a model whose repo ships no tokenizer.json
+fill.answer("Paris is the <mask> of France.")       // "capital:0.87"
+```
+
+- The vector is pooled as the repo's `1_Pooling/config.json` says, the mean of its words without one, and has length 1
+  unless the repo's `modules.json` leaves that out. Models imported before this keep the mean: import them again.
+- `[MASK]`, `<mask>` or `___` is read as the model's own mask. Without one, the next word is guessed; a model that is
+  not sure (under 0.3) asks for its mask by name.
+- One score (a reranker) and labels that can hold together (`problem_type`) go through a sigmoid each.
+- A text longer than the model takes is cut to its own limit, and the console says so.
+
 ### Photos
 
 A model with one image input takes the path of a photo: `initMod("resnet-18").inference("cat.jpg")` answers
@@ -306,7 +321,10 @@ The script's console goes to standard output, errors to standard error with the 
 when it failed and 2 for a command line Vektor can't read. A script that leaves a model serving keeps the process up
 until Ctrl-C.
 
-Every console line also goes to `AMP/logs.txt`.
+Every console line also goes to `AMP/logs.txt`. So does what a native library (ONNX Runtime, PyTorch, ExecuTorch, Core ML)
+writes to standard error itself: vektor takes it off the terminal and `-v` shows it, as `native: …`. A program a script
+starts with `inheritIO()` has its standard error there too; read it from the process instead. What a script writes to
+`System.err` is shown as always.
 
 ## The script API in brief
 
@@ -320,7 +338,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `modelBuilder("name", data)`, `modelBuilder("name", data, buildOptions(...))` | Trains and exports an intent model to `AMP/models/intents/<name>` |
 | `fineTune("name", data)`, `calibrate("name", data)`, `versions("name")`, `rollback("name", 2)` | Teaches a model more, makes its scores honest, the heads it had |
 | `validateMetrics("name")`, `metricsChart`, `metricsHistory`, `confusionMatrix`, `mistakes`, `suspects` | The stored validation as tables and ASCII charts |
-| `initMod("name")` | A session of a model: `.predict(text)`, `.scores(text)`, `.answer(text)`; a package jar when the name ends in `.jar`; a text, speech or imported model by its name; an encoder and decoder pair as `.encoder` and `.decoder`, two sessions a script wires, with `.encode(text or file)` (audio and images through its `preprocessor_config.json`), `.decoderFeeds(encoded, ids)`, `.startTokens(encoded)`, `.endToken`, `.tokens(text)` and `.text(ids)` |
+| `initMod("name")` | A session of a model: `.predict(text)`, `.scores(text)`, `.answer(text)`, `.answer(text) { v -> … }` for a [vector](#vectors-and-masks); a package jar when the name ends in `.jar`; a text, speech or imported model by its name; an encoder and decoder pair as `.encoder` and `.decoder`, two sessions a script wires, with `.encode(text or file)` (audio and images through its `preprocessor_config.json`), `.decoderFeeds(encoded, ids)`, `.startTokens(encoded)`, `.endToken`, `.tokens(text)` and `.text(ids)` |
 | `sessionMod("name") { predict("hi") }` | A model to ask for one block |
 | `group("name")` | The models of a group asked together: `.each(text)`, `.vote(text)`, `.combined(text)` |
 | `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |

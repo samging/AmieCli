@@ -1,7 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
 import org.example.project.util.treeFiles
-import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.djl.inference.Predictor
 import ai.djl.ndarray.NDArray
 import ai.djl.ndarray.NDList
@@ -89,13 +88,13 @@ class DjlModel private constructor(
     private val homes: List<File>,
     private val model: ZooModel<Feeds, Outputs>,
     private val predictor: Predictor<Feeds, Outputs>,
-    private val tokenizer: HuggingFaceTokenizer?,
+    /** Reads text for it, its tokenizer opened at the first one */
+    private val reader: TextReader,
 ) : InteractionModel {
     val engine: String get() = format.engine
     val openedAt: Instant = Instant.now()
 
-    private val labels: Map<Int, String> by lazy { ModelText.labels(homes) }
-    private val languageHead: LanguageHead? by lazy { ModelText.languageHead(homes) }
+    private val labels: Map<Int, String> get() = reader.labels
     private val runningCount = AtomicInteger()
     private val runCount = AtomicInteger()
     private val runNanos = AtomicLong()
@@ -126,7 +125,8 @@ class DjlModel private constructor(
 
     override val abilities: Set<String> get() = when {
         TextModel.isDecoder(inputSpecs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null -> setOf("run", "chat", "generate")
-        tokenizer != null && labels.isNotEmpty() -> setOf("run", "classify")
+        reader.hasTokenizer && reader.fills(outputSpecs) -> setOf("run", "fill")
+        reader.hasTokenizer && labels.isNotEmpty() -> setOf("run", "classify")
         else -> setOf("run")
     }
 
@@ -140,54 +140,32 @@ class DjlModel private constructor(
         return described.keys().mapIndexed { i, key -> TensorSpec(key, described.valueAt(i)?.shape?.toList(), null) }
     }
 
-    override fun inference(text: String): List<String> {
-        generator?.let { return it.inference(text) }
-        val answer = if (tokenizer != null) {
-            val encoded = tokenizer.encode(text)
-            val known = inputSpecs
-            val feeds = if (known.isEmpty()) {
-                // TorchScript feeds by position: token ids and the mask, as a traced BERT takes them
-                listOf(Feed(null, encoded.ids, listOf(1L, encoded.ids.size.toLong())), Feed(null, encoded.attentionMask, listOf(1L, encoded.ids.size.toLong())))
-            } else known.map { spec ->
-                val values = ModelText.textInput(spec.name, encoded) ?: throw IllegalArgumentException("$name has an input '${spec.name}' that text can't fill; run(mapOf(…)) gives it tensors")
-                Feed(spec.name, values, listOf(1L, values.size.toLong()))
-            }
-            textAnswer(predict(feeds), encoded.ids, encoded.tokens.toList())
-        } else {
-            ModelText.numbers(text, name).let { numbers -> scoresOf(run(numbers).values.first()) }
-        }
+    override fun inference(text: String): List<String> = generator?.inference(text) ?: answered(text, null)
+
+    override fun answer(text: String, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
+        if (embed == null) return (generator?.inference(text) ?: answered(text, tokens)).firstOrNull()
+        if (generator != null) throw UnsupportedOperationException("$name writes text, it has no vector of one")
+        val vector = reader.vector(text, tokens, ::tensorsOf)
+        embed(vector)
+        return "vector of ${vector.size} numbers"
+    }
+
+    private fun answered(text: String, tokens: ((String) -> LongArray)?): List<String> {
+        val answer = if (reader.hasTokenizer || tokens != null) reader.inference(text, tokens, ::tensorsOf)
+        else ModelText.numbers(text, name).let { numbers -> scoresOf(run(numbers).values.first()) }
         logInternal("importModel: '$name' -> ${answer.take(10).joinToString()}${if (answer.size > 10) " …" else ""}")
         return answer
     }
 
-    private fun textAnswer(out: List<Tensor>, ids: LongArray, tokens: List<String>): List<String> {
-        val first = out.firstOrNull { it.type.startsWith("float") } ?: return out.map { it.toString() }
-        return when (first.shape.size) {
-            3 -> when {
-                labels.isNotEmpty() -> ModelText.tokenLabels(tokens, first.floats(), first.shape[2].toInt(), labels)
-                ModelText.isLanguageLogits(first.name, first.shape[2].toInt(), languageHead) ->
-                    ModelText.languageAnswer(languageHead, rowsOf(first), ids, tokens, { tokenizer!!.decode(it, true) }) { seq -> lastRow(seq) }
-                else -> listOf("hidden state ${first.shape}")
-            }
-            else -> scoresOf(first)
-        }
-    }
-
-    /** A [1, places, width] tensor's rows, one a place */
-    private fun rowsOf(tensor: Tensor): List<FloatArray> {
-        val width = tensor.shape[2].toInt()
-        val values = tensor.floats()
-        return (0 until values.size / width).map { values.copyOfRange(it * width, (it + 1) * width) }
-    }
-
-    /** The logits of the last place for token [ids], a run of their own; null when an input can't be filled from ids */
-    private fun lastRow(ids: LongArray): FloatArray? {
-        val shape = listOf(1L, ids.size.toLong())
+    /** The model's tensors for a text in ids. TorchScript feeds by position: the ids and the mask, as a traced BERT takes them */
+    private fun tensorsOf(text: TextIn): List<Tensor> {
+        val shape = listOf(1L, text.ids.size.toLong())
         val known = inputSpecs
-        val feeds = if (known.isEmpty()) listOf(Feed(null, ids, shape), Feed(null, LongArray(ids.size) { 1 }, shape))
-        else known.map { spec -> Feed(spec.name, ModelText.idsInput(spec.name, ids) ?: return null, shape) }
-        val first = predict(feeds).firstOrNull { it.type.startsWith("float") && it.shape.size == 3 } ?: return null
-        return rowsOf(first).lastOrNull()
+        return predict(if (known.isEmpty()) listOf(Feed(null, text.ids, shape), Feed(null, text.mask, shape))
+        else known.mapIndexed { i, spec ->
+            val values = text.of(spec.name) ?: if (format == ModelFormat.TORCHSCRIPT) listOf(text.ids, text.mask).getOrNull(i) else null
+            Feed(if (format == ModelFormat.TORCHSCRIPT) null else spec.name, values ?: throw IllegalArgumentException("$name has an input '${spec.name}' that text can't fill; run(mapOf(…)) gives it tensors"), shape)
+        })
     }
 
     private fun scoresOf(tensor: Tensor): List<String> =
@@ -276,7 +254,7 @@ class DjlModel private constructor(
         "inputs" to inputSpecs.map { it.toString() },
         "outputs" to outputSpecs.map { it.toString() },
         "labels" to labels.toSortedMap().values.toList(),
-        "text" to (tokenizer != null),
+        "text" to reader.hasTokenizer,
         "runs" to runs,
     )
 
@@ -304,7 +282,7 @@ class DjlModel private constructor(
         if (!released.compareAndSet(false, true)) return
         runCatching { predictor.close() }
         runCatching { model.close() }.onFailure { logInternal("importModel: '$name' could not be closed: ${it.message}", LogLevel.ERROR) }
-        runCatching { tokenizer?.close() }
+        reader.close()
     }
 
     override fun toString(): String = "#$id $name ($engine) · ${if (running > 0) "running $running" else "idle"} · runs $runs"
@@ -342,8 +320,7 @@ class DjlModel private constructor(
             var predictor: Predictor<Feeds, Outputs>? = null
             try {
                 predictor = model.newPredictor()
-                val tokenizer = ModelText.tokenizer(homes)
-                return DjlModel(DjlSessions.nextId(), name, format, path, homes, model, predictor, tokenizer).also {
+                return DjlModel(DjlSessions.nextId(), name, format, path, homes, model, predictor, TextReader(name, homes)).also {
                     ModelMemory.remember(it, grew, it.bytes)
                     DjlSessions.add(it)
                     logInternal("importModel: '$name' opened with $engine in ${(System.nanoTime() - began) / 1_000_000} ms as #${it.id}, " +

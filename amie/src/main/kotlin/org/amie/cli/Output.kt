@@ -57,13 +57,17 @@ object Output {
         lines.forEach(::print)
     }
 
-    /** Takes the console over; before the first line that logs */
-    fun install(verbose: Boolean) {
+    /** Takes the console over, and with [takeNative] what the native libraries write to standard error; before the first line that logs */
+    fun install(verbose: Boolean, takeNative: Boolean = false) {
         this.verbose = verbose
         // The engine's loggers are for the log file; standard error is for what went wrong in the script
         System.setProperty("org.slf4j.simpleLogger.log.CodingSandbox", "off")
+        // The log file's own trouble; read back by NativeOutput it would be written to that file, and fail, again
+        System.setProperty("org.slf4j.simpleLogger.log.TerminalWindow", "off")
         if (System.getProperty("org.slf4j.simpleLogger.defaultLogLevel") == null) System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn")
         System.setProperty("org.slf4j.simpleLogger.log.ai.djl", "error")
+        // Before the engine's first logger, which settles where all of them write
+        if (takeNative) NativeOutput.install()
         HeadlessAmie.useConsole(::print)
     }
 

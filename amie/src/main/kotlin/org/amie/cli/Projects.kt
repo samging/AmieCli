@@ -80,7 +80,7 @@ object ProjectTemplates {
 internal fun openInEditor(file: File): Boolean? {
     val editor = (System.getenv("VISUAL") ?: System.getenv("EDITOR"))?.takeIf { it.isNotBlank() }
     if (editor == null || System.console() == null) return false
-    val code = ProcessBuilder(editor.split(' ').filter { it.isNotEmpty() } + file.path).inheritIO().start().waitFor()
+    val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + file.path)
     return if (code == 0) true else null
 }
 

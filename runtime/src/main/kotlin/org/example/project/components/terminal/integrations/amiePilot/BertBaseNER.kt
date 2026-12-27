@@ -423,8 +423,7 @@ fun <T> embedEach(texts: List<String>, encoder: String, onProgress: (Int, Int) -
 // The encoder a session holds already is used rather than a second copy loaded for one sentence
 fun getShapeContext() : List<Long> = SharedEncoders.use(BundledModels.encoder) { inst -> synchronized(inst) {
     inst.sayHello("hello world")
-    println("--- context tensors debug: ---")
     val contextTensors = inst.getContextTensor()
-    println("printing informations gotten: " + contextTensors?.info?.shape?.contentToString())
+    logInternal("getShapeContext: the encoder answers " + contextTensors?.info?.shape?.contentToString())
     listOf<Long>(contextTensors?.info?.shape?.get(0) ?: 0, contextTensors?.info?.shape?.get(1) ?: 0, contextTensors?.info?.shape?.get(2) ?: 0)
 } }

@@ -1,6 +1,5 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
-import ai.djl.huggingface.tokenizers.Encoding
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,6 +30,8 @@ internal data class LanguageHead(val vocab: Int, val causal: Boolean, val eos: S
  * first), and the reading of its scores as `label:probability` lines.
  */
 internal object ModelText {
+    private const val OWN_IDS = "give the ids of a text yourself: answer(text, tokens = { t -> longArrayOf(…) })"
+
     /** The first of [homes] that has [name] */
     fun find(homes: List<File>, name: String): File? = homes.map { File(it, name) }.firstOrNull { it.isFile }
 
@@ -46,13 +47,13 @@ internal object ModelText {
         val folder = homes.firstOrNull { File(it, "source.json").isFile } ?: homes.firstOrNull()
         val repo = field("source.json", "repo")
         val base = field("config.json", "base_model")
-            ?: field("config.json", "_name_or_path")?.takeIf { '/' in it && !it.startsWith(".") && !it.startsWith("/") }
+            ?: field("config.json", "_name_or_path")?.takeIf { '/' in it && !it.startsWith(".") && !it.startsWith("/") && it != repo }
         val what = "'$name' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: " +
             (if (repo != null) "its repo $repo ships none" else "there is none") + " (looked in ${homes.joinToString(" and ")})"
         val fix = if (base != null)
             ". Its config.json says it was trained from $base: put that model's tokenizer.json in $folder " +
-                "(https://huggingface.co/$base/resolve/main/tokenizer.json), or give it token ids yourself"
-        else ". Put the tokenizer.json of the model it was trained from in $folder, or give it token ids yourself"
+                "(https://huggingface.co/$base/resolve/main/tokenizer.json), or $OWN_IDS"
+        else ". Put the tokenizer.json of the model it was trained from in $folder, or $OWN_IDS"
         return what + fix
     }
 
@@ -232,14 +233,6 @@ internal object ModelText {
         json["id2label"]?.jsonObject?.entries?.associate { (k, v) -> k.toInt() to v.jsonPrimitive.content } ?: emptyMap()
     }.getOrElse { emptyMap() }
 
-    /** The values a text gives the input of [name]; null for an input text can't fill */
-    fun textInput(name: String, encoded: Encoding): LongArray? = when (name.substringBefore(':').lowercase()) {
-        "input_ids", "input_ids_1", "ids" -> encoded.ids
-        "attention_mask", "mask" -> encoded.attentionMask
-        "token_type_ids", "segment_ids" -> encoded.typeIds ?: LongArray(encoded.ids.size)
-        else -> null
-    }
-
     /**
      * [values], one a token, for an input of [length] tokens (CLIP's text encoder takes 77): zeros after them, or cut
      * there with the last kept, which ends the text. An open length (-1) takes them as they are
@@ -253,9 +246,17 @@ internal object ModelText {
     /** Whether a model with these inputs takes text: one of them is token ids */
     fun takesText(inputNames: Collection<String>): Boolean = inputNames.any { it.substringBefore(':').lowercase() in setOf("input_ids", "ids") }
 
-    /** "label:probability", most likely first; logits are turned into probabilities, scores that already sum to 1 kept */
-    fun classScores(scores: FloatArray, labels: Map<Int, String>): List<String> {
-        val probabilities = if (scores.all { it in 0f..1f } && scores.sum() in 0.99f..1.01f) scores else softmax(scores)
+    /**
+     * "label:probability", most likely first. Scores that are probabilities already are kept; [logits] never are. One
+     * number (a reranker's) and labels that can hold together ([alone]) go through a sigmoid each, the rest a softmax
+     */
+    fun classScores(scores: FloatArray, labels: Map<Int, String>, alone: Boolean = false, logits: Boolean = false): List<String> {
+        val single = alone || scores.size == 1
+        val probabilities = when {
+            !logits && scores.all { it in 0f..1f } && (single || scores.sum() in 0.99f..1.01f) -> scores
+            single -> FloatArray(scores.size) { (1 / (1 + exp(-scores[it].toDouble()))).toFloat() }
+            else -> softmax(scores)
+        }
         return probabilities.mapIndexed { i, p -> (labels[i] ?: i.toString()) to p }
             .sortedByDescending { it.second }
             .map { (label, p) -> "$label:$p" }
@@ -313,36 +314,30 @@ internal object ModelText {
     }
 
     /**
-     * A language model's answer to the text of [ids], from its logits a place ([rows], one a token). A model that
-     * continues text: the text it goes on with, greedily (the likeliest token each time) until an end token or
-     * [NEW_TOKENS], [step] giving the logits of the last place for the ids so far (null when it can't run again),
-     * then its [TOP_TOKENS] likeliest next tokens as "token:probability". A model that fills a mask: the likeliest
-     * tokens at the mask, or at the last place when the text has none. [decode] turns ids into text.
+     * The answer of a model that continues text, from its logits a place ([rows], one a token of [ids]): the text it goes
+     * on with, greedily (the likeliest token each time) until a token of [eos] or [NEW_TOKENS], [step] giving the logits
+     * of the last place for the ids so far (null when it can't run again), then its likeliest next tokens as
+     * "token:probability". [decode] turns ids into text
      */
-    fun languageAnswer(
-        head: LanguageHead?, rows: List<FloatArray>, ids: LongArray, tokens: List<String>,
-        decode: (LongArray) -> String, step: ((LongArray) -> FloatArray?)?,
-    ): List<String> {
+    fun languageAnswer(rows: List<FloatArray>, ids: LongArray, eos: Set<Long>, decode: (LongArray) -> String, step: (LongArray) -> FloatArray?): List<String> {
         if (rows.isEmpty()) return emptyList()
-        fun top(row: FloatArray): List<String> {
-            val p = softmax(row)
-            return p.indices.sortedByDescending { p[it] }.take(TOP_TOKENS).map { "${decode(longArrayOf(it.toLong()))}:${p[it]}" }
-        }
-        if (head != null && !head.causal) {
-            val at = tokens.indexOfFirst { it == "[MASK]" || it == "<mask>" }.takeIf { it in rows.indices } ?: rows.lastIndex
-            return top(rows[at])
-        }
         val made = ArrayList<Long>()
         var seq = ids
         var row: FloatArray? = rows.last()
         while (row != null && made.size < NEW_TOKENS && !Thread.currentThread().isInterrupted) {
             val next = argmax(row).toLong()
-            if (next in head?.eos.orEmpty()) break
+            if (next in eos) break
             made += next
             seq += next
-            row = if (made.size < NEW_TOKENS) step?.invoke(seq) else null
+            row = if (made.size < NEW_TOKENS) step(seq) else null
         }
-        return listOf(decode(made.toLongArray())) + top(rows.last())
+        return listOf(decode(made.toLongArray())) + likeliest(rows.last(), decode)
+    }
+
+    /** The [TOP_TOKENS] likeliest tokens of one place's logits, as "token:probability" */
+    fun likeliest(row: FloatArray, decode: (LongArray) -> String): List<String> {
+        val p = softmax(row)
+        return p.indices.sortedByDescending { p[it] }.take(TOP_TOKENS).map { "${decode(longArrayOf(it.toLong())).trim()}:${p[it]}" }
     }
 
     fun argmax(values: FloatArray): Int = values.indices.maxByOrNull { values[it] } ?: 0

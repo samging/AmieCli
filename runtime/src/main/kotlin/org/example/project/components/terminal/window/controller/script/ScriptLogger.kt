@@ -285,7 +285,7 @@ interface ScriptLogger {
      * natives for this machine) is one error line with what would work, and null
      */
     fun importModel(path: Path): InteractionModel? = runCatching { ImportedModels.held(ImportedModels.open(path = path.toFile())) }
-        .onFailure { log("importModel: ${it.message}", LogLevel.ERROR) }
+        .onFailure { log("importModel: ${it.message ?: it.cause?.message ?: it.javaClass.simpleName}", LogLevel.ERROR) }
         .getOrNull()
     fun importModel(path: String): InteractionModel? = importModel(ImportedModels.expand(path).toPath())
     /** Global ORT sessions: sessions.print(), sessions.cancel("name"), sessions.cancelAll() */

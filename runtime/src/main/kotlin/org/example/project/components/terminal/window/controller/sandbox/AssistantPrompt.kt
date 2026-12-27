@@ -58,7 +58,7 @@ internal object AssistantPrompt {
     private const val DESCRIPTION_LEAST = 40
 
     /** What a model from initMod or sessionMod answers to, in one line: those entries have no line of their own */
-    private const val MODEL_LINE = "A model from initMod(\"name\") or sessionMod(\"name\"): predict(text) the label, scores(text) every label with its score, run(text) the raw answers, answer(text) the first one, close()"
+    private const val MODEL_LINE = "A model from initMod(\"name\") or sessionMod(\"name\"): predict(text) the label, scores(text) every label with its score, run(text) the raw answers, answer(text) the first one, answer(text) { v -> … } an embedding model's vector (FloatArray), close()"
 
     /**
      * The system prompt: what the model is for, the script API, the env, main.kts with its lines numbered and the last

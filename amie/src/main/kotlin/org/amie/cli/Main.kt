@@ -46,10 +46,9 @@ object Amie {
             return EXIT_OK
         }
         // Everything from here on reads or writes the AMP folder, so it is settled first, and every console line is ours
-        Output.install(verbose = parsed.options.verbose)
+        Output.install(verbose = parsed.options.verbose, takeNative = true)
         AmpFolder.resolve(parsed.options.amp)
         HeadlessAmie.readInputFromStandardInput()
-        ConversionBar.install()
         // The interpreter's own runs answer the others' vektor session list, as a program through the library does
         when (parsed) {
             is Invocation.Repl -> LiveSessions.start("vektor prompt")
@@ -85,6 +84,7 @@ object Amie {
                 }
             }
         } finally {
+            NativeOutput.release()
             HeadlessAmie.close()
         }
     }
