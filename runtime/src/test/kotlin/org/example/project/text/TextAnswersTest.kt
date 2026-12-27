@@ -298,4 +298,14 @@ class TextAnswersTest {
             assertFailsWith<UnsupportedOperationException> { m.answer("one", about = "two") { } }
         }
     }
+
+    /** granite-embedding-30m-english calls its hidden states logits: each word was given a label of 384 */
+    @Test
+    fun `hidden states an export calls logits are a vector, not a label a word`() =
+        open(words(FloatArray(TinyOnnx.WORDS.size * 384) { (it % 384 + 1f) }, 384), "{}").use { m ->
+            assertContains(m.inference("one two").single(), "vector of 384 numbers")
+            var size = 0
+            m.answer("one two") { size = it.size }
+            assertEquals(384, size)
+        }
 }

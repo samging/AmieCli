@@ -145,8 +145,8 @@ internal class TextReader(
 
     fun vectorLine(width: Int): String = "vector of $width numbers"
 
-    /** A label a token: as wide as the labels are many, or logits too few for a vocabulary */
-    private fun tags(t: Tensor): Boolean = t.shape.last().toInt().let { w -> w == labels.size || ("logits" in t.name && !speaks(t)) }
+    /** A label a token: as wide as the labels are many, or logits too few for a vocabulary or a vector (some exports call hidden states logits) */
+    private fun tags(t: Tensor): Boolean = t.shape.last().toInt().let { w -> w == labels.size || ("logits" in t.name && w < LEAST_VECTOR && !speaks(t)) }
 
     /** A score for every word of the vocabulary a token */
     private fun speaks(t: Tensor): Boolean = t.shape.last().toInt().let { w -> w != labels.size && ModelText.isLanguageLogits(t.name, w, head) }
