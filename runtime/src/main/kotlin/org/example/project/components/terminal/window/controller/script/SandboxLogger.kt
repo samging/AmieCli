@@ -134,12 +134,12 @@ internal class SandboxLogger(
                 options = options,
             )
         } catch (e: java.lang.reflect.InvocationTargetException) {
-            e.cause?.printStackTrace()
             logInternal("modelBuilder failed: ${e.cause?.message}", LogLevel.ERROR)
+            logInternal((e.cause ?: e).stackTraceToString())
             null
         } catch (e: Throwable) {
-            e.printStackTrace()
             logInternal("modelBuilder failed: ${e.message}", LogLevel.ERROR)
+            logInternal(e.stackTraceToString())
             null
         }
         if (exported != null) {

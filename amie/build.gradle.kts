@@ -49,9 +49,8 @@ dependencies {
     implementation("modelrt:modelrt:0.3.2")
     // Line editing and history at the REPL's prompt
     implementation("org.jline:jline:3.27.1")
-    // The bar a conversion shows while it runs (initModOptim, convertMod)
-    implementation("me.tongfei:progressbar:0.10.1")
-    // The engine's loggers write through slf4j-simple, at the levels Output.install sets
+    // The engine's loggers write through slf4j-simple, at the levels Output.install sets, into the log (NativeOutput)
+    implementation("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
     runtimeOnly(libs.slf4j.simple)
     testImplementation(kotlin("test"))
     // getDirectory() answers an okio path

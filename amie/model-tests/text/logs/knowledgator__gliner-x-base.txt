@@ -1,0 +1,9 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model_quantized' opened from AMP/models/onnx/knowledgator-gliner-x-base/onnx/model_quantized.onnx
+importModelOnnx: 'model_quantized' read, [input_ids, attention_mask, words_mask, text_lengths, span_idx, span_mask] -> [logits], labels 0
+ort: session #1 'onnx:model_quantized' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("knowledgator-gliner-x-base") won't run it: it failed its check, it failed on "hello, is this on?": model_quantized has an input 'words_mask' that text can't fill. AMP/models/checks.json records it. It is checked again once its files change, or with vektor model check knowledgator-gliner-x-base
+@@	END	

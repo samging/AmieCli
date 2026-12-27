@@ -389,7 +389,8 @@ class InitModOptimTest {
             assertEquals(listOf(listOf(1L, 128L), listOf(1L, 128L)), m.inputs.map { it.shape }, "batch 1, a sequence of 128: $said")
             assertEquals(listOf("int64", "int64"), m.inputs.map { it.type })
             assertTrue(m.takesText)
-            assertEquals(listOf("hidden state [1, 4, 8]"), m.inference("hello this is text"))
+            assertTrue(m.inference("hello this is text").single().startsWith("vector of 8 numbers"))
+            m.answer("hello this is text") { v -> assertEquals(1.0, v.sumOf { it.toDouble() * it }, 1e-4) }
             assertTrue(said.any { it.contains("input_ids int64 [batch, sequence]") }, "the digest: $said")
             assertTrue(said.any { it.contains("input_ids int64 [1, 128]") && it.contains("attention_mask int64 [1, 128]") }, "the rules' shapes: $said")
             assertTrue(said.any { it.contains("executorch matches onnxruntime") && it.contains("float16") }, "checked against ONNX Runtime: $said")

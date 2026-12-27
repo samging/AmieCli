@@ -1,0 +1,10 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model' opened from AMP/models/onnx/knowledgator-gliner-pii-edge-v1-0/onnx/model.onnx
+importModelOnnx: 'model' read, [input_ids, attention_mask, words_mask, text_lengths] -> [logits], labels 0
+2026-12-26 13:57:47.472 java[89656:1398101] 2026-12-26 13:57:47.472605 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running Less node. Name:'/core/Less_1' Status Message: /Users/cloudtest/vss/_work/1/s/onnxruntime/core/providers/cpu/math/element_wise_ops.h:663 onnxruntime::Broadcaster::Broadcaster(gsl::span<const int64_t>, gsl::span<const int64_t>) largest <= 1 was false. Can broadcast 0 by 0 or 1. 16 is invalid.
+ort: session #1 'onnx:model' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("knowledgator-gliner-pii-edge-v1-0") won't run it: it failed its check, it refused zeros in the shapes it declares (input_ids [1, 16], attention_mask [1, 16], words_mask [1, 16], text_lengths [1, 16], open sizes filled): Error code - ORT_FAIL - message: Non-zero status code returned while running Less node. Name:'/core/Less_1' Status Message: /Users/cloudtest/vss/_work/1/s/onnxruntime/core/providers/cpu/math/element_wise_ops.h:663 onnxruntime::Broadcaster::Broadcaster(gsl::span<const int64_t>, gsl::span<const int64_t>) largest <= 1 was false. Can broadcas
+@@	END	

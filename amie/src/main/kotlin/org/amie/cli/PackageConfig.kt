@@ -248,7 +248,7 @@ internal object PackageConfigCli {
         val answer = ask.line("$INDENT${jar.name} signs in with its own authorize step, which opens the browser. Run it now? [Y/n] ")
         if (answer.isNotEmpty() && !answer.lowercase().startsWith("y")) return
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val code = ProcessBuilder(java, "-jar", jar.path, "authorize", d.file.parentFile.path).inheritIO().start().waitFor()
+        val code = runAtTerminal(listOf(java, "-jar", jar.path, "authorize", d.file.parentFile.path))
         println(INDENT + (if (code == 0) "" else Style.error("authorize left with $code. ")) + state(d))
     }
 
@@ -259,12 +259,12 @@ internal object PackageConfigCli {
         when {
             System.console() == null && Repl.currentTerminal == null -> paths.forEach(::println)
             editor != null -> {
-                val code = ProcessBuilder(editor.split(' ').filter { it.isNotEmpty() } + paths).inheritIO().start().waitFor()
+                val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + paths)
                 if (code != 0) throw IllegalStateException("$editor left with $code")
                 files.forEach { println(it.file.name + "  " + state(it)) }
             }
             System.getProperty("os.name").startsWith("Mac") -> {
-                ProcessBuilder(listOf("open", "-t") + paths).inheritIO().start().waitFor()
+                runAtTerminal(listOf("open", "-t") + paths)
                 println("Opened in the text editor: " + files.joinToString(", ") { it.file.name })
             }
             else -> paths.forEach(::println)

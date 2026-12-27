@@ -1,0 +1,18 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:level2_global_graph_fp16' opened from AMP/models/onnx/slmagents-slm-hspnet-sentence-pointer-onnx-fp16/level2_global_graph_fp16.onnx
+importModelOnnx: 'level2_global_graph_fp16' read, [cand_vecs, query_vec, same_doc_matrix] -> [memory_bank, decoder_init_state, verdict_logits], labels 0
+importModelOnnx: 'level2_global_graph_fp16' ran on cand_vecs, query_vec, same_doc_matrix -> memory_bank, decoder_init_state, verdict_logits
+importModelOnnx: 'level2_global_graph_fp16' ran on cand_vecs, query_vec, same_doc_matrix -> memory_bank, decoder_init_state, verdict_logits
+initMod: slmagents-slm-hspnet-sentence-pointer-onnx-fp16 passed its check in 26 ms (takes cand_vecs [1, 16, 512], query_vec [1, 512], same_doc_matrix [1, 16, 16], gives memory_bank [1, 17, 512], decoder_init_state [1, 1, 512], verdict_logits [1, 6]; takes tensors, not text; answered in the background in 3 ms); recorded as checked in AMP/models/checks.json
+@@	OPEN	OK can run; takes cand_vecs float32 [1, -1, 512], query_vec float32 [1, 512], same_doc_matrix float32 [1, -1, -1] gives memory_bank float32 [1, -1, 512], decoder_init_state float32 [1, 1, 512], verdict_logits float32 [1, 6]
+@@	ASK	ERR IllegalArgumentException: level2_global_graph_fp16 has inputs [cand_vecs, query_vec, same_doc_matrix]; vector inference needs exactly one
+@@	NOTOKENS	tokens(text) is refused by a single session
+@@	TENSORS	ERR IllegalArgumentException: needs an input 'cand_vecs' that text can't fill
+@@	EMPTY	ERR IllegalArgumentException: level2_global_graph_fp16 has inputs [cand_vecs, query_vec, same_doc_matrix]; vector inference needs exactly one
+@@	EMOJI	ERR IllegalArgumentException: level2_global_graph_fp16 has inputs [cand_vecs, query_vec, same_doc_matrix]; vector inference needs exactly one
+@@	LONG	ERR IllegalArgumentException: level2_global_graph_fp16 has inputs [cand_vecs, query_vec, same_doc_matrix]; vector inference needs exactly one
+ort: session #1 'onnx:level2_global_graph_fp16' cancelled
+@@	END	

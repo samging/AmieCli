@@ -1,7 +1,6 @@
 package org.example.project.components.terminal.conversion
 
 import org.example.project.components.terminal.window.controller.runtime.TextModel
-import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import modelrt.runtime.DType
 import modelrt.runtime.RuntimeModel
 import modelrt.runtime.Tensor as RtTensor
@@ -12,6 +11,9 @@ import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextIn
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ONE_VECTOR
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextReader
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import java.time.Instant
@@ -66,7 +68,7 @@ class NativeModel internal constructor(
     private val nativeInputs: List<RtSpec> = native.inputs
 
     override val abilities: Set<String> get() =
-        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else setOf("run")
+        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else if (takesText && reader.finds) setOf("run", "find") else if (takesText && reader.fills) setOf("run", "fill") else setOf("run")
 
     override val inputs: List<TensorSpec> = nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
 
@@ -75,8 +77,8 @@ class NativeModel internal constructor(
     /** Whether it takes text: one input is token ids (the names its conversion recorded) */
     val takesText: Boolean get() = ModelText.takesText(inputs.map { it.name })
 
-    private val tokenizerOnce = lazy { if (takesText) ModelText.tokenizer(homes) else null }
-    private val tokenizer: HuggingFaceTokenizer? by tokenizerOnce
+    /** Reads text for it, its tokenizer opened at the first one */
+    private val reader = TextReader(name, homes, { inputs }, { outputs })
 
     /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
     private val generatorOnce = lazy {
@@ -87,7 +89,7 @@ class NativeModel internal constructor(
 
     override fun inference(text: String): List<String> {
         generator?.let { return it.inference(text) }
-        if (takesText) return textInference(text)
+        if (takesText) return reader.inference(text, run = ::tensorsOf)
         PhotoInput.named(text, inputs)?.let { photo -> return see(photo)!!.answer }
         val input = inputs.singleOrNull()
         require(input?.type == "float32") { "$name takes ${inputs.joinToString { "${it.name} ${it.type} ${it.shape}" }}, not the numbers of a text; run(...) gives it tensors" }
@@ -106,42 +108,22 @@ class NativeModel internal constructor(
         return Seen(out, PhotoInput.answer(out, labels))
     }
 
-    /**
-     * [text] tokenized and given to its inputs (ids, mask, token types), padded with zeros (a mask of 0) to the length it
-     * was converted for, or cut there; answered as initMod's ONNX models answer a text: one label, a label per token, or
-     * the shape of the hidden state when it has no labels
-     */
-    private fun textInference(text: String): List<String> {
-        val tokenizer = tokenizer ?: throw IllegalArgumentException(ModelText.noTokenizer(name, homes))
-        val encoded = tokenizer.encode(text)
-        var length = encoded.ids.size
-        val feeds = inputs.associate { spec ->
-            val values = ModelText.textInput(spec.name, encoded) ?: throw IllegalArgumentException("$name has an input '${spec.name}' that text can't fill")
-            val shape = spec.shape?.takeIf { it.size == 2 } ?: listOf(1L, values.size.toLong())
-            val size = shape[1].toInt()
-            length = minOf(length, size)
-            spec.name to Tensor(spec.name, shape, "int64", LongArray(size) { if (it < values.size) values[it] else 0L })
-        }
-        val out = run(feeds).values.first()
-        val values = when (val data = out.data) {
-            is FloatArray -> data
-            is DoubleArray -> FloatArray(data.size) { data[it].toFloat() }
-            else -> return listOf(out.toString())
-        }
-        return when (out.shape.size) {
-            // [1, tokens, width]: a row per place, the text's first ones
-            3 -> {
-                val width = out.shape[2].toInt()
-                if (labels.isEmpty()) listOf("hidden state [1, $length, $width]")
-                else (0 until length).map { i ->
-                    val row = values.copyOfRange(i * width, (i + 1) * width)
-                    "${encoded.tokens[i]}:${labels[ModelText.argmax(row)] ?: ModelText.argmax(row)}"
-                }
-            }
-            2 -> ModelText.classScores(values, labels)
-            else -> listOf("output ${out.shape}")
-        }
+    override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
+        if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
+        if (about != null && (generator != null || !takesText)) throw UnsupportedOperationException("$name takes one text at a time")
+        if (embed == null) return (if (generator == null && takesText) reader.inference(text, tokens, about, ::tensorsOf) else inference(text)).firstOrNull()
+        if (generator != null || !takesText) throw UnsupportedOperationException("$name ${if (takesText) "writes text" else "takes no text"}, it has no vector of one")
+        val vector = reader.vector(text, tokens, ::tensorsOf)
+        embed(vector)
+        return "vector of ${vector.size} numbers"
     }
+
+    /** The model's tensors for a text in ids: padded with zeros (a mask of 0) to the length it was converted for, or cut there */
+    private fun tensorsOf(text: TextIn): List<Tensor> = run(inputs.associate { spec ->
+        val values = text.of(spec.name) ?: throw IllegalArgumentException("$name has an input '${spec.name}' that text can't fill")
+        val shape = spec.shape?.takeIf { it.size == 2 } ?: listOf(1L, values.size.toLong())
+        spec.name to Tensor(spec.name, shape, "int64", ModelText.fitted(values, shape[1].toInt()))
+    }).values.toList()
 
     override fun run(values: FloatArray): Map<String, Tensor> = run(mapOf(single().name to values))
 
@@ -192,7 +174,7 @@ class NativeModel internal constructor(
         NativeSessions.remove(this)
         // The runtime waits for a running call before it frees the model
         native.close()
-        if (tokenizerOnce.isInitialized()) runCatching { tokenizer?.close() }
+        reader.close()
     }
 
     private fun single(): TensorSpec = inputs.singleOrNull() ?: throw IllegalArgumentException("$name takes ${inputs.size} inputs (${inputs.joinToString { it.name }}); run(mapOf(name to values)) gives each")

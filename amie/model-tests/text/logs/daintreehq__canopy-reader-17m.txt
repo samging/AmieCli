@@ -1,0 +1,9 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model.fp32' opened from AMP/models/onnx/daintreehq-canopy-reader-17m/model.fp32.onnx
+importModelOnnx: 'model.fp32' read, [input_ids, attention_mask, line_pos, line_mask, q_mask, s_mask] -> [category, needs_attention, blocked_on_user, notable, tests, changes, risk, instruction, progress, failure_repeats, score, question_line, status_line, key_lines, summary_lines, option_lines, action_line, task_line], labels 0
+ort: session #1 'onnx:model.fp32' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("daintreehq-canopy-reader-17m") won't run it: it failed its check, it failed on "hello, is this on?": model.fp32 has an input 'line_pos' that text can't fill. AMP/models/checks.json records it. It is checked again once its files change, or with vektor model check daintreehq-canopy-reader-17m
+@@	END	

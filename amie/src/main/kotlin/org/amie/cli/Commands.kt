@@ -365,7 +365,7 @@ object TemplatesCommand : Command("template", "Saved scripts") {
                     println(file.shown)
                     return Amie.EXIT_OK
                 }
-                val code = ProcessBuilder(editor.split(' ').filter { it.isNotEmpty() } + file.path).inheritIO().start().waitFor()
+                val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + file.path)
                 if (code != 0) return fail("$editor left with $code; '${t.name}' is as it was")
                 // The entry follows the edit: its line count, what it opens and its env
                 ScriptTemplates.save(t.name, file.readText(), t.description, t.tags, t.source)

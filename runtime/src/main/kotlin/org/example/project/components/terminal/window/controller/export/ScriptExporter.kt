@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.components.terminal.window.controller.LogLevel
+import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.util.deleteTree
 import org.example.project.util.treeFiles
 import kotlinx.serialization.Serializable
@@ -233,7 +235,7 @@ object ScriptExporter {
                 out.deleteTree()
                 throw it
             }.getOrThrow()
-            if (result.exit != 0) System.err.println("pte ${model.name}: pt2Topte wrote the .pte, then its own smoke test exited ${result.exit}; that test runs on its helper's input shape, not this model's")
+            if (result.exit != 0) logInternal("pte ${model.name}: pt2Topte wrote the .pte, then its own smoke test exited ${result.exit}; that test runs on its helper's input shape, not this model's", LogLevel.INFO)
         }
         plan.generated.forEach { (path, text) ->
             File(out, path).apply { parentFile.mkdirs() }.writeText(text)

@@ -119,8 +119,16 @@ sealed interface ModelFormat {
     }
 
     companion object {
-        /** The formats initMod opens, in their order */
-        val supportedFormats: List<ModelFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE, COREML, AOTI)
+        /**
+         * The formats initMod opens, in their order. Built on the first call, not with this companion: a format's own
+         * object loads this interface first, and a list built then would hold that object before it is there, a null
+         */
+        val supportedFormats: List<ModelFormat> by lazy {
+            listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE, COREML, AOTI).also { all ->
+                // Their places must not clash, or a scan's order would be a toss-up
+                check(all.map { it.order }.toSet().size == all.size) { "two supported model formats share an order" }
+            }
+        }
 
         /**
          * The foreign formats, built (and their objects loaded) on the first call only: a scan asks for them when a
@@ -133,11 +141,6 @@ sealed interface ModelFormat {
 
         /** The extensions a foreign format may claim: a file without one never loads them */
         internal val foreignExtensions = setOf("safetensors", "bin", "gguf", "h5", "hdf5", "keras")
-
-        init {
-            // Runs on the first call of the companion, not before: the supported formats' places must not clash, or a scan's order would be a toss-up
-            check(supportedFormats.map { it.order }.toSet().size == supportedFormats.size) { "two supported model formats share an order" }
-        }
 
         /** The format `source.json` names, by its word or its name in any case; null for anything else */
         fun parse(word: String?): ModelFormat? = word?.trim()?.let { w ->

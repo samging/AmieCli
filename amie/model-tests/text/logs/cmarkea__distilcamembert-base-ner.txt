@@ -1,0 +1,9 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model_quantized' opened from AMP/models/onnx/cmarkea-distilcamembert-base-ner/model_quantized.onnx
+ort: session #1 'onnx:model_quantized' cancelled
+importModelOnnx: 'cmarkea-distilcamembert-base-ner' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo cmarkea/distilcamembert-base-ner ships none (looked in AMP/models/onnx/cmarkea-distilcamembert-base-ner). Its config.json says it was trained from cmarkea/distilcamembert-base-ner: put that model's tokenizer.json in AMP/models/onnx/cmarkea-distilcamembert-base-ner (https://huggingface.co/cmarkea/distilcamembert-base-ner/resolve/main/tokenizer.json), or give it token ids yourself
+@@	OPEN	ERR IllegalArgumentException: 'cmarkea-distilcamembert-base-ner' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo cmarkea/distilcamembert-base-ner ships none (looked in AMP/models/onnx/cmarkea-distilcamembert-base-ner). Its config.json says it was trained from cmarkea/distilcamembert-base-ner: put that model's tokenizer.json in AMP/models/onnx/cmarkea-distilcamembert-base-ner (https://huggingface.co/cmarkea/distilcamembert-base-ner/resol
+@@	END	

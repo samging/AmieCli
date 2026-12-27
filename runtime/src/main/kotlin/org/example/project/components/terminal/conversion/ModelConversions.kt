@@ -342,7 +342,7 @@ object ModelConversions {
                     else -> listOf("export onnx -> pt2")
                 }
                 converting(source, route, say) { p -> TaskProgress.track("converting ${source.name}", steps) { step ->
-                    // The export first on its own, so the bar shows it; the step after finds it in modelrt's cache
+                    // The export first on its own, so it is said as a step; the step after finds it in modelrt's cache
                     if (onnx && steps.size == 2) {
                         step(0)
                         p.programFromOnnx(source.file.toPath(), options.shapes, options.dtype)
@@ -475,7 +475,7 @@ object ModelConversions {
     /** What a model reads beside its file: its labels, tokenizer and preprocessor; a converted model opened by its path needs them too */
     val SIDE_FILES = listOf(
         "config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "vocab.txt", "merges.txt",
-        "preprocessor_config.json", "generation_config.json",
+        "preprocessor_config.json", "generation_config.json", "modules.json", "1_Pooling/config.json",
     )
 
     /** The [SIDE_FILES] of [source] (the nearest of its homes that has each) copied into [dir] where it has none of its own */

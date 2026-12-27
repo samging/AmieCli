@@ -1,0 +1,11 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model' opened from AMP/models/onnx/knowledgator-gliclass-small-v1-0/onnx/model.onnx
+importModelOnnx: 'model' read, [input_ids, attention_mask] -> [logits], labels 0
+importModelOnnx: 'model' ran on input_ids, attention_mask -> logits
+importModelOnnx: 'model' -> 
+ort: session #1 'onnx:model' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("knowledgator-gliclass-small-v1-0") won't run it: it failed its check, it answered nothing to "hello, is this on?". AMP/models/checks.json records it. It is checked again once its files change, or with vektor model check knowledgator-gliclass-small-v1-0
+@@	END	

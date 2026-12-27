@@ -40,8 +40,8 @@ interface ModelAnswers {
     val abilities: Set<String> get() = setOf("run")
 
     /**
-     * Whether it can do [what], to look before calling: chat and generate for a text model, classify and fineTune for
-     * a built model, tag for the NER model, hear and speak for the speech models, run for all. Any case will do
+     * Whether it can do [what], to look before calling: chat and generate for a text model, fill for one that
+     * fills a masked word, find for one that finds a question's answer in a text, classify and fineTune for a built model, tag for the NER model, hear and speak for the speech models, run for all. Any case will do
      */
     fun can(what: String): Boolean = abilities.any { it.equals(what.trim(), ignoreCase = true) }
 
@@ -50,6 +50,20 @@ interface ModelAnswers {
 
     /** The first raw answer to [text] as it came, scores and all; null when there was none */
     fun answer(text: String): String? = run(text).firstOrNull()
+
+    /**
+     * [answer] with what a model may lack or have more of, each used only when it is needed:
+     * - [about] is a second text: what a question is about, for a model that finds answers in one (`answer("Where does
+     *   Anna live?", about = "Anna lives in Berlin.")`), or the passage a reranker scores against [text]
+     * - [tokens] turns a text into token ids, for a model whose repo ships no tokenizer.json; one with its own uses that
+     * - [embed] is given the text's vector, of an embedding model: `answer(text) { v -> vectors += v }`. The answer is
+     *   then how long it is; a model that gives no vector refuses
+     */
+    fun answer(text: String, about: String? = null, tokens: ((String) -> LongArray)? = null, embed: ((FloatArray) -> Unit)? = null): String? {
+        if (about != null) throw UnsupportedOperationException("this model takes one text at a time")
+        if (embed != null) throw UnsupportedOperationException("this model gives no vector of a text; answer(text) says what it answers")
+        return answer(text)
+    }
 
     /** [inference] asked for a reason; a model that logs its answers logs only what was asked for */
     fun inference(text: String, ask: Ask): List<String> = inference(text)

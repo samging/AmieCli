@@ -78,7 +78,7 @@ object ModelChecks {
     const val FAILED = "failed"
 
     /** Raised when the check asks models something else: what failed the older one is checked again, what passed stays passed */
-    const val RULES = 2
+    const val RULES = 3
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -189,7 +189,14 @@ object ModelChecks {
                 other?.let { (taken, gave) -> feeds = taken; gave } ?: return "it refused zeros in the shapes it declares (${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, open sizes filled): ${e.message}"
             }
             if (out.isEmpty()) return "it gave nothing for the inputs it declares"
-            out.forEach { (name, tensor) -> if (!finite(tensor)) return "its output \"$name\" is NaN or infinite on zeros" }
+            out.entries.firstOrNull { !finite(it.value) }?.let { (name, _) ->
+                // Token ids of zeros are padding, a text of no words: it is asked again with ids that are words
+                val words = wordFeeds(feeds.orEmpty())
+                val again = words?.let { w -> runCatching { model.run(w) }.getOrNull() }
+                if (again == null || again.values.any { !finite(it) }) return "its output \"$name\" is NaN or infinite on zeros"
+                feeds = words
+                steps += "zeros are padding to it, token ids of words are fine"
+            }
             steps += "takes ${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
         }
 
@@ -301,6 +308,12 @@ object ModelChecks {
         }
     }
 
+    /** [feeds] with the token ids 1 to 5 over and over in place of zeros; null when none of them are token ids */
+    private fun wordFeeds(feeds: Map<String, Any>): Map<String, Any>? = feeds.entries.firstOrNull { it.key.substringBefore(':') == "input_ids" }?.let { (name, zeros) ->
+        val ids = zeros as Tensor
+        feeds + (name to Tensor(ids.name, ids.shape, "int64", LongArray(ids.size) { 1L + it % 5 }))
+    }
+
     /**
      * [shape] with its open sizes (-1) filled for a probe: the batch 1; an image's ([1, 3, H, W] or [1, H, W, 3]) channels
      * and sides what [images] read from the model's weights and configs, else 3 and [side], 224 (a multiple of the 14, 16
@@ -350,7 +363,9 @@ object ModelChecks {
         if (model.can("speak")) return "ok"
         val vector = inputs.singleOrNull()?.takeIf { it.type == "float32" }?.shape?.takeIf { it.size == 2 }?.last()?.takeIf { it in 1..MAX_TEXT_VALUES }
         if (vector != null) return List(vector.toInt()) { "0" }.joinToString(" ")
-        return "hello, is this on?"
+        // Any model's mask will do: it is read as the model's own
+        if (model.can("find")) return "Is this on?\nHello, this is on."
+        return if (model.can("fill")) "hello, is [MASK] on?" else "hello, is this on?"
     }
 
     private fun describe(text: String): String = when {

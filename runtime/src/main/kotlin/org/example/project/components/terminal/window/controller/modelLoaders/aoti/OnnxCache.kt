@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.aoti
 
+import org.example.project.components.terminal.window.controller.LogLevel
+import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -224,7 +226,7 @@ internal object OnnxCache {
             )
             if (inputShape != null) cmd += listOf("--input-shape", inputShape.joinToString(","))
 
-            System.err.println("onnx_aoti: compiling ${onnxPath.fileName} (cache miss, key ${key.take(12)})")
+            logInternal("aoti: compiling ${onnxPath.fileName} (cache miss, key ${key.take(12)})", LogLevel.INFO)
             val process = try {
                 ProcessBuilder(cmd)
                     .redirectErrorStream(true)

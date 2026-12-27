@@ -259,13 +259,13 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
         val COMPANIONS = setOf(
             "config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json",
             "vocab.txt", "vocab.json", "merges.txt", "spiece.model", "sentencepiece.bpe.model", "tokenizer.model", "spm_char.model", "preprocessor_config.json",
-            "generation_config.json", GENAI_CONFIG, "normalizer.json", "tokens.txt", "lexicon.txt", "voices.json", "labels.txt", "labels.json", "classes.txt",
+            "generation_config.json", GENAI_CONFIG, "normalizer.json", "tokens.txt", "lexicon.txt", "voices.json", "labels.txt", "labels.json", "classes.txt", "modules.json",
         )
         /** What an ONNX Runtime GenAI export keeps beside its decoder, and what of its folder a text pick takes */
         const val GENAI_CONFIG = "genai_config.json"
         val TEXT_COMPANIONS = setOf(GENAI_CONFIG, "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")
-        /** Folders that go along whole: a text-to-speech model's voices, the phoneme data a Piper or VITS export reads */
-        val COMPANION_DIRS = setOf("voices", "espeak-ng-data")
+        /** Folders that go along whole: a text-to-speech model's voices, the phoneme data a Piper or VITS export reads, how an embedding model pools its words */
+        val COMPANION_DIRS = setOf("voices", "espeak-ng-data", "1_Pooling")
 
         /** The folder a companion belongs to: its own, or for a file of a companion folder the one that folder is in */
         fun home(f: HfFile): String {

@@ -1,0 +1,17 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model' opened from AMP/models/onnx/benjamin-wtp-bert-mini/model.onnx
+importModelOnnx: 'model' read, [attention_mask, hashed_ids] -> [logits], labels 127
+importModelOnnx: 'model' ran on attention_mask, hashed_ids -> logits
+importModelOnnx: 'model' ran on attention_mask, hashed_ids -> logits
+initMod: benjamin-wtp-bert-mini passed its check in 24 ms (takes attention_mask [1, 16], hashed_ids [1, 16, 8], gives logits [1, 16, 127]; takes tensors, not text; answered in the background in 3 ms); recorded as checked in AMP/models/checks.json
+@@	OPEN	OK can run; takes attention_mask float16 [-1, -1], hashed_ids int64 [-1, -1, 8] gives logits float16 [-1, -1, 127]
+@@	ASK	ERR IllegalArgumentException: model has inputs [attention_mask, hashed_ids]; vector inference needs exactly one
+@@	NOTOKENS	tokens(text) is refused by a single session
+@@	EMPTY	ERR IllegalArgumentException: model has inputs [attention_mask, hashed_ids]; vector inference needs exactly one
+@@	EMOJI	ERR IllegalArgumentException: model has inputs [attention_mask, hashed_ids]; vector inference needs exactly one
+@@	LONG	ERR IllegalArgumentException: model has inputs [attention_mask, hashed_ids]; vector inference needs exactly one
+ort: session #1 'onnx:model' cancelled
+@@	END	
