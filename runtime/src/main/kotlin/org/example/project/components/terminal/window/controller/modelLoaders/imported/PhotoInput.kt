@@ -1,7 +1,9 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import modelrt.digest.ImageHints
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
@@ -18,7 +20,7 @@ internal object PhotoInput {
     /** The file [text] names when these [inputs] take a photo; null when they don't or it is no image file */
     fun named(text: String, inputs: List<TensorSpec>): File? = if (image(inputs) == null) null else Photo.named(text)
 
-    private fun image(inputs: List<TensorSpec>): TensorSpec? = inputs.singleOrNull { it.shape?.size == 4 && it.type in FLOATS }
+    private fun image(inputs: List<TensorSpec>): TensorSpec? = inputs.singleOrNull { it.shape?.size == 4 && it.type in PIXELS }
 
     /** What each of [inputs] gets for [photo]. [model] is the .onnx its open sizes are read from; [homes] hold its preprocessor_config.json */
     fun feeds(name: String, photo: File, inputs: List<TensorSpec>, model: File?, homes: List<File>): Map<String, Any> {
@@ -31,6 +33,11 @@ internal object PhotoInput {
         val (height, width) = if (axis == 1) shape[2] to shape[3] else shape[1] to shape[2]
         return inputs.associate { spec ->
             spec.name to when {
+                // Bytes are the photo's own values, 0 to 255: such a model scales them itself
+                spec.name == image.name && spec.type == "uint8" -> Preprocessor(JsonObject(prep.config + AS_IT_IS)).image(photo, shape, axis).let { t ->
+                    val values = t.floats()
+                    Tensor(spec.name, t.shape, "uint8", ByteArray(values.size) { values[it].roundToInt().coerceIn(0, 255).toByte() })
+                }
                 spec.name == image.name -> prep.image(photo, shape, axis)
                 spec.name == "pixel_mask" -> {
                     // DETR's exports fix it at 64 by 64, whatever the photo
@@ -58,8 +65,10 @@ internal object PhotoInput {
         return out.map { (name, t) -> "$name ${t.type} ${t.shape}" }
     }
 
-    private val FLOATS = setOf("float32", "float16", "bfloat16")
+    private val PIXELS = setOf("float32", "float16", "bfloat16", "uint8")
+
+    private val AS_IT_IS = mapOf("do_rescale" to JsonPrimitive(false), "do_normalize" to JsonPrimitive(false))
 
     /** Without a preprocessor_config.json: resized to the model's size, 0 to 1, as detectors take photos */
-    private val PLAIN = Preprocessor(JsonObject(mapOf("size" to JsonObject(emptyMap()), "do_normalize" to kotlinx.serialization.json.JsonPrimitive(false))))
+    private val PLAIN = Preprocessor(JsonObject(mapOf("size" to JsonObject(emptyMap()), "do_normalize" to JsonPrimitive(false))))
 }

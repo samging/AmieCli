@@ -89,17 +89,15 @@ abstract class Command(val name: String, /** What it is for, in a few words */ v
 }
 
 object Commands {
-    /** The commands by what they are for, as the help lists them */
-    val sections: List<Pair<String, List<Command>>> by lazy {
+    /** The commands in the order the help lists them */
+    val all: List<Command> by lazy {
         listOf(
-            "Scripts" to listOf(RunCommand, ExamplesCommand, TemplatesCommand, NewCommand, ProjectsCommand, LearnCommand),
-            "Models" to listOf(ModelsCommand, GroupsCommand, HfCommand, OnnxCommand),
-            "Serving" to listOf(ServedCommand, AdapterCommand, SessionsCommand),
-            "Packages and the library" to listOf(EnvsCommand, PackagesCommand, LibCommand),
+            RunCommand, ExamplesCommand, TemplatesCommand, NewCommand, ProjectsCommand, LearnCommand,
+            ModelsCommand, GroupsCommand, HfCommand, OnnxCommand,
+            ServedCommand, AdapterCommand, SessionsCommand,
+            EnvsCommand, PackagesCommand, LibCommand,
         )
     }
-
-    val all: List<Command> by lazy { sections.flatMap { it.second } }
 
     fun find(name: String): Command? = all.firstOrNull { it.name == name }
 }

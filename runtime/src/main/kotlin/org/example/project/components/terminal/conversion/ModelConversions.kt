@@ -23,6 +23,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import org.example.project.components.terminal.window.controller.util.ModelMemory
+import modelrt.runtime.ExecuTorchRuntime
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -273,7 +274,7 @@ object ModelConversions {
         ModelFile.ONNX, ModelFile.PROGRAM -> kept(source, ModelFile.PTE, options, homeOf(source, ModelFile.PTE), say, fileNameOf(source, ModelFile.PTE, options)).files.let { files ->
             PteFiles(files.first().toPath(), files.filter { it.extension.equals("ptd", true) }.map(File::toPath))
         }
-        ModelFile.PTE -> PteFiles(source.file.toPath(), listOfNotNull(source.file.resolveSibling(source.file.nameWithoutExtension + ".ptd").takeIf { it.isFile }?.toPath()))
+        ModelFile.PTE -> PteFiles(source.file.toPath(), ExecuTorchRuntime.weightsOf(source.file.toPath()))
         ModelFile.COREML, ModelFile.AOTI -> throw IllegalArgumentException(
             "${source.name} is ${source.format.label}, which is compiled: nothing converts out of it, and initMod(\"${source.file.path}\") runs it as it is")
     }
@@ -399,7 +400,7 @@ object ModelConversions {
 
     /** A model put somewhere by hand: its file, and a .pte's .ptd and .meta.json beside it */
     private fun filesOf(model: File, target: ModelFile): List<File> = listOf(model) +
-        if (target == ModelFile.PTE) listOf("ptd", "meta.json").map { model.resolveSibling(model.nameWithoutExtension + "." + it) }.filter { it.isFile } else emptyList()
+        if (target == ModelFile.PTE) ExecuTorchRuntime.weightsOf(model.toPath()).map(Path::toFile) + listOf(model.resolveSibling(model.nameWithoutExtension + ".meta.json")).filter { it.isFile } else emptyList()
 
     /** [file] as the log says it: `AMP/models/ptdPte/x/x.pte` inside AMP, its path outside */
     private fun shown(file: File): String {
@@ -431,6 +432,10 @@ object ModelConversions {
      */
     fun convert(what: String, to: String, output: String? = null, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): ConvertedModel {
         val target = ModelFile.target(to)
+        GgufPrograms.find(what)?.let { gguf ->
+            require(options == OptimOptions()) { "convertMod(\"$what\", \"$to\"): a GGUF takes no inputShape, backend, dtype or sequenceLength" }
+            return GgufPrograms.convert(gguf, target, output, say)
+        }
         val source = source(what, "convertMod")
         val from = setOf(ModelFile.ONNX, ModelFile.PROGRAM)
         if (source.format !in from || (target == ModelFile.AOTI && source.format != ModelFile.ONNX) || (target == ModelFile.PROGRAM && source.format != ModelFile.ONNX)) {

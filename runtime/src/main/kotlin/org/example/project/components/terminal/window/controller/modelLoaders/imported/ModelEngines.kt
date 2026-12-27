@@ -77,6 +77,7 @@ object ModelEngines {
      */
     fun missing(format: ModelFormat, platform: Platform = Platform.current, inBuild: (ModelFormat) -> Boolean = ::inBuild): String? = when (format) {
         ModelFormat.ONNX -> null
+        ModelFormat.GGUF -> "initModOptim(...) converts it (.pt2, then .pte) and runs it on ExecuTorch"
         // TODO(foreign formats): no loader yet; ModelSupport warns and stops on them
         is ModelFormat.Foreign -> "not supported yet: initMod has no loader for ${format.label}"
         ModelFormat.TFLITE -> "no TFLite engine: DJL, which runs PyTorch and TensorFlow here, dropped TFLite after 0.27, whose natives were for Linux x86-64 and Intel Macs only. " +

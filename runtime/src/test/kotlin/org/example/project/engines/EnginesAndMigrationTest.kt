@@ -89,7 +89,7 @@ class EnginesAndMigrationTest {
         assertTrue("no natives for macOS x86-64" in ModelEngines.missing(ModelFormat.TORCHSCRIPT, old) { true }!!)
         assertNull(ModelEngines.missing(ModelFormat.TENSORFLOW, old) { true })
         assertTrue("no natives" in ModelEngines.missing(ModelFormat.TENSORFLOW, Platform("bsd", "x")) { true }!!)
-        assertTrue("not supported yet" in ModelEngines.missing(ModelFormat.GGUF)!! && "no TFLite engine" in ModelEngines.missing(ModelFormat.TFLITE)!!)
+        assertTrue("not supported yet" in ModelEngines.missing(ModelFormat.SAFETENSORS)!! && "initModOptim" in ModelEngines.missing(ModelFormat.GGUF)!! && "no TFLite engine" in ModelEngines.missing(ModelFormat.TFLITE)!!)
         listOf(ModelFormat.COREML, ModelFormat.AOTI, ModelFormat.TORCHSCRIPT, ModelFormat.TENSORFLOW).forEach { f -> assertTrue("this build has no" in ModelEngines.missing(f, pi) { false }!!) }
         assertEquals(listOf(true, false, false), listOf(ModelFormat.ONNX, ModelFormat.TFLITE, ModelFormat.GGUF).map(ModelEngines::inBuild))
         assertEquals("PyTorch" to null, ModelEngines.djlEngine(ModelFormat.TORCHSCRIPT) to ModelEngines.djlEngine(ModelFormat.GGUF))

@@ -234,7 +234,7 @@ data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeig
         if (pool.isEmpty()) return null
         return pool.minWithOrNull(
             compareBy<HfCandidate> { it.format.importRank }
-                .thenBy { QuantizedVersions.rank(it.variant) }
+                .thenBy { it.format.rank(it) }
                 .thenBy { if (it.main.name == "model.onnx" || it.main.name == "saved_model.pb" || it.main.name.startsWith("model_")) 0 else 1 }
                 .thenBy { it.main.path.count { c -> c == '/' } }
                 .thenBy { it.main.path.length }

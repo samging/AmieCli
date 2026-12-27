@@ -203,6 +203,7 @@ class NativeModel internal constructor(
             is DoubleArray -> data.size
             is LongArray -> data.size
             is IntArray -> data.size
+            is ByteArray -> data.size
             else -> throw IllegalArgumentException("$name's ${spec.name} takes ${spec.type} values, not ${data.javaClass.simpleName}")
         }
         // A model that declares no shape takes the one it is given

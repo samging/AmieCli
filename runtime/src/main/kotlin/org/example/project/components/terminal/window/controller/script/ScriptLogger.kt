@@ -115,7 +115,8 @@ interface ScriptLogger {
      * model takes text when a tokenizer.json is next to it, answers the labels of its config.json, and takes tensors:
      * .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)), .run(mapOf("name" to values)). Each call opens a
      * new one. TFLite and frozen graphs are refused, with what would work. Foreign formats brought in from the Hub
-     * (Safetensors, PyTorch weights, GGUF, Keras H5) are not supported yet: initMod warns of them and stops (a TODO).
+     * (Safetensors, PyTorch weights, Keras H5) are not supported yet: initMod warns of them and stops (a TODO). A GGUF is
+     * initModOptim's, which converts it.
      * Every kind is listed on the Models page, where any session can be terminated. One that lacks something it
      * needs is refused, with everything it lacks in the message: nothing of it is opened.
      * Every model is checked the first time it opens with the files it has (ModelChecks): zeros in the shapes it
@@ -156,7 +157,8 @@ interface ScriptLogger {
      * (ONNX on ONNX Runtime, a .pt2 in PyTorch), then pass the checks initMod runs (AMP/models/checks.json). It answers as
      * initMod's models do; its shapes are fixed by the conversion: [inputShape] for the first input, else the rules' sizes
      * for open dimensions (batch 1, [sequenceLength] tokens). [backend] is "xnnpack" or "portable", [dtype] "float32",
-     * "float16" or "bfloat16"
+     * "float16" or "bfloat16". A GGUF (Gemma 3, Qwen, Llama, SmolLM...), imported or by its path, is a text model: converted
+     * once (GGUF -> .pt2 -> .pte), checked against its own weights, then it chats with answer(text)
      */
     fun initModOptim(
         modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,

@@ -14,6 +14,14 @@ or under 3 GB of free disk.
 `results.tsv` has a row a model: the last run of a file counts, and the first file that ran on ExecuTorch, the default (often
 8-bit) one before the full one. `models.tsv` is the list, `runners/` the scripts; `scratch/` stands for the scratch folder.
 
+## 56 more, 2026-12-27
+
+49 open and answer with `initMod`, 36 of them on ExecuTorch too. Together: 149 of 156, 130 on ExecuTorch.
+
+- Found and fixed: a model that takes a photo's bytes (uint8) was refused by the opening check, and took no photo or tensor. 8 of this kind.
+- Not opened as a photo's model: a file for TensorRT only, parts of a larger model (features, not a photo, go in), two inputs only their
+  own program fills, and models of 1 or 2 channels in a shape of their own (they open, and `run(...)` takes their tensors).
+
 ## Speed
 
 ExecuTorch (XNNPACK) against ONNX Runtime on the same photo, measured while other tests ran, so only large differences mean something:

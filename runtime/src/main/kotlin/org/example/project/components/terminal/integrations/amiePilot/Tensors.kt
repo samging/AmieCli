@@ -33,7 +33,7 @@ class Tensor(val name: String, val shape: List<Long>, val type: String, val data
         is LongArray -> FloatArray(data.size) { data[it].toFloat() }
         is IntArray -> FloatArray(data.size) { data[it].toFloat() }
         is DoubleArray -> FloatArray(data.size) { data[it].toFloat() }
-        is ByteArray -> FloatArray(data.size) { data[it].toFloat() }
+        is ByteArray -> FloatArray(data.size) { byte(data[it]).toFloat() }
         is BooleanArray -> FloatArray(data.size) { if (data[it]) 1f else 0f }
         else -> throw IllegalStateException("$name is a $type tensor, which has no numbers")
     }
@@ -42,9 +42,11 @@ class Tensor(val name: String, val shape: List<Long>, val type: String, val data
     fun longs(): LongArray = when (data) {
         is LongArray -> data
         is IntArray -> LongArray(data.size) { data[it].toLong() }
-        is ByteArray -> LongArray(data.size) { data[it].toLong() }
+        is ByteArray -> LongArray(data.size) { byte(data[it]).toLong() }
         else -> floats().let { f -> LongArray(f.size) { f[it].toLong() } }
     }
+
+    private fun byte(value: Byte): Int = if (type == "uint8") value.toInt() and 0xff else value.toInt()
 
     /** `logits float32 [1, 2]: 0.12, 0.88`, the first ten values */
     override fun toString(): String {

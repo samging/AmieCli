@@ -55,29 +55,22 @@ object CommandLine {
     val OPTIONS = setOf("-e", "--env", "--amp", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
     const val SHORT_USAGE = "usage: vektor [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry vektor --help for more."
 
-    private val forms = listOf(
-        "vektor" to "the interface and the prompt",
-        "vektor script.kts" to "runs a script",
-        "vektor -c \"log(1 + 1)\"" to "runs a line of code",
-    )
     private val options = listOf(
+        "-c CODE" to "runs a line of code",
+        "-i" to "opens the prompt after the script",
         "-e, --env NAME" to "the env to run in",
         "--amp DIR" to "the AMP folder",
-        "-i" to "opens the prompt after the script",
         "-v, --verbose" to "internal lines too",
         "-q, --quiet" to "no banner",
         "--version" to "version and license",
+        "-h, --help" to "this list; after a command, what it does",
     )
-    /** What `vektor --help` prints */
+    /** What `vektor --help` prints: the commands, then the options, as a manual has them */
     val USAGE: String get() {
-        // One column for every section
-        val entries = Table.entries(forms + Commands.all.map { it.name to it.summary } + options, proseWidth()).lines()
-        val sizes = listOf(forms.size) + Commands.sections.map { it.second.size } + options.size
-        val titles = listOf("Start") + Commands.sections.map { it.first } + "Options"
-        var from = 0
-        return "usage: vektor [options] [script.kts | command] [args]\n\n" + titles.zip(sizes).joinToString("\n\n") { (title, n) ->
-            Style.strong(title) + "\n" + entries.subList(from, from + n).joinToString("\n").also { from += n }
-        } + "\n\n" + Style.dim("vektor COMMAND --help lists what a command does.")
+        // One column for both
+        val entries = Table.entries(Commands.all.map { it.name to it.summary } + options, proseWidth()).lines()
+        val (commands, flags) = entries.take(entries.size - options.size) to entries.takeLast(options.size)
+        return "usage: vektor [options] [script.kts | command] [args]\n\n" + commands.joinToString("\n") + "\n\n" + flags.joinToString("\n")
     }
 
     /** The words of [line] as a shell splits them: on spaces, with "..." and '...' kept together */

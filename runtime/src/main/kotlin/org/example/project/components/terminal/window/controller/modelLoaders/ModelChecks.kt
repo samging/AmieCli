@@ -303,6 +303,7 @@ object ModelChecks {
                 "float32", "float16", "bfloat16" -> Tensor.of(FloatArray(n) { if (one) 1f else 0f }, *dims)
                 "int64" -> Tensor.of(LongArray(n) { if (one) 1L else 0L }, *dims)
                 "int32" -> Tensor.of(IntArray(n) { if (one) 1 else 0 }, *dims)
+                "uint8", "int8" -> Tensor(spec.name, dims.toList(), spec.type, ByteArray(n) { if (one) 1 else 0 })
                 else -> return null
             }
         }

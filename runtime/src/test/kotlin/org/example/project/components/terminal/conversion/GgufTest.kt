@@ -1,0 +1,82 @@
+package org.example.project.components.terminal.conversion
+
+import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.initModOptim.InitModOptim
+import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.window.controller.huggingFace.HfFile
+import org.example.project.components.terminal.window.controller.huggingFace.HfListing
+import org.example.project.components.terminal.window.controller.runtime.TextSetup
+import org.junit.Assume.assumeTrue
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GgufTest {
+    private val tmp = Files.createTempDirectory("gguf").toFile().also { it.deleteOnExit() }
+    private fun file(path: String) = File(tmp, path).also { it.parentFile.mkdirs(); it.writeBytes(ByteArray(16)) }
+
+    private fun picked(vararg names: String) = HfListing.fromRepoFiles(names.map { HfFile(it, 100) }).defaultPick()?.main?.path
+
+    @Test
+    fun importTakesThe8BitFileAndNoProjector() {
+        assertEquals("gemma-Q8_0.gguf", picked("gemma-F16.gguf", "gemma-IQ4_XS.gguf", "gemma-Q4_K_M.gguf", "gemma-Q8_0.gguf", "mmproj-gemma-Q8_0.gguf", "imatrix.gguf"))
+        assertEquals("m.q5_k_m.gguf", picked("m.q2_k.gguf", "m.q4_k_m.gguf", "m.q5_k_m.gguf", "m.fp16.gguf"))
+        assertEquals("a-IQ2_M.gguf", picked("a-IQ2_M.gguf"), "one of a kind not ranked is still taken")
+        assertEquals("a-F16.gguf", picked("a-F16.gguf", "a-UD-Q2_K_XL.gguf"))
+        assertNull(picked("mmproj-model-f16.gguf", "imatrix_unsloth.gguf_file"))
+        assertEquals("onnx/model.onnx", picked("a-Q8_0.gguf", "onnx/model.onnx"), "what initMod runs as it is comes first")
+        assertEquals("ollama/a-f16.gguf", picked("model.safetensors", "ollama/a-f16.gguf", "pytorch_model.bin"), "weights nothing runs don't come before it")
+    }
+
+    @Test
+    fun aGgufIsFoundByItsPathAndByItsFolder() {
+        val one = file("one/Tiny-Q8_0.gguf")
+        assertEquals(Gguf("Tiny-Q8_0", one.absoluteFile), GgufPrograms.find(one.path))
+        assertEquals(Gguf("one", one.absoluteFile), GgufPrograms.find(one.parent))
+        file("both/a.gguf"); file("both/model.onnx")
+        assertNull(GgufPrograms.find(File(tmp, "both").path), "a folder with an ONNX is an ONNX model")
+        val beside = file("weights/m.gguf"); file("weights/model.safetensors")
+        assertEquals(beside.absoluteFile, GgufPrograms.find(beside.parent)?.file)
+        assertNull(GgufPrograms.find("no-such-model"))
+    }
+
+    @Test
+    fun anImportedGgufIsStillOneOnceItsProgramIsBesideIt() {
+        val amp = ModelFolders.amp
+        val gguf = File(amp.typeDir(ModelFolders.ModelType.GGUF, "gguf-test")!!.also { it.mkdirs() }, "m.gguf").also { it.writeBytes(ByteArray(16)) }
+        val pte = File(amp.typeDir(ModelFolders.ModelType.PTD_PTE, "gguf-test")!!.also { it.mkdirs() }, "gguf-test.pte").also { it.writeBytes(ByteArray(16)) }
+        try {
+            assertEquals(Gguf("gguf-test", gguf.absoluteFile), GgufPrograms.find("gguf-test"))
+        } finally {
+            gguf.parentFile.deleteRecursively(); pte.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun whatAGgufCannotBeIsRefusedBeforeAnythingConverts() {
+        val gguf = file("refused/m.gguf")
+        assertTrue("\"pt2\" or \"pte\"" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, "mlpackage") }.message!!)
+        assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(File(tmp, "gone.gguf").path) }.message!!)
+        assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(sequenceLength = 64)) }.message!!)
+    }
+
+    /** The whole way, with a GGUF of one's own (AMIE_TEST_GGUF) and llm2pte installed: a few minutes */
+    @Test
+    fun aGgufConvertsAndAnswersOptIn() {
+        val path = System.getenv("AMIE_TEST_GGUF")?.takeIf { File(it).isFile }
+        assumeTrue("AMIE_TEST_GGUF names no .gguf; set it to run this", path != null)
+        val gguf = assertNotNull(GgufPrograms.find(path!!))
+        val opened = InitModOptim.open(path) as Optimized.TextOnExecuTorch
+        opened.session.use { model ->
+            assertTrue(model.inference("""{"messages":[{"role":"user","content":"What is the capital of France?"}],"temperature":0,"max_tokens":24}""").single().isNotBlank())
+        }
+        val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
+        assertNotNull(TextSetup.hub(listOf(dir)))
+        assertEquals("checked", "checked".takeIf { ConvertedHome.read(File(dir, "${gguf.name}.pte")) != null })
+    }
+}

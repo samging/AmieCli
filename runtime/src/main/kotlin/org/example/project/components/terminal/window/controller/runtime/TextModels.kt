@@ -386,7 +386,7 @@ class TextModel internal constructor(
 
     /** The chat format of the model's template; each family marks the turns of a chat its own way */
     private fun prompt(messages: List<Pair<String, String>>): String = when (chat) {
-        "gemma" -> "<bos>" + messages.joinToString("") { (role, content) -> "<start_of_turn>${if (role == "assistant") "model" else role}\n$content<end_of_turn>\n" } + "<start_of_turn>model\n"
+        "gemma" -> "<bos>" + withoutSystem(messages).joinToString("") { (role, content) -> "<start_of_turn>${if (role == "assistant") "model" else role}\n$content<end_of_turn>\n" } + "<start_of_turn>model\n"
         "phi3" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content<|end|>\n" } + "<|assistant|>\n"
         "zephyr" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content</s>\n" } + "<|assistant|>\n"
         "granite" -> messages.joinToString("") { (role, content) -> "<|start_of_role|>$role<|end_of_role|>$content<|end_of_text|>\n" } + "<|start_of_role|>assistant<|end_of_role|>"
@@ -398,6 +398,15 @@ class TextModel internal constructor(
         // ChatML; Qwen3 thinks aloud first unless its think block comes already empty
         else -> messages.joinToString("") { (role, content) -> "<|im_start|>$role\n$content<|im_end|>\n" } + "<|im_start|>assistant\n" +
             if (family == "qwen3") "<think>\n\n</think>\n\n" else ""
+    }
+
+    /** Gemma has no system turn: what it says goes before the first thing the user says, as Gemma's own template has it */
+    private fun withoutSystem(messages: List<Pair<String, String>>): List<Pair<String, String>> {
+        val system = messages.filter { it.first == "system" }.joinToString("\n\n") { it.second }
+        val rest = messages.filter { it.first != "system" }
+        if (system.isEmpty()) return rest
+        if (rest.isEmpty()) return listOf("user" to system)
+        return listOf(rest.first().first to system + "\n\n" + rest.first().second) + rest.drop(1)
     }
 
     @Synchronized

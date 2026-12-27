@@ -15,7 +15,29 @@ Python (onnxruntime 1.32, tokenizers 0.23) ran the same files, so an answer that
 - Clustering (24 sentences, 4 topics, k-means): 84 models, 68 with purity 0.9 or more.
 - Four threads on one session gave the same answers on all 201 that answer text.
 - 171 models ran again on a fixed build: every one a fault had hit, and 23 that were right before. The other 46 lines
-  are from the first run; the column `run` says which.
+  are from the first run; the column `run` says which (3: the third run below).
+
+## The third run, 2026-12-27
+
+400 more, none tried before, in the same way (files up to 700 MB):
+
+| Status | Models | |
+|---|---|---|
+| OK | 333 | all as in Python |
+| PART | 22 | runs, but something is missing |
+| WRONG | 0 | |
+| FAIL | 45 | doesn't open, or takes no text |
+
+- 383 open. No token id and no output number differs from Python's.
+- Clustering: 127 models, 106 with purity 0.9 or more.
+- Vektor's faults it found, fixed: weights kept in a file of their own name (`weights.data`) were not downloaded; a classifier that
+  gives a whole number crashed; a long text was read in parts as long as the model allows, and is now read 384 tokens at a time as
+  Python's pipeline does. On 60 questions about long texts, 4 models, that finds 58, where the longest parts found 49.
+- The 29 question answering models ran again after that. It gained one and lost two: `camembertav2-base-fquad` (0.80 for a wrong
+  word, 0.79 for the right one, in Python too) and a Spanish model asked in English.
+- Not Vektor's: no `tokenizer.json` (15), another input than text (15), more inputs than a text (12), another output than the Hub's
+  label says (16), rerankers exported without their scores (12). Two are the check's: labels that are numbers, a graph with two outputs.
+  One was over the run's 700 MB.
 
 ## Where to look
 

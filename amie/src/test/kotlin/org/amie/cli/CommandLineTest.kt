@@ -70,6 +70,15 @@ class CommandLineTest {
     }
 
     @Test
+    fun `the help is a manual's, commands then options with no titles`() {
+        val lines = CommandLine.USAGE.replace(Regex("\u001b\\[[0-9;]*m"), "").lines()
+        assertTrue(lines.first().startsWith("usage: vektor "))
+        assertTrue(lines.drop(1).all { it.isEmpty() || it.startsWith("  ") }, "no title among them")
+        for (c in Commands.all) assertEquals(1, lines.count { it.startsWith("  ${c.name} ") }, c.name)
+        for (o in listOf("-c CODE", "-i", "-e, --env NAME", "--amp DIR", "-v, --verbose", "-q, --quiet", "--version", "-h, --help")) assertEquals(1, lines.count { it.startsWith("  $o ") }, o)
+    }
+
+    @Test
     fun `every command has help and a summary`() {
         Commands.all.forEach { c ->
             assertTrue(c.help.startsWith("usage: vektor ${c.name}"), c.name)

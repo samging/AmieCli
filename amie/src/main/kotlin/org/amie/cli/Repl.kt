@@ -181,6 +181,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
                 if (!handleLine(line)) break
             }
         } finally {
+            leaveNothing(terminal)
             terminal.close()
             this.terminal = null
         }
@@ -304,6 +305,13 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         val t = terminal ?: return
         t.puts(InfoCmp.Capability.clear_screen)
         t.flush()
+    }
+
+    /** The terminal as `clear` leaves it, what scrolled off the screen too: no logo and none of the lines typed stay behind */
+    internal fun leaveNothing(terminal: Terminal) {
+        terminal.puts(InfoCmp.Capability.clear_screen)
+        terminal.writer().print("\u001b[3J")
+        terminal.flush()
     }
 
     /** The functions of the script API, one line each: the signature and what it does; [word] narrows them */

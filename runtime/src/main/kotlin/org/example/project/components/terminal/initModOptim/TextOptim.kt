@@ -6,7 +6,10 @@ import modelrt.runtime.Model
 import modelrt.runtime.Tensor
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.ConvertedHome
+import org.example.project.components.terminal.conversion.Gguf
+import org.example.project.components.terminal.conversion.GgufPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.conversion.ProgramFiles
 import org.example.project.components.terminal.conversion.TaskProgress
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -15,6 +18,7 @@ import org.example.project.components.terminal.window.controller.runtime.ModelSe
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.runtime.TextModels
+import org.example.project.components.terminal.window.controller.runtime.TextSetup
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -47,6 +51,16 @@ internal object TextOptim {
             val pte = kept(name, origin, say)
             TextModel(name, TextModels.folder(name)) { PteDecoder(name, pte, MAX_SEQ_LEN) }
         }
+
+    /** [gguf] on ExecuTorch ([GgufPrograms]): a chat as its own template writes it, or text it goes on with */
+    fun open(gguf: Gguf, say: (String) -> Unit): Pair<ModelSession, Boolean> {
+        val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
+        return ModelSessions.acquire("${gguf.name} (executorch)", "GGUF on ExecuTorch", File(dir, "sessions.log")) {
+            val files = GgufPrograms.pteOf(gguf, "initModOptim", say)
+            val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("initModOptim(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
+            TextModel(gguf.name, setup, PteDecoder(gguf.name, files, GgufPrograms.TOKENS))
+        }
+    }
 
     /** The repo [name] was built from: [origin] when given, else its source.json's base model on the Hub, else [KNOWN] */
     fun originOf(name: String, origin: String?): String = origin?.trim()?.takeIf { it.isNotEmpty() }
@@ -82,7 +96,7 @@ internal object TextOptim {
             val files = ProgramFiles(pte, program.ptd.map { it.toFile() })
             step(2)
             val reference = llm.reference(source)
-            val logits = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model -> lastLogits(model, reference.ids) }
+            val logits = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model -> GgufPrograms.lastLogits(model, reference.ids) }
             val works = LanguageModels.works(logits, reference)
             val check = LanguageModels.check(logits, reference)
             val all = listOf(pte) + files.data
@@ -106,20 +120,6 @@ internal object TextOptim {
             files
         }
     }
-
-    /** The logits after the last of [ids], read in one run from position 0 */
-    private fun lastLogits(model: Model, ids: LongArray): FloatArray {
-        val out = model.run("forward", listOf(Tensor.of(ids, 1, ids.size.toLong()), Tensor.of(LongArray(ids.size) { it.toLong() }, ids.size.toLong())))
-        return try {
-            val all = out.first().toFloatArray()
-            val vocab = out.first().shape.last().toInt()
-            all.copyOfRange(all.size - vocab, all.size)
-        } finally {
-            out.forEach { it.close() }
-        }
-    }
-
-    data class ProgramFiles(val pte: File, val data: List<File>)
 
     /** A text model's steps on its ExecuTorch program: the KV cache is the program's own, kept between runs */
     private class PteDecoder(name: String, files: ProgramFiles, override val capacity: Int) : Decoder {

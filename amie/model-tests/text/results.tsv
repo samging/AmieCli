@@ -1,45 +1,147 @@
 repo	group	type	MB	status	first_failed_step	open	ask	ids_as_python	numbers_as_python	answer_as_python	cluster_purity	nearest_same_topic	batch_cosine	threads	empty	emoji	long	ms_a_text	peak_gb	seconds	causes	run
 cmarkea/distilcamembert-base-qa	answer	camembert	136.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.71	143.0	no tokenizer.json in the repo	2
+domenicrosati/roberta-base-squad2-nq-bioasq-optimized-quantized	answer	-	230.8	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.91	84.6	no tokenizer.json in the repo	3
 forJoi/Joi-Retrieve-0.5B	answer	joi_pointer	508.4	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	1.12	253.0	needs more than text (audio, labels to look for, line numbers)	2
+gnumanth/nullspan	answer	nullspan	331.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	OK	ERR	ERR	-	0.92	235.4	needs more than text (audio, labels to look for, line numbers)	3
 lterribili/friday-qa	answer	-	66.7	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.44	42.5	takes something other than text (audio, hashed letters)	2
+slmagents/slm-hspnet-sentence-pointer-onnx	answer	hspnet_sentence_pointer	12.7	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.39	44.9	takes something other than text (audio, hashed letters); needs more than text (audio, labels to look for, line numbers)	3
 slmagents/slm-hspnet-sentence-pointer-onnx-fp16	answer	hspnet_sentence_pointer	25.2	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.49	38.3	takes something other than text (audio, hashed letters); needs more than text (audio, labels to look for, line numbers)	2
+andrewdalpino/ESM2-35M-Protein-Molecular-Function	classify	esm	141.4	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.61	128.3	no tokenizer.json in the repo	3
+baobabtech/millid-tiny-v1.5	classify	-	10.1	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.43	20.9	no tokenizer.json in the repo	3
+cmarkea/distilcamembert-base-sentiment	classify	camembert	259.8	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.63	247.8	no tokenizer.json in the repo	3
 daintreehq/canopy-reader-17m	classify	-	64.6	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.62	81.0	needs more than text (audio, labels to look for, line numbers)	1
+elnemer7/ElNeMeR-Arabic-AntiScam-ONNX	classify	elnemer-hashed-mlp-onnx	0.3	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.47	13.4	takes something other than text (audio, hashed letters)	3
 knowledgator/gliclass-small-v1.0	classify	GLiClass	166.1	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	1.91	267.2	needs more than text (audio, labels to look for, line numbers)	2
+Lukitaduarte/dinah-1	classify	modernbert	143.7	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.68	69.4	needs more than text (audio, labels to look for, line numbers)	3
+NorviTech/armiger-ultra	classify	-	0.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.44	14.7	takes something other than text (audio, hashed letters)	3
+quorumbio/esm2-protein-subcellular-localization-signal-peptide	classify	-	142.9	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.62	80.4	no tokenizer.json in the repo	3
+ridloabelian/ziswaf-account-classifier-onnx	classify	ziswaf-tfidf-linear	0	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.44	19.0	takes something other than text (audio, hashed letters)	3
+simonvanlierde/credit-statement-reader	classify	modernbert	262.5	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.95	269.5	needs more than text (audio, labels to look for, line numbers)	3
+zhiyi-ime/zhiyi-ml-flash-E73M	classify	-	110.8	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.67	87.9	takes something other than text (audio, hashed letters)	3
+zhiyi-ime/zhiyi-ml-pumpkin-E92M	classify	-	129.3	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.72	183.0	takes something other than text (audio, hashed letters)	3
+zhiyi-ime/zhiyi-zhen-feather-E25M	classify	-	35.8	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.54	22.2	takes something other than text (audio, hashed letters)	3
+zhiyi-ime/zhiyi-zhen-mini-E15M	classify	-	14.6	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.51	32.5	takes something other than text (audio, hashed letters)	3
+ai-babai/giga-embeddings-0826-3b-onnx	embed	qwen3_bidirec	1.8	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.45	20.6	its weights are over the run's 700 MB	3
+algerian-nlp/DZAIR	embed	dzair	103.4	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.62	61.7	no tokenizer.json in the repo	3
+bkai-foundation-models/vietnamese-bi-encoder	embed	roberta	513.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.3	128.4	no tokenizer.json in the repo	3
+Dominevo/dominevo-models	embed	-	0.2	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.75	88.0	takes something other than text (audio, hashed letters)	3
+EIDORA/CLIP_ViTB32_Multimodal	embed	-	242.2	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.87	225.7	no tokenizer.json in the repo	3
 jinaai/jina-clip-v1	embed	jina_clip	131.7	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	OK	OK	ERR	-	0.67	218.0	the export takes 16 tokens at most, in Python too	2
+lanicorp/embeddinggemma-2-onnx-q8	embed	embedding_gemma2	299.7	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.43	245.4	needs more than text (audio, labels to look for, line numbers)	3
+onnx-community/ruri-v3-30m-ONNX	embed	modernbert	35.3	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.52	25.4	no tokenizer.json in the repo	3
+onnx-community/snac_24khz-ONNX	embed	snac	50.8	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.56	22.9	needs more than text (audio, labels to look for, line numbers)	3
+Platoverse/pplx-embed-v2-context-0.6b-onnx-int8	embed	pplx_contextual_qwen3_5	0.1	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.43	46.6	needs more than text (audio, labels to look for, line numbers)	3
+RedHatAI/granite-embedding-english-r2	embed	modernbert	86.2	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.57	64.3	its tokenizer and its ONNX are of two models (names hidden states only)	3
+rigel08/before-the-labels-ecg-encoder	embed	-	1.5	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.41	27.6	takes something other than text (audio, hashed letters)	3
+skt/kobert-base-v1	embed	bert	353.8	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.89	199.0	no tokenizer.json in the repo	3
+TigreGotico/wakehubert-tiny	embed	-	1.4	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.43	23.2	takes something other than text (audio, hashed letters)	3
 TigreGotico/wakephonehubert	embed	-	3.3	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.47	24.1	takes something other than text (audio, hashed letters)	1
+WorldSeek-AI/WorldSeek-Embedding-Mini	embed	-	82.8	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.83	89.0	takes something other than text (audio, hashed letters)	3
+wq2012/univ_full_ecapa_c1024_arcface	embed	flaxspeaker	14.6	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.47	20.7	takes something other than text (audio, hashed letters)	3
+wq2012/univ_full_eres2conformer_xl	embed	flaxspeaker	63.9	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.54	38.4	takes something other than text (audio, hashed letters)	3
+Xenova/clap-htsat-unfused	embed	clap	153.6	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.69	171.1	needs more than text (audio, labels to look for, line numbers)	3
+Xenova/larger_clap_general	embed	clap	195.4	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.7	187.7	needs more than text (audio, labels to look for, line numbers)	3
 Xenova/larger_clap_music_and_speech	embed	clap	74.5	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.74	196.8	needs more than text (audio, labels to look for, line numbers)	1
+Xenova/tiny-random-ErnieMModel	embed	ernie_m	7.8	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.62	31.0	a file its runtime or tokenizer library refuses	3
+Xenova/wavlm-base-plus	embed	wavlm	91.0	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.57	33.1	takes something other than text (audio, hashed letters)	3
+Younicorn/jina-clip-v1-ONNX	embed	jina_clip	131.3	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.36	112.1	a file its runtime or tokenizer library refuses	3
 failed09/bashkir-roberta	mask	bashkir-roberta-preln	58.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.55	30.3	no tokenizer.json in the repo	2
 onnx-community/japanese-roberta-base-ONNX	mask	roberta	129.8	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.57	82.9	no tokenizer.json in the repo	2
+Xenova/xlm-mlm-ende-1024	mask	xlm	136.7	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.3	48.0	no tokenizer.json in the repo	3
+Xenova/xlm-mlm-enro-1024	mask	xlm	136.6	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.18	90.8	no tokenizer.json in the repo	3
+Xenova/xlm-mlm-tlm-xnli15-1024	mask	xlm	239.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.44	138.4	no tokenizer.json in the repo	3
+Xenova/xlm-mlm-xnli15-1024	mask	xlm	239.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.38	205.2	no tokenizer.json in the repo	3
 benjamin/wtp-bert-mini	tokens	bert-char	14.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.44	35.2	takes something other than text (audio, hashed letters)	1
 cmarkea/distilcamembert-base-ner	tokens	camembert	136.1	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.75	98.6	no tokenizer.json in the repo	2
 Jean-Baptiste/camembert-ner	tokens	camembert	420.0	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	1.0	298.9	no tokenizer.json in the repo	2
 knowledgator/gliner-pii-edge-v1.0	tokens	-	172.7	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.78	170.3	needs more than text (audio, labels to look for, line numbers)	1
+knowledgator/gliner-pii-small-v1.0	tokens	-	311.7	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	1.03	385.1	needs more than text (audio, labels to look for, line numbers)	3
 knowledgator/gliner-x-base	tokens	-	288.6	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	1.31	229.3	needs more than text (audio, labels to look for, line numbers)	1
+knowledgator/gliner-x-small	tokens	-	164.7	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	1.1	143.4	needs more than text (audio, labels to look for, line numbers)	3
+patronus-studio/gliner_small-v2.5-edge	tokens	-	127.5	FAIL	OPEN	ERR	-	-	-	-	-	-	-	-	-	-	-	-	0.93	149.8	needs more than text (audio, labels to look for, line numbers)	3
+ssl-jp/pii-ja-ner-onnx	tokens	bert	105.5	FAIL	ASK	OK	ERR	-	-	-	-	-	-	-	ERR	ERR	ERR	-	0.52	79.6	no tokenizer.json in the repo	3
+dewdev/Doge-60M-Instruct-ONNX	answer	doge	69.3	PART	ABOUT	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	21.1	1.73	100.8	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+iagovar/roberta-base-bne-sqac-onnx	answer	roberta	119.5	PART	FAR	OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	50.1	0.59	114.9	the answer far into a long text was not found	3
+JohnDoe70/bert-base-uncased	answer	roberta	128.2	PART	ABOUT	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	23.3	1.13	65.6	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+onnx-community/camembertav2-base-fquad	answer	deberta-v2	142.5	PART	FAR	OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	121.5	0.74	154.0	the answer far into a long text was not found	3
+onnx-community/rubert_tiny_qa_kontur-ONNX	answer	bert	27.9	PART	FAR	OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.7	0.45	45.5	the answer far into a long text was not found	3
+tetiai/dynamic-engram-350m	answer	-	129.2	PART	ABOUT	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	38.2	0.7	68.3	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+adaptive-classifier/llm-router	classify	-	62.6	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	3.1	0.59	44.0	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+Ajeet-001/embeddinggemma2-decision-router	classify	gemma_decision_router	260.8	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	26.0	1.28	144.9	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+cross-encoder/ettin-reranker-17m-v1	classify	modernbert	64.2	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	2.8	0.6	35.3	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+cross-encoder/ettin-reranker-32m-v1	classify	modernbert	121.8	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	5.8	0.73	63.9	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+cross-encoder/ettin-reranker-68m-v1	classify	modernbert	260.3	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	7.3	0.98	122.3	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+ddimmery/wizard-boxer-v3	classify	modernbert	143.0	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	11.1	1.23	90.9	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+faxenoff/code-daemon-denoise-v1	classify	bert	292.2	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	5.3	1.66	342.9	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+jinaai/jina-embeddings-v5-text-nano-classification	classify	eurobert	235.7	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	56.8	1.45	257.9	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+vllm-sr/vela3.1-pico-150m	classify	ultrabert	199.7	PART	PAIR	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	10.3	0.98	165.5	the file gives hidden states only, or writes text: no pairs to score; the graph's output is of another kind than the Hub's label says	3
+antflydb/clipclap	embed	-	242.2	PART	BATCH	OK	OK	OK	OK	OK	1.00	1.00	-	OK	OK	OK	OK	6.7	0.73	83.6	the export takes one text at a time, in Python too	3
+ericlewis/herb-150m-int8	embed	ultrabert	266.0	PART	EMBED	OK	OK	OK	OK	ERR	0.79	0.88	0.8837	OK	OK	OK	OK	71.8	1.22	291.1	a text generator the Hub lists as an embedding model	3
 fxmarty/onnx-tiny-random-gpt2-with-merge	embed	gpt2	0.9	PART	EMBED	OK	OK	OK	OK	ERR	0.42	0.17	1.0000	OK	OK	OK	OK	0.9	0.46	20.3	a text generator the Hub lists as an embedding model	2
+fxmarty/onnx-tiny-random-gpt2-without-merge	embed	gpt2	0.9	PART	EMBED	OK	OK	OK	OK	ERR	0.42	0.17	1.0000	OK	OK	OK	OK	1.4	0.55	29.8	a text generator the Hub lists as an embedding model	3
 CobuildX-AI/InDIM-small	mask	indim	31.5	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	3.1	0.7	72.9	the file has no mask head, only hidden states	1
+distilbert/distilbert-base-cased	mask	distilbert	248.8	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	6.5	0.86	259.2	the graph's output is of another kind than the Hub's label says	3
 jhu-clsp/ettin-encoder-17m	mask	modernbert	16.2	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	1.3	0.52	71.1	the file has no mask head, only hidden states	1
 onnx-community/camembertv2-base	mask	roberta	107.0	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	5.3	0.65	74.0	the file has no mask head, only hidden states	1
+UKP-SQuARE/distilbert-base-uncased-onnx	mask	distilbert	63.5	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	3.1	0.54	98.5	the graph's output is of another kind than the Hub's label says	3
+chopratejas/kompress-base	tokens	modernbert	148.7	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	11.4	1.17	122.0	the graph's output is of another kind than the Hub's label says	3
+nationaldesignstudio/rampart-edge	tokens	-	1.4	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	2.0	0.46	25.1	the graph's output is of another kind than the Hub's label says	3
 protectai/unbiased-toxic-roberta-onnx	tokens	roberta	119.7	PART	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	6.7	0.71	118.3	the graph's output is of another kind than the Hub's label says	1
+AdamCodd/distilroberta-squad2	answer	roberta	311.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	19.8	1.03	195.5		3
+AL-mozahem/NLP-06-English-QA-Finetuned	answer	distilbert	62.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.2	0.37	55.1		3
+dewdev/dynamic_tinybert	answer	bert	63.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.8	0.54	65.5		3
+dewdev/mdeberta-v3-base-squad2-onnx	answer	deberta-v2	302.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	26.4	1.31	174.1		3
+genta-tech/tinyroberta-v2-squad2-onnx	answer	roberta	78.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.2	0.62	58.9		3
+Intel/distilbert-base-uncased-distilled-squad-int8-static-inc	answer	distilbert	153.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	27.5	0.75	109.3		3
 Intel/distilbert-base-uncased-squadv1.1-sparse-80-1X4-block	answer	distilbert	132.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.6	0.76	95.2		2
 jestevesv/distilbert-base-spanish-uncased-finetuned-qa-mlqa-onnx	answer	distilbert	64.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.6	0.61	73.8		2
 JohnDoe70/tinyroberta-squad2	answer	roberta	78.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.0	0.57	85.2		2
 manasrpandya/squad2-qa-onnx	answer	roberta	39.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.2	0.62	40.6		2
+omar2205/roberta-base-squad2-onnx	answer	roberta	119.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	45.9	0.71	88.6		3
 onnx-community/all-MiniLM-L12-v2-qa-all-ONNX	answer	bert	32.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.0	0.63	28.1		2
+onnx-community/bert-base-uncased-squad2-ONNX	answer	bert	105.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	28.8	0.52	67.6		3
+onnx-community/bert-multi-english-german-squad2-ONNX	answer	bert	170.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	27.2	0.91	78.7		3
+onnx-community/camembertv2-base-fquad	answer	roberta	107.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	25.9	0.65	67.4		3
+onnx-community/gelectra-base-germanquad-distilled-ONNX	answer	electra	105.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	20.9	0.44	69.0		3
+onnx-community/gelectra-base-germanquad-ONNX	answer	electra	105.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	42.4	0.62	64.9		3
 onnx-community/mobilebert-uncased-squad-v2-ONNX	answer	mobilebert	25.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.7	0.54	37.0		2
+onnx-community/ModernBERT-finetuned-squad-ONNX	answer	bert	321.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	37.7	0.97	190.4		3
 onnx-community/roberta-base-squad2-ONNX	answer	roberta	119.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.6	0.73	126.4		2
 onnx-community/tinyroberta-squad2-ONNX	answer	roberta	78.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.68	78.4		2
+onnx-community/xlm-roberta-base-finetuned-squad2-ONNX	answer	xlm-roberta	265.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	17.1	1.66	136.9		3
 onnx-community/xlm-roberta-base-squad2-distilled-ONNX	answer	xlm-roberta	265.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.4	1.65	135.8		2
 optimum/roberta-base-squad2	answer	-	473.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.4	1.3	260.2		2
 poskyin/beto-qa-historia-es-onnx-int8	answer	bert	105.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.5	0.74	73.7		2
 squirro/albert-base-v2-squad_v2	answer	albert	116.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.3	0.72	91.7		2
+squirro/distilroberta-base-squad_v2	answer	roberta	311.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.2	1.04	195.5		3
+tclungu/distilbert-base-en-nl-cased-finetuned-squad	answer	distilbert	65.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	24.2	0.47	54.5		3
+tclungu/distilbert-base-nl-cased-finetuned-squad	answer	distilbert	58.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	23.8	0.4	55.7		3
+tomasmcm/deepset-tinyroberta-squad2-onnx	answer	roberta	78.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.8	0.64	49.2		3
 tomasmcm/nlpconnect-deberta-v3-xsmall-squad2-onnx	answer	deberta-v2	86.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.1	1.0	49.2		2
 wdavies/extract-answer-from-text	answer	distilbert	63.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.6	0.62	59.0		2
 wdavies/extract-question-from-text	answer	distilbert	63.9	OK	FAR	OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.3	0.64	59.9	writes the question a text answers, and was asked for an answer	2
+weakit-v/tinyroberta-squad2-onnx	answer	roberta	78.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	36.8	0.49	57.9		3
 Xenova/distilbert-base-uncased-distilled-squad	answer	distilbert	63.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.2	0.58	63.8		2
+Xenova/distilbert-base-uncased-distilled-squad_onnx-quantized	answer	distilbert	63.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.2	0.53	51.6		3
 Xenova/tiny-random-RoFormerForQuestionAnswering	answer	roformer	1.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.9	0.45	16.9		2
 3SENN/atelier-decisions	classify	-	38.8	OK		OK	OK	-	-	-	-	-	-	OK	OK	OK	OK	-	0.57	93.3		1
+9mark9/finbert-minilm-sentiment	classify	bert	32.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.4	0.48	29.2		3
+abacusai/Smaug-Toxicity-Perspective	classify	modernbert	294.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.4	1.77	163.6		3
 AdamCodd/tinybert-emotion-balanced	classify	bert	4.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.6	0.47	34.3		1
+AdamCodd/tinybert-sentiment-amazon	classify	bert	16.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.8	0.5	40.3		3
+Alibaba-NLP/gte-reranker-modernbert-base	classify	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.7	0.66	74.4		3
+aliissa824/german-academic-ai-text-mmbert-small	classify	modernbert	135.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.9	1.37	135.6		3
+altslate/indic-chat-lid-small	classify	modernbert	135.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.6	1.33	115.1		3
+chartreuse-verte/ettin-emotion-28-multilabel-68m	classify	modernbert	66.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.6	0.6	37.6		3
+CheezOne/prompt-injection-guard-chinese-japanese-korean-english-small	classify	modernbert	219.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.6	1.39	311.9		3
+CheezOne/reranker-chinese-japanese-korean-small	classify	modernbert	219.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.4	1.66	157.0		3
+christianengel/rerank-mini-17m	classify	modernbert	64.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.0	0.62	61.1		3
+christianengel/rerank-mini-32m	classify	modernbert	86.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.7	0.87	63.9		3
+christianengel/rerank-mini-68m	classify	modernbert	261.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.2	1.07	154.9		3
+cnmoro/bert-tiny-question-classifier	classify	bert	4.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.9	0.49	23.1		3
 Cohee/distilbert-base-uncased-go-emotions-onnx	classify	distilbert	64.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.8	0.57	47.6		2
+Coldstack/coldvoice-check-browser-v2	classify	bert	32.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.3	0.52	26.7		3
+cross-encoder-testing/reranker-bert-tiny-gooaq-bce-onnx	classify	bert	16.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.7	0.48	27.6		3
 cross-encoder/mmarco-mMiniLMv2-L12-H384-v1	classify	xlm-roberta	113.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.3	1.66	347.0		2
 cross-encoder/ms-marco-electra-base	classify	electra	105.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.4	0.95	202.4		2
 cross-encoder/ms-marco-MiniLM-L12-v2	classify	bert	32.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.64	51.2		2
@@ -48,78 +150,246 @@ cross-encoder/ms-marco-MiniLM-L4-v2	classify	bert	18.6	OK		OK	OK	OK	OK	OK	-	-	-	
 cross-encoder/ms-marco-MiniLM-L6-v2	classify	bert	22.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.56	97.8		2
 cross-encoder/ms-marco-TinyBERT-L2	classify	bert	4.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.9	0.5	19.9		2
 cross-encoder/ms-marco-TinyBERT-L2-v2	classify	bert	4.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.6	0.52	21.5		2
+cross-encoder/ms-marco-TinyBERT-L4	classify	bert	54.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.5	0.55	30.4		3
 cross-encoder/ms-marco-TinyBERT-L6	classify	bert	64.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.9	143.7		2
 cross-encoder/msmarco-MiniLM-L12-en-de-v1	classify	bert	113.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.2	1.27	315.0		2
+cross-encoder/nli-deberta-base	classify	deberta	531.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	19.9	1.35	317.3		3
+cross-encoder/nli-deberta-v3-xsmall	classify	deberta-v2	271.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.8	1.31	164.9		3
+cross-encoder/nli-distilroberta-base	classify	roberta	313.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	1.06	245.9		3
+cross-encoder/nli-MiniLM2-L6-H768	classify	roberta	313.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.6	1.09	100.8		3
 cross-encoder/nli-roberta-base	classify	roberta	120.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	28.1	1.22	266.4		2
 cross-encoder/qnli-distilroberta-base	classify	roberta	79.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.2	0.9	224.1		2
 cross-encoder/qnli-electra-base	classify	electra	105.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.8	1.05	270.9		2
+cross-encoder/quora-distilroberta-base	classify	roberta	313.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.9	1.02	203.7		3
 cross-encoder/stsb-distilroberta-base	classify	roberta	79.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.1	1.05	174.3		2
 cross-encoder/stsb-roberta-base	classify	roberta	120.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	27.7	0.96	291.4		2
+cross-encoder/stsb-TinyBERT-L4	classify	bert	54.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.8	0.56	26.8		3
+Daecore/ettin-150m-memory-reranker-ft-v1	classify	modernbert	287.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	33.1	1.04	160.9		3
+dleemiller/ModernCE-base-sts	classify	modernbert	143.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.0	1.22	91.8		3
+Eslzzyl/aigc-detector-en-onnx	classify	roberta	119.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.6	0.69	78.0		3
+gravitee-io/bert-mini-toxicity	classify	bert	42.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.4	0.53	27.8		3
+gravitee-io/bert-small-toxicity	classify	bert	109.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.8	0.66	107.6		3
+gravitee-io/bert-tiny-toxicity	classify	bert	16.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.0	0.48	27.4		3
+gravitee-io/Llama-Prompt-Guard-2-22M-onnx	classify	deberta-v2	271.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	16.1	1.03	194.3		3
+Gwennji/distilbert-sentiment-demo	classify	distilbert	255.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.1	0.65	215.2		3
+hbhanushali/fakespot-ai-detector-onnx	classify	roberta	119.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.9	0.65	67.8		3
+heman10x/rlcd-modernbert-151m	classify	GLiClass	578.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	60.5	1.56	153.9		3
+hindsight-ai/hs-rerank-1	classify	modernbert	153.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.6	1.79	94.5		3
+Horizon-Labs/content-safety-guard-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.8	1.52	135.9		3
+Horizon-Labs/hallucination-guard-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.2	1.73	182.9		3
+Horizon-Labs/language-detection-small	classify	modernbert	256.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.3	1.77	167.3		3
+Horizon-Labs/multilingual-edu-classifier-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.3	1.3	278.4		3
+Horizon-Labs/multilingual-emotions-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.7	1.71	310.4		3
+Horizon-Labs/multilingual-prompt-task-complexity-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	16.8	1.67	252.7		3
+Horizon-Labs/multilingual-reranker-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.0	1.53	170.5		3
+Horizon-Labs/multilingual-sentiment-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	21.4	1.34	233.6		3
+Horizon-Labs/multilingual-toxicity-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	19.4	1.24	199.1		3
+Horizon-Labs/multilingual-zeroshot-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	24.3	1.12	155.6		3
+Horizon-Labs/prompt-injection-guard-base	classify	modernbert	611.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	17.8	2.13	354.6		3
+Horizon-Labs/prompt-injection-guard-small	classify	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.9	1.69	113.7		3
+hotchpotch/japanese-reranker-tiny-v2	classify	modernbert	112.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.2	0.97	63.6		3
 hotchpotch/japanese-reranker-xsmall-v2	classify	modernbert	35.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.8	1.11	71.8		2
+Intel/distilbert-base-uncased-finetuned-sst-2-english-int8-static-inc	classify	distilbert	88.6	OK	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	2.9	0.75	73.0	its labels are numbers, which the check compared as words	3
+Intel/polite-guard	classify	bert	105.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.6	0.61	53.8		3
+jd5533/modernbert-go-emotions-onnx	classify	modernbert	144.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.7	1.21	212.5		3
+jdp8/multilingual_go_emotions-ONNX	classify	bert	170.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.3	0.79	266.1		3
 jinaai/jina-reranker-v1-tiny-en	classify	bert	31.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.8	0.51	37.1		2
 jinaai/jina-reranker-v1-turbo-en	classify	bert	36.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.3	0.53	53.7		2
+jinaai/jina-reranker-v2-base-multilingual	classify	-	266.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.9	1.87	243.7		3
 KoalaAI/Text-Moderation	classify	deberta	136.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.3	0.72	126.1		2
+krito2025/aigc-detector-zh-onnx	classify	bert	98.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.6	0.58	76.8		3
+kurolace/kurolace-reranker-tiny-zh-v1	classify	bert	23.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.5	0.49	24.6		3
+kurtpayne/skillscan-deberta-adapter	classify	deberta-v2	232.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.3	1.21	282.9		3
 latishab/turnsense	classify	llama	167.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	17.9	1.18	43.3		2
+madhurjindal/autonlp-Gibberish-Detector-492513457	classify	distilbert	255.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.5	0.86	83.3		3
 manasrpandya/goemotions-distil-onnx	classify	roberta	78.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.1	0.6	99.9		2
 marklkelly/bert-tiny-injection-detector	classify	bert	16.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.4	0.49	62.6		1
+Metabaron6/IronJean-v2-ModernBERT-WAF	classify	modernbert	253.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.7	0.9	294.0		3
+minuva/MiniLMv2-goemotions-v2-onnx	classify	roberta	29.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.6	0.54	26.5		3
+minuva/MiniLMv2-toxic-jigsaw	classify	bert	86.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.1	0.61	86.2		3
 minuva/MiniLMv2-toxic-jigsaw-onnx	classify	bert	21.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.6	0.35	47.1		2
+mixedbread-ai/mxbai-rerank-base-v1	classify	deberta-v2	233.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.2	1.19	167.0		3
 mixedbread-ai/mxbai-rerank-xsmall-v1	classify	deberta-v2	83.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.3	0.88	63.2		2
+MoritzLaurer/deberta-v3-base-zeroshot-v1.1-all-33	classify	deberta-v2	233.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.7	1.37	476.6		3
 MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary	classify	deberta-v2	83.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.5	1.0	41.9		2
 MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33	classify	deberta-v2	83.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.5	1.09	108.4		2
 MoritzLaurer/ModernBERT-base-zeroshot-v2.0	classify	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.6	0.67	69.9		2
+MoritzLaurer/ModernBERT-large-zeroshot-v2.0	classify	modernbert	379.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.6	0.93	165.5		3
 MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli	classify	xlm-roberta	408.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.7	1.68	200.0		2
 MoritzLaurer/xtremedistil-l6-h256-zeroshot-v1.1-all-33	classify	bert	12.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.0	0.38	62.8		2
+nicechester/finbert-sentiment-onnx-quantized	classify	bert	105.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.2	0.6	101.3		3
+nicky48/emotion-english-distilroberta-base-ONNX	classify	roberta	78.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.1	0.6	39.8		3
+niko0xdev/rlx-jina-v1-turbo-reranker-sdlc	classify	bert	48.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.2	0.55	25.3		3
+onnx-community/answerdotai-ModernBERT-base-ai-detector-ONNX	classify	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.0	1.2	130.7		3
+onnx-community/bert-multilingual-toxicity-classifier-ONNX	classify	bert	170.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.7	0.82	69.6		3
+onnx-community/bge-reranker-base-ONNX	classify	xlm-roberta	266.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.5	1.59	284.4		3
 onnx-community/bge-reranker-v2-m3-ONNX	classify	xlm-roberta	544.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.5	1.96	366.4		2
 onnx-community/chatgpt-detector-roberta-ONNX	classify	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.3	0.72	143.8		1
+onnx-community/content-safety-guard-small-ONNX	classify	modernbert	135.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.8	1.61	172.4		3
+onnx-community/distilbert-multilingual-toxicity-classifier-ONNX	classify	distilbert	129.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.6	0.8	171.8		3
 onnx-community/e5-small-lora-ai-generated-detector-ONNX	classify	bert	32.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.4	0.51	16.2		2
+onnx-community/EttinX-nli-xxs-ONNX	classify	modernbert	16.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.9	0.54	26.3		3
+onnx-community/gte-multilingual-reranker-base	classify	new	325.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.5	1.39	178.5		3
+onnx-community/language_detection-ONNX	classify	bert	23.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.2	0.48	26.6		3
+onnx-community/llm-authorship-roberta-ONNX	classify	roberta	119.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.7	0.67	79.6		3
+onnx-community/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-ONNX	classify	deberta-v2	322.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.9	1.69	129.3		3
+onnx-community/modernbert-ai-detection-raid-mage-ONNX	classify	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.4	1.21	76.3		3
+onnx-community/ModernBERT-base-nli-ONNX	classify	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.5	0.8	119.2		3
+onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX	classify	xlm-roberta	102.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.2	1.42	76.4		3
 onnx-community/nli-roberta-base-ONNX	classify	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.4	0.65	94.1		1
+onnx-community/phishing-email-detection-distilbert_v2.4.1-ONNX	classify	distilbert	64.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.7	0.57	103.4		3
 onnx-community/roberta-base-openai-detector-ONNX	classify	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.7	0.65	104.2		1
+onnx-community/rubert-tiny-sentiment-balanced-ONNX	classify	bert	11.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.3	0.51	25.6		3
+onnx-community/rubert-tiny-toxicity-ONNX	classify	bert	11.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.4	0.47	29.2		3
+onnx-community/tanaos-emotion-detection-v1-ONNX	classify	bert	113.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.4	1.28	139.3		3
 onnx-community/tmr-ai-text-detector-ONNX	classify	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.2	0.65	100.4		2
+onnx-community/twitter-roberta-base-sentiment-ONNX	classify	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.8	0.71	97.3		3
+onnx-community/xlm-roberta-base-language-detection-ONNX	classify	xlm-roberta	265.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.5	1.61	161.7		3
+optimum/distilbert-base-uncased-finetuned-sst-2-english	classify	-	255.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.2	0.49	285.8		3
+patronus-studio/orca-sonar-document-classifier	classify	modernbert	0.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.0	1.22	52.5		3
+patronus-studio/panther-read-intent-classifier-edge	classify	modernbert	268.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	29.2	1.79	224.8		3
+patronus-studio/tiger-guard-content-moderation-small	classify	modernbert	134.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.7	1.37	191.0		3
+patronus-studio/wolf-defender-prompt-injection-edge	classify	modernbert	305.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.0	1.35	229.8		3
+patronus-studio/wolf-defender-prompt-injection-small	classify	modernbert	0.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.3	2.23	295.3		3
+patronus-studio/wolf-defender-threat-classifier	classify	modernbert	0.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.7	1.8	138.1		3
+philomath-1209/programming-language-identification	classify	roberta	318.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	20.6	0.85	230.6		3
+philschmid/distilbert-onnx-banking77	classify	-	164.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.3	0.44	86.9		3
+protectai/distilroberta-base-rejection-v1	classify	roberta	313.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.5	1.06	116.7		3
 protectai/distilroberta-bias-onnx	classify	roberta	78.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.1	0.6	36.6		2
+protectai/vishnun-codenlbert-sm-onnx	classify	bert	109.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.7	0.6	71.9		3
+protectai/xlm-roberta-base-language-detection-onnx	classify	xlm-roberta	266.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.6	1.22	346.0		3
+ridloabelian/saif-sharia-guard-onnx	classify	-	112.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.6	1.52	90.5		3
+ridloabelian/ziswaf-classifier-v2-onnx	classify	xlm-roberta-multitask-ziswaf	112.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.8	1.21	80.3		3
+rudyvdbrink/Llama-Prompt-Guard-2-22M-onnx	classify	deberta-v2	271.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	16.8	1.1	172.8		3
+saksara/ai-text-detector-onnx	classify	xlm-roberta	265.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.3	1.62	338.8		3
 SamLowe/roberta-base-go_emotions-onnx	classify	roberta	119.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.5	0.62	73.2		2
 sheltron-ai/prompt-guard-68m	classify	modernbert	117.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	43.0	0.53	83.3		2
+Shroomy/tinydistill-banking77-minilm	classify	bert	22.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.7	0.47	34.0		3
+Slite/mmarco-mMiniLMv2-L6-H384-v1-onnx-o4	classify	xlm-roberta	204.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.7	1.52	207.4		3
+sno-lab/multilingual-reranker-small-int8	classify	modernbert	163.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.7	1.6	119.5		3
+sshalimov04/ru-reranker-edge-150m	classify	modernbert	144.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.6	0.7	107.8		3
+StrictlyInsecure/discord-moderation-minilm-l12	classify	bert	32.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.3	0.5	43.6		3
+SugoLabs/mmarco-mMiniLMv2-L12-H384-v1	classify	xlm-roberta	112.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.6	1.33	114.1		3
+syntriq/lupe-multilingual-reranker-small	classify	modernbert	537.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	31.5	2.13	374.7		3
+TaiwoOgun/minilm-hate-speech-onnx	classify	bert	32.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.2	0.51	40.5		3
+Tamarillo/ai-text-forensics-guard-tiny-en	classify	modernbert	67.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.5	0.6	95.3		3
+Tamarillo/prompt-complexity-router-small	classify	modernbert	255.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	23.3	1.46	202.7		3
+Tamarillo/prompt-complexity-router-tiny-en	classify	modernbert	67.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.6	0.55	92.9		3
+Tamarillo/toxicity-safety-guard-tiny-en	classify	modernbert	67.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.1	0.58	86.4		3
 tarekziade/pardonmyai	classify	distilbert	64.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.9	0.59	101.2		1
+testsavantai/prompt-injection-defender-small-v0-onnx	classify	bert	109.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.4	0.66	72.2		3
 toiletsandpaper/russian-ai-text-detector-bert	classify	bert	28.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.1	0.54	40.5		1
+toiletsandpaper/russian-ai-text-detector-mini-frida	classify	bert	31.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.0	0.56	24.2		3
 toiletsandpaper/russian-ai-text-detector-modernbert	classify	modernbert	34.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.8	0.53	40.6		1
+tsubu-ai/modernbert-ja-70m-toxicity	classify	modernbert	67.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.2	0.74	73.2		3
+Turnitout/ai-vs-human-text-detector-modernbert	classify	modernbert	143.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.2	0.66	99.6		3
 woxpas-ai/bge-reranker-v2-m3-onnx	classify	xlm-roberta	543.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	151.0	1.17	299.1		2
+WSHAPER/dialogue-act-classifier-fp16-multilingual	classify	-	258.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.3	1.17	159.0		3
+Xenova/bert-base-multilingual-uncased-sentiment	classify	bert	160.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.9	0.85	138.2		3
+Xenova/bge-reranker-base	classify	xlm-roberta	266.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.7	1.51	229.4		3
+Xenova/DeBERTa-v3-base-mnli-fever-anli	classify	deberta-v2	233.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.4	1.24	181.7		3
+Xenova/deberta-v3-base-tasksource-nli	classify	deberta-v2	233.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.2	1.28	144.2		3
 Xenova/distilbert-base-uncased-mnli	classify	distilbert	64.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.8	0.63	38.9		2
 Xenova/distilroberta-finetuned-financial-news-sentiment-analysis	classify	roberta	78.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.9	0.59	97.1		1
 Xenova/finbert	classify	bert	105.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.4	0.54	71.8		2
+Xenova/kor_unsmile	classify	bert	105.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.7	0.61	81.4		3
+Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7	classify	deberta-v2	323.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.8	1.68	197.6		3
 Xenova/ms-marco-MiniLM-L-12-v2	classify	bert	32.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.6	0.54	26.9		2
+Xenova/ms-marco-MiniLM-L-2-v2	classify	bert	15.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.1	0.46	23.4		3
 Xenova/ms-marco-MiniLM-L-4-v2	classify	bert	18.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.8	0.35	48.7		2
 Xenova/ms-marco-TinyBERT-L-2-v2	classify	bert	4.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	0.7	0.47	19.7		2
+Xenova/nli-deberta-v3-base	classify	deberta-v2	233.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.3	1.22	338.9		3
+Xenova/nli-deberta-v3-small	classify	deberta-v2	164.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.4	1.03	180.5		3
+Xenova/robertuito-sentiment-analysis	classify	roberta	104.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.9	0.64	64.5		3
+ytu-ce-cosmos/modernbert-tr-reranker	classify	modernbert	143.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	29.5	0.73	77.4		3
 zgpu-ai/zlm-v1-iab-classify-edge	classify	bert	23.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.5	0.51	22.0		2
 zgpu-ai/zlm-v1-iab-domain-classifier-edge	classify	modernbert	145.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.4	0.76	48.3		2
+zgpu-ai/zlm-v1-moderation-edge	classify	deberta	176.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.9	0.74	107.9		3
 Alibaba-NLP/gte-modernbert-base	embed	modernbert	143.3	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9988	OK	OK	OK	OK	8.2	1.2	106.4		2
+andersonbcdefg/bge-small-4096	embed	bert	33.6	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9992	OK	OK	OK	OK	6.3	0.76	33.4		3
+aurantium/clip-ViT-B-32-multilingual-v1	embed	distilbert	129.5	OK		OK	OK	OK	OK	OK	0.67	1.00	0.9996	OK	OK	OK	OK	9.8	0.82	176.5		3
 avsolatorio/GIST-all-MiniLM-L6-v2	embed	bert	21.9	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9989	OK	OK	OK	OK	1.9	0.51	24.4		2
 avsolatorio/GIST-small-Embedding-v0	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9990	OK	OK	OK	OK	5.9	0.53	23.3		2
+christianengel/mcp-toolrank-33m	embed	bert	32.6	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9991	OK	OK	OK	OK	3.7	0.58	31.7		3
+cidcodes/indic-e5-small	embed	bert	50.3	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9980	OK	OK	OK	OK	4.3	0.74	44.9		3
 Cohee/jina-embeddings-v2-base-en	embed	bert	104.4	OK		OK	OK	OK	OK	OK	0.42	0.38	0.3470	OK	OK	OK	OK	6.2	0.93	56.1		2
 corto-ai/nomic-embed-text-v1	embed	nomic_bert	131.9	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9832	OK	OK	OK	OK	8.2	1.05	78.4		2
+debuffjp/decide-small	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9993	OK	OK	OK	OK	3.6	0.53	26.6		3
+deven96/all-MiniLM-L6-v2-onnx	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.2	0.6	73.5		3
+divakantpandey/code-embed-v2	embed	roberta	129.0	OK		OK	OK	OK	OK	OK	0.71	0.75	0.9787	OK	OK	OK	OK	9.7	0.66	143.7		3
+ekremcet/tiny-embed-tr	embed	bert	27.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9964	OK	OK	OK	OK	8.4	0.57	29.4		3
+exp-models/dragonkue-KoEn-E5-Tiny	embed	bert	142.8	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	6.0	0.88	48.4		3
+gety-ai/gety-embed-v0	embed	bert	112.7	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9907	OK	OK	OK	OK	4.4	1.4	85.6		3
+hansenvalueinvesting/firefly-lumen	embed	bert	21.8	OK		OK	OK	OK	OK	OK	0.83	0.96	0.9891	OK	OK	OK	OK	2.7	0.5	179.4		3
+harsh-wk/long-seq-paraphrase-MiniLM-L6-v2	embed	bert	86.2	OK		OK	OK	OK	OK	OK	0.96	1.00	1.0000	OK	OK	OK	OK	4.9	0.61	53.8		3
 hindsight-ai/hs-embed-1	embed	modernbert	145.2	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	2.9	1.53	143.1		2
+Horizon-Labs/multilingual-embedding-small	embed	modernbert	256.8	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	23.3	1.37	326.3		3
+hotchpotch/bekko-embedding-v1-a25m	embed	modernbert	190.1	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	5.0	1.64	137.7		3
 hotchpotch/bekko-embedding-v1-a8m	embed	modernbert	124.1	OK		OK	OK	OK	OK	OK	0.96	1.00	1.0000	OK	OK	OK	OK	1.9	1.51	158.7		2
 ibm-granite/granite-embedding-30m-english	embed	roberta	115.7	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	3.0	0.71	83.3		2
+ibm-granite/granite-embedding-97m-multilingual-r2	embed	modernbert	371.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	5.0	1.56	131.4		3
 intfloat/e5-base-v2	embed	bert	415.6	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	11.9	1.07	226.1		2
 intfloat/e5-small	embed	bert	126.9	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	4.1	0.67	48.3		2
 intfloat/e5-small-v2	embed	bert	126.9	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	4.8	0.66	50.5		2
+JakeJamesDev/mdbr-leaf-mt-ONNX-Formamorph	embed	bert	22.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9985	OK	OK	OK	OK	1.9	0.5	26.9		3
+jinaai/jina-embeddings-v2-base-code	embed	bert	154.4	OK		OK	OK	OK	OK	OK	0.71	0.83	0.9957	OK	OK	OK	OK	10.7	1.7	50.5		3
+jinaai/jina-embeddings-v2-base-de	embed	bert	154.1	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9747	OK	OK	OK	OK	7.1	0.75	45.3		3
+jinaai/jina-embeddings-v2-base-en	embed	bert	522.0	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	17.4	1.65	253.8		3
+jinaai/jina-embeddings-v2-base-es	embed	bert	154.3	OK		OK	OK	OK	OK	OK	0.92	0.92	0.9873	OK	OK	OK	OK	8.4	0.74	125.0		3
+jinaai/jina-embeddings-v2-base-zh	embed	bert	154.1	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9560	OK	OK	OK	OK	23.2	0.62	248.8		3
+jinaai/jina-embeddings-v5-text-nano-clustering	embed	eurobert	235.7	OK		OK	OK	OK	OK	OK	0.75	0.92	1.0000	OK	OK	OK	OK	59.9	1.37	255.9		3
+jinaai/jina-embeddings-v5-text-nano-retrieval	embed	eurobert	235.7	OK		OK	OK	OK	OK	OK	0.67	0.92	1.0000	OK	OK	OK	OK	59.3	1.49	125.4		3
+jinaai/jina-embeddings-v5-text-nano-text-matching	embed	eurobert	235.7	OK		OK	OK	OK	OK	OK	0.67	0.83	1.0000	OK	OK	OK	OK	102.4	1.4	103.5		3
 joe32140/ModernBERT-base-msmarco	embed	modernbert	143.4	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9984	OK	OK	OK	OK	7.7	0.73	43.5		2
+JoramMillenaar/paraphrase-multilingual-MiniLM-L12-v2-vocab-quantized	embed	bert	112.8	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9995	OK	OK	OK	OK	4.0	1.27	74.8		3
+KnightsAnalytics/all-MiniLM-L6-v2	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.3	0.58	115.5		3
 knowledgator/OmniDeBERTa-100M-A30M-Embedder	embed	omni_deberta	96.2	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	3.4	0.99	61.2		2
+knowledgator/OmniDeBERTa-170M-A60M-Embedder	embed	omni_deberta	108.3	OK		OK	OK	OK	OK	OK	0.92	0.96	0.9995	OK	OK	OK	OK	6.5	1.98	44.8		3
+knowledgator/OmniDeBERTa-300M-A115M-Embedder	embed	omni_deberta	181.6	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9969	OK	OK	OK	OK	14.4	2.05	254.6		3
+kyr0/Winzling-Embed-a8m-64k	embed	modernbert	29.1	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	5.9	0.75	35.0		3
+lightonai/GTE-ModernColBERT-v1	embed	modernbert	143.1	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9999	OK	OK	OK	OK	13.2	0.72	87.2		3
 lightonai/LateOn	embed	modernbert	147.6	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	8.8	0.7	45.3		2
+lightonai/LateOn-Code	embed	modernbert	143.1	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9989	OK	OK	OK	OK	12.7	0.79	112.2		3
 lightonai/LateOn-Code-edge	embed	modernbert	16.4	OK		OK	OK	OK	OK	OK	0.79	0.79	1.0000	OK	OK	OK	OK	4.4	0.42	44.0		2
+lightonai/mLateOn	embed	modernbert	298.3	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9999	OK	OK	OK	OK	15.4	1.61	263.3		3
+Manav2op/verdict-small	embed	bert	112.6	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9976	OK	OK	OK	OK	4.3	1.53	71.9		3
+MaunikG/SapBERT-from-PubMedBERT-fulltext-ONNX	embed	bert	104.5	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9952	OK	OK	OK	OK	8.0	0.65	101.2		3
 memtrace/ariadne-1.0	embed	ariadne	66.8	OK		OK	OK	OK	OK	OK	0.63	0.75	1.0000	OK	OK	OK	OK	0.9	0.61	54.7		2
+metarank/ce-esci-MiniLM-L12-v2	embed	bert	127.5	OK		OK	OK	OK	OK	OK	0.33	0.29	1.0000	OK	OK	OK	OK	4.3	0.65	47.6		3
+MiaMarmeladenbrot/paraphrase-multilingual-MiniLM-L12-v2-de	embed	bert	31.8	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9995	OK	OK	OK	OK	5.5	0.53	32.9		3
 michaelfeil/bge-small-en-v1.5	embed	bert	32.4	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9992	OK	OK	OK	OK	4.5	0.58	37.6		2
+michaelfeil/jina-embeddings-v2-base-code	embed	bert	154.4	OK		OK	OK	OK	OK	OK	0.71	0.83	0.9957	OK	OK	OK	OK	39.6	1.39	220.6		3
 mixedbread-ai/mxbai-edge-colbert-v0-17m	embed	modernbert	16.4	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	1.7	0.52	43.5		2
 mixedbread-ai/mxbai-edge-colbert-v0-32m	embed	modernbert	31.7	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	3.0	0.54	21.5		2
+mixedbread-ai/mxbai-embed-2d-large-v1	embed	bert	321.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9973	OK	OK	OK	OK	15.7	0.95	396.3		3
 mixedbread-ai/mxbai-embed-xsmall-v1	embed	bert	23.3	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9973	OK	OK	OK	OK	3.5	0.5	33.3		2
 MongoDB/mdbr-leaf-ir	embed	bert	22.1	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	1.8	0.47	29.6		2
 MongoDB/mdbr-leaf-mt	embed	bert	22.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9985	OK	OK	OK	OK	1.9	0.5	21.0		2
+MoralHazard/GISTsmall	embed	bert	32.5	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9893	OK	OK	OK	OK	5.3	0.52	55.0		3
 Mozilla/smart-tab-embedding	embed	bert	21.9	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9959	OK	OK	OK	OK	3.3	0.41	40.5		2
+mrsladoje/CodeRankEmbed-onnx-int8	embed	nomic_bert	132.2	OK		OK	OK	OK	OK	OK	0.96	0.88	0.9806	OK	OK	OK	OK	20.9	0.59	161.8		3
+nickprock/sentence-bert-base-italian-uncased	embed	bert	105.5	OK		OK	OK	OK	OK	OK	0.92	0.96	0.9985	OK	OK	OK	OK	32.0	0.59	100.0		3
+nickprock/sentence-bert-base-italian-xxl-uncased	embed	bert	106.2	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9955	OK	OK	OK	OK	28.1	0.65	56.9		3
+niko0xdev/rlx-jina-v2-small-sdlc	embed	bert	39.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9571	OK	OK	OK	OK	3.4	0.52	26.3		3
+nixiesearch/all-MiniLM-L6-v2-onnx	embed	bert	21.9	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9979	OK	OK	OK	OK	3.2	0.5	167.5		3
 nixiesearch/e5-small-v2-onnx	embed	bert	126.7	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	3.8	0.66	45.1		2
 nomic-ai/modernbert-embed-base	embed	modernbert	143.4	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9978	OK	OK	OK	OK	7.6	1.2	61.1		2
+oboro-ai/Oboro-Aria-1.0	embed	arc_o	92.2	OK		OK	OK	OK	OK	OK	0.54	0.58	1.0000	OK	OK	OK	OK	2.5	0.62	105.0		3
 oboro-ai/Oboro-Aria-1.1	embed	arc_o	94.2	OK		OK	OK	OK	OK	OK	0.50	0.63	1.0000	OK	OK	OK	OK	2.5	0.62	55.9		2
 onnx-community/bge-small-en-v1.5-ONNX	embed	bert	32.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9992	OK	OK	OK	OK	3.5	0.51	17.2		2
 onnx-community/bge-small-zh-v1.5-ONNX	embed	bert	22.8	OK		OK	OK	OK	OK	OK	0.79	0.88	0.9973	OK	OK	OK	OK	2.5	0.48	25.2		2
+onnx-community/GIST-all-MiniLM-L6-v2-ONNX	embed	bert	21.8	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	2.0	0.51	21.8		3
+onnx-community/granite-embedding-30m-english-ONNX	embed	roberta	29.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9982	OK	OK	OK	OK	2.4	0.51	23.9		3
 onnx-community/granite-embedding-97m-multilingual-r2-ONNX	embed	modernbert	93.3	OK		OK	OK	OK	OK	OK	0.83	1.00	0.9994	OK	OK	OK	OK	3.7	1.11	52.5		2
+onnx-community/gte-multilingual-base	embed	new	324.6	OK		OK	OK	OK	OK	OK	0.88	0.92	0.9972	OK	OK	OK	OK	9.7	1.32	325.2		3
+onnx-community/harrier-oss-v1-270m-ONNX	embed	gemma3_text	328.0	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	108.9	1.03	264.4		3
+onnx-community/mdbr-leaf-ir-ONNX	embed	bert	22.1	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	3.3	0.44	29.7		3
+onnx-community/multilingual-e5-base-ONNX	embed	xlm-roberta	265.3	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9902	OK	OK	OK	OK	17.0	1.57	179.0		3
+onnx-community/paraphrase-multilingual-MiniLM-L12-v2-ONNX	embed	bert	112.6	OK		OK	OK	OK	OK	OK	0.92	0.92	0.9995	OK	OK	OK	OK	4.2	1.47	92.8		3
+onnx-community/sentence-bert-swedish-cased-ONNX	embed	bert	119.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9956	OK	OK	OK	OK	14.0	0.7	72.0		3
+onnx-community/USER2-small-ONNX	embed	modernbert	33.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9996	OK	OK	OK	OK	3.8	0.54	22.7		3
 onnx-models/all-MiniLM-L6-v2-onnx	embed	bert	86.3	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.3	0.62	48.9		2
+opensearch-project/opensearch-neural-sparse-encoding-asym-v1	embed	gte	217.7	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	5.2	0.93	154.3		3
 optimum-intel-internal-testing/all-MiniLM-L6-v2	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.3	0.6	72.6		2
 optimum-intel-internal-testing/bge-small-en-v1.5	embed	bert	126.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	5.8	0.66	107.0		2
 optimum/all-MiniLM-L6-v2	embed	-	86.7	OK		OK	OK	OK	OK	OK	0.71	0.88	1.0000	OK	OK	OK	OK	3.6	0.54	62.8		2
@@ -127,92 +397,222 @@ optimum/sbert-all-MiniLM-L6-with-pooler	embed	bert	86.7	OK		OK	OK	OK	OK	OK	1.00	
 orca-zhang/bge-small-en-v1.5-int8	embed	bert	32.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9992	OK	OK	OK	OK	3.6	0.53	27.0		2
 Qdrant/all-MiniLM-L6-v2-onnx	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.2	0.6	74.9		2
 Qdrant/all_miniLM_L6_v2_with_attentions	embed	bert	86.8	OK		OK	OK	OK	OK	OK	0.71	0.88	0.9587	OK	OK	OK	OK	5.3	0.6	45.3		2
+Qdrant/bge-base-en-v1.5-onnx-Q	embed	bert	207.7	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	11.5	0.89	221.3		3
+Qdrant/clip-ViT-B-32-text	embed	clip_text_model	242.3	OK		OK	OK	OK	OK	OK	0.83	0.92	1.0000	OK	OK	OK	OK	8.1	1.02	167.1		3
+Qdrant/constella-nano	embed	bert	131.4	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	15.5	0.66	166.1		3
+Qdrant/constella-zero	embed	zero-lookup-table	29.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	0.3	0.51	24.2		3
 Qdrant/minicoil-v1	embed	bert	31.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9994	OK	OK	OK	OK	2.3	0.54	17.7		2
+Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q	embed	bert	224.2	OK		OK	OK	OK	OK	OK	0.96	0.92	1.0000	OK	OK	OK	OK	6.2	1.58	142.3		3
+RedHatAI/bge-small-en-v1.5-quant	embed	bert	66.3	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	4.4	0.6	34.9		3
+redis/langcache-embed-v1	embed	modernbert	568.8	OK		OK	OK	OK	OK	OK	0.75	0.96	1.0000	OK	OK	OK	OK	12.9	1.34	243.5		3
+ridloabelian/turath-fiqh-embed-onnx	embed	-	112.8	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9979	OK	OK	OK	OK	4.2	1.31	63.4		3
+RiverRider/motherlode-code-small-en-v0.1	embed	bert	126.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	8.6	0.64	69.2		3
+ruddls030/kosimcse-roberta-multitask-int8	embed	roberta	105.6	OK		OK	OK	OK	OK	OK	0.96	0.83	0.9972	OK	OK	OK	OK	41.1	0.6	63.2		3
+sentence-transformers/all-distilroberta-v1	embed	roberta	311.1	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	4.7	1.12	148.3		3
+sentence-transformers/all-MiniLM-L12-v1	embed	bert	127.0	OK		OK	OK	OK	OK	OK	0.96	0.92	1.0000	OK	OK	OK	OK	5.4	0.66	37.9		3
 sentence-transformers/all-MiniLM-L6-v1	embed	bert	22.0	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.8	0.61	35.7		2
 sentence-transformers/bert-base-nli-mean-tokens	embed	bert	415.7	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	11.4	1.03	619.9		2
+sentence-transformers/distilbert-base-nli-max-tokens	embed	distilbert	253.3	OK		OK	OK	OK	OK	OK	0.96	0.92	1.0000	OK	OK	OK	OK	8.7	0.92	165.4		3
+sentence-transformers/distilbert-base-nli-mean-tokens	embed	distilbert	253.3	OK		OK	OK	OK	OK	OK	0.96	0.92	1.0000	OK	OK	OK	OK	5.4	0.87	114.7		3
 sentence-transformers/distilbert-base-nli-stsb-mean-tokens	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	4.6	0.89	95.8		2
 sentence-transformers/distiluse-base-multilingual-cased	embed	distilbert	129.1	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	6.1	1.43	327.2		2
 sentence-transformers/msmarco-bert-base-dot-v5	embed	bert	415.7	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	10.9	1.03	162.5		2
+sentence-transformers/msmarco-distilbert-base-dot-prod-v3	embed	distilbert	253.3	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	4.7	0.89	66.1		3
+sentence-transformers/msmarco-distilbert-base-tas-b	embed	distilbert	253.3	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	5.8	0.87	222.3		3
+sentence-transformers/msmarco-distilbert-base-v3	embed	distilbert	253.3	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	4.7	0.89	140.8		3
 sentence-transformers/msmarco-distilbert-base-v4	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	0.92	1.00	1.0000	OK	OK	OK	OK	4.5	0.87	91.1		2
 sentence-transformers/msmarco-distilbert-cos-v5	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	0.92	1.00	1.0000	OK	OK	OK	OK	4.5	0.88	146.4		2
 sentence-transformers/msmarco-distilbert-dot-v5	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	0.96	1.00	1.0000	OK	OK	OK	OK	5.1	0.86	149.3		2
+sentence-transformers/msmarco-distilroberta-base-v2	embed	roberta	311.1	OK		OK	OK	OK	OK	OK	0.96	1.00	1.0000	OK	OK	OK	OK	4.6	1.12	124.5		3
 sentence-transformers/msmarco-MiniLM-L12-cos-v5	embed	bert	127.0	OK		OK	OK	OK	OK	OK	0.79	0.88	1.0000	OK	OK	OK	OK	4.2	0.65	52.0		2
+sentence-transformers/msmarco-MiniLM-L12-v3	embed	bert	127.0	OK		OK	OK	OK	OK	OK	0.79	0.88	1.0000	OK	OK	OK	OK	7.8	0.65	72.0		3
 sentence-transformers/msmarco-MiniLM-L6-cos-v5	embed	bert	22.0	OK		OK	OK	OK	OK	OK	0.83	0.96	1.0000	OK	OK	OK	OK	4.9	0.62	54.4		2
 sentence-transformers/msmarco-MiniLM-L6-v3	embed	bert	86.2	OK		OK	OK	OK	OK	OK	0.83	0.96	1.0000	OK	OK	OK	OK	4.1	0.61	74.5		2
 sentence-transformers/multi-qa-distilbert-cos-v1	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	4.7	0.87	115.2		2
 sentence-transformers/multi-qa-distilbert-dot-v1	embed	distilbert	63.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	7.2	0.83	257.3		2
 sentence-transformers/multi-qa-MiniLM-L6-cos-v1	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	2.3	0.62	29.8		2
 sentence-transformers/multi-qa-MiniLM-L6-dot-v1	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	2.6	0.62	41.9		2
+sentence-transformers/nli-distilroberta-base-v2	embed	roberta	311.1	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	6.9	1.11	287.6		3
+sentence-transformers/paraphrase-albert-base-v2	embed	albert	42.7	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	16.7	0.64	48.3		3
 sentence-transformers/paraphrase-albert-small-v2	embed	albert	42.5	OK		OK	OK	OK	OK	OK	0.96	0.92	1.0000	OK	OK	OK	OK	6.0	0.63	73.4		2
 sentence-transformers/paraphrase-distilroberta-base-v1	embed	roberta	78.4	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	4.6	1.12	144.4		2
+sentence-transformers/paraphrase-distilroberta-base-v2	embed	roberta	311.1	OK		OK	OK	OK	OK	OK	0.88	0.92	1.0000	OK	OK	OK	OK	7.8	1.1	122.8		3
 sentence-transformers/paraphrase-MiniLM-L12-v2	embed	bert	127.0	OK		OK	OK	OK	OK	OK	0.92	0.92	1.0000	OK	OK	OK	OK	7.3	0.64	94.7		2
 sentence-transformers/paraphrase-MiniLM-L3-v2	embed	bert	65.8	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.8	0.6	31.3		2
 sentence-transformers/paraphrase-MiniLM-L6-v2	embed	bert	86.2	OK		OK	OK	OK	OK	OK	0.96	1.00	1.0000	OK	OK	OK	OK	2.2	0.6	32.6		2
 sentence-transformers/paraphrase-TinyBERT-L6-v2	embed	bert	63.9	OK		OK	OK	OK	OK	OK	0.88	0.92	1.0000	OK	OK	OK	OK	8.9	0.88	113.9		2
 sentence-transformers/quora-distilbert-multilingual	embed	distilbert	129.1	OK		OK	OK	OK	OK	OK	0.71	0.96	1.0000	OK	OK	OK	OK	5.0	1.7	303.6		2
 sentence-transformers/stsb-roberta-base-v2	embed	roberta	119.5	OK		OK	OK	OK	OK	OK	0.83	0.92	1.0000	OK	OK	OK	OK	9.2	1.27	249.5		2
+shannondata/multilingual-e5-small	embed	bert	224.2	OK		OK	OK	OK	OK	OK	0.96	0.96	1.0000	OK	OK	OK	OK	5.5	1.51	302.0		3
 shibing624/text2vec-base-chinese	embed	bert	388.1	OK		OK	OK	OK	OK	OK	0.75	0.79	1.0000	OK	OK	OK	OK	9.9	1.02	214.0		2
+sirasagi62/ruri-v3-130m-ONNX	embed	modernbert	127.1	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9996	OK	OK	OK	OK	6.4	1.44	81.8		3
+sirasagi62/ruri-v3-30m-ONNX	embed	modernbert	35.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9999	OK	OK	OK	OK	2.8	1.14	36.0		3
+sirasagi62/ruri-v3-310m-ONNX	embed	modernbert	301.9	OK		OK	OK	OK	OK	OK	1.00	0.92	0.9995	OK	OK	OK	OK	47.2	1.86	277.1		3
+Snowflake/snowflake-arctic-embed-l	embed	bert	321.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9974	OK	OK	OK	OK	35.4	0.85	350.9		3
 Snowflake/snowflake-arctic-embed-m	embed	bert	105.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9988	OK	OK	OK	OK	12.7	0.65	50.5		2
 Snowflake/snowflake-arctic-embed-m-long	embed	nomic_bert	132.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9907	OK	OK	OK	OK	8.4	0.68	140.7		2
 Snowflake/snowflake-arctic-embed-m-v1.5	embed	bert	105.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9970	OK	OK	OK	OK	20.3	0.5	106.5		2
+Snowflake/snowflake-arctic-embed-m-v2.0	embed	gte	296.5	OK		OK	OK	OK	OK	OK	0.88	0.92	0.9970	OK	OK	OK	OK	10.5	1.34	1328.9		3
 Snowflake/snowflake-arctic-embed-s	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9990	OK	OK	OK	OK	4.1	0.53	22.0		2
 Snowflake/snowflake-arctic-embed-xs	embed	bert	21.9	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9995	OK	OK	OK	OK	2.0	0.49	29.4		2
+Supabase/all-MiniLM-L6-v2	embed	bert	21.9	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9979	OK	OK	OK	OK	2.0	0.49	189.5		3
 Supabase/gte-small	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9992	OK	OK	OK	OK	4.9	0.52	37.2		2
 TaylorAI/bge-micro	embed	bert	16.6	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	1.9	0.44	49.1		2
 TaylorAI/bge-micro-v2	embed	bert	16.6	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	4.0	0.42	42.5		2
+TaylorAI/gte-tiny	embed	bert	21.8	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9996	OK	OK	OK	OK	2.8	0.51	179.8		3
+ThakiCloud/SKILLRET-Edge-22M	embed	bert	86.2	OK		OK	OK	OK	OK	OK	0.92	1.00	1.0000	OK	OK	OK	OK	2.2	0.6	101.3		3
+ThalisAI/solstice-prism-60m-t5gemma2b	embed	solstice_prism	276.6	OK		OK	OK	OK	OK	OK	0.92	0.83	1.0000	OK	OK	OK	OK	14.4	1.62	281.7		3
 thenlper/gte-small	embed	bert	127.0	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	4.5	0.59	54.6		2
 tomaarsen/mpnet-base-nli-matryoshka	embed	mpnet	105.0	OK		OK	OK	OK	OK	OK	0.92	0.92	1.0000	OK	OK	OK	OK	10.2	1.1	257.5		2
+tomaarsen/mxbai-embed-large-v1-test	embed	bert	321.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9970	OK	OK	OK	OK	60.5	0.9	200.3		3
+tooape/granite-embedding-97m-multilingual-r2-GBQ4-ONNX	embed	modernbert	58.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9994	OK	OK	OK	OK	7.9	1.24	60.0		3
+towing/gte-small-zh	embed	bert	29.1	OK		OK	OK	OK	OK	OK	0.92	0.96	0.9994	OK	OK	OK	OK	7.5	0.5	28.3		3
+unsloth/all-MiniLM-L6-v2	embed	bert	86.2	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	2.5	0.58	35.3		3
 unsloth/bge-small-en-v1.5	embed	bert	126.9	OK		OK	OK	OK	OK	OK	1.00	1.00	1.0000	OK	OK	OK	OK	9.2	0.63	94.6		2
+unsloth/gte-modernbert-base	embed	modernbert	143.3	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9988	OK	OK	OK	OK	7.6	1.2	79.4		3
+unum-cloud/uform3-image-text-english-large	embed	-	33.6	OK		OK	OK	OK	OK	OK	0.88	1.00	0.9988	OK	OK	OK	OK	11.9	0.56	31.3		3
+unum-cloud/uform3-image-text-english-small	embed	-	36.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9988	OK	OK	OK	OK	4.7	0.63	25.5		3
 unum-cloud/uform3-image-text-multilingual-base	embed	-	105.6	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9929	OK	OK	OK	OK	5.9	1.63	84.0		2
+vectoriseai/bge-small-en-v1.5	embed	bert	32.4	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9992	OK	OK	OK	OK	5.0	0.54	31.7		3
+vllm-sr/multi-modal-embed-small	embed	-	86.8	OK		OK	OK	OK	OK	OK	0.92	0.96	1.0000	OK	OK	OK	OK	2.5	0.52	99.7		3
+vllm/e5-small	embed	bert	126.9	OK		OK	OK	OK	OK	OK	1.00	0.96	1.0000	OK	OK	OK	OK	6.0	0.64	68.3		3
+Xenova/all-distilroberta-v1	embed	roberta	78.3	OK		OK	OK	OK	OK	OK	0.92	0.96	0.9938	OK	OK	OK	OK	5.2	0.37	59.5		3
 Xenova/all-MiniLM-L12-v2	embed	bert	32.4	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9969	OK	OK	OK	OK	3.6	0.52	17.8		2
 Xenova/all-mpnet-base-v2	embed	mpnet	105.0	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9950	OK	OK	OK	OK	6.2	0.64	86.0		2
+Xenova/bge-base-en	embed	bert	105.0	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9987	OK	OK	OK	OK	7.5	0.63	63.0		3
 Xenova/bge-base-zh-v1.5	embed	bert	98.1	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9956	OK	OK	OK	OK	8.8	0.64	35.6		2
+Xenova/bge-large-en-v1.5	embed	bert	321.4	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9975	OK	OK	OK	OK	76.3	0.67	239.3		3
+Xenova/bge-large-zh-v1.5	embed	bert	312.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9911	OK	OK	OK	OK	87.4	0.8	206.3		3
+Xenova/bge-small-en	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9995	OK	OK	OK	OK	5.9	0.56	50.1		3
+Xenova/distiluse-base-multilingual-cased-v1	embed	distilbert	129.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9993	OK	OK	OK	OK	3.6	0.89	71.3		3
 Xenova/distiluse-base-multilingual-cased-v2	embed	distilbert	129.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9991	OK	OK	OK	OK	3.5	0.83	79.0		2
+Xenova/e5-base-v2	embed	bert	105.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9985	OK	OK	OK	OK	6.0	0.64	59.7		3
+Xenova/e5-large-v2	embed	bert	321.4	OK		OK	OK	OK	OK	OK	0.88	0.96	0.9975	OK	OK	OK	OK	74.3	0.93	441.8		3
+Xenova/e5-small	embed	bert	32.4	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9989	OK	OK	OK	OK	5.9	0.53	24.9		3
 Xenova/e5-small-v2	embed	bert	32.4	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9985	OK	OK	OK	OK	3.4	0.52	22.8		2
+Xenova/GIST-small-Embedding-v0	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9995	OK	OK	OK	OK	5.8	0.57	25.0		3
+Xenova/gte-base	embed	bert	105.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9985	OK	OK	OK	OK	6.3	0.64	79.9		3
+Xenova/gte-large	embed	bert	321.4	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9916	OK	OK	OK	OK	59.7	0.93	241.9		3
 Xenova/gte-small	embed	bert	32.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9992	OK	OK	OK	OK	3.6	0.52	20.1		2
 Xenova/jina-embeddings-v2-base-en	embed	bert	131.7	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9909	OK	OK	OK	OK	7.5	1.29	60.6		2
+Xenova/jina-embeddings-v2-base-zh	embed	bert	154.1	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9560	OK	OK	OK	OK	6.9	0.82	170.2		3
 Xenova/jina-embeddings-v2-small-en	embed	bert	31.2	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9994	OK	OK	OK	OK	3.0	0.93	25.4		2
+Xenova/msmarco-distilbert-base-v4	embed	distilbert	63.8	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9957	OK	OK	OK	OK	3.7	0.57	25.3		3
+Xenova/multi-qa-distilbert-cos-v1	embed	distilbert	63.8	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9952	OK	OK	OK	OK	3.2	0.57	27.2		3
+Xenova/multi-qa-mpnet-base-cos-v1	embed	mpnet	105.0	OK		OK	OK	OK	OK	OK	0.96	1.00	0.9968	OK	OK	OK	OK	9.8	0.63	60.1		3
+Xenova/multi-qa-mpnet-base-dot-v1	embed	mpnet	105.0	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9959	OK	OK	OK	OK	6.0	0.64	58.4		3
+Xenova/multilingual-e5-base	embed	xlm-roberta	265.7	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9935	OK	OK	OK	OK	13.5	1.61	168.3		3
 Xenova/nomic-embed-text-v1	embed	nomic_bert	131.9	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9832	OK	OK	OK	OK	7.8	1.05	51.3		2
+Xenova/paraphrase-albert-small-v2	embed	albert	37.9	OK		OK	OK	OK	OK	OK	0.96	0.92	0.9997	OK	OK	OK	OK	9.8	0.67	26.9		3
+Xenova/paraphrase-MiniLM-L6-v2	embed	bert	21.9	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9981	OK	OK	OK	OK	2.0	0.57	196.4		3
+Xenova/paraphrase-mpnet-base-v2	embed	mpnet	105.0	OK		OK	OK	OK	OK	OK	0.92	0.92	0.9972	OK	OK	OK	OK	6.3	0.62	70.0		3
+Xenova/paraphrase-multilingual-mpnet-base-v2	embed	xlm-roberta	265.7	OK		OK	OK	OK	OK	OK	1.00	0.96	0.9993	OK	OK	OK	OK	15.1	1.62	549.4		3
+Xenova/SapBERT-from-PubMedBERT-fulltext	embed	bert	105.0	OK		OK	OK	OK	OK	OK	0.96	0.96	0.9951	OK	OK	OK	OK	6.4	0.68	81.0		3
+Xenova/scibert_scivocab_uncased	embed	bert	105.4	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9986	OK	OK	OK	OK	17.7	0.66	83.8		3
+Xenova/spanbert-large-cased	embed	bert	319.9	OK		OK	OK	OK	OK	OK	0.88	1.00	0.8048	OK	OK	OK	OK	64.8	0.65	240.5		3
+Xenova/text2vec-base-chinese-sentence	embed	ernie	113.1	OK		OK	OK	OK	OK	OK	0.96	0.83	0.9988	OK	OK	OK	OK	8.2	0.66	98.8		3
+ytu-ce-cosmos/modernbert-tr-embed	embed	modernbert	142.6	OK		OK	OK	OK	OK	OK	1.00	1.00	0.9754	OK	OK	OK	OK	13.1	2.49	155.9		3
+aakothari/DeepBERTa_zinc_base_100k_v4	mask	roberta	168.4	OK	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	8.3	0.73	157.1	the check read the graph's second output; the answer is Python's	3
+benjaminchazelle/camembert-onnx	mask	camembert	130.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	21.3	0.74	75.3		3
+CollectionStudio/ModernBERT-base	mask	modernbert	144.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	19.4	1.84	109.2		3
+fkrasnov2/COLD2	mask	deberta-v2	38.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.2	0.82	36.2		3
+geofqiu0/rbt3-ONNX	mask	bert	37.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.7	0.8	55.1		3
 jjzha/jobbert-base-cased	mask	bert	498.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.2	1.13	207.8		1
 limoXD/deberta-v2-tiny-japanese-ime-web	mask	deberta-v2	14.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.2	0.65	16.8		2
+muggysdigital/GreBerta-ONNX	mask	roberta	159.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	16.5	1.09	142.3		3
+onnx-community/bert-base-chinese-ONNX	mask	bert	98.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.0	0.9	59.3		3
+onnx-community/bert-base-multilingual-cased-ONNX	mask	bert	259.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.1	0.93	164.1		3
+onnx-community/bert-base-multilingual-uncased-ONNX	mask	bert	239.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.9	1.43	228.1		3
+onnx-community/bert-base-uncased-ONNX	mask	bert	128.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.6	0.59	111.0		3
+onnx-community/chinese-roberta-wwm-ext-ONNX	mask	bert	98.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.1	0.98	79.0		3
+onnx-community/codebert-javascript-ONNX	mask	roberta	120.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	24.3	1.46	65.0		3
+onnx-community/CodeBERTa-small-v1-ONNX	mask	roberta	80.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.1	0.83	78.6		3
 onnx-community/distilbert-base-german-cased-ONNX	mask	distilbert	87.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.0	0.56	46.0		2
+onnx-community/distilbert-base-multilingual-cased-ONNX	mask	distilbert	130.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	69.3	2.2	176.3		3
 onnx-community/ettin-encoder-32m-ONNX	mask	modernbert	35.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.0	1.41	20.9		2
+onnx-community/mmBERT-base-ONNX	mask	modernbert	295.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	122.8	5.09	203.8		3
 onnx-community/ModernBERT-base-ONNX	mask	modernbert	144.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	16.9	1.81	146.3		2
+turkishai/modernbert-tr-base	mask	modernbert	143.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	20.3	2.93	67.4		3
 unsloth/ModernBERT-base	mask	modernbert	144.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	18.0	2.76	113.6		2
+veripazari/modernbert-tr-base	mask	modernbert	143.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	36.4	2.2	106.4		3
 Xenova/albert-base-v2	mask	albert	38.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.5	0.66	42.6		2
 Xenova/albert-large-v2	mask	albert	17.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	80.2	0.73	49.2		2
+Xenova/antiberta2	mask	roformer	195.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.8	0.74	164.7		3
 Xenova/bert-base-cased	mask	bert	104.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.4	0.99	184.6		1
 Xenova/bert-base-chinese	mask	bert	98.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.8	0.73	107.7		1
+Xenova/bert-base-multilingual-cased	mask	bert	171.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	37.4	2.66	96.5		3
+Xenova/bert-base-multilingual-uncased	mask	bert	161.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	61.1	2.13	106.1		3
+Xenova/bert-base-uncased_onnx-quantized	mask	bert	128.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.9	0.7	54.6		3
 Xenova/Bio_ClinicalBERT	mask	bert	104.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.8	0.7	77.2		2
 Xenova/camembert-base	mask	camembert	106.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.6	1.22	67.7		2
 Xenova/distilbert-base-cased	mask	distilbert	63.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.6	0.97	47.8		1
 Xenova/distilroberta-base	mask	roberta	79.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	15.5	0.88	57.6		2
 Xenova/esm2_t12_35M_UR50D	mask	esm	33.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.2	0.53	72.6		1
+Xenova/esm2_t30_150M_UR50D	mask	esm	144.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.4	0.92	140.7		3
 Xenova/esm2_t6_8M_UR50D	mask	esm	7.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.9	0.47	35.5		1
 Xenova/macbert4csc-base-chinese	mask	bert	98.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.8	0.87	60.0		1
 Xenova/roberta-base	mask	roberta	120.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	17.2	1.65	100.8		2
+Xenova/tiny-random-RoFormerForMaskedLM	mask	roformer	2.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.6	0.95	29.9		3
+Xenova/wangchanberta-base-att-spm-uncased	mask	camembert	101.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.6	1.21	52.5		3
 Xenova/xlm-clm-ende-1024	mask	xlm	136.7	OK	REF-ASK	OK	OK	OK	OK	ERR	-	-	-	OK	OK	OK	OK	24.2	2.69	140.3	a text generator listed as fill-mask: the test asked it the wrong thing	2
+Xenova/xlm-roberta-base	mask	xlm-roberta	267.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	112.0	4.22	342.7		3
 ytu-ce-cosmos/modernbert-tr-base	mask	modernbert	143.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	20.7	3.9	63.3		2
+1T/veil-pii-ko-lite	tokens	electra	136.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	54.4	0.65	142.4		3
+abreza/persian-ezafe-albert	tokens	albert	38.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	19.2	0.64	46.3		3
+ai4privacy/llama-ai4privacy-multilingual-categorical-anonymiser-openpii	tokens	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	13.9	1.23	97.4		3
 akdeniz27/bert-base-turkish-cased-ner	tokens	bert	420.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.1	1.08	266.1		1
+akdeniz27/bert-base-turkish-cased-ner-quantized	tokens	bert	176.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.0	0.83	89.4		3
 atonlee/koelectra-ko-pii-ner	tokens	electra	14.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.5	0.49	55.5		1
+augustaklug/legal-bert-ner-base-cased-ptbr-onnx	tokens	bert	170.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.7	0.79	130.0		3
+bakshinghampalace/ettin-32m-nemotron-pii-onnx	tokens	modernbert	122.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.0	0.7	59.2		3
 bardsai/eu-pii-anonimization-multilang	tokens	xlm-roberta	265.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.1	1.51	200.9		1
 bardsai/eu-pii-anonimization-multilang-v3	tokens	modernbert	294.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.6	1.8	191.5		1
+CheezOne/pii-detector-chinese-japanese-korean-english-small	tokens	modernbert	219.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.3	1.63	242.2		3
+Davlan/bert-base-multilingual-cased-ner-hrl	tokens	bert	676.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.6	1.85	186.5		3
 dempfi/redpen-slop-11m	tokens	bert	13.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.5	0.5	51.7		1
 dslim/distilbert-NER	tokens	distilbert	248.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.86	235.6		1
+ekhodzitsky/rupunct-small-onnx	tokens	bert	27.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	2.1	0.82	22.7		3
 gravitee-io/bert-small-pii-detection	tokens	bert	108.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.8	0.68	96.6		1
+gray-ai/graphite	tokens	lfm2	124.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	178.0	1.39	66.6		3
+Horizon-Labs/multilingual-punctuation-truecase-small	tokens	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	23.0	1.38	164.7		3
 Horizon-Labs/pii-redactor-small	tokens	modernbert	256.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	10.8	1.69	121.2		1
 Horizon-Labs/punctuation-restoration-small	tokens	modernbert	256.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.9	1.68	220.9		1
+inples-tech/anonimato-ner-ptbr	tokens	bert	104.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.9	0.62	58.4		3
 Isotonic/distilbert-base-german-cased_finetuned_ai4privacy_v2	tokens	distilbert	255.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.7	0.88	217.2		1
+Isotonic/distilbert_finetuned_ai4privacy	tokens	distilbert	253.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.1	0.85	191.6		3
 Isotonic/distilbert_finetuned_ai4privacy_v2	tokens	distilbert	253.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.6	0.87	210.3		1
+jdp8/bert-english-uncased-finetuned-pos	tokens	bert	105.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.3	0.61	90.1		3
+joelhagvall/maskera-sv-ner	tokens	bert	95.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.9	0.59	38.6		3
+lexedit/herbert-polish-legal-ner	tokens	bert	119.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.9	0.64	52.5		3
 Mozilla/smart-pii-redactor-v1-onnx	tokens	xlm-roberta	19.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.4	0.5	22.8		1
 nationaldesignstudio/rampart	tokens	bert	14.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.7	0.5	16.3		2
 newmean-ai/pii-large	tokens	-	19.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.8	0.55	46.2		1
+newmean-ai/pii-small	tokens	-	6.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.5	0.58	24.1		3
 onnx-community/bert-base-multilingual-cased-ner-hrl-ONNX	tokens	bert	170.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.0	0.81	155.2		1
 onnx-community/bert-base-NER-ONNX	tokens	bert	103.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.1	0.61	162.3		1
+onnx-community/bert-base-NER-uncased-ONNX	tokens	bert	104.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.9	0.6	111.0		3
 onnx-community/bert-small-pii-detection-ONNX	tokens	bert	27.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.9	0.51	17.8		2
 onnx-community/deid_bert_i2b2-ONNX	tokens	bert	103.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.1	0.56	90.6		2
 onnx-community/distilbert-NER-ONNX	tokens	distilbert	62.7	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.2	0.55	78.8		1
 onnx-community/llama-ai4privacy-multilingual-categorical-anonymiser-openpii-ONNX	tokens	modernbert	143.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.2	1.17	134.9		2
+onnx-community/multilang-pii-ner-ONNX	tokens	xlm-roberta	265.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	14.6	1.64	132.3		3
+onnx-community/ner-rubert-tiny-news-ONNX	tokens	bert	27.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	1.6	0.51	26.4		3
+onnx-community/nym-pii-multilingual-ONNX	tokens	modernbert	186.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	24.7	1.9	213.7		3
+onnx-community/piiranha-v1-detect-personal-information-ONNX	tokens	deberta-v2	302.5	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.8	1.57	231.4		3
 onnx-community/stanford-deidentifier-base-ONNX	tokens	bert	104.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.3	0.63	166.9		1
 openmasq/ner-multilingual	tokens	bert	93.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.4	0.64	164.1		1
+OpenMed/OpenMed-PII-ClinicalE5-Base-109M-v1-onnx-android	tokens	bert	172.9	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.2	0.86	108.6		3
+OpenMed/OpenMed-PII-ClinicalE5-Small-33M-v1-onnx-android	tokens	bert	66.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.0	0.57	27.9		3
+qarlus/rampart	tokens	bert	14.0	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	4.2	0.5	33.0		3
+quorumbio/biomedical-ner-chemical-disease	tokens	bert	104.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.7	0.63	44.4		3
+realasd222/punctuate-all	tokens	xlm-roberta	265.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.0	1.61	151.9		3
+rulesentry-io/ettin-32m-nemotron-pii-onnx	tokens	modernbert	122.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	5.5	0.72	124.5		3
+ScienceSoft/scnsoft-pii-encoder	tokens	xlm-roberta	265.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.0	1.57	225.0		3
+splynx/multilang-pii-ner-ONNX	tokens	xlm-roberta	265.8	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	7.6	1.48	239.2		3
+tinylens/pii-detection-small	tokens	electra	13.6	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	3.4	0.49	24.6		3
+tjruesch/xlm-roberta-base-ner-hrl-onnx	tokens	xlm-roberta	265.4	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	9.5	1.61	123.9		3
+Wismut/nym-pii-multilingual-small	tokens	modernbert	132.3	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	12.4	1.33	110.3		3
+Xenova/bert-base-chinese-ner	tokens	bert	98.2	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	6.2	0.62	72.2		3
+Xenova/camembert-ner-with-dates	tokens	camembert	106.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	11.4	0.75	82.3		3
 YashaBor/OpenMed-PII-SuperClinical-Small-44M-v1-ONNX	tokens	deberta-v2	164.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	8.3	1.23	162.7		1
+Younicorn/llmlingua-2-bert-base-multilingual-cased-meetingbank-ONNX	tokens	bert	222.1	OK		OK	OK	OK	OK	OK	-	-	-	OK	OK	OK	OK	20.3	1.11	244.7		3

@@ -16,8 +16,9 @@ at 6 GB of RAM or under 3 GB of free disk. `scratch/` stands for the scratch fol
   - `round1/`: the old whole load.
   - `round2/`: the streamed, chunk-quantized load with the export in its own process.
   - `runners/`: the test and the memory profilers (`prof*.py`, `exprof*.py`, `leak.py`).
-- `vision/` — 100 image models through `initMod` and `initModOptim`, 2026-12-25, with a page of its own.
-- `text/` — 217 text and embedding models through `initMod`, checked against Python and clustered, 2026-12-26, with a page of its own.
+- `vision/` — 156 image models through `initMod` and `initModOptim`, 2026-12-25, with a page of its own.
+- `text/` — 617 text and embedding models through `initMod`, checked against Python and clustered, 2026-12-26, with a page of its own.
+- `gguf/` — 54 GGUF repos through `initModOptim`, checked against llama.cpp, 2026-12-27, with a page of its own.
 - `chain*.sh` — the order the runs were queued in.
 
 Columns of an ONNX `results.tsv`, in order:

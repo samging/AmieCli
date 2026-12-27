@@ -66,4 +66,13 @@ class HomeScreenTest {
         type("x")
         assertEquals(Key.Text("x"), screen.awaitKey())
     }
+
+    @Test
+    fun `leaving the prompt leaves the terminal empty`() {
+        terminal.writer().print(Banner.greeting()); terminal.flush()
+        Repl(Options()).leaveNothing(terminal)
+        val end = shown.toString().trimEnd()
+        assertTrue(end.endsWith("\u001b[3J"), "what scrolled off is gone")
+        assertTrue("\u001b[2J" in end || "\u001b[J" in end, "the screen is cleared")
+    }
 }

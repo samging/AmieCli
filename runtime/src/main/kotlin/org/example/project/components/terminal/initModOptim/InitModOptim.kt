@@ -3,6 +3,7 @@ package org.example.project.components.terminal.initModOptim
 import modelrt.plan.Route
 import modelrt.plan.Rules
 import modelrt.plan.Target
+import org.example.project.components.terminal.conversion.GgufPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
 import org.example.project.components.terminal.conversion.ModelSource
@@ -53,6 +54,7 @@ sealed interface Optimized {
  * ONNX                   -> ExportedProgram (.pt2) -> .pte + .ptd   AOTI4onnx, then pt2Topte
  * ExportedProgram (.pt2) -> .pte + .ptd                            pt2Topte
  * .pte (+ .ptd)          -> opened as it is
+ * GGUF                   -> ExportedProgram (.pt2) -> .pte + .ptd   llm2pte ([GgufPrograms]): a text model
  * ```
  */
 object InitModOptim {
@@ -63,6 +65,10 @@ object InitModOptim {
     fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized {
         // A text model's ONNX is an ONNX Runtime GenAI build: its program comes from the weights it was built from
         if (TextModels.has(what.trim())) return TextOptim.open(what.trim(), from, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
+        GgufPrograms.find(what)?.let { gguf ->
+            require(options == OptimOptions()) { "initModOptim(\"$what\"): a GGUF takes no inputShape, backend, dtype or sequenceLength: its program reads any text up to ${GgufPrograms.TOKENS} tokens" }
+            return TextOptim.open(gguf, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
+        }
         val source = ModelConversions.source(what, "initModOptim")
         if (source.format == ModelFile.COREML || source.format == ModelFile.AOTI) throw IllegalArgumentException(
             "initModOptim(\"$what\"): ${source.name} is ${source.format.label}, compiled for its own runtime; initMod(\"${source.file.path}\") runs it as it is")
