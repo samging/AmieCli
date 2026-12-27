@@ -59,13 +59,13 @@ class Table(private val titles: List<String>, private val rows: List<List<String
         /** The widest name that has its text beside it */
         private const val BESIDE = 30
 
-        /** Names with a few words for each: beside the name, or under it where the name is long */
+        /** Names with a few words for each: beside the name, or under it where the name is long. In the terminal's own color, as a manual is */
         fun entries(all: List<Pair<String, String>>, width: Int): String {
             val column = all.map { it.first.length }.filter { it <= BESIDE }.maxOrNull()?.plus(5) ?: 6
             val pad = " ".repeat(column)
             return all.joinToString("\n") { (name, what) ->
                 val text = wrap(what.replaceFirstChar(Char::uppercase), width, pad)
-                Style.accent("  $name") + if (name.length <= BESIDE) text.drop(name.length + 2) else "\n" + text
+                "  $name" + if (name.length <= BESIDE) text.drop(name.length + 2) else "\n" + text
             }
         }
 

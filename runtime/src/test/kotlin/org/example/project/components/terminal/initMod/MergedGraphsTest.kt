@@ -43,6 +43,19 @@ class MergedGraphsTest {
     }
 
     @Test
+    fun `models of one name in several merges stay apart`() {
+        val inner = """"models":{"left":{"file":"/deep/left.onnx"},"right":{"file":"/deep/right.onnx"}}"""
+        val outer = merged("x/outer.onnx", "left")
+        File(outer.parentFile, "outer.json").writeText("""{"merged":{"file":"outer.onnx"},"models":{"left":{"file":"/m/left.onnx"},"right":{"file":"/m/right.onnx",$inner}}}""")
+        merged("x/other.onnx", "right", "left")
+        val parts = MergedGraphs.read(outer)!!.parts
+        assertEquals(listOf("/m/left.onnx", "/m/right.onnx"), parts.map { it.file.path })
+        assertEquals(listOf(emptyList(), listOf("/deep/left.onnx", "/deep/right.onnx")), parts.map { p -> p.parts.map { it.file.path } })
+        assertEquals(listOf("/m/right.onnx", "/m/left.onnx"), MergedGraphs.read(File(dir, "x/other.onnx"))!!.parts.map { it.file.path })
+        assertEquals(listOf("right", "right-2", "right-2-2"), OnnxMerges.keys(listOf("a/right.onnx", "b/right.onnx", "right-2.onnx").map { OnnxMerges.Part(it, File(it)) }))
+    }
+
+    @Test
     fun `one among AMP's models is found by its record, once`() {
         val inAmp = merged("amp/models/onnx/pair/pair.onnx", "a", "b", "c")
         assertEquals(3, MergedGraphs.all().single().parts.size)

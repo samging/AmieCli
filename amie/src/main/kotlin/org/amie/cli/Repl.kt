@@ -278,7 +278,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         val column = lines.maxOf { it.first.length } + 2
         val pad = " ".repeat(column)
         println("The config files of a package jar live in ${File(AmpFolder.dir, "pluginDir/config").path}/<jar>/, written from its templates.\n")
-        lines.forEach { (command, what) -> println(Style.accent(command.padEnd(column)) + wrap(what, terminalWidth() - 1, pad, pad).removePrefix(pad)) }
+        lines.forEach { (command, what) -> println(command.padEnd(column) + wrap(what, terminalWidth() - 1, pad, pad).removePrefix(pad)) }
     }
 
     /** `vektor model list` typed at the prompt: the command line as the shell would run it, in this process */
@@ -318,7 +318,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
     fun describeApi(word: String): List<String> {
         val q = word.trim().lowercase()
         return SandboxApi.entries.filter { it.deprecated == null && (q.isEmpty() || q in it.name.lowercase() || q in it.description.lowercase()) }
-            .map { "${Style.accent(it.signature)}\n    ${Style.dim(it.description.take(200))}" }
+            .map { "${it.signature}\n    ${Style.dim(it.description.take(200))}" }
             .ifEmpty { listOf("Nothing of the API has '$word' in its name or description") }
     }
 
