@@ -64,6 +64,8 @@ class NativeSupport(override val format: ModelFormat) : ModelSupport {
  */
 class ForeignSupport(override val format: ModelFormat.Foreign) : ModelSupport {
     override fun open(name: String, file: File, homes: List<File>, warn: (String) -> Unit): InteractionModel {
+        // Not run as it is: initMod converts nothing
+        if (format == ModelFormat.GGUF) throw IllegalStateException("$name is a GGUF: ${ModelEngines.missing(format)}")
         val warning = unsupportedWarning(name, format.label)
         warn(warning)
         when (format) {
@@ -71,8 +73,7 @@ class ForeignSupport(override val format: ModelFormat.Foreign) : ModelSupport {
             ModelFormat.SAFETENSORS -> TODO(warning)
             // TODO(pytorch-weights): a torch.save pickle needs the model's Python class to load; same route as safetensors
             ModelFormat.PYTORCH_WEIGHTS -> TODO(warning)
-            // TODO(gguf): needs a llama.cpp binding; text models here are ONNX Runtime GenAI exports for now
-            ModelFormat.GGUF -> TODO(warning)
+            ModelFormat.GGUF -> error("refused above")
             // TODO(keras): Keras H5 needs a TF2 Keras loader; a SavedModel or TFLite export of it opens today
             ModelFormat.KERAS -> TODO(warning)
         }

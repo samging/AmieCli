@@ -647,7 +647,7 @@ object HfCommand : Command("hf", "Find and import from Hugging Face") {
                         println("  ${c.format.shown}: ${c.main.path}$size$mark")
                     }
                     if (listing.candidates.isEmpty()) println("  no model file among its ${repo.files.size} files")
-                    else if (pick != null && !pick.format.supported) println("  warning: ${pick.format.label} is not supported yet: it imports, but initMod refuses it until it has a loader")
+                    else if (pick != null && pick.format.opener == null) println("  warning: ${pick.format.label} is not supported yet: it imports, but initMod refuses it until it has a loader")
                     repo.config?.describeLabels()?.let { println("  labels: $it") }
                     Amie.EXIT_OK
                 }

@@ -22,7 +22,7 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
     override val actions = listOf(
         "adapter serve <name> [model] [--port <n>] [--optim] [--path <p>]" to "http://127.0.0.1:8770/adapters/<name>/predict",
         "adapter serve ... [--field review=text] [--host <h> --key '${'$'}ENV:NAME']" to "names of your request fields; another host needs a key",
-        "adapter use <name> [model] [--optim] [--keep]" to "switches the model while it runs",
+        "adapter use <name> [model] [--optim] [--keep] [--field review=text]" to "switches the model, or the names, while it runs",
         "adapter list" to "every adapter and its model",
         "adapter remove <name>" to "forgets one that is not running",
     )
@@ -51,6 +51,13 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
         val model = flags.words.getOrNull(1) ?: saved?.model ?: return failUsage("Which model answers first? vektor adapter serve $name <model>")
         val port = flags.valueOf("--port")?.let { p -> p.toIntOrNull()?.takeIf { it in 1..65535 } ?: return failUsage("--port needs a number from 1 to 65535") }
         val fields = flags.valueOf("--field")?.let { fields(it) ?: return failUsage("--field is yours=text, more of them after commas") }
+        if (saved != null && ask(saved, "GET", "")?.first == 200) {
+            // It answers already: what can change under its requests does, and its address can't
+            val moved = (port != null && port != saved.port) || flags.valueOf("--host").let { it != null && it != saved.host } ||
+                flags.valueOf("--path").let { it != null && saved.copy(path = it).base != saved.base } || flags.valueOf("--key").let { it != null && it != saved.apiKey }
+            if (moved) return fail("'$name' is answering at ${saved.url}: stop it first to change its port, host, path or key")
+            return change(saved, flags.words.getOrNull(1), flags.has("--optim"), keep = false, fields)
+        }
         val before = saved ?: AdapterSettings(name, model)
         val settings = before.copy(
             model = model, optim = flags.has("--optim") || (saved?.optim == true && model == saved.model), host = flags.valueOf("--host") ?: before.host, port = port ?: before.port,
@@ -73,17 +80,30 @@ object AdapterCommand : Command("adapter", "One URL for any model") {
     private fun use(flags: Flags): Int {
         val name = flags.requireWord(0, "the adapter's name") ?: return Amie.EXIT_USAGE
         val given = flags.words.getOrNull(1)
-        if (given == null && !Picker.possible) return Amie.EXIT_USAGE.also { flags.requireWord(1, "the model to change to") }
+        val fields = flags.valueOf("--field")?.let { fields(it) ?: return failUsage("--field is yours=text, more of them after commas") }
+        if (given == null && fields == null && !Picker.possible) return Amie.EXIT_USAGE.also { flags.requireWord(1, "the model to change to") }
         val saved = Adapters.saved(name) ?: return fail("No adapter '$name'; vektor adapter serve $name ${given ?: "<model>"} starts one")
-        val model = given ?: pickModel(name, status(saved)?.model ?: saved.model) ?: return Amie.EXIT_OK.also { println("Nothing changed") }
-        val optim = flags.has("--optim")
-        val (status, reply) = ask(saved, "PUT", "/model", buildJsonObject { put("model", model); put("optim", optim); put("keep", flags.has("--keep")) }) ?: run {
-            Adapters.save(saved.copy(model = model, optim = optim))
-            println("'$name' isn't running; it starts with '$model' the next time: vektor adapter serve $name")
+        val model = given ?: if (fields != null) null else pickModel(name, status(saved)?.model ?: saved.model) ?: return Amie.EXIT_OK.also { println("Nothing changed") }
+        return change(saved, model, flags.has("--optim"), flags.has("--keep"), fields)
+    }
+
+    /** Puts [model] (null: the one it has) and [fields] (null: those it has) behind the adapter as it runs, or for its next start */
+    private fun change(saved: AdapterSettings, model: String?, optim: Boolean, keep: Boolean, fields: Map<String, String>?): Int {
+        val name = saved.name
+        if (model == null && fields == null) return Amie.EXIT_OK.also { println("'$name' answers already at ${saved.url}") }
+        val body = buildJsonObject {
+            model?.let { put("model", it); put("optim", optim); put("keep", keep) }
+            fields?.let { f -> put("fields", JsonObject(f.mapValues { JsonPrimitive(it.value) })) }
+        }
+        val (status, reply) = ask(saved, "PUT", "/model", body) ?: run {
+            val next = saved.copy(model = model ?: saved.model, optim = if (model == null) saved.optim else optim, fields = fields ?: saved.fields)
+            try { Adapters.save(next) } catch (e: IllegalArgumentException) { return failUsage(e.message!!) }
+            println("'$name' isn't running; it starts with '${next.model}' the next time: vektor adapter serve $name")
             return Amie.EXIT_OK
         }
         if (status != 200) return fail(reply.word("error").ifEmpty { "'$name' answered $status" })
-        println("'$name' answers with '${reply.word("model")}' now, before it '${reply.word("before")}' (${reply.word("ms")} ms); it takes ${reply.words("takes")}")
+        if (model != null) println("'$name' answers with '${reply.word("model")}' now, before it '${reply.word("before")}' (${reply.word("ms")} ms); it takes ${reply.words("takes")}")
+        fields?.let { f -> println("'$name' reads ${f.entries.joinToString { "${it.key} as ${it.value}" }}") }
         reply.word("note").ifEmpty { null }?.let { println("  it $it") }
         println("  ${reply.word("url")}")
         return Amie.EXIT_OK

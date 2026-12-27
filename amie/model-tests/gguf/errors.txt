@@ -1,0 +1,32 @@
+RichardErkhov/katuni4ka_-_tiny-random-falcon-40b-gguf
+  OPEN: ERR IllegalStateException: initModOptim("richarderkhov-katuni4ka-tiny-random-falcon-40b-gguf"): blk.0.attn_qkv.weight is (256, 128), and the model's transformer.h.0.self_attention.query_key_value.weight (144, 128): its config is not all in the GGUF
+mykor/harrier-oss-v1-270m-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("mykor-harrier-oss-v1-270m-gguf"): an embedding model, which writes no text; an ONNX export of it opens with initMod
+ununununununununununununununununununun/gemma-3-270m-it-phi-lattice-v2-cashback
+  import: 
+PrunaAI/openai-community-gpt2-GGUF-smashed
+  LC-OUT: ERR cosine lowest 0.9999 median 0.9999; next token the same 6/9, among its best five 6/9
+LiquidAI/LFM2.5-Audio-1.5B-JP-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("liquidai-lfm2-5-audio-1-5b-jp-gguf"): a GGUF of the architecture "lfm2", which the export to ExecuTorch can't trace yet
+bartowski/LiquidAI_LFM2.5-1.2B-Instruct-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("bartowski-liquidai-lfm2-5-1-2b-instruct-gguf"): a GGUF of the architecture "lfm2", which the export to ExecuTorch can't trace yet
+QuantFactory/tinyllama-15M-alpaca-finetuned-GGUF
+  LC-IDS: ERR other ids: My name is Anna and I li [1, 3421, 1024, 338, 11230, 322, 306, 5735] [1, 3421, 1024, 338, 11230, 322, 306, 5735]
+meshllm/Llama-3.2-1B-Instruct-Q4_K_M-layers
+  OPEN: ERR IllegalStateException: initModOptim("meshllm-llama-3-2-1b-instruct-q4-k-m-layers"): 146 weights of the model are not in the GGUF: ['model.embed_tokens.weight', 'model.layers.0.self_attn.q_proj.weight', 'model.layers.0.self_attn.k_proj.weight', 'model.layers.0.self_attn.v_proj.weight']
+M4-ai/TinyMistral-248M-v2-Instruct-GGUF
+  LC-IDS: ERR other ids: two spaces
+Harsha001/Audio8-TTS-Realistic-0.6b-ROCmFPX
+  OPEN: ERR IllegalStateException: initModOptim("harsha001-audio8-tts-realistic-0-6b-rocmfpx"): np.uint32(103) is not a valid GGMLQuantizationType
+TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+  LC-IDS: ERR other ids: two spaces
+cstr/nemotron-3.5-asr-streaming-0.6b-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("cstr-nemotron-3-5-asr-streaming-0-6b-gguf"): its header doesn't say nemotron.block_count or nemotron.embedding_length or nemotron.attention.head_count: no language model of llama.cpp's
+Qwen/Qwen3-Embedding-0.6B-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("qwen-qwen3-embedding-0-6b-gguf"): an embedding model, which writes no text; an ONNX export of it opens with initMod
+ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("ggml-org-qwen3-reranker-0-6b-q8-0-gguf"): a reranker, which writes no text; an ONNX export of it opens with initMod
+RichardErkhov/stabilityai_-_tiny-random-stablelm-2-gguf
+  OPEN: ERR IllegalStateException: initModOptim("richarderkhov-stabilityai-tiny-random-stablelm-2-gguf"): 16 of its tensors have no place in the model: ['blk.0.attn_k_norm.weight', 'blk.0.attn_q_norm.weight', 'blk.1.attn_k_norm.weight', 'blk.1.attn_q_norm.weight']
+wguimaraes/finetune_starcoder2-F16-GGUF
+  OPEN: ERR IllegalStateException: initModOptim("wguimaraes-finetune-starcoder2-f16-gguf"): 256 of its tensors have no place in the model: ['blk.0.attn_k.weight.lora_a', 'blk.0.attn_k.weight.lora_b', 'blk.0.attn_output.weight.lora_a', 'blk.0.attn_output.weight.lora_b']

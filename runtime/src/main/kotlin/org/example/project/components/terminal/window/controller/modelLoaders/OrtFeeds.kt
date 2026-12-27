@@ -22,7 +22,7 @@ object OrtFeeds {
     fun declared(inputs: Map<String, NodeInfo>, input: String): OnnxJavaType? = (inputs[input]?.info as? TensorInfo)?.type
 
     /**
-     * [values] (a FloatArray, LongArray, IntArray, DoubleArray or BooleanArray) as a tensor of [shape] in [type], the
+     * [values] (a FloatArray, LongArray, IntArray, DoubleArray, ByteArray or BooleanArray) as a tensor of [shape] in [type], the
      * type the session declares for it; null [type] keeps the values' own. Float to float16 and bfloat16 rounds to
      * nearest; a float given where an integer is declared is refused rather than cut
      */
@@ -44,6 +44,13 @@ object OrtFeeds {
                 is IntArray -> values
                 else -> longsOf(values, what).let { l -> IntArray(l.size) { l[it].toInt() } }
             }), shape)
+            OnnxJavaType.UINT8, OnnxJavaType.INT8 -> {
+                val range = if (type == OnnxJavaType.UINT8) 0L..255L else -128L..127L
+                val bytes = values as? ByteArray ?: longsOf(values, what).let { l ->
+                    ByteArray(l.size) { i -> l[i].also { require(it in range) { "$what takes numbers from ${range.first} to ${range.last}, and was given $it" } }.toByte() }
+                }
+                OnnxTensor.createTensor(env, ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).rewind(), shape, type)
+            }
             OnnxJavaType.BOOL -> {
                 val bools = when (values) {
                     is BooleanArray -> values

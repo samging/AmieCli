@@ -292,7 +292,7 @@ class HuggingFaceScript(private val say: (String) -> Unit) {
     /**
      * The repo ids of up to [limit] models matching [text], the most downloaded first, in [format]: all, the default,
      * for every type of model; supported for only those initMod runs; or one format, onnx, torchscript, tensorflow,
-     * tflite, or safetensors, pytorch-weights, gguf, keras, which initMod does not run yet and of [task] (the Hub's pipeline tag, such as text-to-speech or
+     * tflite, gguf (which initModOptim runs), or safetensors, pytorch-weights, keras, which nothing runs yet and of [task] (the Hub's pipeline tag, such as text-to-speech or
      * text-classification, a word for it such as tts or ner, or any, the default); each found one is printed with its
      * task, downloads and formats. Blank [text] lists the most downloaded of the format and task. Pass an id to
      * huggingFace("…") to bring it in

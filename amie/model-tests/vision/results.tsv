@@ -99,3 +99,59 @@ onnx-community/depth-anything-v2-small	depth-estimation	depth_anything	onnx/mode
 onnx-community/metric3d-vit-small	depth-estimation	metric3d	onnx/model.onnx	150.7	2.84	ok	ONNX Runtime	757		its ExecuTorch program failed its check: its output 0 at 14413 is 0.10089111, onnxruntime's 0.10122681: off by 0.000336, above 1.0E-4·max(1, max|x|) + 0.001·|x| (float32 on both sides)
 Xenova/depth-anything-small-hf	depth-estimation	depth_anything	onnx/model_quantized.onnx	27.5	1.7	ok	ExecuTorch	301	22736	
 depthue/depthue-relief-1	depth-estimation	depth_anything	onnx/model_quantized.onnx	27.3	1.66	ok	ExecuTorch	340	22722	
+AutowareFoundation/lidar_centerpoint	object-detection	-	base/pts_voxel_encoder.onnx	0.0	0.35	fail	ONNX Runtime			
+onnx-community/mediapipe_selfie_segmentation	image-segmentation	mobilenet_v3	onnx/model.onnx	0.5	0.63	ok	ExecuTorch	19	11	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+nliaudat/digit-recognizer	image-classification	-	10cls/v40/digit_recognizer_v40.onnx	0.2	0.44	ok	ONNX Runtime	30		it uses operators of ai.onnx.ml, which AOTI4onnx has no handlers for
+sraivante/Face100K-Edge	image-feature-extraction	face100k-edge	model.onnx	0.4	0.83	ok	ExecuTorch	12	3	
+halleewong/segmento	image-segmentation	-	onnx/segmento_head.onnx	0.4	0.36	fail	ONNX Runtime			
+buggerlogger/localzation-train	object-detection	-	onnx/candidate-crop.onnx	0.6	0.31	fail	ONNX Runtime			
+ridloabelian/ghadhul-bashar-vision-onnx	image-classification	-	onnx/gb-head-modesty-v1-fp16.onnx	5.7	0.84	ok	ExecuTorch	19	13	
+LibreYOLO/LibreYOLOXn	object-detection	-	LibreYOLOXn.onnx	3.8	0.58	ok	ExecuTorch	36	48	
+HanClinto/cornelius	object-detection	-	model.onnx	4.4	0.87	ok	ExecuTorch	124	51	
+NotSoCompany/notsosafety-vision-nano	image-classification	-	onnx/notsosafety-vision-nano.fp16.onnx	10.2	0.73	ok	ExecuTorch	51	42	
+anan19990108/regnetx-004-pycls-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	5.5	0.45	ok	ONNX Runtime	55		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+chowderai/Glancelot	image-classification	glancelot	triage_fp32.onnx	6.4	1.28	ok	ExecuTorch	17	4	
+anan19990108/regnetx-006-pycls-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	6.5	0.44	ok	ONNX Runtime	19		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+anan19990108/regnetx-008-pycls-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	7.6	0.46	ok	ONNX Runtime	21		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+AutowareFoundation/traffic_light_classifier	image-classification	-	traffic_light_lamp_recognizer_comlops.onnx	7.8	1.28	ok	ExecuTorch	40	79	
+taufiqdp/mobilenetv4_conv_small.e2400_r224_in1k_nsfw_classifier	image-classification	-	mobilenetv4_conv_small.e2400_r224_in1k_nsfw_classifier.onnx	10.0	0.35	fail	ONNX Runtime			
+anan19990108/resnet14t-c3-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	10.3	0.46	ok	ONNX Runtime	49		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+Jeremy341/MIRA-AI	object-detection	-	mira_exp017.onnx	10.6	1.37	ok	ExecuTorch	34	61	
+Hiep3215/HiepOCR-Camera	object-detection	-	yolo11n.onnx	10.7	1.21	ok	ExecuTorch	39	79	
+pgodlews/uk-traffic-signs-yolo11	object-detection	-	multi8-v3-n-960x1280.onnx	11.0	1.71	ok	ExecuTorch	219	194	
+roychowdhuryresearch/HFO-artifact	image-classification	resnet	model.onnx	11.2	1.28	ok	ExecuTorch	30		
+roychowdhuryresearch/HFO-spkHFO	image-classification	resnet	model.onnx	11.2	0.36	fail	ONNX Runtime			
+roychowdhuryresearch/HFO-eHFO	image-classification	resnet	model.onnx	11.2	0.93	ok	ExecuTorch	53		
+darkdwine/yolo11-doc-layout-research-papers	object-detection	-	01-yolo11n-640/best.onnx	11.3	1.3	ok	ExecuTorch	65	52	
+onnx-community/dfine_s_obj365-ONNX	object-detection	d_fine	onnx/model.onnx	42.2	1.43	ok	ExecuTorch	169	255	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+anan19990108/resnet18d-ra2-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	11.8	0.45	ok	ONNX Runtime	66		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+awaisakhtar/yolov8_finetunned	object-detection	-	best.onnx	12.2	1.28	ok	ExecuTorch	33	59	
+OwenElliott/image-safety-classifier-xs	image-classification	-	onnx/image-safety-classifier-xs.onnx	13.1	1.28	ok	ExecuTorch	17	38	
+Xenova/segformer-b1-finetuned-ade-512-512	image-segmentation	segformer	onnx/model.onnx	55.2	1.45	ok	ExecuTorch	197	356	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+onnx-community/dinov3-vits16-pretrain-lvd1689m-ONNX-MHA-scores	image-feature-extraction	dinov3_vit	onnx/model.onnx	86.6	0.56	ok	ONNX Runtime	38		it uses operators of com.microsoft, which AOTI4onnx has no handlers for
+onnx-community/ai-image-detect-distilled-ONNX	image-classification	vit	onnx/model.onnx	58.4	1.62	ok	ExecuTorch	23	32	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+davanstrien/page-script-id-hgnet	image-classification	-	model.onnx	16.0	0.41	fail	ONNX Runtime			
+anan19990108/resnet26-bt-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	16.3	0.49	ok	ONNX Runtime	26		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+anan19990108/resnet26t-ra2-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	16.3	0.48	ok	ONNX Runtime	30		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+anan19990108/resnet26d-bt-int8-onnx-tflite-qnn	image-classification	-	onnx/model.onnx	16.3	0.49	ok	ONNX Runtime	21		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+erdionatola/dr-grade-efficientnet-b0	image-classification	-	model.onnx	16.5	1.07	ok	ExecuTorch	79	139	
+Solenvo/sparrow	image-segmentation	-	onnx/sparrow-tta.onnx	15.8	1.06	ok	ONNX Runtime	1591		converting sparrow (onnx -> pt2 -> pte + ptd) failed: amieconv.export.onnx_to_program failed: ValueError: step must be greater than zero
+luxdelux7/ForbiddenVision_Models	object-detection	-	ForbiddenVision_face_detect_v1.onnx	19.0	0.74	ok	ExecuTorch	196	197	
+Pakaho-q1/yolo26-nsfw-labels	object-detection	-	v1/yolo26s-nsfw_v1.onnx	19.2	0.89	ok	ExecuTorch	135	242	
+sarang-sketch/sarox-agriDetect	image-classification	-	model.onnx	19.6	0.67	ok	ExecuTorch	32	12	
+AutowareFoundation/tensorrt_yolox	object-detection	-	yolox-tiny.onnx	21.4	0.34	fail	ONNX Runtime			
+RISEF/yolov11s-seatbelt	image-classification	-	weights/best.onnx	21.8	1.09	ok	ExecuTorch	107		
+onnx-community/dinov3-vits16-pretrain-lvd1689m-ONNX	image-feature-extraction	dinov3_vit	onnx/model.onnx	86.5	1.69	ok	ONNX Runtime	140		converting dinov3-vits16-pretrain-lvd1689m-onnx (onnx -> pt2 -> pte + ptd) failed: amieconv.export.onnx_to_program failed: GuardOnDataDependentSymNode: Could not extract specialized integer from data-dependent expression u0 (unhin
+tinylens/gender-classifier-base	image-classification	-	onnx/model.onnx	86.7	1.08	ok	ExecuTorch	68	102	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+KanariKanaru/nsfw-image-detection-384-onnx	image-classification	-	model.onnx	22.5	0.9	ok	ExecuTorch	80	91	
+nsfw-filter/explicit-image-classifier	image-classification	vit	onnx/model.onnx	22.6	0.81	ok	ExecuTorch	171	183	
+buildborderless/CommunityForensics-DeepfakeDet-ViT	image-classification	vit	onnx/model.onnx	87.4	1.3	ok	ExecuTorch	417	180	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+Xenova/dino-vits8	image-feature-extraction	vit	onnx/model.onnx	86.9	1.41	ok	ExecuTorch	218	734	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+OwenElliott/image-safety-classifier-s	image-classification	-	onnx/image-safety-classifier-s.onnx	23.7	1.58	ok	ExecuTorch	33	39	
+InspiratioNULL/image-safety-classifier-s-CoreML	image-classification	-	onnx/image-safety-classifier-s.onnx	23.7	1.3	ok	ExecuTorch	35	52	
+m3r1al/verdant-plant-model	image-classification	-	disease_mobilenetv2_fp32.onnx	9.2	0.88	ok	ExecuTorch	15	42	species_dinov2_v12_int8.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+Tamarillo/ai-image-forensics-guard-tiny	image-classification	vit	onnx/model.onnx	87.5	1.28	ok	ExecuTorch	222	480	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+ayushgupta7777/safetyvision-yolov8	object-detection	-	best.onnx	24.4	0.89	ok	ExecuTorch	93	92	
+onnx-community/dinov2-small-ONNX	image-feature-extraction	dinov2	onnx/model.onnx	88.5	1.53	ok	ExecuTorch	79	113	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+onnx-community/dinov2-small	image-feature-extraction	dinov2	onnx/model.onnx	88.5	2.37	ok	ExecuTorch	105	65	onnx/model_quantized.onnx: it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch
+manvadariya1/nsfw-image-detector	image-classification	-	nsfw-vit-v2.1-INT8.onnx	24.5	0.53	ok	ONNX Runtime	66		it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch

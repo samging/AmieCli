@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
+
 /**
  * A format a model is brought in from the Hub as. Each format says everything about itself here: which of a repo's
  * files are its own ([claims]), how those make models ([candidatesFrom]), how the Hub is searched for it ([searchTags],
@@ -37,7 +39,13 @@ interface HfFormat {
     val aliases: Set<String> get() = emptySet()
 
     /** The label, and for a format initMod does not run yet that it doesn't: "Safetensors (not supported yet)" */
-    val shown: String get() = if (supported) label else "$label (not supported yet)"
+    val shown: String get() = if (opener == null) "$label (not supported yet)" else label
+
+    /** The function that opens it; null for a format nothing runs yet */
+    val opener: String? get() = if (supported) "initMod" else null
+
+    /** Which of a repo's files of this format an import takes when nobody chose: the lowest */
+    fun rank(candidate: HfCandidate): Int = QuantizedVersions.rank(candidate.variant)
 
     /** Whether [file], by its path as the Hub lists it, is a model file of this format */
     fun claims(file: HfFile): Boolean
@@ -56,10 +64,20 @@ interface HfFormat {
 
         override fun claims(file: HfFile) = file.name.lowercase().endsWith(".onnx")
 
+        private fun owns(model: String, other: String) =
+            other == "$model.data" || other.startsWith("${model}_data") || other == "$model.json" || other == model.dropLast(5) + ".data"
+
+        /** Weights of no model's name (`weights.data`) are of each beside them: only the model itself says which it reads */
+        private fun shared(claimed: List<HfFile>, f: HfFile, o: HfFile): Boolean {
+            val dir = f.path.substringBeforeLast('/', "")
+            return o.name.lowercase().let { it.endsWith(".data") || it.endsWith("_data") } && o.path.substringBeforeLast('/', "") == dir &&
+                claimed.none { owns(it.path, o.path) }
+        }
+
         override fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>) = claimed.map { f ->
             HfCandidate(
                 this, f,
-                all.filter { o -> o.path != f.path && (o.path == "${f.path}.data" || o.path.startsWith("${f.path}_data") || o.path == "${f.path}.json") },
+                all.filter { o -> o.path != f.path && (owns(f.path, o.path) || shared(claimed, f, o)) },
                 variantSuffix.find(f.name.dropLast(5))?.groupValues?.get(1)?.lowercase(),
             )
         }
@@ -111,8 +129,21 @@ interface HfFormat {
         override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".bin") && (it.startsWith("pytorch_model") || it.startsWith("diffusion_pytorch_model")) }
     }
 
-    object GGUF : HfForeignFormat("gguf", "GGUF", 12, listOf("gguf"), definingTag = "gguf") {
-        override fun claims(file: HfFile) = file.name.lowercase().endsWith(".gguf")
+    object GGUF : HfForeignFormat("gguf", "GGUF", 9, listOf("gguf"), definingTag = "gguf") {
+        // Before the weights beside it (rank 10 on), which nothing here runs
+        override val shown = "GGUF"
+        override val opener = "initModOptim"
+
+        // Not a model by themselves: a vision model's projector, the statistics a quantization was made with
+        private val parts = Regex("(^|[-_.])(mmproj|imatrix)([-_.]|$)")
+        override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".gguf") && !parts.containsMatchIn(it) }
+
+        /** 8 bits first, as its program keeps them; then finer to coarser, and the full ones (twice the download) before the coarse */
+        private val order = listOf("Q8_0", "Q8_K_XL", "Q6_K", "Q6_K_XL", "Q5_K_M", "Q5_K_XL", "Q5_K_S", "Q5_0", "Q5_1", "F16", "FP16", "BF16", "Q4_K_M", "Q4_K_XL", "Q4_K_S", "Q4_0", "Q4_1", "F32")
+        override fun rank(candidate: HfCandidate): Int {
+            val name = candidate.main.name.uppercase().removeSuffix(".GGUF")
+            return order.indices.filter { name.endsWith(order[it]) && name.getOrNull(name.length - order[it].length - 1).let { c -> c == null || !c.isLetterOrDigit() } }.minOrNull() ?: order.size
+        }
     }
 
     object KERAS : HfForeignFormat("keras", "Keras H5", 13, listOf("keras", "tf"), definingTag = "keras") {

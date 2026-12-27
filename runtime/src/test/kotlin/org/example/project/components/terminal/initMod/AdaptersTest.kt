@@ -132,6 +132,42 @@ class AdaptersTest {
     }
 
     @Test
+    fun theFieldsChangeWhileItAnswers() {
+        models["a"] = { intents("a") }
+        models["b"] = { intents("b") }
+        val adapter = open("a")
+        assertEquals(400, adapter.post("""{"review": "x"}""").first)
+        assertEquals(200, adapter.change("""{"fields": {"review": "text"}}""").first)
+        assertFalse((made["a"] as Model).closed.get(), "the model stays open")
+        assertEquals("a", adapter.post("""{"review": "x"}""").second.word("answer"))
+        assertEquals(200, adapter.change("""{"model": "b", "fields": {"comment": "text"}}""").first)
+        assertEquals("b", adapter.post("""{"comment": "x"}""").second.word("answer"))
+        // A name for nothing it takes changes nothing, nor does a model that isn't there with a good one
+        assertEquals(400, adapter.change("""{"fields": {"review": "smell"}}""").first)
+        assertEquals(409, adapter.change("""{"model": "missing", "fields": {"review": "text"}}""").first)
+        assertEquals("b", adapter.post("""{"comment": "x"}""").second.word("answer"))
+        assertEquals(mapOf("comment" to "text"), Adapters.saved("app")!!.fields)
+    }
+
+    @Test
+    fun itChangesWhileEveryAnswerTakesLong() {
+        val asked = CountDownLatch(8); val go = CountDownLatch(1)
+        models["slow"] = { Model { asked.countDown(); go.await(20, TimeUnit.SECONDS); listOf("old:0.9") } }
+        models["next"] = { intents("new") }
+        val adapter = open("slow")
+        val running = List(12) { CompletableFuture.supplyAsync({ adapter.post("""{"text": "a"}""") }, { Thread(it).start() }) }
+        assertTrue(asked.await(10, TimeUnit.SECONDS))
+        val status = CompletableFuture.supplyAsync { send(adapter.url.removeSuffix("/predict"), "GET", ByteArray(0)) }
+        assertEquals("slow", status.get(5, TimeUnit.SECONDS).second.word("model"))
+        val changed = CompletableFuture.supplyAsync { adapter.change("""{"model": "next"}""") }
+        assertEquals(200, changed.get(5, TimeUnit.SECONDS).first)
+        go.countDown()
+        val answers = running.map { it.get(20, TimeUnit.SECONDS) }
+        assertTrue(answers.all { it.first == 200 }, "none is lost")
+        assertEquals(listOf(8, 4), listOf("old", "new").map { a -> answers.count { it.second.word("answer") == a } }, "those that waited go to the new one")
+    }
+
+    @Test
     fun aModelThatDoesNotOpenChangesNothing() {
         models["good"] = { intents("good") }
         val adapter = open("good")

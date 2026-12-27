@@ -209,8 +209,11 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         require(expected <= 0 || expected.toInt() == values.size) { "$name input '$input' takes $expected values, got ${values.size}" }
         OnnxTensor.createTensor(OrtSessions.env, arrayOf(values)).use { tensor ->
             session.run(mapOf(input to tensor)).use { result ->
-                @Suppress("UNCHECKED_CAST")
-                return ModelText.classScores((result.get(0).value as Array<FloatArray>)[0], labels)
+                val out = result.mapNotNull { (n, v) -> (v as? OnnxTensor)?.let { tensorOf(n, it) } }
+                // Its scores when it gives them; a classifier may name the class first, as a whole number
+                out.firstOrNull { it.type.startsWith("float") && it.shape.size <= 2 }?.let { return ModelText.classScores(it.floats(), labels) }
+                out.firstOrNull { it.type.startsWith("int") && it.shape.size <= 2 }?.let { ids -> return ids.longs().map { labels[it.toInt()] ?: it.toString() } }
+                throw IllegalArgumentException("$name gives ${out.joinToString { "${it.name} ${it.shape}" }}, no scores of classes; run(values) gives them as they are")
             }
         }
     }

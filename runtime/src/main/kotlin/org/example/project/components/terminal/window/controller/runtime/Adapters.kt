@@ -11,7 +11,10 @@ import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Semaphore
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -125,16 +128,26 @@ class Adapter internal constructor(settings: AdapterSettings, private val open: 
     /**
      * The model named [model] answers from now on, on ExecuTorch when [optim] and it can be. One in the pool takes over
      * at once; another is opened first. The name answering now is opened afresh, which reads its files again. [keep]
-     * leaves the model before in memory, so going back to it takes no time
+     * leaves the model before in memory, so going back to it takes no time. [fields] are the application's names from then on
      */
     @Synchronized
-    fun use(model: String, optim: Boolean = false, keep: Boolean = false): Adapter {
+    fun use(model: String, optim: Boolean = false, keep: Boolean = false, fields: Map<String, String>? = null): Adapter {
         check(!closed) { "adapter '$name' is closed" }
+        val asked = settings.copy(model = model, optim = optim, fields = fields ?: settings.fields).checked()
         val ready = synchronized(pool) { pool[keyOf(model, optim)] }?.takeIf { it !== active }
         val next = ready ?: Held(model, optim, open(model, optim))
         // Some models are open once however often they are asked for: that one answers already
         if (next.opened.model !== active.opened.model) put(next, keep)
-        settings = settings.copy(model = model, optim = optim)
+        settings = asked
+        Adapters.save(settings)
+        return this
+    }
+
+    /** The application's names for text, image, audio and inputs, from the next request on; the model stays as it is */
+    @Synchronized
+    fun name(fields: Map<String, String>): Adapter {
+        check(!closed) { "adapter '$name' is closed" }
+        settings = settings.copy(fields = fields).checked()
         Adapters.save(settings)
         return this
     }
@@ -203,7 +216,8 @@ class Adapter internal constructor(settings: AdapterSettings, private val open: 
  *
  *  - `POST <base>/predict` asks the model: {"text"}, {"image": base64}, {"audio": base64}, {"inputs"}, or a file's bytes
  *  - `GET <base>` says which model answers, what it takes and which are in memory
- *  - `PUT <base>/model` {"model": "name", "optim": false, "keep": false} changes the model, by its name in AMP only
+ *  - `PUT <base>/model` {"model": "name", "optim": false, "keep": false, "fields": {"review": "text"}} changes the model, by
+ *    its name in AMP only, the application's names, or both. It is answered while every model thread is busy
  *
  * They answer this machine only unless a host and a key say otherwise. A page of another site can't use them: its origin is
  * refused, and so is a name of its own pointed at this machine.
@@ -213,7 +227,11 @@ object Adapters {
     private val open = ConcurrentHashMap<String, Adapter>()
     private val servers = HashMap<String, HttpServer>()
     private val threads = AtomicInteger()
-    private val executor by lazy { Executors.newFixedThreadPool(8) { Thread(it, "amie-adapter-${threads.incrementAndGet()}").apply { isDaemon = true } } }
+    // More threads than [ASKED_AT_ONCE]: how an adapter is and a change of its model don't wait for long answers
+    private val executor by lazy {
+        ThreadPoolExecutor(64, 64, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "amie-adapter-${threads.incrementAndGet()}").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
+    }
+    private val asking = Semaphore(ASKED_AT_ONCE, true)
 
     val all: List<Adapter> get() = open.values.sortedBy { it.name }
     val anyListening: Boolean get() = open.isNotEmpty()
@@ -226,7 +244,7 @@ object Adapters {
     @Synchronized
     internal fun open(settings: AdapterSettings, opener: (String, Boolean) -> Adapter.Opened): Adapter {
         settings.checked()
-        open[settings.name]?.let { return it.use(settings.model, settings.optim) }
+        open[settings.name]?.let { return it.use(settings.model, settings.optim, fields = settings.fields) }
         val address = "${settings.host}:${settings.port}"
         // The port before the model, which can take a while to open
         val server = servers[address] ?: try {
@@ -367,7 +385,8 @@ object Adapters {
             "/predict" -> {
                 only("POST")
                 val request = AdapterRequest.parse(exchange.requestHeaders.getFirst("Content-Type"), body(exchange), adapter.settings.fields)
-                val (model, reply) = adapter.ask(request)
+                asking.acquire()
+                val (model, reply) = try { adapter.ask(request) } finally { asking.release() }
                 200 to buildJsonObject {
                     put("adapter", adapter.name)
                     put("model", model)
@@ -383,17 +402,27 @@ object Adapters {
                 if (method == "GET") return 200 to status(adapter)
                 val asked = runCatching { Json.parseToJsonElement(body(exchange).decodeToString()) as JsonObject }.getOrNull()
                 val model = (asked?.get("model") as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
-                if (model.isEmpty()) throw BadRequest(400, "send {\"model\": \"name\"}")
+                val fields = when (val sent = asked?.get("fields")) {
+                    null -> null
+                    is JsonObject -> sent.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }
+                    else -> throw BadRequest(400, "fields are {\"yours\": \"text\"}")
+                }
+                val before = adapter.model
+                fun changed() = 200 to JsonObject(status(adapter) + mapOf("before" to JsonPrimitive(before), "ms" to JsonPrimitive((System.nanoTime() - begun) / 1_000_000)))
+                if (model.isEmpty()) {
+                    if (fields == null) throw BadRequest(400, "send {\"model\": \"name\"}")
+                    try { adapter.name(fields) } catch (e: IllegalArgumentException) { throw BadRequest(400, e.message!!) }
+                    return changed()
+                }
                 // A name AMP knows: a path would open any file of this machine for whoever can ask
                 if (ImportedModels.looksLikePath(model) || model.endsWith(".jar", ignoreCase = true)) throw BadRequest(400, "a model by its name in AMP, not a path")
                 fun flag(key: String) = (asked?.get(key) as? JsonPrimitive)?.booleanOrNull ?: false
-                val before = adapter.model
                 try {
-                    adapter.use(model, flag("optim"), flag("keep"))
+                    adapter.use(model, flag("optim"), flag("keep"), fields)
                 } catch (e: Exception) {
                     throw BadRequest(409, "'$model' didn't open, '$before' goes on answering: ${e.message}")
                 }
-                200 to JsonObject(status(adapter) + mapOf("before" to JsonPrimitive(before), "ms" to JsonPrimitive((System.nanoTime() - begun) / 1_000_000)))
+                changed()
             }
             else -> throw BadRequest(404, "nothing at $rest; POST ${adapter.settings.base}/predict asks the model")
         }
@@ -406,6 +435,7 @@ object Adapters {
         adapter.note?.let { put("note", it) }
         put("loaded", JsonArray(adapter.loaded.map(::JsonPrimitive)))
         put("url", adapter.url)
+        put("fields", JsonObject(adapter.settings.fields.mapValues { JsonPrimitive(it.value) }))
         put("requests", adapter.requests)
         put("switches", adapter.switches)
     }
@@ -415,4 +445,5 @@ object Adapters {
     private fun error(message: String): JsonObject = buildJsonObject { put("error", message) }
 
     private const val MOST_BYTES = 64 shl 20
+    private const val ASKED_AT_ONCE = 8
 }

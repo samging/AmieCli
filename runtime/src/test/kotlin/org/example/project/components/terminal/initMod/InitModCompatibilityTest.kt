@@ -64,7 +64,7 @@ class InitModCompatibilityTest {
                 Expected.REFUSED -> assertNotNull(ModelEngines.missing(format), "${format.label} should be refused with a reason")
                 Expected.NOT_SUPPORTED_YET -> {
                     assertTrue(!format.supported, "${format.label} is foreign")
-                    assertTrue(ModelEngines.missing(format)!!.contains("not supported yet"))
+                    assertTrue(ModelEngines.missing(format)!!.contains(if (format == ModelFormat.GGUF) "initModOptim" else "not supported yet"))
                 }
             }
         }
@@ -152,6 +152,11 @@ class InitModCompatibilityTest {
             ModelFixtures.importedFolder(name, mapOf(file to ByteArray(256) { 7 }))
             val before = ModelFixtures.held()
             val warnings = mutableListOf<String>()
+            // A GGUF runs, by the function that converts: initMod names it
+            if (format == ModelFormat.GGUF) {
+                assertTrue("initModOptim" in assertFailsWith<IllegalStateException> { amie.initMod(name) }.message!!)
+                return@forEach
+            }
             assertFailsWith<NotImplementedError>("${format.label} stops at its TODO") { ImportedModels.open(name = name, warn = { warnings += it }) }
             assertTrue(warnings.single().contains(format.label), "the warning names ${format.label}: $warnings")
             // Through the script too

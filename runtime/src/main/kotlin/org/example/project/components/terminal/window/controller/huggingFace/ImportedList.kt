@@ -187,7 +187,7 @@ object HfImports {
             return true
         }
         state.value = Running(name, repo.id)
-        if (!pick.format.supported) logInternal(foreignWarning(repo.id, pick, name), LogLevel.ERROR)
+        if (pick.format.opener == null) logInternal(foreignWarning(repo.id, pick, name), LogLevel.ERROR)
         job = scope.launch {
             try {
                 val dir = hub().downloadModel(repo, pick, name, folders(), onProgress = { p -> if (state.value is Running) state.value = Running(name, repo.id, p) })
@@ -256,7 +256,7 @@ object HfImports {
                     ?.let { pick -> listing.menu(ref, pick, repo.id, local)?.let { menu -> menuPick(pick, menu, say, choose) } ?: pick }
                     ?: throw if (ref.path != null && listing.candidates.isNotEmpty()) HfException(HfProblem.NOTHING_RUNNABLE, "${repo.id} has no model file under ${ref.path}: no such ${if (ref.file) "file" else "folder"}, or no model of a format the app knows in it; the address's path should name one")
                     else listing.nothingRunnable(repo.id)
-                if (!pick.format.supported) say(foreignWarning(repo.id, pick, local))
+                if (pick.format.opener == null) say(foreignWarning(repo.id, pick, local))
                 say("huggingFace: downloading ${repo.id} (${pick.describe()}) into ${HfHub.ampPath(pick, local)}")
                 var quarter = 0
                 val dir = hub.downloadModel(repo, pick, local, folders, onProgress = { p ->
@@ -264,7 +264,7 @@ object HfImports {
                     if (now > quarter && p.total > BIG) { quarter = now; logInternal("huggingFace: $local ${now * 25}% of ${bytes(p.total)}") }
                 })
                 QuantizedVersions.supersede(dir, say)
-                say("huggingFace: ${repo.id} is in ${HfHub.ampPath(pick, local)}; " + if (pick.format.supported) "initMod(\"$local\") opens it" else "initMod(\"$local\") warns and refuses it until ${pick.format.label} is supported")
+                say("huggingFace: ${repo.id} is in ${HfHub.ampPath(pick, local)}; " + if (pick.format.opener != null) "${pick.format.opener}(\"$local\") opens it" else "initMod(\"$local\") warns and refuses it until ${pick.format.label} is supported")
                 local
             }
         } finally {

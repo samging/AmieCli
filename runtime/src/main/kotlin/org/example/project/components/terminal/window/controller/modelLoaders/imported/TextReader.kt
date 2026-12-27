@@ -42,11 +42,11 @@ internal class TextReader(
     private val outputs: () -> List<TensorSpec> = { emptyList() },
 ) : AutoCloseable {
     private val tokenizerFile: File? = ModelText.find(homes, "tokenizer.json")
-    private val tokenizerOnce = lazy { tokenizerFile?.let { ModelText.openTokenizer(it, if (cutsItself(it)) emptyMap() else mapOf("truncation" to "false")) } }
+    private val tokenizerOnce = lazy { tokenizerFile?.let { ModelText.openTokenizer(it, if (cutsItself(it)) UNPADDED else UNPADDED + ("truncation" to "false")) } }
     private val tokenizer: HuggingFaceTokenizer? by tokenizerOnce
 
     /** The tokenizer that cuts nothing, for a text read in parts: the same one, unless its file has a length of its own */
-    private val uncutOnce = lazy { tokenizerFile?.let { if (cutsItself(it)) ModelText.openTokenizer(it, mapOf("truncation" to "false")) else tokenizer } }
+    private val uncutOnce = lazy { tokenizerFile?.let { if (cutsItself(it)) ModelText.openTokenizer(it, UNPADDED + ("truncation" to "false")) else tokenizer } }
 
     /** Whether text becomes ids here; without it only the caller's own ids do */
     val hasTokenizer: Boolean get() = tokenizerFile != null
@@ -189,11 +189,13 @@ internal class TextReader(
         while (first < special.size && special[first] == 1L) first++
         val end = special.indexOfLast { it == 0L } + 1
         if (first >= end) return emptyList<String>().also { logInternal("$name answered nothing: the text to look in is empty") }
-        val room = limit - first - (special.size - end)
+        // As long as Python's pipeline reads, which these models are trained on; a long question gets all the model takes
+        val takes = if (first < PART / 2) minOf(limit, PART) else limit
+        val room = takes - first - (special.size - end)
         require(room >= LEAST_ROOM) { "$name takes $limit tokens and the question alone has $first; ask a shorter one" }
         val overlap = minOf(OVERLAP, room / 2)
         val starts = generateSequence(first) { (it + room - overlap).takeIf { _ -> it + room < end } }.toList()
-        if (starts.size > 1) logInternal("$name: the text is read in ${starts.size} parts of up to $limit tokens", LogLevel.INFO)
+        if (starts.size > 1) logInternal("$name: the text is read in ${starts.size} parts of up to $takes tokens", LogLevel.INFO)
         val spots = ArrayList<Spot>()
         var silent = 1f
         for (start in starts) {
@@ -302,6 +304,9 @@ internal class TextReader(
 
     private companion object {
         const val UNKNOWN_LIMIT = 512
+
+        // One text at a time needs none of a tokenizer.json's own padding (to a multiple of 8): a model without a mask would read it as text
+        val UNPADDED = mapOf("padding" to "false")
         const val LEAST_VECTOR = 64
         const val SURE = 0.3f
 
@@ -311,6 +316,7 @@ internal class TextReader(
         const val LONGEST = 30
         const val KEPT = 50
         const val OVERLAP = 128
+        const val PART = 384
         const val LEAST_ROOM = 8
 
         /** A question and, after its question mark or on the next line, the text it is about */

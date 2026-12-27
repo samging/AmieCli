@@ -103,6 +103,23 @@ models on ONNX Runtime are estimated and listed to check in [ONNX_MODELS.txt](ON
 parameter: OLMo-2 1B (1.48B) peaked at 5.0 GB, Qwen2.5 1.5B passed 6 GB. The full list, with times and answers, is
 [AmieConversion/llm2pte/SUPPORTED_MODELS.txt](AmieConversion/llm2pte/SUPPORTED_MODELS.txt).
 
+A **GGUF** (Gemma 3, Qwen, Llama, SmolLM2...: llama.cpp's file) goes the same way, from the file alone: its header has the
+architecture, the tokenizer and the chat template.
+
+```
+vektor hf import unsloth/gemma-3-270m-it-GGUF --model-name gemma     # its 8-bit file, unless --take names another
+
+val gemma = initModOptim("gemma")                                    // gemma.gguf -> .pt2 -> .pte, once, then opened from AMP/models/ptdPte
+gemma.answer("What is the capital of France?")
+```
+
+A `.gguf` outside AMP opens by its path, and `convertMod("gemma", "pt2")` or `"pte"` writes the file by hand. The program is
+checked once against the GGUF's own weights in float32. Up to 1.5B parameters its linear layers are kept in 8 bits, above in 4.
+While it converts, the weights stay on the disk, in files of up to 1 GB, and end in `.ptd` files beside the `.pte` (`gemma.ptd`,
+`gemma.1.ptd`...), which are mapped when it runs: Qwen3 0.6B takes 2.7 GB at most. Keep them together.
+A file split in parts, an architecture or a tokenizer the app doesn't know is refused with what it is. It needs `llm2pte`
+(`AmieConversion/setupEnvs.sh llm2pte`).
+
 `convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
 `output`, with the model's `config.json` and tokenizer beside it. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
@@ -112,8 +129,8 @@ checked to be written.
 
 **Where models are.** Every model that is no intent, text or speech model has a folder of its type, `AMP/models/<type>/<name>`,
 looked in this order: `onnx`, `pt` (TorchScript), `pt2` (ExportedProgram), `ptdPte` (ExecuTorch `.pte` + `.ptd`),
-`mlpackage` (CoreML), `aoti`, `tensorflow`, `tflite`, then the formats nothing runs yet (`safetensors`, `ptWeights`,
-`gguf`, `keras`). A Hugging Face import lands in the folder of its format, and the app sorts a folder copied into
+`mlpackage` (CoreML), `aoti`, `tensorflow`, `tflite`, then `gguf`, which `initModOptim` runs, and the formats nothing runs
+yet (`safetensors`, `ptWeights`, `keras`). A Hugging Face import lands in the folder of its format, and the app sorts a folder copied into
 `AMP/models/imported` (and what was there before) into its type when it starts. A name in several types is its first:
 `initMod("bert")` opens `onnx/bert`, `initModOptim("bert")` runs `ptdPte/bert`, made from it.
 
@@ -578,6 +595,7 @@ One local URL for whichever model answers now. The application keeps calling it 
 ./vektor adapter serve app resnet-18               answers POST at http://127.0.0.1:8770/adapters/app/predict until Ctrl-C
 ./vektor adapter use app greetings                 from another terminal: another model answers from now on
 ./vektor adapter use app resnet-18 --keep          the same, the model before kept in memory to go back to at once
+./vektor adapter use app --field review=text       the same address reads your "review" as the text from now on
 ./vektor adapter use app                           picks the model from a list
 ./vektor adapter list                              the adapters, their models, and which are answering
 ```
@@ -594,7 +612,8 @@ curl --data-binary @cat.jpg http://127.0.0.1:8770/adapters/app/predict
   a model that is neither (a detector, an embedder) `outputs`, its tensors. What the model can't take is a 422 that says what it does.
 - **Changing the model**: the new one is opened beside the old, which finishes the requests it has and is then closed. No request
   waits or is refused. One that doesn't open changes nothing. Both are in memory for that moment.
-- `PUT <url without /predict>/model` with `{"model": "name", "keep": true}` changes it over HTTP, and `GET` there says what answers.
+  `--field` changes the same way, and `adapter serve app` again changes the one that runs. Its port, host, path and key need a stop.
+- `PUT <url without /predict>/model` with `{"model": "name", "keep": true, "fields": {"review": "text"}}` (or only one of model and fields) changes it over HTTP, and `GET` there says what answers.
 - `--path /models/greetings` answers at the address a `serve` had. `--optim` runs the model on ExecuTorch when it can.
 - It answers this machine only. `--host` with another address needs `--key '$ENV:NAME'`, sent as `Authorization: Bearer <key>`.
 
