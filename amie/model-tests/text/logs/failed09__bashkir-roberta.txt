@@ -1,0 +1,9 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model_int8' opened from AMP/models/onnx/failed09-bashkir-roberta/onnx/model_int8.onnx
+ort: session #1 'onnx:model_int8' cancelled
+importModelOnnx: 'failed09-bashkir-roberta' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo failed09/bashkir-roberta ships none (looked in AMP/models/onnx/failed09-bashkir-roberta/onnx and AMP/models/onnx/failed09-bashkir-roberta). Put the tokenizer.json of the model it was trained from in AMP/models/onnx/failed09-bashkir-roberta, or give it token ids yourself
+@@	OPEN	ERR IllegalArgumentException: 'failed09-bashkir-roberta' takes token ids (input_ids), and a text becomes ids only through a tokenizer.json: its repo failed09/bashkir-roberta ships none (looked in AMP/models/onnx/failed09-bashkir-roberta/onnx and AMP/models/onnx/failed09-bashkir-roberta). Put the tokenizer.json of the model it was trained from in AMP/models/onnx/failed09-bashkir-roberta, or give it token ids yourself
+@@	END	

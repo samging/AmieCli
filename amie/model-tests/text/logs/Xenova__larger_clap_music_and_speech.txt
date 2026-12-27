@@ -1,0 +1,14 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:model_quantized' opened from AMP/models/onnx/xenova-larger-clap-music-and-speech/onnx/model_quantized.onnx
+importModelOnnx: 'model_quantized' read, [input_ids, input_features, attention_mask] -> [logits_per_audio, logits_per_text, text_embeds, audio_embeds], labels 0
+2026-12-26 13:27:51.058 java[70141:1020638] 2026-12-26 13:27:51.058151 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 224
+2026-12-26 13:27:51.063 java[70141:1020638] 2026-12-26 13:27:51.063214 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 256
+2026-12-26 13:27:51.069 java[70141:1020638] 2026-12-26 13:27:51.069026 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 384
+2026-12-26 13:27:51.079 java[70141:1020638] 2026-12-26 13:27:51.079256 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 512
+2026-12-26 13:27:51.090 java[70141:1020638] 2026-12-26 13:27:51.090832 [E:onnxruntime:, sequential_executor.cc:677 ExecuteKernel] Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 640
+ort: session #1 'onnx:model_quantized' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("xenova-larger-clap-music-and-speech") won't run it: it failed its check, it refused zeros in the shapes it declares (input_ids [1, 16], input_features [1, 3, 224, 224], attention_mask [1, 16], open sizes filled): Error code - ORT_INVALID_ARGUMENT - message: Non-zero status code returned while running BatchNormalization node. Name:'/audio_model/audio_encoder/batch_norm/BatchNormalization' Status Message: Invalid input scale: 0th dimension != 224. AMP/models/checks.json records it. It is checked again once its files change, or with vektor model check xenov
+@@	END	

@@ -1,0 +1,17 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:wakephonehubert_int8' opened from AMP/models/onnx/tigregotico-wakephonehubert/wakephonehubert_int8.onnx
+importModelOnnx: 'wakephonehubert_int8' read, [waveform] -> [hubert, layers, logmel, mfcc, vad, ipa, features], labels 0
+importModelOnnx: 'wakephonehubert_int8' ran on waveform -> hubert, layers, logmel, mfcc, vad, ipa, features
+importModelOnnx: 'wakephonehubert_int8' ran on waveform -> hubert, layers, logmel, mfcc, vad, ipa, features
+initMod: tigregotico-wakephonehubert passed its check in 29 ms (takes waveform [1, 16000], gives hubert [1, 50, 128], layers [1, 50, 9, 256], logmel [1, 100, 64], mfcc [1, 100, 20], vad [1, 50, 1], ipa [1, 50, 392], features [1, 50, 521]; takes tensors, not text; answered in the background in 3 ms); recorded as checked in AMP/models/checks.json
+@@	OPEN	OK can run; takes waveform float32 [-1, -1] gives hubert float32 [-1, -1, 128], layers float32 [-1, -1, 9, 256], logmel float32 [-1, -1, 64], mfcc float32 [-1, -1, 20], vad float32 [-1, -1, 1], ipa float32 [-1, -1, 392], features float32 [-1, -1, 521]
+@@	ASK	ERR IllegalArgumentException: wakephonehubert_int8 takes numbers separated by commas or spaces; 'The' is not one
+@@	NOTOKENS	tokens(text) is refused by a single session
+@@	EMPTY	ERR OrtException: Supplied array has a zero dimension at 1, all dimensions must be positive
+@@	EMOJI	ERR IllegalArgumentException: wakephonehubert_int8 takes numbers separated by commas or spaces; 'Hello' is not one
+@@	LONG	ERR IllegalArgumentException: wakephonehubert_int8 takes numbers separated by commas or spaces; 'The' is not one
+ort: session #1 'onnx:wakephonehubert_int8' cancelled
+@@	END	

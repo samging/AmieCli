@@ -1,0 +1,10 @@
+env 'default': sourcing no new imports
+env 'default': sourced 0 packages, 0 in environment
+ort: native library libonnxruntime.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: native library libonnxruntime4j_jni.dylib unpacked once to AMP/cache/ort/osx-aarch64-44797256
+ort: session #1 'onnx:text_model_quantized' opened from AMP/models/onnx/jinaai-jina-clip-v1/onnx/text_model_quantized.onnx
+importModelOnnx: 'text_model_quantized' read, [input_ids] -> [text_embeds], labels 0
+importModelOnnx: 'text_model_quantized' ran on input_ids -> text_embeds
+ort: session #1 'onnx:text_model_quantized' cancelled
+@@	OPEN	ERR ModelCheckFailedException: initMod("jinaai-jina-clip-v1") won't run it: it failed its check, its output "text_embeds" is NaN or infinite on zeros. AMP/models/checks.json records it. It is checked again once its files change, or with vektor model check jinaai-jina-clip-v1
+@@	END	
