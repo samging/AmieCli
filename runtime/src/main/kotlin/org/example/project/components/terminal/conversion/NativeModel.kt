@@ -12,6 +12,7 @@ import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextIn
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ONE_VECTOR
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextReader
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
@@ -67,7 +68,7 @@ class NativeModel internal constructor(
     private val nativeInputs: List<RtSpec> = native.inputs
 
     override val abilities: Set<String> get() =
-        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else if (takesText && reader.fills(outputs)) setOf("run", "fill") else setOf("run")
+        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else if (takesText && reader.finds) setOf("run", "find") else if (takesText && reader.fills) setOf("run", "fill") else setOf("run")
 
     override val inputs: List<TensorSpec> = nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
 
@@ -77,7 +78,7 @@ class NativeModel internal constructor(
     val takesText: Boolean get() = ModelText.takesText(inputs.map { it.name })
 
     /** Reads text for it, its tokenizer opened at the first one */
-    private val reader = TextReader(name, homes)
+    private val reader = TextReader(name, homes, { inputs }, { outputs })
 
     /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
     private val generatorOnce = lazy {
@@ -107,8 +108,10 @@ class NativeModel internal constructor(
         return Seen(out, PhotoInput.answer(out, labels))
     }
 
-    override fun answer(text: String, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
-        if (embed == null) return (if (generator == null && takesText) reader.inference(text, tokens, ::tensorsOf) else inference(text)).firstOrNull()
+    override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
+        if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
+        if (about != null && (generator != null || !takesText)) throw UnsupportedOperationException("$name takes one text at a time")
+        if (embed == null) return (if (generator == null && takesText) reader.inference(text, tokens, about, ::tensorsOf) else inference(text)).firstOrNull()
         if (generator != null || !takesText) throw UnsupportedOperationException("$name ${if (takesText) "writes text" else "takes no text"}, it has no vector of one")
         val vector = reader.vector(text, tokens, ::tensorsOf)
         embed(vector)

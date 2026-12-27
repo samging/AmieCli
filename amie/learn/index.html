@@ -256,6 +256,7 @@ greeting:0.97</pre>
   <tr><td><code>predictions(text)</code></td><td>The answers as <code>Prediction(label, score)</code>, in the model's order</td></tr>
   <tr><td><code>inference(text)</code>, <code>run(text)</code></td><td>The raw lines the model answers, <code>label:score</code></td></tr>
   <tr><td><code>answer(text)</code></td><td>The first raw answer as it came, or null</td></tr>
+  <tr><td><code>answer(question, about = text)</code></td><td>A question answering model: the words of the text that answer it, <code>Berlin:0.98</code></td></tr>
 </table>
 <p>Each call runs the model once, so ask once and keep the result. The chapter on models trains the <code>intents</code> model these lines use.</p>
 <h3>A confidence gate</h3>

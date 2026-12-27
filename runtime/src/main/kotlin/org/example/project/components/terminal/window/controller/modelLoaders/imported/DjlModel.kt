@@ -125,7 +125,8 @@ class DjlModel private constructor(
 
     override val abilities: Set<String> get() = when {
         TextModel.isDecoder(inputSpecs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null -> setOf("run", "chat", "generate")
-        reader.hasTokenizer && reader.fills(outputSpecs) -> setOf("run", "fill")
+        reader.hasTokenizer && reader.finds -> setOf("run", "find")
+        reader.hasTokenizer && reader.fills -> setOf("run", "fill")
         reader.hasTokenizer && labels.isNotEmpty() -> setOf("run", "classify")
         else -> setOf("run")
     }
@@ -142,16 +143,18 @@ class DjlModel private constructor(
 
     override fun inference(text: String): List<String> = generator?.inference(text) ?: answered(text, null)
 
-    override fun answer(text: String, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
-        if (embed == null) return (generator?.inference(text) ?: answered(text, tokens)).firstOrNull()
+    override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
+        if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
+        if (about != null && (generator != null || !reader.hasTokenizer)) throw UnsupportedOperationException("$name takes one text at a time")
+        if (embed == null) return (generator?.inference(text) ?: answered(text, tokens, about)).firstOrNull()
         if (generator != null) throw UnsupportedOperationException("$name writes text, it has no vector of one")
         val vector = reader.vector(text, tokens, ::tensorsOf)
         embed(vector)
         return "vector of ${vector.size} numbers"
     }
 
-    private fun answered(text: String, tokens: ((String) -> LongArray)?): List<String> {
-        val answer = if (reader.hasTokenizer || tokens != null) reader.inference(text, tokens, ::tensorsOf)
+    private fun answered(text: String, tokens: ((String) -> LongArray)?, about: String? = null): List<String> {
+        val answer = if (reader.hasTokenizer || tokens != null) reader.inference(text, tokens, about, ::tensorsOf)
         else ModelText.numbers(text, name).let { numbers -> scoresOf(run(numbers).values.first()) }
         logInternal("importModel: '$name' -> ${answer.take(10).joinToString()}${if (answer.size > 10) " …" else ""}")
         return answer

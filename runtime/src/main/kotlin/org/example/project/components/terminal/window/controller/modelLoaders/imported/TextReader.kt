@@ -14,6 +14,9 @@ import org.example.project.components.terminal.window.controller.console.logInte
 import java.io.File
 import kotlin.math.sqrt
 
+/** Why embed doesn't go with about */
+internal const val ONE_VECTOR = "embed takes the vector of one text; about is for a model that answers from a text, or scores two together"
+
 /** A text as a model of token ids takes it: a value a token in each, [tokens] their words */
 internal class TextIn(val ids: LongArray, val mask: LongArray, val types: LongArray, val tokens: List<String>) {
     constructor(ids: LongArray, tokens: List<String> = ids.map { it.toString() }) : this(ids, LongArray(ids.size) { 1 }, LongArray(ids.size), tokens)
@@ -31,10 +34,19 @@ internal class TextIn(val ids: LongArray, val mask: LongArray, val types: LongAr
  * tensors of a [TextIn]. Everything comes from the files beside the model ([homes]) and is read when first needed: a
  * model asked for numbers only never opens its tokenizer.
  */
-internal class TextReader(private val name: String, private val homes: List<File>) : AutoCloseable {
+internal class TextReader(
+    private val name: String,
+    private val homes: List<File>,
+    /** What the model says it takes and gives, asked when a text comes; empty when it can't say */
+    private val inputs: () -> List<TensorSpec> = { emptyList() },
+    private val outputs: () -> List<TensorSpec> = { emptyList() },
+) : AutoCloseable {
     private val tokenizerFile: File? = ModelText.find(homes, "tokenizer.json")
     private val tokenizerOnce = lazy { tokenizerFile?.let { ModelText.openTokenizer(it, if (cutsItself(it)) emptyMap() else mapOf("truncation" to "false")) } }
     private val tokenizer: HuggingFaceTokenizer? by tokenizerOnce
+
+    /** The tokenizer that cuts nothing, for a text read in parts: the same one, unless its file has a length of its own */
+    private val uncutOnce = lazy { tokenizerFile?.let { if (cutsItself(it)) ModelText.openTokenizer(it, mapOf("truncation" to "false")) else tokenizer } }
 
     /** Whether text becomes ids here; without it only the caller's own ids do */
     val hasTokenizer: Boolean get() = tokenizerFile != null
@@ -52,7 +64,8 @@ internal class TextReader(private val name: String, private val homes: List<File
         val named = tokenizerConfig.number("model_max_length")
         val places = (config.number("max_position_embeddings") ?: config.number("n_positions"))
             ?.let { if (config.text("model_type") in PLACES_FROM_TWO) it - 2 else it }
-        listOfNotNull(named, places).filter { it in 1..1_000_000 }.minOrNull()?.toInt() ?: UNKNOWN_LIMIT
+        val fixed = inputs().firstOrNull { it.name.startsWith("input_ids") }?.shape?.getOrNull(1)
+        listOfNotNull(named, places, fixed).filter { it in 1..1_000_000 }.minOrNull()?.toInt() ?: UNKNOWN_LIMIT
     }
 
     /** The word its tokenizer reads as the masked one, as its files spell it: `[MASK]`, `<mask>` */
@@ -67,14 +80,22 @@ internal class TextReader(private val name: String, private val homes: List<File
     }
 
     /** Whether it fills a masked word, as far as its config and what it says it gives ([outputs]) tell */
-    fun fills(outputs: List<TensorSpec>): Boolean = head?.let { h ->
-        !h.causal && (outputs.isEmpty() || outputs.first().let { "logits" in it.name || it.shape?.lastOrNull() == h.vocab.toLong() })
+    val fills: Boolean get() = head?.let { h ->
+        !h.causal && outputs().let { all -> all.isEmpty() || all.first().let { "logits" in it.name || it.shape?.lastOrNull() == h.vocab.toLong() } }
     } == true
 
-    /** [text] in ids: by the tokenizer beside the model, else by [own]; cut to what the model takes, which the console says */
-    fun read(text: String, own: ((String) -> LongArray)? = null): TextIn {
+    /** Whether it finds a question's answer in a text: it gives where one starts and where it ends */
+    val finds: Boolean get() = outputs().map { it.name.lowercase() }.let { all ->
+        (all.any { "start" in it } && all.any { "end" in it }) ||
+            (all.size != 1 && (config?.get("architectures") as? JsonArray)?.any { (it as? JsonPrimitive)?.contentOrNull.orEmpty().endsWith("ForQuestionAnswering") } == true)
+    }
+
+    /** [text] in ids: by the tokenizer beside the model, else by [own]; cut to what the model takes, which the console says.
+     * [about] is a second text, read as a pair with the first */
+    fun read(text: String, own: ((String) -> LongArray)? = null, about: String? = null): TextIn {
+        require(about == null || hasTokenizer) { ModelText.noTokenizer(name, homes) + "; two texts can't be given as ids of your own" }
         val whole = if (!hasTokenizer) TextIn((own ?: throw IllegalArgumentException(ModelText.noTokenizer(name, homes)))(text))
-        else tokenizer!!.encode(text).let { e ->
+        else tokenizer!!.run { if (about == null) encode(text) else encode(text, about) }.let { e ->
             if (e.exceedMaxLength()) logInternal("$name: the text is longer than the ${e.ids.size} tokens its tokenizer.json keeps, the rest is not read", LogLevel.INFO)
             TextIn(e.ids, e.attentionMask, e.typeIds ?: LongArray(e.ids.size), e.tokens.toList())
         }
@@ -85,13 +106,16 @@ internal class TextReader(private val name: String, private val homes: List<File
 
     fun decode(ids: LongArray): String = tokenizer?.decode(ids, true) ?: ids.joinToString(" ")
 
-    /** The lines [text] is answered with, [run] giving the model's tensors; none for a text without tokens */
-    fun inference(text: String, own: ((String) -> LongArray)? = null, run: (TextIn) -> List<Tensor>): List<String> {
-        val read = read(text, own)
+    /** The lines [text] is answered with, [run] giving the model's tensors; none for a text without tokens. [about]: the text a question is about, or the one to compare with */
+    fun inference(text: String, own: ((String) -> LongArray)? = null, about: String? = null, run: (TextIn) -> List<Tensor>): List<String> {
+        if (finds && hasTokenizer) return found(text, about, run)
+        val read = read(text, own, about)
         if (read.ids.isEmpty()) return emptyList<String>().also { logInternal("$name answered nothing: the text is empty") }
         val out = run(read)
         val first = floats(out) ?: return out.map { it.toString() }
         val width = first.shape.lastOrNull()?.toInt() ?: 0
+        if (about != null && (first.shape.size > 2 || isVector(first)))
+            throw UnsupportedOperationException("$name takes one text: about is for a model that answers from a text, or scores two together")
         return when {
             first.shape.size == 3 && tags(first) -> ModelText.tokenLabels(read.tokens, first.floats(), width, labels)
             first.shape.size == 3 && speaks(first) ->
@@ -144,6 +168,71 @@ internal class TextReader(private val name: String, private val homes: List<File
 
     /** The rows of the text's own tokens; a model of a fixed length gives more */
     private fun rows(t: Tensor, read: TextIn): List<FloatArray> = read.ids.indices.mapNotNull { row(t, it) }
+
+    // The answer in a text
+
+    /**
+     * Where [text] tells the answer to a question: up to [FOUND] places, the likeliest first, as "Berlin:0.97" in the
+     * words of the text. Scored as Python's pipeline does it, the place before the text standing for "it doesn't say". A
+     * text longer than the model takes is read in parts that overlap, and the best of all of them counts. Without
+     * [about], [text] is the question and the text after it
+     */
+    private fun found(text: String, about: String?, run: (TextIn) -> List<Tensor>): List<String> {
+        if (text.isBlank()) return emptyList<String>().also { logInternal("$name answered nothing: the text is empty") }
+        val (question, from) = if (about != null) text.trim() to about else QUESTION.matchEntire(text)?.destructured?.let { (q, t) -> q to t }
+            ?: throw IllegalArgumentException("$name finds an answer in a text: answer(\"Where does Anna live?\", about = \"Anna lives in Berlin.\")")
+        val uncut = uncutOnce.value!!
+        val e = uncut.encode(question, from)
+        val special = e.specialTokenMask
+        // The question's own tokens, then what stands between the two
+        var first = special.indexOfFirst { it == 0L }.coerceAtLeast(0) + uncut.encode(question, false, false).ids.size
+        while (first < special.size && special[first] == 1L) first++
+        val end = special.indexOfLast { it == 0L } + 1
+        if (first >= end) return emptyList<String>().also { logInternal("$name answered nothing: the text to look in is empty") }
+        val room = limit - first - (special.size - end)
+        require(room >= LEAST_ROOM) { "$name takes $limit tokens and the question alone has $first; ask a shorter one" }
+        val overlap = minOf(OVERLAP, room / 2)
+        val starts = generateSequence(first) { (it + room - overlap).takeIf { _ -> it + room < end } }.toList()
+        if (starts.size > 1) logInternal("$name: the text is read in ${starts.size} parts of up to $limit tokens", LogLevel.INFO)
+        val spots = ArrayList<Spot>()
+        var silent = 1f
+        for (start in starts) {
+            val until = minOf(start + room, end)
+            val at = ((0 until first) + (start until until) + (end until special.size)).toIntArray()
+            fun of(all: LongArray) = LongArray(at.size) { all[at[it]] }
+            val out = run(TextIn(of(e.ids), of(e.attentionMask), of(e.typeIds), at.map { e.tokens[it] })).filter { it.type.startsWith("float") && it.shape.size == 2 }
+            fun side(word: String, place: Int) = (out.firstOrNull { word in it.name.lowercase() } ?: out.getOrNull(place))?.floats()
+                ?: throw IllegalStateException("$name gives ${out.joinToString { "${it.name} ${it.shape}" }}, not where an answer starts and ends")
+            // Only the text's own places count, and the first of all: the model points there when the text doesn't say
+            fun likely(all: FloatArray) = ModelText.softmax(FloatArray(until - start + 1) { if (it == 0) all[0] else all[first + it - 1] })
+            val (opens, closes) = likely(side("start", 0)) to likely(side("end", 1))
+            silent = minOf(silent, opens[0] * closes[0])
+            for (a in 1 until opens.size) for (b in a until minOf(a + LONGEST, closes.size)) spots += Spot(start + a - 1, start + b - 1, opens[a] * closes[b])
+            spots.sortByDescending { it.score }
+            if (spots.size > KEPT) spots.subList(KEPT, spots.size).clear()
+        }
+        if (silent > spots.first().score) logInternal("$name: the text doesn't seem to answer \"$question\"", LogLevel.INFO)
+        return spots.map { it to words(e, from, it, first, end) }.filter { it.second.isNotEmpty() }.distinctBy { it.second }.take(FOUND).map { (spot, said) -> "$said:${spot.score}" }
+    }
+
+    /** An answer from one token to another, both in it */
+    private class Spot(val from: Int, val to: Int, val score: Float)
+
+    /** The text of [spot] in [text], its first and last word whole: a word is several tokens, and the model may point into one */
+    private fun words(e: ai.djl.huggingface.tokenizers.Encoding, text: String, spot: Spot, first: Int, end: Int): String {
+        val spans = e.charTokenSpans
+        // Places are counted in code points
+        fun at(points: Int) = text.offsetByCodePoints(0, points)
+        fun char(token: Int, last: Boolean) = spans[token]?.takeIf { it.end > it.start }?.let { if (last) text.codePointBefore(at(it.end)) else text.codePointAt(at(it.start)) }
+        fun joins(a: Int, b: Int) = e.wordIds[a] == e.wordIds[b] && listOf(char(a, true), char(b, false)).all { it != null && Character.isLetterOrDigit(it) }
+        var from = spot.from
+        var to = spot.to
+        while (from > first && joins(from - 1, from)) from--
+        while (to < end - 1 && joins(to, to + 1)) to++
+        val open = spans[from] ?: return ""
+        val close = spans[to] ?: return ""
+        return if (close.end <= open.start) "" else text.substring(at(open.start), at(close.end)).trim()
+    }
 
     // The masked word
 
@@ -206,12 +295,26 @@ internal class TextReader(private val name: String, private val homes: List<File
         file.inputStream().use { String(it.readNBytes(4096)) }.let { Regex("\"truncation\"\\s*:\\s*\\{").containsMatchIn(it) }
 
     /** Native, and nothing else gives it back; one never asked for isn't opened to be closed */
-    override fun close() { if (tokenizerOnce.isInitialized()) runCatching { tokenizer?.close() } }
+    override fun close() {
+        if (uncutOnce.isInitialized()) uncutOnce.value?.let { if (it !== tokenizer) runCatching { it.close() } }
+        if (tokenizerOnce.isInitialized()) runCatching { tokenizer?.close() }
+    }
 
     private companion object {
         const val UNKNOWN_LIMIT = 512
         const val LEAST_VECTOR = 64
         const val SURE = 0.3f
+
+        // An answer found in a text: how many are given, how many tokens one has at most, how many are looked at, how
+        // many tokens two parts of a long text share, and how many of the text a question has to leave room for
+        const val FOUND = 3
+        const val LONGEST = 30
+        const val KEPT = 50
+        const val OVERLAP = 128
+        const val LEAST_ROOM = 8
+
+        /** A question and, after its question mark or on the next line, the text it is about */
+        val QUESTION = Regex("\\s*(\\S.*?)(?:\\s*\\n|(?<=[?؟])\\s+|(?<=？))\\s*(\\S[\\s\\S]*)")
         val BLANKS = Regex("\\[mask]|<mask>|<\\|mask\\|>|\\[blank]|_{3,}", RegexOption.IGNORE_CASE)
         val PLACES_FROM_TWO = setOf("roberta", "xlm-roberta", "xlm-roberta-xl", "camembert", "mpnet", "longformer", "data2vec-text", "ibert")
     }

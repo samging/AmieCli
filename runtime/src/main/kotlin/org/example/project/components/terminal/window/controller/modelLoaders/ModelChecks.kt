@@ -364,6 +364,7 @@ object ModelChecks {
         val vector = inputs.singleOrNull()?.takeIf { it.type == "float32" }?.shape?.takeIf { it.size == 2 }?.last()?.takeIf { it in 1..MAX_TEXT_VALUES }
         if (vector != null) return List(vector.toInt()) { "0" }.joinToString(" ")
         // Any model's mask will do: it is read as the model's own
+        if (model.can("find")) return "Is this on?\nHello, this is on."
         return if (model.can("fill")) "hello, is [MASK] on?" else "hello, is this on?"
     }
 

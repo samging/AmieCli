@@ -16,6 +16,7 @@ import org.example.project.components.terminal.window.controller.runtime.TextMod
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextIn
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ONE_VECTOR
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextReader
 import org.example.project.components.terminal.window.controller.modelLoaders.modelProps
 import java.io.File
@@ -76,7 +77,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
             }
         }
         if (generator == null && ModelText.takesText(session.inputNames)) {
-            reader = TextReader(shownName, homes)
+            reader = TextReader(shownName, homes, { inputs }, { outputs })
             // It opens all the same: it answers tensors, and a text whose ids the caller gives
             if (tokenizer == null) logInternal("initMod: ${ModelText.noTokenizer(shownName, homes)}", LogLevel.INFO)
         }
@@ -97,7 +98,8 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     override val abilities: Set<String> get() = if (generator != null) setOf("run", "chat", "generate") else when {
         managed == null -> setOf("run")
         reader == null -> if (PhotoInput.takes(inputs)) setOf("run", "image") else setOf("run")
-        reader!!.fills(outputs) -> setOf("run", "fill")
+        reader!!.finds -> setOf("run", "find")
+        reader!!.fills -> setOf("run", "fill")
         else -> setOf("run")
     }
 
@@ -106,8 +108,13 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         generator?.inference(text)?.also { logInternal("importModelOnnx: '$name' -> ${it.firstOrNull()?.take(80)}") } ?: answered(text)
     }
 
-    override fun answer(text: String, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
-        if (embed == null) return closing.read { session(); if (generator != null) inference(text) else answered(text, tokens) }.firstOrNull()
+    override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
+        if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
+        if (embed == null) return closing.read {
+            session()
+            if (about != null && reader == null) throw UnsupportedOperationException("$shownName takes one text at a time")
+            if (generator != null) inference(text) else answered(text, tokens, about)
+        }.firstOrNull()
         val vector = closing.read {
             val session = session()
             val reader = reader ?: throw UnsupportedOperationException("$shownName ${if (generator != null) "writes text" else "takes no text"}, it has no vector of one")
@@ -118,12 +125,12 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         return "vector of ${vector.size} numbers"
     }
 
-    private fun answered(text: String, tokens: ((String) -> LongArray)? = null): List<String> {
+    private fun answered(text: String, tokens: ((String) -> LongArray)? = null, about: String? = null): List<String> {
         val session = session()
         val reader = reader
         val res = when {
-            reader != null && "decoder_input_ids" in session.inputNames -> seq2seq(session, reader, reader.read(text, tokens))
-            reader != null -> reader.inference(text, tokens) { tensorsOf(session, it) }
+            reader != null && "decoder_input_ids" in session.inputNames -> seq2seq(session, reader, reader.read(text, tokens, about))
+            reader != null -> reader.inference(text, tokens, about) { tensorsOf(session, it) }
             else -> photoInference(text) ?: vectorInference(session, text)
         }
         logInternal("importModelOnnx: '$name' -> ${res.take(10).joinToString()}${if (res.size > 10) " …" else ""}")

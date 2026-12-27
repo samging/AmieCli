@@ -246,4 +246,56 @@ class TextAnswersTest {
             assertEquals("two", m.inference("one ".repeat(9).trim()).first().trim())
         }
     }
+
+    /** A reader of texts: an answer starts at "two" and ends at "three", whatever stands around them */
+    private fun reader(config: String = "{}") = TinyOnnx().apply {
+        input("input_ids", TinyOnnx.INT64, "batch", "seq")
+        for ((side, word) in listOf("start" to "two", "end" to "three")) {
+            floats("$side table", FloatArray(TinyOnnx.WORDS.size) { if (TinyOnnx.WORDS[it] == word) 12f else 0f }, v)
+            node("Gather", listOf("$side table", "input_ids"), "${side}_logits")
+            output("${side}_logits", TinyOnnx.FLOAT, "batch", "seq")
+        }
+    }.bytes().let { open(it, config) }
+
+    @Test
+    fun `a question is answered with the words of the text`() = reader().use { m ->
+        assertTrue(m.can("find"))
+        val said = m.answer("one four", about = "one two  three four")!!
+        assertEquals("two  three", said.substringBeforeLast(':'), "as the text has it, both spaces too")
+        assertTrue(said.substringAfterLast(':').toFloat() > 0.9f, said)
+        // In one text: the question, then on the next line or after its question mark what it is about
+        assertEquals("two  three", m.predict("one four\none two  three four"))
+        assertEquals("two three", m.predict("one four? one two three"))
+        assertEquals("two three", m.scores("one four?\n\nfour two three").keys.first())
+        assertNull(ModelChecks.probe(m, mutableListOf()), "its opening check asks it a question")
+    }
+
+    @Test
+    fun `an answer in the question is no answer, and what stands before it in code points counts right`() = reader().use { m ->
+        assertEquals("two three", m.answer("two three one", about = "👋🏽 é one two three")!!.substringBeforeLast(':'))
+        assertTrue(m.answer("two three", about = "one four one")!!.substringAfterLast(':').toFloat() < 0.5f, "the text doesn't say")
+    }
+
+    @Test
+    fun `a text longer than the model takes is read in parts`() = reader("""{"max_position_embeddings":20}""").use { m ->
+        for (before in listOf(0, 10, 17, 18, 19, 35, 90))
+            assertEquals("two three", m.answer("one four", about = "one ".repeat(before) + "two three" + " four".repeat(40))!!.substringBeforeLast(':'), "$before words before it")
+        assertContains(assertFailsWith<IllegalArgumentException> { m.answer("one ".repeat(30), about = "two three") }.message!!, "ask a shorter one")
+    }
+
+    @Test
+    fun `a question alone asks for the text, and nothing is answered with nothing`() = reader().use { m ->
+        assertContains(assertFailsWith<IllegalArgumentException> { m.inference("one two three") }.message!!, "about = ")
+        assertEquals(emptyList(), m.inference(""))
+        assertNull(m.answer("one", about = " "))
+    }
+
+    @Test
+    fun `two texts are scored together, and a model of one text refuses the second`() {
+        open(classes(2f), "{}").use { m -> assertEquals(sigmoid(2f), m.answer("one", about = "two")!!.substringAfter(':').toFloat(), 1e-4f) }
+        open(words(FloatArray(TinyOnnx.WORDS.size * 2), 2), """{"id2label":{"0":"A","1":"B"}}""").use { m ->
+            assertFailsWith<UnsupportedOperationException> { m.answer("one", about = "two") }
+            assertFailsWith<UnsupportedOperationException> { m.answer("one", about = "two") { } }
+        }
+    }
 }
