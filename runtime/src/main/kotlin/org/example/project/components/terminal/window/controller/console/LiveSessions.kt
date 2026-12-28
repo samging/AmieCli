@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The sessions of every process that uses amie with the same AMP folder, live, for the interpreter to show and stop
- * while those processes keep running. Each such process (a program through AmieModels, `vektor run`, the prompt) answers
+ * while those processes keep running. Each such process (a program through VInterp, `vektor run`, the prompt) answers
  * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `vektor session list` asks each one.
  *
  * Two requests, one line each, and nothing else: `list` (the process, its sessions and its models, as JSON) and

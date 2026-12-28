@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
+import org.example.project.components.terminal.conversion.PicturePrograms
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import modelrt.runtime.AotiModel
@@ -108,7 +109,8 @@ sealed interface ModelFormat {
         override val label = "GGUF"
         override val word = "gguf"
         override val order = 12
-        override fun claims(name: String, extension: String) = extension == "gguf"
+        // A vision model's projector is no model by itself: it goes with the GGUF beside it
+        override fun claims(name: String, extension: String) = extension == "gguf" && !PicturePrograms.isProjector(name)
     }
 
     data object KERAS : Foreign {

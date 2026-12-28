@@ -13,7 +13,7 @@
  */
 package org.amie.cli
 
-import org.amie.api.AmieModels
+import org.amie.api.VInterp
 import org.example.project.AmieBuild
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
@@ -448,7 +448,7 @@ object LibCommand : Command("lib", "Use it from your own program") {
     )
 
     override fun perform(action: String, flags: Flags, options: Options): Int? {
-        val home = AmieModels.home() ?: return fail("This vektor doesn't run from an install, so it has no library to give: install it with amie/install.sh")
+        val home = VInterp.home() ?: return fail("This vektor doesn't run from an install, so it has no library to give: install it with amie/install.sh")
         val lib = File(home, "lib")
         return when (action) {
             "repo" -> println(File(home, "repo").path).let { Amie.EXIT_OK }

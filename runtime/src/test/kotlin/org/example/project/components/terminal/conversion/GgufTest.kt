@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import modelrt.verify.Verification
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.initModOptim.InitModOptim
 import org.example.project.components.terminal.initModOptim.Optimized
@@ -63,6 +64,15 @@ class GgufTest {
         assertTrue("\"pt2\" or \"pte\"" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, "mlpackage") }.message!!)
         assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(File(tmp, "gone.gguf").path) }.message!!)
         assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(sequenceLength = 64)) }.message!!)
+    }
+
+    @Test
+    fun aProgramThatFailsIn4BitsIsMadeIn8() {
+        fun check(passed: Boolean) = Verification(passed, "far".takeIf { !passed }, emptyList(), null)
+        assertEquals("8da8w", GgufPrograms.instead("8da4w", 1_711_376_384, check(false)))
+        assertNull(GgufPrograms.instead("8da4w", 1_711_376_384, check(true)))
+        assertNull(GgufPrograms.instead("8da8w", 270_000_000, check(false)), "it is in 8 bits already")
+        assertNull(GgufPrograms.instead("8da4w", 8_030_000_000, check(false)), "8 GB of weights")
     }
 
     /** The whole way, with a GGUF of one's own (AMIE_TEST_GGUF) and llm2pte installed: a few minutes */

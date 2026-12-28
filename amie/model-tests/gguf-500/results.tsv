@@ -1,0 +1,533 @@
+repo	architecture	Mparameters	file	MB	status	convert_s	peak_gb	cosine_own	llamacpp_ids	llamacpp_cosine_median	llamacpp_cosine_lowest	next_token_same	capital_of_France	warning	why
+RichardErkhov/model-attribution-challenge_-_bloom-560m-gguf	bloom	816	bloom-560m.Q4_K_M.gguf	561	PART	119.285	5.6	1.0000	OK	1.0000	0.9791	7/9	OK 1570 ms: " The answer is not so simple. The French have two capitals: Paris (the capita		
+QuantFactory/bloom-560m-GGUF	bloom	816	bloom-560m.Q4_K_M.gguf	561	PART	122.322	5.7	1.0000	OK	1.0000	0.9585	6/9	OK 1815 ms: " The answer is not so simple. The French have two capitals (Strasbourg and Pa		
+carterprince/cohere-nano-carter	cohere_v2	456	cohere-nano-carter-Q4_K_M.gguf	335	FAIL	-	1.0	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("carterprince-cohere-nano-carter"): its header doesn't say cohere_v2.block_count or cohere_v2.embedding_length or cohere_v2.attention.head_count: no language mo
+unsloth/ERNIE-4.5-0.3B-PT-GGUF	ernie4_5	361	ERNIE-4.5-0.3B-PT-Q4_K_M.gguf	241	OK	190.302	3.44	0.9937	OK	0.9910	0.9827	8/9	OK 575 ms: The capital of France is Paris.		
+bartowski/baidu_ERNIE-4.5-0.3B-PT-GGUF	ernie4_5	361	baidu_ERNIE-4.5-0.3B-PT-Q4_K_M.gguf	241	OK	101.022	3.44	0.9919	OK	0.9891	0.9772	6/9	OK 321 ms: The capital of France is Paris.		
+DevQuasar/baidu.ERNIE-4.5-0.3B-Base-PT-GGUF	ernie4_5	361	baidu.ERNIE-4.5-0.3B-Base-PT.Q4_K_M.gguf	241	OK	101.138	2.95	0.9953	OK	0.9940	0.9900	7/9	OK 330 ms: </begin_of_sentence/>		
+LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF	exaone4	1279	EXAONE-4.0-1.2B-Q4_K_M.gguf	812	OK	338.082	6.74	0.9965	OK	0.9911	0.9460	9/9	OK 2104 ms: The capital of France is **Paris**. 🗼✨		
+bartowski/LGAI-EXAONE_EXAONE-4.0-1.2B-GGUF	exaone4	1279	LGAI-EXAONE_EXAONE-4.0-1.2B-Q4_K_M.gguf	812	OK	186.799	5.97	0.9751	OK	0.9877	0.9217	9/9	OK 1017 ms: The capital of France is **Paris**.		
+tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF	falcon-h1	91	Falcon-H1-Tiny-90M-Instruct-Q4_K_M.gguf	59	PART	178.734	3.68	0.9987	OK	0.9991	0.9959	5/9	OK 798 ms: The capital of France is Paris. It is one of the most populous cities in Europe	initModOptim: warning: tiiuae-falcon-h1-tiny-90m-instruct-gguf: its program answers less like the GGUF (its next token 809 is not among the original's best 5 ([	
+tiiuae/Falcon-H1-0.5B-Instruct-GGUF	falcon-h1	521	Falcon-H1-0.5B-Instruct-Q4_K_M.gguf	315	OK	284.059	7.0	0.9997	OK	0.9998	0.9996	8/9	OK 1798 ms: The capital of France is Paris. It is known for its rich history, culture, and		
+bb-tfs/edge-gguf-open	falcon-h1	521	gemma-3-270m-it-q4_0.gguf	158	OK	128.27	3.4	0.9880	OK	0.9923	0.9848	7/9	OK 814 ms: The capital of France is **Paris**.		
+deadprogram/yzma-tests	gemma2	19	Gemma2-Base-F32.gguf	83	PART	140.033	3.83	0.8493	OK	0.6127	0.3506	0/9	OK 385 ms: APRiolis瀬 outright پاد ritroดอกดอกmapperiffanceDescripcióຢmoi considerada biosy	initModOptim: warning: deadprogram-yzma-tests: its program answers less like the GGUF (its logits are at cosine 0.8493 to the original's, below 0.95): expect an	
+bartowski/gemma-2-2b-it-GGUF	gemma2	2614	gemma-2-2b-it-Q4_K_M.gguf	1709	OK	483.809	5.09	0.9937	OK	0.9940	0.9753	7/9	OK 4284 ms: The capital of France is **Paris**. 🇫🇷		
+MaziyarPanahi/gemma-2-2b-it-GGUF	gemma2	2614	gemma-2-2b-it.Q4_K_M.gguf	1709	OK	248.752	6.44	0.9941	OK	0.9941	0.9709	7/9	OK 2301 ms: The capital of France is **Paris**. 🇫🇷		
+Ali787/pawlet-models	gemma3	13	pawlet-lite-beslenme.gguf	26	FAIL	-	0.76	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ali787-pawlet-models"): its header doesn't say gemma3.block_count or gemma3.embedding_length or gemma3.attention.head_count: no language model of llama.cpp's <
+ggml-org/tinygemma3-GGUF	gemma3	38	tinygemma3-Q8_0.gguf	47	OK	113.223	1.98	0.9996	OK	0.9992	0.9985	9/9	OK 3918 ms: What is this:		
+youshinh/syki-decision	gemma3	116	syki-decision-v1.2-Q4_K_M.gguf	86	OK	227.915	1.74	0.9727	OK	0.9956	0.9464	7/9	OK 436 ms: The capital of France is Paris.		
+ydsook/soc_g21	gemma3	207	gemma-3-270m-latin-q4_0.gguf	121	OK	231.09	2.26	0.9939	OK	0.9941	0.9711	8/9	OK 888 ms: The capital of France is Paris.		
+ggml-org/gemma-3-270m-it-GGUF	gemma3	268	gemma-3-270m-it-Q8_0.gguf	292	OK	230.356	3.18	0.9906	OK	0.9918	0.9450	9/9	OK 1278 ms: The capital of France is Paris.		
+unsloth/gemma-3-270m-it-qat-GGUF	gemma3	268	gemma-3-270m-it-qat-Q4_K_M.gguf	253	OK	253.961	2.42	0.9519	OK	0.9955	0.9505	8/9	OK 2550 ms: The capital of France is Paris.		
+ggml-org/gemma-3-270m-qat-GGUF	gemma3	268	gemma-3-270m-qat-Q4_0.gguf	241	OK	305.635	1.87	0.9985	OK	0.9974	0.9831	8/9	OK 6308 ms: What is the capital of France? What is the capital of France? What is the capi		
+gguf-org/gemma-3-270m-gguf	gemma3	268	gemma-3-270m-q4_k_m.gguf	253	OK	292.98	1.99	0.9964	OK	0.9962	0.9755	8/9	OK 4277 ms: The capital of France is Paris. What is the capital of France? Paris is the ca		
+bartowski/google_functiongemma-270m-it-GGUF	gemma3	268	google_functiongemma-270m-it-Q4_K_M.gguf	253	OK	268.568	2.67	0.9938	OK	0.9888	0.8400	8/9	OK 1230 ms: The capital of France is Paris.		
+agh123/m8s-memento-20251221_184406-gguf	gemma3	268	qwen-memento-ckpt-250-q8_0.gguf	292	OK	278.495	2.22	0.9954	OK	0.9977	0.9882	7/9	OK 1201 ms: The capital of France is Paris.		
+NamaRL/siren-models	gemma3	268	-	-	FAIL	-	-	-	-	-	-	-	-		import
+hoanghai2110/zi-1	gemma3	268	gemma-3-270m-it-Q4_K_M.gguf	253	OK	230.929	3.27	0.9889	OK	0.9788	0.9357	7/9	OK 1231 ms: The capital of France is Paris.		
+NamaRL/nia-models	gemma3	268	nia-cortex-270m-v3-iq4_k_m.gguf	261	OK	262.192	2.65	0.9795	OK	0.9957	0.9566	7/9	OK 2257 ms: Paris: France has always been the birthplace of democracy, and the monarchy ha		
+saturngod/gemma-3-270m-burmese-fix-GGUF	gemma3	268	gemma-3-270m-burmese-fix-Q8_0.gguf	292	OK	234.24	3.37	0.9854	OK	0.9882	0.9800	8/9	OK 1169 ms: What is the Capital of France.		
+KomorAI/CodeThinker-Python-270M	gemma3	268	gemma-3-270m-it.Q4_K_M.gguf	253	OK	256.947	2.57	0.9940	OK	0.9825	0.8721	8/9	OK 1194 ms: The capital of France is Paris.		
+shebxyd/gemma-3-270m-it-cybersec-sft-GGUF	gemma3	268	gemma-3-270m-it-cybersec-sft-Q4_K_M.gguf	261	OK	240.207	3.57	0.9944	OK	0.9925	0.9660	8/9	OK 3510 ms: The capital of France is Paris. The answer is the same as the question: **the 		
+agh123/m8s-memento-gguf	gemma3	268	qwen3-0.6b.Q4_K_M.gguf	397	OK	322.238	2.36	0.9957	OK	0.9937	0.9740	7/9	OK 1659 ms: The capital of France is Paris.		
+alpha-ai/Medical-Diagnosis-COT-Gemma3-270M	gemma3	268	Medical-Diagnosis-COT-Gemma3-270M.Q8_0.gguf	292	OK	257.527	2.61	1.0000	OK	0.9999	0.9999	7/9	OK 4299 ms: Since France is a special place, it must be located in the area of Paris. What		
+lm-kit/gemma-3-270m-instruct-gguf	gemma3	268	gemma-3-270M-it-Q4_K_M.gguf	253	OK	308.047	2.28	0.9776	OK	0.9910	0.5187	9/9	OK 1369 ms: The capital of France is Paris.		
+mxwashington/daisy-270m-e3-gguf	gemma3	268	daisy-270m-e3-Q4_K_M.gguf	253	OK	292.663	2.18	0.9921	OK	0.9892	0.8820	7/9	OK 4351 ms: The capital is Paris. It is the seat of the French Parliament, which is what y		
+24-mohamedyehia/Gloss2Text-V1-Gemma3-270M-GGUF	gemma3	268	Gloss2Text-V1-Gemma3-270M-Q4_K_M.gguf	261	FAIL	-	1.64	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("24-mohamedyehia-gloss2text-v1-gemma3-270m-gguf"): token_embd.weight is (262144, 640), and the model's model.embed_tokens.weight (262145, 640): its config is no
+Luigi/gemma-3-270m-qat-dinercall-ner-v2	gemma3	268	gemma3_v2_q8_0.gguf	285	FAIL	-	1.15	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("luigi-gemma-3-270m-qat-dinercall-ner-v2"): 54 of its tensors have no place in the model: ['blk.0.post_attn_norm.weight', 'blk.0.pre_ffn_norm.weight', 'blk.0.po
+mingxilei/functiongemma-270m-it-unsloth-bnb-4bit-ft-QAT-GGUF	gemma3	268	functiongemma-270m-it.Q4_K_M.gguf	253	OK	291.095	2.29	0.9942	OK	0.9950	0.9104	8/9	OK 522 ms:		
+SeiriosAster/bu-actions	gemma3	268	bu-actions-round3.gguf	292	OK	254.465	2.6	0.9952	OK	0.9966	0.9914	7/9	OK 1175 ms: The capital of France is Paris.		
+thantzinphyo/Hey-Function-270M	gemma3	268	Hey-Function-270M-v2-Q4_K_M.gguf	253	OK	255.616	3.21	0.9966	OK	0.9951	0.9661	9/9	OK 7159 ms: Paris, France.<end_of_turn>What is the capital of France? Paris, France.<end_o		
+inboxpraveen/Kavach-PII-270M-GGUF	gemma3	268	Kavach-PII-270M-Q4_K_M-emb_q4_0.gguf	177	OK	316.143	2.5	0.9966	OK	0.9965	0.9424	7/9	OK 1531 ms: [{"label":"ADDRESS","text":"Paris"}]		
+Flexan/marioparreno-emojify-sft-GGUF	gemma3	268	emojify-sft.Q4_K_M.gguf	253	OK	325.732	2.43	0.9974	OK	0.9973	0.9918	9/9	OK 594 ms: Paris		
+acon96/Home-FunctionGemma-270m	gemma3	268	Home-FunctionGemma-270m.q4_0.gguf	242	OK	309.42	2.48	0.9994	OK	0.9984	0.9915	9/9	OK 1206 ms: the capital of France is currently open		
+tardellirs/aac-board-generator-770m-ptbr-GGUF	gemma3	772	aac-board-generator-770m-ptbr-Q4_K_M.gguf	561	PART	394.202	3.68	0.9956	differ	0.9954	0.9489	6/9	OK 1667 ms: The capital of France is Paris.		
+lmstudio-community/gemma-3-1b-it-GGUF	gemma3	1000	gemma-3-1b-it-Q4_K_M.gguf	806	OK	465.987	3.63	0.9977	OK	0.9971	0.9904	8/9	OK 5793 ms: The capital of France is **Paris**. It’s a very popular and important question		
+mohitskaushal/slm-edge-gguf-seed42	gemma3	1000	qwen2_seed42_Q4_K_M.gguf	398	OK	239.51	4.39	0.9986	OK	0.9982	0.9950	8/9	OK 1151 ms: The capital of France is Paris.		
+iman1377/Optimized-Persian-LLM	gemma3	1000	Optimized-Persian-LLM-1B-Q4_0.gguf	720	OK	428.009	3.41	0.9987	OK	0.9984	0.9936	8/9	OK 2280 ms: The capital of France is Paris.		
+DavidAU/Gemma-3-1b-it-MAX-NEO-Imatrix-GGUF	gemma3	1000	Gemma-3-1b-it-MAX-NEO-D_AU-Q4_K_M-imat.gguf	1089	OK	393.528	3.48	0.9981	OK	0.9969	0.9891	9/9	OK 2655 ms: The capital of France is **Paris**.		
+akal-lm/Akal-1B-GGUF	gemma3	1000	akal-1b-q4_k_m.gguf	806	OK	317.963	3.35	0.9979	OK	0.9970	0.9926	8/9	OK 2890 ms: The capital of France is **Paris**.		
+bartowski/google_gemma-3-1b-it-qat-GGUF	gemma3	1000	google_gemma-3-1b-it-qat-Q4_K_M.gguf	806	OK	261.402	4.22	0.9989	OK	0.9978	0.9957	9/9	OK 4051 ms: The capital of France is **Paris**.		
+mesaketk/TinyHealth	gemma3	1000	tinyhealth-270m-ft-v51-q4_k_m.gguf	253	OK	160.307	2.17	0.9706	OK	0.9917	0.8612	9/9	OK 943 ms: The capital of France is Paris.		
+arbo-team/gemma-3-1b-makna-gandul-gguf	gemma3	1000	gemma3_1b_v5_e2_q8_0.gguf	1078	OK	238.211	3.94	0.9980	OK	0.9977	0.9917	9/9	OK 1262 ms: The capital of France is Paris.		
+mradermacher/MiLMMT-46-1B-v1.0-GGUF	gemma3	1000	MiLMMT-46-1B-v1.0.Q4_K_M.gguf	806	OK	245.558	4.93	0.9999	OK	0.9999	0.9999	9/9	OK 752 ms:		
+mattritchey/next-1b-Q4_K_M-GGUF	gemma3	1000	next-1b-q4_k_m.gguf	806	OK	317.725	3.53	0.9968	OK	0.9947	0.9709	8/9	OK 2993 ms: The capital of France is Paris.		
+Refusa/gemma-3-1b-it-over-refusal-gguf	gemma3	1000	gemma-3-1b-it-Q4_K_M.gguf	806	OK	341.146	4.22	0.9970	OK	0.9964	0.9922	8/9	OK 3385 ms: The capital of France is **Paris**. It’s a common misconception that Paris is 		
+lm-kit/gemma-3-1b-instruct-gguf	gemma3	1000	gemma-3-it-1B-Q4_K_M.gguf	806	OK	223.235	4.99	0.9970	OK	0.9964	0.9922	8/9	OK 3631 ms: The capital of France is **Paris**. It’s a common misconception that Paris is 		
+mradermacher/gemma-3-1b-ghana-mt-GGUF	gemma3	1001	gemma-3-1b-ghana-mt.Q4_K_M.gguf	815	OK	246.479	4.13	0.9953	OK	0.9947	0.9741	7/9	OK 2904 ms: A naayirɛ yɛ amansia wɔ ahenkwaa afrɛ no Paris.		
+RTorney/Tarkh-Agent-Mobile-GGUF	gemma3	2000	Tarkh-Slides-2B-v2-Q4_K_M.gguf	1285	OK	199.782	7.8	0.9705	OK	0.9744	0.9290	8/9	OK 1445 ms: The capital of France is **Paris**.		
+ggml-org/gemma-3-4b-it-GGUF	gemma3	3880	gemma-3-4b-it-Q4_K_M.gguf	2490	OK	333.527	8.87	0.9918	OK	0.9913	0.9794	9/9	OK 4594 ms: The capital of France is **Paris**. It's a hugely popular and important city! 		
+unsloth/gemma-3-4b-it-GGUF	gemma3	3880	gemma-3-4b-it-Q4_K_M.gguf	2490	OK	335.597	8.72	0.9908	OK	0.9904	0.9804	8/9	OK 3651 ms: The capital of France is **Paris**. It's a hugely popular and important city!		
+QuantFactory/pythia-160m-GGUF	gptneox	162	pythia-160m.Q4_K_M.gguf	110	OK	49.306	2.13	1.0000	OK	1.0000	1.0000	7/9	OK 250 ms: (1:00 am) - The capital of France is the city, and it has a population about 3.		
+PrunaAI/ThisIsATest-dclm-id-410m-GGUF-smashed	gptneox	405	dclm-id-410m.Q4_K_M.gguf	267	OK	90.204	3.1	0.9999	OK	0.9995	0.9991	9/9	OK 921 ms: The capital of France is Paris. It is the capital of France and the largest cit		
+ibm-granite/granitelib-rag-r1.0	granite	14	Lora-bf16.gguf	21	FAIL	-	0.72	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ibm-granite-granitelib-rag-r1-0"): its header doesn't say granite.block_count or granite.embedding_length or granite.attention.head_count: no language model of
+ibm-granite/granite-4.0-350m-GGUF	granite	352	granite-4.0-350m-Q4_K_M.gguf	237	OK	132.971	3.89	0.9980	OK	0.9940	0.9745	7/9	OK 698 ms: The capital of France is Paris. Paris is the largest city in France and is loca		
+ibm-granite/granite-4.0-350m-base-GGUF	granite	352	granite-4.0-350m-base-Q4_K_M.gguf	237	OK	138.217	3.78	0.9970	OK	0.9950	0.9935	9/9	OK 740 ms: Answer: Paris What is the capital of France? Answer: Paris What is the capital 		
+ibm-granite/granite-4.0-h-350m-GGUF	granitehybrid	340	granite-4.0-h-350m-Q4_K_M.gguf	223	PART	194.855	4.54	0.9987	OK	0.9989	0.9932	8/9	OK 601 ms: The capital of France is Paris.		
+ibm-granite/granite-4.0-h-350m-base-GGUF	granitehybrid	340	granite-4.0-h-350m-base-Q4_K_M.gguf	223	PART	364.725	4.22	0.9998	OK	0.9998	0.9997	3/9	OK 2543 ms: - Lebanons nackt ficken Erotik cigaret DERP DERP Hindered safezone practition 	initModOptim: warning: ibm-granite-granite-4-0-h-350m-base-gguf: its program answers less like the GGUF (its next token 95489 is not among the original's best 5	
+Abdullahu5mani/FlowScribe-350M-GGUF	granitehybrid	340	flowscribe-350m-Q4_K_M.gguf	223	OK	373.261	4.01	0.9990	OK	0.9994	0.9974	8/9	OK 1210 ms: The capital of France is Paris.		
+bartowski/granite-3.1-1b-a400m-instruct-GGUF	granitemoe	1335	granite-3.1-1b-a400m-instruct-Q4_K_M.gguf	822	OK	1311.465	7.28	0.9992	OK	0.9987	0.9902	8/9	OK 5827 ms: The capital of France is Paris. It's known for its iconic landmarks like the E		
+bartowski/granite-3.0-1b-a400m-instruct-GGUF	granitemoe	1335	granite-3.0-1b-a400m-instruct-Q4_K_M.gguf	822	OK	1544.15	4.81	0.9963	OK	0.9927	0.9825	9/9	OK 1997 ms: The capital of France is Paris.		
+TreyPrograms/HAVOC-1B-A400M-GGUF	granitemoe	1335	havoc-1b-a400m-Q4_K_M.gguf	822	OK	1523.301	5.33	0.9981	OK	0.9973	0.9901	9/9	OK 1430 ms: Paris.		
+bartowski/tencent_Hunyuan-0.5B-Instruct-GGUF	hunyuan-dense	539	tencent_Hunyuan-0.5B-Instruct-Q4_K_M.gguf	355	PART	247.806	4.3	0.9777	OK	0.9704	0.8466	5/9	OK 998 ms: <answer> The capital of France is **Paris**. </answer>		
+gabriellarson/Hunyuan-0.5B-Instruct-GGUF	hunyuan-dense	539	Hunyuan-0.5B-Instruct-Q4_K_M.gguf	355	OK	135.728	4.16	0.9902	OK	0.9786	0.9470	5/9	OK 544 ms: <answer> The capital of France is **Paris**. </answer>		
+hsilvosa/feishengmt-v2-1.2B-GGUF	hunyuan-dense	1179	feishengmt-v2.6-1.2B-Q4_K_M.gguf	765	OK	153.72	5.53	0.9982	OK	0.9969	0.9953	7/9	OK 876 ms: The capital of France is Paris.		
+IFM/Jais-3-0.9B-GGUF	k2-horizon	1100	Jais-3-0.9B-Q4_K_M.gguf	666	OK	196.269	2.29	0.9811	OK	0.9870	0.9380	8/9	OK 1688 ms: It is Paris. — The user This is a riddle. What is the capital of France? Answe		
+IFM/K2-Horizon-0.9B-GGUF	k2-horizon	1100	K2-Horizon-1B-Q4_K_M.gguf	666	OK	196.872	2.26	0.9928	OK	0.9946	0.9423	7/9	OK 1015 ms: The capital of France is Paris.		
+Walkowicz/kairos-phronesis-2.0-nano	k2-horizon	1100	kairos-phronesis-2.0-nano.Q5_K_M.gguf	773	PART	182.291	3.22	0.9995	OK	0.9973	0.9778	4/9	OK 1374 ms: - What is the capital of France? - What is the capital of France? - What is th		
+LiquidAI/LFM2-700M-GGUF	lfm2	742	LFM2-700M-Q4_K_M.gguf	469	OK	82.651	3.93	0.9988	OK	0.9985	0.9899	9/9	OK 963 ms: The capital of France is Paris. It's a major city located in the northern centr		
+LiquidAI/LFM2.5-1.2B-Instruct-GGUF	lfm2	1170	LFM2.5-1.2B-Instruct-Q4_K_M.gguf	731	OK	120.955	3.1	0.9957	OK	0.9943	0.9623	8/9	OK 984 ms: The capital of France is **Paris**.		
+LiquidAI/LFM2.5-1.2B-Thinking-GGUF	lfm2	1170	LFM2.5-1.2B-Thinking-Q4_K_M.gguf	731	OK	117.129	3.0	0.9927	OK	0.9922	0.9810	9/9	OK 1537 ms: <think> Okay, the user is asking what the capital of France is. Let me think. 		
+Flexan/StentorLabs-Stentor-12M-Instruct-GGUF	llama	12	Stentor-12M-Instruct.Q4_K_M.gguf	12	PART	121.717	1.01	1.0000	differ	1.0000	0.9998	9/9	OK 430 ms: I can't help with a safe alternative related to the war, a world that is a good		
+mradermacher/Tiny-LLM-GGUF	llama	13	Tiny-LLM.Q4_K_M.gguf	12	OK	31.253	1.31	0.9998	OK	1.0000	0.9997	9/9	OK 449 ms: The first of the 1980s, the 1990s, and the 1990s. The first of the 1970s		
+jnjj/xd_v2	llama	13	unsloth.Q4_K_M.gguf	12	OK	20.097	1.32	0.9999	OK	0.9999	0.9994	9/9	OK 39 ms: Due to the world of the world? ### Response: Due to the world, Dorator: Due to t		
+Thox-ai/thox-device-models	llama	16	thoxclip-9m-role.gguf	10	OK	80.446	1.09	0.9999	OK	0.9998	0.9986	9/9	OK 286 ms: I do not know that. I will not guess. </user/> what about the temperature </tho		
+RichardErkhov/alan918727_-_TinyStories-LLaMA2-20M-256h-4l-colab-gguf	llama	20	TinyStories-LLaMA2-20M-256h-4l-colab.Q4_K_M.gguf	14	OK	70.937	1.04	1.0000	OK	0.9999	0.9985	9/9	OK 461 ms: As all of the time year, Jake was a little girl and she was very excited. When 		
+ggml-org-dev/stories15M	llama	24	stories15M-q8_0.gguf	27	OK	66.617	1.2	0.9999	OK	0.9989	0.9205	8/9	OK 406 ms: We are going to visit our nation. It is a very special place. Mummy and Daddy t		
+ggml-org-dev/tiny-llamas	llama	24	stories15M-q4_0.gguf	19	OK	64.335	1.5	0.9999	OK	0.9998	0.9823	8/9	OK 386 ms: It is a very special day. Today,weight was going to the zoo! Moon was so excite		
+Jadro-ML/Nejtron-1-25M-Base-GGUF	llama	25	Nejtron-1-25M-Base-Q4_K_M.gguf	16	OK	64.562	1.37	0.9999	OK	0.9998	0.9973	8/9	OK 259 ms: ” Her mom smiled and said, “It is a special cap that will help you stay healthy		
+Jadro-ML/Nejtron-1-25M-Instruct-GGUF	llama	25	Nejtron-1-25M-Instruct-Q4_K_M.gguf	16	OK	63.019	1.41	0.9999	OK	0.9997	0.9991	9/9	OK 174 ms: That is a special cap that keeps the world safe. It has a flat surface and no w		
+soKKett/futo-keyboard-lm-ru	llama	36	ru_keyboard_Q4_K_M.gguf	24	OK	50.273	1.47	0.9998	OK	0.9997	0.9978	9/9	OK 239 ms: ????????????????????????????????????????		
+textilelabs/Loom-Spark-4.5	llama	39	loom-spark-4.5-q4_k_m.gguf	26	OK	78.96	1.5	0.9997	OK	0.9997	0.9990	8/9	OK 409 ms: . ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( (		
+erukude/multiagent-orchestrator	llama	45	multiagent-orchestrator.gguf	90	FAIL	-	0.76	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("erukude-multiagent-orchestrator"): its header doesn't say llama.block_count or llama.embedding_length or llama.attention.head_count: no language model of llama
+erukude/assert-ai	llama	45	assert-ai-1b.gguf	90	FAIL	-	0.7	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("erukude-assert-ai"): its header doesn't say llama.block_count or llama.embedding_length or llama.attention.head_count: no language model of llama.cpp's <- Pyth
+mogaqu1/sigmoida-loh-50m	llama	50	model-q8_0.gguf	54	PART	43.907	1.54	0.9998	-	-	-	-	OK 161 ms: - The advanced code: a frame of a code, a code, a code, a code, a code, a c		
+mogaqu1/sigmoida-loh-50m-better-version	llama	50	model-q8_0.gguf	54	OK	48.702	1.53	0.9999	OK	0.9998	0.9997	8/9	OK 279 ms: - The capital of the francial capital of the francial capital of the francial c		
+SupraLabs/supra-50m-instruct-gguf	llama	52	Supra-50M-q4_k_m.gguf	37	OK	112.51	1.65	0.9997	OK	0.9996	0.9953	9/9	OK 876 ms: - The capital of France is Paris. - The capital of France is New York City. - T		
+SupraLabs/supra-title-50M-pre-gguf	llama	52	SupraTitle-50M-Q4_K_M.gguf	37	OK	139.506	1.21	0.9993	OK	0.9989	0.9934	7/9	OK 228 ms: Is The Capital of France		
+SupraLabs/Supra-1.5-50M-instruct-exp-gguf	llama	52	Supra-1.5-50M-Instruct-exp.Q4_K_M.gguf	37	OK	120.471	1.26	0.9996	OK	0.9997	0.9969	7/9	OK 785 ms: - Paris - London - London - Paris Please note that the capital of France is not		
+Jar-ai/Supra-50M-Reasoning-GGUF	llama	52	Supra-50M-Reasoning-Q4_K_M.gguf	37	OK	128.645	1.22	0.9996	OK	0.9994	0.9922	9/9	OK 705 ms: - The capital of France is Paris. - The capital of France is New York City. - T		
+Jadro-ML/Nejtron-1-50M-Base-GGUF	llama	52	Nejtron-1-50M-Base-Q4_K_M.gguf	32	OK	159.333	1.09	0.9998	OK	0.9996	0.9912	9/9	OK 500 ms: ” Her mom smiled and said, “It is a special place where people come to show the		
+Jadro-ML/Nejtron-1-50M-Instruct-GGUF	llama	52	Nejtron-1-50M-Instruct-Q4_K_M.gguf	32	OK	130.592	1.72	0.9997	OK	0.9993	0.9977	9/9	OK 398 ms: I do not know what a portian is. I am a very small model and I only know simple		
+textilelabs/Loom-Spark-4.5-XL	llama	54	loom-spark-4.5-xl-q4_k_m.gguf	35	OK	109.434	1.4	0.9998	OK	0.9997	0.9860	8/9	OK 524 ms: ........................................		
+typeof/Monad-GGUF	llama	57	monad-Q4_K_M.gguf	35	OK	669.418	3.29	0.9981	OK	0.9987	0.9962	8/9	OK 1905 ms: <think> plural: "capital of France" Simple retrieval task. Geographic + admini		
+ushastoek/russian-keyboard-learning	llama	57	ru_keyboard_Q6_K.gguf	50	FAIL	-	1.17	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ushastoek-russian-keyboard-learning"): output.weight is (15008, 512), and the model's lm_head.weight (14979, 512): its config is not all in the GGUF <- PythonC
+RichardErkhov/double7_-_vicuna-68m-gguf	llama	68	vicuna-68m.Q4_K_M.gguf	46	OK	46.399	1.6	0.9997	OK	0.9995	0.9992	9/9	OK 443 ms: The French government is the largest and most powerful country in the world, wi		
+textilelabs/Loom-Weave-4.5	llama	69	loom-weave-4.5-q4_k_m.gguf	44	OK	184.435	1.19	0.9999	OK	0.9998	0.9990	9/9	OK 180 ms: the		
+Jar-ai/RusMind-Zernyshko-GGUF	llama	83	RusMind-Zernyshko-f16-Q4_K_M.gguf	54	PART	51.125	1.68	0.9999	-	-	-	-	OK 197 ms: The capital of France is a crucial intelligence of the Russian Federation. This		
+KazumaNaka/nazuna	llama	83	nazuna-small-q4_k_m.gguf	54	PART	92.734	1.36	0.9761	differ	0.9969	0.9772	8/9	OK 329 ms:		
+wejjit/rtc2022-kirk-ballerina-GGUF	llama	95	kirk-ballerina.Q4_K_M.gguf	65	OK	264.556	1.28	0.9998	OK	0.9998	0.9994	9/9	OK 1067 ms: The French Revolution is the most important factor in the formation of the Fre		
+textilelabs/Loom-Tapestry-4.5	llama	100	loom-tapestry-4.5-q4_k_m.gguf	62	OK	207.123	1.79	0.9996	OK	0.9997	0.9992	9/9	OK 144 ms:		
+nkthebass/tinybrainbot-100m-v6-base	llama	100	tinybrainbot-100m-v6-base-Q4_K_M.gguf	66	OK	114.088	1.7	0.9998	OK	0.9997	0.9981	9/9	OK 749 ms: Answer: Paris. What is the capital of France? Paris. Question: Which city serve		
+VertexAGI/quartz-micro-preview-v2-base	llama	100	quartz-micro-preview-v2-base-q4_k_m.gguf	67	OK	121.718	1.61	0.9999	OK	0.9998	0.9991	9/9	OK 852 ms: The capital of France is the capital of France, which is located in the heart o		
+VertexAGI/quartz-micro-preview-v2	llama	100	quartz-micro-preview-v2-q4_k_m.gguf	67	OK	146.276	1.47	0.9999	OK	0.9998	0.9984	8/9	OK 318 ms: The capital of France is Paris.		
+VertexAGI/quartz-micro-preview-v3	llama	100	quartz-micro-preview-v3-q4_k_m.gguf	67	OK	200.227	0.98	0.9997	OK	0.9995	0.9985	7/9	OK 265 ms: The capital of France is Paris.		
+VertexAGI/quartz-micro-preview-v3-base	llama	100	quartz-micro-preview-v3-base-q4_k_m.gguf	67	OK	123.814	1.29	0.9998	OK	0.9996	0.9993	8/9	OK 956 ms: The capital of France is Paris, France. What is the capital of France? The capi		
+KBlueLeaf/TIPO-100M	llama	100	TIPO-100M-F16.gguf	202	OK	119.858	1.12	0.9997	OK	0.9997	0.9983	8/9	OK 979 ms: copyrights: original artist: kouno (masao) aspect ratio: 0.7 rating: sensitive 		
+wikimind/wikimind-4-100M-completion-GGUF	llama	101	wikimind-4-100M-completion-Q4_K_M.gguf	65	OK	74.311	1.44	0.9999	OK	0.9998	0.9988	9/9	OK 553 ms: Selon les statistiques de l'Insee, la France est le 2e pays le plus peuplé au m		
+jingyaogong/MiniMind2-gguf	llama	104	MiniMind2.gguf	208	OK	81.349	1.89	0.9878	OK	0.9964	0.9858	6/9	OK 173 ms: The capital of France is Paris.		
+Jadro-ML/Nejtron-1-100M-Instruct-GGUF	llama	105	Nejtron-1-100M-Instruct-Q4_K_M.gguf	65	OK	145.269	1.46	0.9995	OK	0.9988	0.9870	8/9	OK 392 ms: The capital of France is Paris. It is a very big city with many tall buildings.		
+Jadro-ML/Nejtron-1-100M-Base-GGUF	llama	105	Nejtron-1-100M-Base-Q4_K_M.gguf	65	OK	187.86	1.34	0.9997	OK	0.9991	0.9981	9/9	OK 872 ms: ” The old man smiled and said, “It’s a special capion that I wear when I travel		
+thecsguy/makase-v2-GGUF	llama	110	makase-135M-v2-Q4_0.gguf	64	OK	160.63	1.66	0.9870	OK	0.9980	0.9856	8/9	OK 141 ms: H2		
+opencompose/compose1	llama	123	compose1-q4_k_m.gguf	84	OK	124.846	1.66	0.9999	OK	0.9998	0.9987	8/9	OK 547 ms: The capital of France is Paris.		
+Thox-ai/thox-micro-125m	llama	124	thox-micro-125m.Q4_K_M.gguf	85	OK	118.632	1.59	0.9999	OK	0.9994	0.9827	8/9	OK 2086 ms: The French capital of France is the capital of the French territory. It is the		
+abcsnoobai/Noobie-1-GGUF	llama	125	Noobie-1-Q4_K_M.gguf	81	OK	174.846	1.23	0.9994	OK	0.9992	0.9983	8/9	OK 924 ms: <//im_start/> <//im_start/> <//im_start/> <//im_start/> <//im_start/>		
+textilelabs/Loom-Crucible-4.5	llama	130	loom-crucible-4.5-q4_k_m.gguf	81	OK	292.869	2.53	0.9999	OK	0.9992	0.9984	8/9	OK 194 ms:		
+QuantFactory/AMD-Llama-135m-code-GGUF	llama	134	AMD-Llama-135m-code.Q4_K_M.gguf	86	OK	128.104	1.81	0.9978	OK	0.9991	0.9963	8/9	OK 818 ms: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,		
+bartowski/AMD-Llama-135m-GGUF	llama	134	AMD-Llama-135m-Q4_K_M.gguf	86	PART	67.183	2.05	0.9989	OK	0.9978	0.9921	5/9	OK 564 ms: The capital of France is Paris. It is the largest city in France and the most p		
+unsloth/SmolLM2-135M-Instruct-GGUF	llama	135	SmolLM2-135M-Instruct-Q4_K_M.gguf	105	OK	274.727	1.57	0.9968	OK	0.9994	0.9885	7/9	OK 1509 ms: The capital of France is Paris. It is located in the northern part of the coun		
+QuantFactory/SmolLM2-135M-GGUF	llama	135	SmolLM2-135M.Q4_K_M.gguf	105	OK	269.698	1.54	0.9956	OK	0.9979	0.9876	8/9	OK 1313 ms: The capital of France is Paris. What is the capital of France? Paris is the ca		
+KrynexLabs/KrynexAI-1.4-150M-Mobile-Model	llama	135	KrynexAI-1.4-150M-Mobile-Model.Q4_K_M.gguf	105	OK	361.124	1.77	0.9915	OK	0.9977	0.9625	8/9	OK 1567 ms: The capital of France is Paris. What is the name of the French language? Frenc		
+mradermacher/SLM4ALL-v1-i1-GGUF	llama	135	SLM4ALL-v1.i1-Q4_K_M.gguf	105	OK	309.78	1.74	0.9941	OK	0.9968	0.9912	9/9	OK 1153 ms: The capital of France is Paris.		
+OpenSilly/Silly-135M-GGUF	llama	135	silly-135m-q4_k_m.gguf	105	OK	263.25	2.59	0.9906	OK	0.9990	0.9793	7/9	OK 1419 ms: The capital of France is Paris. It's a city that has been a major center of cu		
+second-state/SmolLM-135M-Instruct-GGUF	llama	135	SmolLM-135M-Instruct-Q4_K_M.gguf	105	OK	284.496	1.93	0.9813	OK	0.9968	0.9288	7/9	OK 442 ms: The capital of France is Paris.		
+HuggingFaceTB/smollm-135M-instruct-v0.2-Q8_0-GGUF	llama	135	smollm-135m-instruct-add-basics-q8_0.gguf	145	OK	287.677	1.81	0.9993	OK	0.9992	0.9870	9/9	OK 1441 ms: The capital of France is Paris, which is the largest city in France and the se		
+gk-hface/KuralGPT	llama	135	model-f16.gguf	271	OK	296.932	2.02	0.9926	OK	0.9991	0.9878	8/9	OK 457 ms: The capital of France is Paris.		
+Lucasgitguy-co/wiki-model-GGUF	llama	135	wiki-model-Q4_K_M.gguf	105	OK	262.384	2.39	0.9974	OK	0.9991	0.9604	8/9	OK 250 ms:		
+RichardErkhov/Avibhi_-_SmolLM2-ORPO-truthyv0.1-gguf	llama	135	SmolLM2-ORPO-truthyv0.1.Q4_K_M.gguf	105	OK	295.832	1.96	0.9862	OK	0.9981	0.9517	8/9	OK 2303 ms: What is the capital of Italy?forty-three forty-three forty-three forty-three f		
+QuantFactory/SmolLM2-Prompt-Enhance-GGUF	llama	135	SmolLM2-Prompt-Enhance.Q4_K_M.gguf	105	OK	308.503	1.81	0.9959	OK	0.9991	0.9896	6/9	OK 1715 ms: The capital of France is Paris. It is a city with many buildings and bridges, 		
+RichardErkhov/saikatkumardey_-_SmolLM2-FT-orca-v2-gguf	llama	135	SmolLM2-FT-orca-v2.Q4_K_M.gguf	105	OK	338.026	1.72	0.9962	OK	0.9991	0.9253	8/9	OK 2244 ms: The capital of France is Paris. It is located in the region of Normandy and is		
+RichardErkhov/thisguyrob_-_SmolLM2-FT-MyDataset-gguf	llama	135	SmolLM2-FT-MyDataset.Q4_K_M.gguf	105	OK	362.775	1.65	0.9917	OK	0.9974	0.9806	9/9	OK 1472 ms: The capital of France is Paris. It's located in the south-west of France and i		
+RichardErkhov/MunirAbobaker_-_SmolLM2-FT-python-instructions-gguf	llama	135	SmolLM2-FT-python-instructions.Q4_K_M.gguf	105	OK	339.991	1.93	0.9966	OK	0.9976	0.9397	7/9	OK 1476 ms: France is a country in Western Europe. It is located in the North of the conti		
+VertexAGI/prism-caption-3-pico	llama	135	prism_caption_3_pico_Q4_K_M.gguf	105	OK	148.619	2.76	0.9767	OK	0.9994	0.9715	9/9	OK 208 ms: The Capital of France		
+RichardErkhov/Dayyyan_-_sft_model-gguf	llama	135	sft_model.Q4_K_M.gguf	105	OK	296.072	1.9	0.9995	OK	0.9995	0.9812	6/9	OK 1396 ms: The capital of France is Paris. Paris is the capital of France, and it is the 		
+RichardErkhov/Tran1234_-_SmolLM2-FT-MyDataset-gguf	llama	135	SmolLM2-FT-MyDataset.Q4_K_M.gguf	105	OK	265.145	1.87	0.9954	OK	0.9991	0.9130	9/9	OK 1441 ms: The capital of France is Paris. It's the largest city in France and the countr		
+DevQuasar-2/prithivMLmods.SmolLM2_135M_Grpo_Gsm8k-GGUF	llama	135	prithivMLmods.SmolLM2_135M_Grpo_Gsm8k.Q4_K_M.gguf	105	OK	285.214	1.74	0.9948	OK	0.9994	0.9619	8/9	OK 1495 ms: The capital of France is Paris. It is located in the northern part of the coun		
+RichardErkhov/TTThunderstrike_-_SmolLM2-FT-MyDataset-gguf	llama	135	SmolLM2-FT-MyDataset.Q4_K_M.gguf	105	OK	282.379	1.64	0.9954	OK	0.9991	0.9130	9/9	OK 1353 ms: The capital of France is Paris. It's the largest city in France and the countr		
+AssistantsLab/SmolLM2-135M-humanized_GGUF	llama	135	smollm2-135m-humanized-q4_k_m.gguf	105	OK	257.737	2.96	0.9908	OK	0.9986	0.9800	9/9	OK 1341 ms: The capital of France is Paris. It's a city that's steeped in history, culture		
+prithivMLmods/SmolLM2-Rethink-135M-GGUF	llama	135	SmolLM2-Rethink-135M.Q4_K_M.gguf	105	OK	264.298	2.44	0.9928	OK	0.9987	0.9881	9/9	OK 1342 ms: <think> Okay, the user is asking about the capital of France. Let me start by 		
+RichardErkhov/knight7561_-_SmolLM2_python_coder-gguf	llama	135	SmolLM2_python_coder.Q4_K_M.gguf	105	OK	278.045	1.81	0.9984	OK	0.9984	0.9810	7/9	OK 1506 ms: The capital of France is Paris. It is located in the south-west of France. ## 		
+Thox-ai/ThoxNano-135M	llama	135	ThoxNano-135M.Q4_K_M.gguf	105	OK	276.405	2.02	0.9976	OK	0.9983	0.9717	9/9	OK 1429 ms: Paris. It is the capital of France, and it is the largest city in the country.		
+RichardErkhov/farihdzaky_-_nekozutranslate_small-gguf	llama	135	nekozutranslate_small.Q4_K_M.gguf	105	OK	159.067	1.77	0.9967	OK	0.9994	0.9920	9/9	OK 272 ms: The capital of France is Paris.		
+prithivMLmods/trlm-135m-GGUF	llama	135	trlm-135m.Q4_K_M.gguf	105	OK	267.32	2.8	0.9974	OK	0.9985	0.9739	8/9	OK 1316 ms: The capital of France is Paris. Let me start by recalling the history and geog		
+usermma/Quark-135m-GGUF	llama	135	quark-135m-q4_k_m.gguf	106	OK	142.592	2.96	0.9996	OK	0.9991	0.9984	7/9	OK 475 ms: </assistant/> In the French language, the capital of France is called the City 		
+MrMeOrYou/emma-3-GGUF	llama	150	emma-3-Q4_K_M.gguf	95	OK	81.554	2.18	0.9995	OK	0.9987	0.9886	6/9	OK 102 ms:		
+QuantFactory/Biggie-SmoLlm-0.15B-Base-GGUF	llama	152	Biggie-SmoLlm-0.15B-Base.Q4_K_M.gguf	118	OK	320.931	2.69	0.9988	OK	0.9986	0.9634	7/9	OK 1808 ms: /Capital//L’Algois (1860) / /Area//4,579,200 km2 (1,300,00		
+OuteAI/Lite-Mistral-150M-v2-Instruct-GGUF	llama	157	Lite-Mistral-150M-v2-Instruct-Q4_K_M.gguf	99	OK	126.332	1.58	0.9997	OK	0.9997	0.9952	9/9	OK 190 ms:		
+GlowingLanternAIQuest/FriendModel-112M-GGUF	llama	163	friendmodel-112m-q8_0.gguf	175	OK	260.575	2.78	0.9999	OK	0.9999	0.9996	7/9	OK 1466 ms: , such to go still, with more, in a new place, I don't know, I'm here to liste		
+QuantFactory/turn-detector-GGUF	llama	163	turn-detector.Q4_K_M.gguf	125	OK	346.463	1.48	0.9932	OK	0.9990	0.9914	8/9	OK 696 ms: what is the capital of austin		
+Mungert/SmolDocling-256M-preview-GGUF	llama	163	SmolDocling-256M-preview-q4_k_m.gguf	117	OK	300.289	1.71	0.9986	OK	0.9955	0.9727	9/9	OK 1548 ms: Assistant: France. User: What is the capital of France? Assistant: Paris. User		
+DAPTIME/DevanshAI	llama	163	DevanshAI-v4-Q8_0.gguf	805	OK	166.471	5.06	0.9971	OK	0.9974	0.9888	9/9	OK 1060 ms: The capital of France is Paris. \boxed{\text{Paris}}		
+ibm-granite/granite-docling-258M-GGUF	llama	164	granite-docling-258M-BF16.gguf	332	FAIL	-	1.67	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ibm-granite-granite-docling-258m-gguf"): its tokenizer cuts words the way of "granite-docling", which is not known here; known: codeshell, command-r, dbrx, dee
+RichardErkhov/ivnle_-_tinystories-lay8-hs512-hd8-33M-gguf	llama	165	tinystories-lay8-hs512-hd8-33M.Q4_K_M.gguf	119	OK	120.466	1.83	0.9999	OK	0.9998	0.9996	9/9	OK 2949 ms: Lily and Tom were best friends. They liked to play with their toy cars and pre		
+SysTeam/secret-suslik-klox-munlox-distill-claude-fable-5-1-gpt-6-astra-petuh-2-5	llama	180	secret-suslik-model-klox-munlox-distill-claude-fable-5.1-gpt-6-astra-petuh-2.5-claude-mythos-5-gemini-3.5-pro-qwen-3.8-deepseek-v4-pro-kimi-k3-67b.gguf	364	OK	194.031	1.84	0.9996	OK	0.9995	0.9966	9/9	OK 313 ms:		
+Lapqka88/Stad-AI-200M-V5	llama	198	Stad-AI-200M-V5-Q4_K_M.gguf	150	OK	465.242	4.16	0.9950	OK	0.9992	0.9901	9/9	OK 370 ms: Paris		
+FileFerry/Fyrra-Elia-1-200M	llama	200	Fyrra-Elia-1-200M-Bilingual-F32.gguf	800	OK	73.367	1.98	0.9964	OK	0.9968	0.9231	7/9	OK 191 ms:		
+KBlueLeaf/TIPO-200M-ft2	llama	203	TIPO-200M-ft2-F16.gguf	406	OK	196.433	1.55	0.9998	OK	0.9996	0.9957	8/9	OK 1080 ms: aspect ratio: 0.7 rating: sensitive artist: kuroi (liar-player) copyrights: or		
+KBlueLeaf/TIPO-200M	llama	203	TIPO-200M-40Btok-F16.gguf	406	OK	194.865	1.91	0.9997	OK	0.9995	0.9929	8/9	OK 1097 ms: rating: sensitive aspect ratio: 0.7 artist: kuroi (liar-player) characters: qu		
+mradermacher/KrynexAI-1.5-250M-Instruct-Mobile-GGUF	llama	230	KrynexAI-1.5-250M-Instruct-Mobile.Q4_K_M.gguf	156	OK	346.15	1.71	0.9999	OK	0.9998	0.9997	9/9	OK 1912 ms: The capital of France is Paris. It is the largest city in Europe and the third		
+QuantFactory/TinyMistral-248M-v2.5-Instruct-GGUF	llama	248	TinyMistral-248M-v2.5-Instruct.Q4_K_M.gguf	156	PART	125.636	1.47	0.9994	differ	0.9996	0.9990	9/9	OK 853 ms: </im_end/> </im_start/>assistant The capital of France is Paris, France.		
+nkthebass/tinybrainbot-260m-a35m-think	llama	279	tinybrainbot-260m-a35m-think-Q4_K_M.gguf	190	OK	76.144	2.19	0.9995	OK	0.9988	0.9951	7/9	OK 212 ms: France		
+PleIAs/Baguettotron-GGUF	llama	321	Baguettotron-Q4_K_M.gguf	240	OK	883.123	4.35	0.9994	OK	0.9992	0.9944	9/9	OK 2760 ms: Query: "What is the capital of France?" Simple information retrieval. High con		
+sizzlebop/Nebula-320M-GGUF	llama	321	Nebula-320M-Q4_K_M.gguf	240	OK	1023.02	3.42	0.9994	OK	0.9994	0.9907	9/9	OK 3089 ms: Query: "What is the capital of France?" Simple information retrieval. High con		
+Thox-ai/ThoxLLM-327M-v2-GGUF	llama	324	thoxllm-327m-v2.q4_k_m.gguf	299	OK	286.92	2.08	0.9999	OK	0.9999	0.9996	8/9	OK 1677 ms: , the capital of the French Empire capital, the capital, and the capital of th		
+Flexan/syko818121-SykoLLM-V4.6-CodeX-Beta-GGUF	llama	338	SykoLLM-V4.6-CodeX-Beta.Q4_K_M.gguf	211	OK	112.758	2.25	0.9995	OK	0.9995	0.9989	8/9	OK 879 ms: ( ) / Favori Forum What is the capitalofFlorm tweet atarsaniz sevinirim tweet a		
+QuantFactory/web-doc-refining-lm-GGUF	llama	354	web-doc-refining-lm.Q4_K_M.gguf	219	OK	535.6	1.47	0.9998	OK	0.9997	0.9988	9/9	OK 809 ms: What is the capital of France? drop_doc()		
+bartowski/SmolLM2-360M-Instruct-GGUF	llama	362	SmolLM2-360M-Instruct-Q4_K_M.gguf	271	OK	315.421	1.7	0.9843	OK	0.9939	0.9741	9/9	OK 859 ms: The capital of France is Paris.		
+reaperdoesntknow/SMOLM2Prover-GGUF	llama	362	SMOLM2Prover-Q4_K_M.gguf	271	OK	337.863	1.82	0.9917	OK	0.9936	0.9888	8/9	OK 2238 ms: <think>I can use the following reasoning To find the capital of France, we nee		
+QuantFactory/SmolLM2-360M-GGUF	llama	362	SmolLM2-360M.Q4_K_M.gguf	271	OK	330.221	2.65	0.9974	OK	0.9959	0.9865	9/9	OK 1802 ms: Paris, France. What is the capital of Italy? Rome, Italy. What is the capital 		
+KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile-GGUF	llama	362	KrynexAI-1.6-350M-Q4_K_M.gguf	271	PART	178.009	2.81	0.9935	OK	0.9924	0.9824	5/9	OK 1566 ms: the a b c c d d d d d day()()()()()()()()()()()()()()()()()()()()()()()()()()(		
+HuggingFaceTB/smollm-360M-instruct-v0.2-Q8_0-GGUF	llama	362	smollm-360m-instruct-add-basics-q8_0.gguf	386	OK	284.571	2.81	0.9888	OK	0.9977	0.9816	9/9	OK 1802 ms: The capital of France is Paris, officially known as the City of Light. Paris i		
+DevQuasar-7/prithivMLmods.SmolLM2-360M-Grpo-r999-GGUF	llama	362	prithivMLmods.SmolLM2-360M-Grpo-r999.Q4_K_M.gguf	271	OK	302.95	2.66	0.9947	OK	0.9936	0.9872	9/9	OK 700 ms: The capital of France is Paris.		
+RichardErkhov/thatupiso_-_SmolLM2-360M-Instruct-K12-5000-gguf	llama	362	SmolLM2-360M-Instruct-K12-5000.Q4_K_M.gguf	271	OK	299.198	2.31	0.9958	OK	0.9948	0.9853	9/9	OK 2030 ms: The capital of France is Paris. Paris is the largest city in France, with a po		
+QuantFactory/smollm-360M-instruct-add-basics-GGUF	llama	362	smollm-360M-instruct-add-basics.Q4_K_M.gguf	271	OK	340.218	1.97	0.9802	OK	0.9970	0.9714	9/9	OK 2010 ms: The capital of France is Paris, which is located in the northeastern part of t		
+second-state/SmolLM-360M-Instruct-GGUF	llama	362	SmolLM-360M-Instruct-Q4_K_M.gguf	271	OK	299.965	2.61	0.9217	OK	0.9987	0.9211	9/9	OK 758 ms: The capital of France is Paris.	initModOptim: warning: second-state-smollm-360m-instruct-gguf: its program answers less like the GGUF (its logits are at cosine 0.9217 to the original's, below 	
+Kuantum-ai1/TinyCode2-360M-Python-Base	llama	362	TinyCode2-360M-Python-Base-Q4_K_M.gguf	271	OK	305.817	2.52	0.9949	OK	0.9943	0.9787	9/9	OK 606 ms: A:		
+RichardErkhov/akhilfau_-_fine-tuned-smolLM2-physics_10-gguf	llama	362	fine-tuned-smolLM2-physics_10.Q4_K_M.gguf	271	OK	297.888	2.09	0.9982	OK	0.9974	0.9881	8/9	OK 1958 ms: Paris, the capital of France, is a city in the country's western region. It is		
+prithivMLmods/SmolLM2-Rethink-360M-GGUF	llama	362	SmolLM2-Rethink-360M.Q4_K_M.gguf	271	OK	285.117	3.4	0.9934	OK	0.9938	0.9811	9/9	OK 2180 ms: <think> Okay, the user is asking about the capital of France. Let me start by 		
+AssistantsLab/SmolLM2-360M-humanized_GGUF	llama	362	smollm2-360m-humanized-q4_k_m.gguf	271	OK	315.623	1.74	0.9963	OK	0.9936	0.9911	9/9	OK 737 ms: The capital of France is Paris.		
+liodon-ai/Ultra-360M-Instruct-imatrix-GGUF	llama	362	Ultra-360M-Instruct-Q4_K_M.gguf	271	OK	307.816	2.15	0.9950	OK	0.9947	0.9603	9/9	OK 744 ms: The capital of France is Paris.		
+Flexan/NoesisLab-Kai-0.35B-Instruct-GGUF	llama	362	Kai-0.35B-Instruct.Q4_K_M.gguf	271	OK	289.985	2.75	0.9921	OK	0.9925	0.9888	9/9	OK 741 ms: The capital of France is Paris.		
+Thox-ai/ThoxNano-360M	llama	362	ThoxNano-360M.Q4_K_M.gguf	271	OK	307.514	1.95	0.9953	OK	0.9989	0.9787	8/9	OK 1591 ms: The capital of France is Paris. The capital city of the United States is Washi		
+mradermacher/Spirit-SmolLM2-360M-Kids-Companion-GGUF	llama	362	Spirit-SmolLM2-360M-Kids-Companion.Q4_K_M.gguf	271	OK	293.91	2.65	0.9960	OK	0.9921	0.9889	8/9	OK 870 ms: The capital of France is Paris.		
+DevQuasar-8/davanstrien.Smol-Hub-tldr-GGUF	llama	362	davanstrien.Smol-Hub-tldr.Q4_K_M.gguf	271	OK	350.536	1.8	0.9953	OK	0.9936	0.9800	8/9	OK 1781 ms: Paris is the capital of France. Paris is a city in northeastern France, locate		
+MrMeOrYou/emma-4-GGUF	llama	368	emma-4-Q4_K_M.gguf	244	OK	125.217	3.35	0.9995	OK	0.9990	0.9962	9/9	OK 254 ms:		
+nkthebass/tinybrainbot-360m-a75m-v6-base	llama	383	tinybrainbot-360m-a75m-v6-base-Q4_K_M.gguf	239	OK	78.665	2.45	0.9996	OK	0.9994	0.9974	9/9	OK 291 ms: Answer: Paris		
+nkthebass/tinybrainbot-360m-a75m-v6-chat	llama	383	tinybrainbot-360m-a75m-v6-chat-Q4_K_M.gguf	239	OK	74.332	2.57	0.9996	OK	0.9987	0.9941	6/9	OK 301 ms: The capital of France is Paris.		
+nkthebass/tinybrainbot-360m-a75m-v6-coder	llama	383	tinybrainbot-360m-a75m-v6-coder-Q4_K_M.gguf	239	OK	73.357	2.58	0.9993	OK	0.9985	0.9960	9/9	OK 300 ms: The capital of France is Paris.		
+nkthebass/tinybrainbot-360m-a75m-v5.1-base	llama	383	tinybrainbot-360m-a75m-v5.1-base-Q4_K_M.gguf	239	OK	77.131	2.44	0.9998	OK	0.9995	0.9975	9/9	OK 316 ms: Answer: Paris		
+nkthebass/tinybrainbot-360m-a75m-v6-think	llama	383	tinybrainbot-360m-a75m-v6-think-Q4_K_M.gguf	239	OK	80.891	2.31	0.9993	OK	0.9993	0.9940	8/9	OK 282 ms: Paris		
+QuantFactory/Biggie-SmoLlm-0.4B-GGUF	llama	401	Biggie-SmoLlm-0.4B.Q4_K_M.gguf	298	OK	391.699	2.22	0.9972	OK	0.9985	0.9887	7/9	OK 2416 ms: The capital of France is Paris. This is because the capital of France is the c		
+youshinh/syki-ghost	llama	417	syki-ghost-v4.1-IQ3_XXS.gguf	149	OK	72.272	2.51	0.9988	OK	0.9981	0.9975	9/9	OK 193 ms:		
+KBlueLeaf/TIPO-500M-ft	llama	508	TIPO-500M-ft-F16.gguf	1017	OK	248.694	1.95	0.9967	OK	0.9962	0.9262	5/9	OK 1975 ms: target: goodbye 2018 target: short: A young girl with long white hair and blue		
+KBlueLeaf/TIPO-500M	llama	508	TIPO-500M_epoch5-F16.gguf	1017	OK	187.206	2.72	0.9961	OK	0.9979	0.8991	5/9	OK 1518 ms: target: long: A woman in a white dress with a floral pattern, standing on a st		
+HuggingFaceBio/Carbon-500M-GGUF	llama	512	carbon-500m-q4_k_m.gguf	387	FAIL	-	2.18	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("huggingfacebio-carbon-500m-gguf"): its tokenizer is of the kind "hybriddna"; the kinds read are "llama" (SentencePiece) and "gpt2" (byte-level BPE) <- PythonCa
+bartowski/h2o-danube3-500m-chat-GGUF	llama	514	h2o-danube3-500m-chat-Q4_K_M.gguf	318	OK	169.087	1.94	0.9995	OK	0.9989	0.9964	9/9	OK 888 ms: Answer: The capital of France is Paris.		
+RichardErkhov/appvoid_-_megasalad-2-gguf	llama	514	megasalad-2.Q4_K_M.gguf	318	OK	157.757	1.59	0.9995	OK	0.9983	0.9961	7/9	OK 611 ms: The answer to this question is: Paris		
+bartowski/arco-GGUF	llama	514	arco-Q4_K_M.gguf	318	OK	85.892	3.19	0.9995	OK	0.9975	0.9940	9/9	OK 835 ms: The capital of France is Paris. Please tell me if these questions are true, fal		
+RichardErkhov/appvoid_-_arco-exp-16-gguf	llama	514	arco-exp-16.Q4_K_M.gguf	318	OK	124.349	1.9	0.9991	OK	0.9981	0.9971	9/9	OK 470 ms: The answer to this question is: Paris		
+alvar-legaz/Alfa-1-0.5B-Instruct	llama	520	Alfa-1-0.5B-Instruct-Q4_K_M.gguf	329	OK	178.066	2.83	0.9995	OK	0.9987	0.9908	8/9	OK 2015 ms: The capital of France is Paris. Paris is a city located in the northern part o		
+alvar-legaz/Alfa-1-0.5B	llama	520	Alfa-1-0.5B-Q4_K_M.gguf	329	OK	104.219	3.32	0.9998	OK	0.9995	0.9979	9/9	OK 1159 ms: A. Paris B. Lyon C. Marseille D. Toulouse C. Marseille		
+Serveurperso/chatterbox-GGUF	llama	525	chatterbox-turbo-GGUF-Q4_K_M.gguf	310	OK	112.334	4.53	1.0000	OK	0.9990	0.9843	8/9	OK 2538 ms:		
+LGTEAMai/Nano-1.4-Fast-GGUF	llama	594	Nano-1.4-Fast-Q8_0.gguf	636	OK	163.106	4.0	0.9999	OK	0.9997	0.9992	8/9	OK 550 ms: The capital of France is Paris.		
+MrMeOrYou/emma-5-GGUF	llama	614	emma-5-Q4_K_M.gguf	404	OK	168.789	2.41	0.9998	OK	0.9994	0.9843	8/9	OK 380 ms:		
+matsved/RedPajama-Q8_0-GGUF	llama	644	redpajama-q8_0.gguf	685	PART	284.722	2.04	0.9957	differ	0.9995	0.9970	8/9	OK 1880 ms:		
+QuantFactory/InkubaLM-0.4B-GGUF	llama	664	InkubaLM-0.4B.Q4_K_M.gguf	424	PART	71.834	3.23	0.9995	differ	0.9999	0.9993	9/9	OK 1298 ms: What is the capital of France? What is the capital of France? What is the capi		
+Xylolabs/Speed-2-Decider-GGUF	llama	746	Speed-2-Decider-Q4_K_M.gguf	527	PART	626.997	4.95	0.9914	OK	0.9993	0.6397	5/9	OK 1901 ms: ### Assistant: ### Assistant ### Assistant ### Assistant ### Assistant		
+Xylolabs/Speed-2-Decider-Pro-GGUF	llama	746	Speed-2-Decider-Pro-Q4_K_M.gguf	527	PART	619.393	4.13	0.9998	OK	0.9996	0.7921	8/9	OK 2279 ms: ### Assistant: ### Assistant ### Assistant ### Assistant ### Assistant		
+mmnga/sarashina2.2-0.5b-instruct-v0.1-gguf	llama	793	sarashina2.2-0.5b-instruct-v0.1-Q4_K_M.gguf	528	OK	142.305	4.01	0.9972	OK	0.9951	0.9891	8/9	OK 1597 ms: The capitulary is a legal term used in the Catholic Church to refer to a forma		
+mmnga-o/CAT-Translate-0.8b-gguf	llama	793	CAT-Translate-0.8b-Q4_K_M.gguf	528	OK	136.361	4.75	0.9989	OK	0.9966	0.9931	9/9	OK 755 ms: What is the capital of France?		
+DevQuasar-8/sbintuitions.sarashina2.2-0.5b-instruct-v0.1-GGUF	llama	793	sbintuitions.sarashina2.2-0.5b-instruct-v0.1.Q4_K_M.gguf	528	OK	148.582	3.97	0.9972	OK	0.9951	0.9891	8/9	OK 1827 ms: The capitulary is a legal term used in the Catholic Church to refer to a forma		
+mmnga/llm-jp-3-980m-instruct3-gguf	llama	990	llm-jp-3-980m-instruct3-Q4_K_M.gguf	626	PART	171.839	2.58	0.9963	differ	0.9933	0.9882	8/9	OK 1459 ms: - The capital of France is Paris.		
+sunnyyyyz/minigpt-v8-ckpt	llama	992	MiniGPT-V8.2-Q4_K_M.gguf	613	OK	152.375	2.85	0.9991	OK	0.9985	0.9972	9/9	OK 1631 ms: Paris is the capital of France. What is the capital of France? The capital of 		
+GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF	llama	1081	MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-Q8_0.gguf	1154	OK	157.736	3.85	0.9993	OK	0.9992	0.9954	8/9	OK 1047 ms: </think>		
+openbmb/MiniCPM5-1B-GGUF	llama	1081	MiniCPM5-1B-Q4_K_M.gguf	688	OK	312.668	2.8	0.9992	OK	0.9991	0.9916	9/9	OK 1179 ms:		
+GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-Thinking-GGUF	llama	1081	MiniCPM5-1B-Claude-Opus-Fable5-Thinking-Q4_K_M.gguf	688	OK	184.714	2.75	0.9990	OK	0.9967	0.9894	8/9	OK 613 ms:		
+mradermacher/Yoshino2-1B-i1-GGUF	llama	1081	Yoshino2-1B.i1-Q4_K_M.gguf	688	OK	148.765	4.94	0.9987	OK	0.9980	0.9923	8/9	OK 2095 ms:		
+TreyPrograms/Cyn-Murder-Drone-MiniCPM5-1B-GGUF	llama	1081	cyn-Q4_K_M.gguf	688	OK	133.215	5.77	0.9988	OK	0.9957	0.9876	9/9	OK 675 ms:		
+unsloth/Llama-3.2-1B-Instruct-GGUF	llama	1236	Llama-3.2-1B-Instruct-Q4_K_M.gguf	808	OK	322.08	3.4	0.9967	OK	0.9975	0.9939	9/9	OK 2217 ms: The capital of France is Paris.		
+shafire/SpectraMind	llama	1236	SpectraMind3_f16.gguf	6434	OK	245.6	7.19	0.9833	OK	0.9846	0.9709	6/9	OK 4061 ms: What is the capital of France?.… What is the capital of France?.… What is the 		
+DavidAU/Llama-3.2-1B-Instruct-NEO-SI-FI-GGUF	llama	1236	Llama-3.2-1B-Instruct-NEO-SI-FI-Q4_K_M-imat.gguf	808	OK	205.66	3.44	0.9962	OK	0.9978	0.9724	9/9	OK 1534 ms: The capital of France is Paris.		
+DoeyLLM/OneLLM-Doey-V1-Llama-3.2-1B-it-Q8_0-GGUF	llama	1236	onellm-doey-v1-llama-3.2-1b-it-q8_0.gguf	1321	OK	153.397	4.51	0.9971	OK	0.9970	0.9897	6/9	OK 1598 ms: The capital of France is Paris.		
+DoeyLLM/OneLLM-Doey-ChatQA-V1-Llama-3.2-1B-Q8_0-GGUF	llama	1236	onellm-doey-chatqa-v1-llama-3.2-1b-q8_0.gguf	1321	OK	204.524	4.18	0.9969	OK	0.9961	0.9895	9/9	OK 1376 ms: Paris		
+mradermacher/kouman-1.0-edge-1B-i1-GGUF	llama	1236	kouman-1.0-edge-1B.i1-Q4_K_M.gguf	808	OK	116.272	4.51	0.9957	OK	0.9957	0.9283	9/9	OK 1604 ms: The capital of France is **Paris**, also known as **Ivoire**.		
+mradermacher/kouman-edge-1b-i1-GGUF	llama	1236	kouman-edge-1b.i1-Q4_K_M.gguf	808	OK	132.257	3.38	0.9962	OK	0.9954	0.9786	8/9	OK 2116 ms: The capital of France is Paris.		
+RichardErkhov/jslin09_-_llama-3.2-1b-fraud-gguf	llama	1236	llama-3.2-1b-fraud.Q4_K_M.gguf	808	OK	142.727	3.8	0.9950	OK	0.9958	0.9925	7/9	OK 1482 ms: What is the currency code?What是法國之動物？		
+sam-llm-dev/Llama-3.2-1B-SAM-GGUF	llama	1236	Llama-3.2-1B-SAM-v2.0-Q4_K_M.gguf	808	OK	136.436	4.47	0.9982	OK	0.9972	0.9632	8/9	OK 1028 ms: Paris is the capital of France.		
+mradermacher/llama3.2_1b-physics-v1-GGUF	llama	1236	llama3.2_1b-physics-v1.Q4_K_M.gguf	808	OK	133.566	4.1	0.9951	OK	0.9956	0.9347	8/9	OK 1109 ms: The capital of France is Paris.		
+bartowski/FastLlama-3.2-1B-Instruct-GGUF	llama	1236	FastLlama-3.2-1B-Instruct-Q4_K_M.gguf	808	OK	126.545	3.88	0.9966	OK	0.9968	0.9944	9/9	OK 1252 ms: The capital of France is Paris.		
+legraphista/Llama-3.2-1B-Instruct-IMat-GGUF	llama	1236	Llama-3.2-1B-Instruct.Q4_K_S.gguf	776	OK	130.024	3.89	0.9969	OK	0.9956	0.9926	9/9	OK 1197 ms: The capital of France is Paris.		
+tituslhy/llama32_1bn_raft_non_traditional_credentials	llama	1236	unsloth.Q4_K_M.gguf	808	OK	144.982	3.52	0.9967	OK	0.9977	0.9909	9/9	OK 1263 ms: The capital of France is Paris.		
+mradermacher/Vikhr-Llama-3.2-1B-Instruct-GGUF	llama	1236	Vikhr-Llama-3.2-1B-Instruct.Q4_K_M.gguf	808	OK	108.773	6.17	0.9993	OK	0.9995	0.9991	8/9	OK 1024 ms: The capital of France is Paris.		
+tituslhy/llama32_1bn_raft_non_traditional_credentials_v2	llama	1236	unsloth.Q4_K_M.gguf	808	OK	134.761	5.58	0.9964	OK	0.9978	0.9948	9/9	OK 1088 ms: The capital of France is Paris.		
+mradermacher/Llama-3.2-1B-GGUF	llama	1236	Llama-3.2-1B.Q4_K_M.gguf	808	OK	145.878	3.35	0.9985	OK	0.9981	0.9966	7/9	OK 5033 ms: How much is a gallon of gas in France? The distance between Paris and New York		
+bartowski/FuseChat-Llama-3.2-1B-Instruct-GGUF	llama	1236	FuseChat-Llama-3.2-1B-Instruct-Q4_K_M.gguf	808	OK	105.327	6.16	0.9967	OK	0.9946	0.9859	8/9	OK 1095 ms: The capital of France is **Paris**.		
+bartowski/goppa-ai_Goppa-LogiLlama-GGUF	llama	1236	goppa-ai_Goppa-LogiLlama-Q4_K_M.gguf	808	OK	128.113	4.17	0.9985	OK	0.9988	0.9970	9/9	OK 1189 ms: The capital of France is Paris.		
+bartowski/Dolphin3.0-Llama3.2-1B-GGUF	llama	1236	Dolphin3.0-Llama3.2-1B-Q4_K_M.gguf	808	OK	299.401	3.4	0.9962	OK	0.9941	0.9484	8/9	OK 2789 ms: The capital of France is Paris.		
+mradermacher/deepseek-coder-1.3b-base-i1-GGUF	llama	1346	deepseek-coder-1.3b-base.i1-Q4_K_M.gguf	873	OK	166.495	2.98	0.9992	OK	0.9998	0.9695	8/9	OK 1895 ms: a. Paris b. London c. Berlin d. Rome What is the capital of Germany? a. Berlin		
+MaziyarPanahi/Yi-Coder-1.5B-Chat-GGUF	llama	1476	Yi-Coder-1.5B-Chat.Q4_K_M.gguf	964	OK	290.054	3.74	0.9991	OK	0.9980	0.9718	8/9	OK 2285 ms: Paris is the capital of France.		
+bartowski/SmolLM2-1.7B-Instruct-GGUF	llama	1711	SmolLM2-1.7B-Instruct-Q4_K_M.gguf	1056	OK	343.866	5.58	0.9916	OK	0.9881	0.9692	7/9	OK 1897 ms: The capital of France is Paris.		
+rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF	llama	1812	hyperclovax-seed-text-instruct-1.5b-q4_k_m.gguf	1134	OK	362.076	5.15	0.9687	OK	0.9859	0.9555	7/9	OK 1288 ms: The capital of France is Paris.		
+PrinceAlhassanNasamu/nexus-planner	llama	2000	nexus-v5-qwen2b-q4_k_m.gguf	1285	OK	290.143	7.05	0.9674	OK	0.9781	0.9352	9/9	OK 1423 ms: The capital of France is Paris.		
+openbmb/MiniCPM5-2B-GGUF	llama	2517	MiniCPM5-2B-Q4_K_M.gguf	1561	OK	266.937	5.27	0.9789	OK	0.9743	0.9086	9/9	OK 3063 ms: <think> We need to respond to the question: "What is the capital of France?" T		
+Xylolabs/MiniCPM5-2B-GGUF	llama	2517	MiniCPM5-2B-MIX-Q4_K_M.gguf	1561	PART	280.335	6.31	0.9749	OK	0.9715	0.9242	6/9	OK 3978 ms: <think> We need to answer the question: "What is the capital of France?" The u		
+bartowski/Llama-3.2-3B-Instruct-GGUF	llama	3213	Llama-3.2-3B-Instruct-Q4_K_M.gguf	2019	PART	221.066	9.21	0.9832	OK	0.9851	0.9671	7/9	OK 1883 ms: The capital of France is Paris.		
+lmstudio-community/Llama-3.2-3B-Instruct-GGUF	llama	3213	Llama-3.2-3B-Instruct-Q4_K_M.gguf	2019	OK	274.101	4.44	0.9846	OK	0.9844	0.9266	9/9	OK 2620 ms: The capital of France is Paris.		
+mradermacher/Llama-3.2-3B-Mix-Skill-GGUF	llama	3607	Llama-3.2-3B-Mix-Skill.Q4_K_M.gguf	2241	OK	263.88	6.01	0.9829	OK	0.9869	0.9517	7/9	OK 2257 ms: The capital of France is Paris.		
+SicariusSicariiStuff/Impish_LLAMA_4B_GGUF	llama	4513	Impish_LLAMA_V2-Q4_K_M.gguf	2778	OK	253.391	9.87	0.9874	OK	0.9827	0.9421	9/9	OK 2045 ms: Paris.		
+bartowski/Meta-Llama-3.1-8B-Instruct-GGUF	llama	8030	Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf	4921	OK	397.529	10.18	0.9925	OK	0.9852	0.9609	7/9	OK 9169 ms: The capital of France is Paris.		
+QuantFactory/mamba-130m-hf-GGUF	mamba	129	mamba-130m-hf.Q4_K_M.gguf	90	OK	88.872	2.39	0.9985	OK	0.9978	0.5086	6/9	OK 561 ms: The capital of France. ------ jango_girls_girls I'm not a good writer, but I th		
+1bit-MONSTER/Mamba-370M-GGUF	mamba	372	mamba-370m-Q4_K_M.gguf	233	PART	212.051	4.52	0.9991	OK	0.9896	-	4/9	OK 1208 ms: ______________________________________________________________________________		
+coder423/mamba-370m-hf-turkish-GGUF	mamba	372	mamba-370m-hf-turkish-f16.gguf	749	PART	207.674	4.48	0.9990	OK	0.9903	0.9149	5/9	OK 1208 ms: The capital of France is the capital city, Paris. It was founded by the Romans		
+TreyPrograms/Oscar-Flash-v1-GGUF	minicpm	434	oscar-flash-v1-Q4_K_M.gguf	279	OK	116.981	3.58	0.9982	OK	0.9983	0.9944	8/9	OK 740 ms: France — the capital — — — — — — — — — — — — — — — — — — — — — — — — — — — — — 		
+DevQuasar/openbmb.BitCPM4-1B-GGUF	minicpm	1360	openbmb.BitCPM4-1B.Q4_K_M.gguf	841	OK	341.341	4.11	0.9998	OK	0.9998	0.9986	9/9	OK 1342 ms: The capital of France is Paris.		
+lmstudio-community/AMD-OLMo-1B-SFT-DPO-GGUF	olmo	1177	AMD-OLMo-1B-SFT-DPO-Q4_K_M.gguf	734	OK	98.247	4.83	0.9967	OK	0.9958	0.9601	8/9	OK 831 ms: The capital of France is Paris.		
+bartowski/AMD-OLMo-1B-GGUF	olmo	1177	AMD-OLMo-1B-Q4_K_M.gguf	734	OK	101.657	4.58	0.9985	OK	0.9970	0.9845	9/9	OK 1421 ms: What is the capital of France? The capital of France is Paris. What is the cap		
+unsloth/Phi-4-mini-instruct-GGUF	phi3	3836	Phi-4-mini-instruct-Q4_K_M.gguf	2492	PART	249.904	9.3	0.9993	OK	0.9989	0.9795	8/9	OK 4649 ms: Paris is the capital of France. A: Hi, I'm looking for some advice on how to i		
+bartowski/microsoft_Phi-4-mini-instruct-GGUF	phi3	3836	microsoft_Phi-4-mini-instruct-Q4_K_M.gguf	2492	OK	234.542	9.75	0.9992	OK	0.9990	0.9793	7/9	OK 2302 ms: Paris is the capital of France.		
+molbal/CRA-v1-Guided-7B	qwen2	20	adapter.gguf	81	FAIL	-	0.7	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("molbal-cra-v1-guided-7b"): its header doesn't say qwen2.block_count or qwen2.embedding_length or qwen2.attention.head_count: no language model of llama.cpp's <
+serion78/cieri-7b-salivo	qwen2	20	cieri-salivo-7b-lora-v2.gguf	40	FAIL	-	0.71	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("serion78-cieri-7b-salivo"): its header doesn't say qwen2.block_count or qwen2.embedding_length or qwen2.attention.head_count: no language model of llama.cpp's 
+StevenWoods/vaca-llm	qwen2	40	next9-lora.gguf	162	FAIL	-	0.48	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("stevenwoods-vaca-llm"): its header doesn't say qwen2.block_count or qwen2.embedding_length or qwen2.attention.head_count: no language model of llama.cpp's <- P
+artorialabs/MiniIndo	qwen2	101	mini66m-v3-sft-q4_k_m.gguf	53	OK	44.93	1.62	0.9973	OK	0.9965	0.9946	8/9	OK 258 ms: Itu singkatan dari 'Boulongel'? Tidak juga. Jika maksudnya adalah *Boulongel* —		
+qikp/SmolLM2-135M-Instruct-Qwenified-GGUF	qwen2	135	Q4_K_M.gguf	106	OK	296.609	1.83	0.9968	OK	0.9992	0.9927	7/9	OK 1361 ms: The capital of France is Paris. It is located in the northern part of the coun		
+usermma/Quark-135m-Bilingual-GGUF	qwen2	144	quark-135m-bilingual-q4_k_m.gguf	116	PART	331.864	2.15	0.9996	differ	0.9998	0.9982	9/9	OK 1662 ms: The capital of France is Paris. What is the city of Paris? The city of Paris i		
+RichardErkhov/MiniLLM_-_VanillaKD-Pretrain-Qwen-200M-gguf	qwen2	203	VanillaKD-Pretrain-Qwen-200M.Q4_K_M.gguf	158	OK	122.846	2.43	0.9994	OK	0.9993	0.9989	8/9	OK 721 ms: What is the capital of France?		
+usermma/ARK-270M-Base-i1-GGUF	qwen2	252	quark-270m-base-q4_k_m-imat.gguf	165	PART	310.246	3.32	0.9997	differ	0.9998	0.9997	9/9	OK 1706 ms: The of is capital France the of capital the of the of capital of is capital is		
+usermma/ARK-270M-Instruct-i1-GGUF	qwen2	252	quark-270m-instruct-q4_k_m-imat.gguf	165	PART	397.906	1.63	0.9991	differ	0.9995	0.9987	9/9	OK 1794 ms: The capital of France is Paris. What is the capital of the United Kingdom? The		
+HardenedLinux/Animula-Boom-Sec-Blue-0.5B-Community	qwen2	365	animula-boom-sec-blue-0.5b-q4_k_m_community.gguf	269	OK	132.723	1.93	0.9895	OK	0.9932	0.9859	7/9	OK 397 ms: The current capitial of the country is 2021.		
+RichardErkhov/Sakalti_-_mont-normal-gguf	qwen2	436	mont-normal.Q4_K_M.gguf	357	OK	70.602	3.59	0.9930	OK	0.9915	0.9618	5/9	OK 1453 ms: fort resort finalfi撵 [رزetter足 rendering渲athgr thisament alsoоaved shapeщi bid		
+RichardErkhov/yakazimir_-_simpo-exps_qwen05b-gguf	qwen2	464	simpo-exps_qwen05b.Q4_K_M.gguf	319	OK	155.873	2.76	0.9988	OK	0.9952	0.9879	9/9	OK 723 ms: The capital of France is Paris.		
+MosRat/got_decoder_gguf	qwen2	464	got_decoder-q4_k_m.gguf	320	OK	172.577	2.65	0.9977	OK	0.9985	0.9843	7/9	OK 1870 ms: color colorcolorcolorcolorcolor colorcolorcolorcolor colorcolorcolorcolorcolor		
+Vikhrmodels/Vikhr-Qwen-2.5-0.5B-instruct-GGUF	qwen2	494	Vikhr-Qwen-2.5-0.5B-instruct-Q4_K_M.gguf	398	OK	566.549	2.08	0.9973	OK	0.9962	0.9907	9/9	OK 1582 ms: The capital of France is **Paris**.		
+RichardErkhov/Vikhrmodels_-_Vikhr-Qwen-2.5-0.5b-Instruct-gguf	qwen2	494	Vikhr-Qwen-2.5-0.5b-Instruct.Q4_K_M.gguf	398	OK	166.864	2.53	0.9969	OK	0.9963	0.9843	8/9	OK 2067 ms: The capital of France is **Paris**.		
+Melvin56/Hammer2.1-0.5b-GGUF	qwen2	494	hammer2.1-0.5b-Q4_K_M.gguf	398	OK	148.75	2.38	0.9991	OK	0.9989	0.9918	9/9	OK 551 ms: The capital of France is Paris.		
+Geraldine/Gemini-Distill-Qwen2.5-0.5B-ead-GGUF	qwen2	494	Gemini-Distill-Qwen2.5-0.5B-ead-Q4_K_M.gguf	398	OK	141.186	2.89	0.9949	OK	0.9922	0.9893	7/9	OK 802 ms: The capital of France is Paris.		
+unsloth/Qwen2.5-Coder-0.5B-Instruct-128K-GGUF	qwen2	494	Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf	398	OK	150.191	2.55	0.9992	OK	0.9984	0.9844	9/9	OK 758 ms: The capital of France is Paris.		
+ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct-GGUF	qwen2	494	qwen2.5-0.5b-instruct-q4_k_m.gguf	491	OK	125.462	4.61	0.9924	OK	0.9923	0.9831	8/9	OK 582 ms: The capital of France is Paris.		
+bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF	qwen2	494	Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf	398	OK	304.684	2.89	0.9993	OK	0.9990	0.9968	9/9	OK 2163 ms: The capital of France is Paris.		
+NyXCyber/qwen2.5-0.5b-jetson-math-distill	qwen2	494	student_q4_k_m.gguf	398	OK	256.483	2.4	0.9967	OK	0.9917	0.9823	7/9	OK 1289 ms: The capital of France is Paris.		
+legraphista/Qwen2.5-0.5B-Instruct-IMat-GGUF	qwen2	494	Qwen2.5-0.5B-Instruct.Q4_K_S.gguf	385	OK	253.297	2.82	0.9956	OK	0.9937	0.9831	8/9	OK 1751 ms: The capital of France is Paris.		
+0xgr3y/Qwen2.5-Coder-0.5B-Instruct-Gensyn-Swarm-tall_tame_panther	qwen2	494	Qwen2.5-Coder-0.5B-Q4_K_M.gguf	398	OK	305.703	2.41	0.9990	OK	0.9990	0.9969	9/9	OK 1105 ms: The capital of France is Paris.		
+mradermacher/willay-r1-i1-GGUF	qwen2	494	willay-r1.i1-Q4_K_M.gguf	398	OK	253.612	2.58	0.9886	OK	0.9871	0.9796	7/9	OK 1188 ms: The capital of France is Paris.		
+andybanana/qwen_rp_0.5b	qwen2	494	model_q4_k_m.gguf	398	OK	260.976	2.64	0.9980	OK	0.9969	0.9899	9/9	OK 1689 ms: The capital of France is Paris.		
+legraphista/Qwen2-0.5B-IMat-GGUF	qwen2	494	Qwen2-0.5B.Q4_K_S.gguf	385	OK	229.849	3.99	0.9988	OK	0.9981	0.9920	8/9	OK 1108 ms: The capital of France is Paris.		
+asterbraid/awkweave-0.5b	qwen2	494	awkweave-0.5b.Q4_K_M.gguf	398	OK	274.343	2.45	0.9987	OK	0.9986	0.9944	9/9	OK 1478 ms: The capital of France is Paris.		
+bartowski/Dolphin3.0-Qwen2.5-0.5B-GGUF	qwen2	494	Dolphin3.0-Qwen2.5-0.5B-Q4_K_M.gguf	398	OK	243.672	3.12	0.9958	OK	0.9925	0.9881	9/9	OK 1161 ms: The capital of France is Paris.		
+onegoai/onego-osearch-gguf	qwen2	494	onego-osearch-popular-wiki-qwen05b-v2-Q4_K_M.gguf	398	OK	252.467	2.55	0.9962	OK	0.9937	0.9869	9/9	OK 1231 ms: The capital of France is Paris.		
+bartowski/Qwen2.5-Coder-0.5B-GGUF	qwen2	494	Qwen2.5-Coder-0.5B-Q4_K_M.gguf	398	OK	238.153	2.91	0.9955	OK	0.9966	0.9849	7/9	OK 2945 ms: Assistant assistant Assistant Assistant Assistant Assistant Assistant Assistan		
+mradermacher/Qwen2.5-0.5B-GGUF	qwen2	494	Qwen2.5-0.5B.Q4_K_M.gguf	398	OK	276.321	2.47	0.9966	OK	0.9957	0.9888	9/9	OK 3431 ms: What is the capital of France?assage assageassistant What is the capital of Fr		
+sweepai/sweep-next-edit-0.5B	qwen2	494	sweep-next-edit-0.5b.q8_0.gguf	531	OK	262.688	2.46	0.9964	OK	0.9956	0.9898	9/9	OK 4339 ms: The capital of France is Paris.Humanity has been a part of the world for thous		
+legraphista/Qwen2-0.5B-Instruct-IMat-GGUF	qwen2	494	Qwen2-0.5B-Instruct.Q4_K_S.gguf	385	OK	325.596	2.41	0.9980	OK	0.9970	0.9902	9/9	OK 1267 ms: The capital of France is Paris.		
+mradermacher/aletheia-scribe-0.5b-GGUF	qwen2	494	aletheia-scribe-0.5b.Q4_K_M.gguf	398	OK	273.965	2.37	0.9970	OK	0.9950	0.9917	9/9	OK 1285 ms: What is the capital of France?ibraltar		
+sallani/EUAIAct-Qwen2.5-0.5B-Edge	qwen2	494	euaiact-qwen2.5-0.5b-q4_k_m.gguf	398	OK	225.474	3.96	0.9580	OK	0.9885	0.9595	8/9	OK 3080 ms: The French Republic is established by an ordinance of the French National Coun		
+mradermacher/aletheia-prover-0.5b-GGUF	qwen2	494	aletheia-prover-0.5b.Q4_K_M.gguf	398	OK	249.046	3.12	0.9966	OK	0.9957	0.9917	8/9	OK 1098 ms: The capital of France is Paris.		
+Thox-ai/ThoxQwen2.5-0.5B	qwen2	494	ThoxAir-0.5B.Q4_K_M.gguf	398	OK	241.981	2.38	0.9960	OK	0.9897	0.9813	8/9	OK 821 ms: Paris.		
+mradermacher/Phronesis-GGUF	qwen2	494	Phronesis.Q4_K_M.gguf	398	OK	298.509	2.13	0.9960	OK	0.9947	0.9862	7/9	OK 1364 ms: The capital of France is Paris.		
+Jsisushhdjs/BLOXBRAIN	qwen2	494	bloxbrain-v02-q4.gguf	398	OK	282.561	2.41	0.9992	OK	0.9990	0.9927	8/9	OK 1143 ms: The capital of France is Paris.		
+senda-of-kora/kora-senda-gguf	qwen2	494	kora-0.5b-Q4_K_M.gguf	398	OK	294.339	2.25	0.9929	OK	0.9938	0.9894	7/9	OK 844 ms: Paris		
+mradermacher/aletheia-weaver-0.5b-GGUF	qwen2	494	aletheia-weaver-0.5b.Q4_K_M.gguf	398	OK	267.956	2.67	0.9988	OK	0.9980	0.9943	7/9	OK 5658 ms: Assistant" "⧅","⧅","⧅","⧅","⧅","⧅","⧅","⧅","⧅","⧅","⧅","⧅","�		
+bartowski/Reasoning-0.5b-GGUF	qwen2	494	Reasoning-0.5b-Q4_K_M.gguf	398	OK	226.337	4.17	0.9958	OK	0.9947	0.9811	8/9	OK 1050 ms: The capital of France is Paris.		
+mradermacher/ThoxEdge-RustCoder-0.5B-GGUF	qwen2	494	ThoxEdge-RustCoder-0.5B.Q4_K_M.gguf	398	OK	480.048	2.17	0.9982	OK	0.9981	0.9944	8/9	OK 3131 ms: You can find the capital of France by typing "capital" into the search bar on 		
+cortexso/qwen2.5	qwen2	494	qwen2.5-0.5b-instruct-q4_k_m.gguf	398	OK	289.059	2.45	0.9946	OK	0.9929	0.9878	7/9	OK 1111 ms: The capital of France is Paris.		
+giancap61/AXEL-AI_Virtual_Race_Engineer	qwen2	494	qwen2.5-0.5b-race-engineer-v6.2-q5_k_m.gguf	420	OK	288.048	2.28	0.9963	OK	0.9909	0.9754	9/9	OK 1179 ms: The capital of France is Paris.		
+henryhale/Kintu-4.0-Qwen2.5-0.5B-Instruct	qwen2	494	kintu-qwen2.5-0.5b-Q4_K_M.gguf	398	OK	312.52	2.56	0.9988	OK	0.9987	0.9923	9/9	OK 1435 ms: The capital of France is Paris.		
+DevQuasar-7/cognitivecomputations.Dolphin3.0-Qwen2.5-0.5B-GGUF	qwen2	494	cognitivecomputations.Dolphin3.0-Qwen2.5-0.5B.Q4_K_M.gguf	398	OK	318.986	2.12	0.9948	OK	0.9899	0.9869	9/9	OK 1382 ms: The capital of France is Paris.		
+legraphista/reader-lm-0.5b-IMat-GGUF	qwen2	494	reader-lm-0.5b.Q4_K_S.gguf	385	OK	311.273	2.37	0.9989	OK	0.9982	0.9851	8/9	OK 1459 ms: What is the capital of France?		
+mradermacher/TinySphinx-GGUF	qwen2	494	TinySphinx.Q4_K_M.gguf	398	OK	248.038	3.53	0.9966	OK	0.9946	0.9846	8/9	OK 1170 ms: The capital of France is Paris.		
+RichardErkhov/jaeyong2_-_Qwen2.5-0.5B-Instruct-VietMagpie-Preview-gguf	qwen2	494	Qwen2.5-0.5B-Instruct-VietMagpie-Preview.Q4_K_M.gguf	398	OK	243.246	3.56	0.9949	OK	0.9942	0.9861	7/9	OK 1103 ms: The capital of France is Paris.		
+mradermacher/mirrorqwen2.5-0.5b-ORPO-1-GGUF	qwen2	494	mirrorqwen2.5-0.5b-ORPO-1.Q4_K_M.gguf	398	OK	313.329	2.22	0.9918	OK	0.9936	0.9882	9/9	OK 2162 ms: The capital of France is Paris. The final answer is: $\boxed{Paris}$		
+bartowski/reader-lm-0.5b-GGUF	qwen2	494	reader-lm-0.5b-Q4_K_M.gguf	398	OK	228.04	3.98	0.9975	OK	0.9977	0.9814	9/9	OK 1101 ms: What is the capital of France?		
+Hack337/ChatGPT-5-Q8_0-GGUF	qwen2	494	chatgpt-5-q8_0.gguf	531	OK	241.998	2.71	0.9886	OK	0.9897	0.8804	8/9	OK 1115 ms: The capital of France is Paris.		
+RichardErkhov/qgallouedec_-_xpo-qwen2-gguf	qwen2	494	xpo-qwen2.Q4_K_M.gguf	398	OK	235.154	2.53	0.9980	OK	0.9980	0.9896	8/9	OK 1186 ms: The capital of France is Paris.		
+trommatic/samantha-hands-gguf	qwen2	494	samantha-hands.gguf	531	OK	237.339	2.49	0.9874	OK	0.9907	0.9757	6/9	OK 2075 ms: The capital of France is Paris.		
+RichardErkhov/qgallouedec_-_online-dpo-qwen2-4-gguf	qwen2	494	online-dpo-qwen2-4.Q4_K_M.gguf	398	OK	283.321	2.1	0.9980	OK	0.9980	0.9896	8/9	OK 1458 ms: The capital of France is Paris.		
+QuantFactory/Qwen2-0.5B-Instruct-GGUF	qwen2	494	Qwen2-0.5B-Instruct.Q4_K_M.gguf	398	OK	256.41	2.23	0.9982	OK	0.9976	0.9893	9/9	OK 2323 ms: The capital of France is Paris.		
+slm4apps/Maris3D-Blender	qwen2	494	maris3d-slm-blender-0.5b-q8_0.gguf	531	OK	184.129	2.29	0.9990	OK	0.9992	0.9951	6/9	OK 923 ms: You may call one or more functions to assist with the user query.		
+RichardErkhov/jaeyong2_-_Qwen2.5-0.5B-Instruct-JaMagpie-Preview-gguf	qwen2	494	Qwen2.5-0.5B-Instruct-JaMagpie-Preview.Q4_K_M.gguf	398	OK	200.318	2.48	0.9955	OK	0.9941	0.9699	7/9	OK 720 ms: The capital of France is Paris.		
+RichardErkhov/qgallouedec_-_Qwen2-0.5B-NashMD-gguf	qwen2	494	Qwen2-0.5B-NashMD.Q4_K_M.gguf	398	OK	188.254	2.34	0.9985	OK	0.9972	0.9905	8/9	OK 706 ms: The capital of France is Paris.		
+RichardErkhov/TheBlueObserver_-_Qwen2.5-Coder-0.5B-Instruct-MLX-gguf	qwen2	494	Qwen2.5-Coder-0.5B-Instruct-MLX.Q4_K_M.gguf	398	OK	211.674	2.32	0.9982	OK	0.9989	0.9970	8/9	OK 869 ms: The capital of France is Paris.		
+QuantFactory/Qwen2-0.5B-GGUF	qwen2	494	Qwen2-0.5B.Q4_K_M.gguf	398	OK	180.096	2.34	0.9982	OK	0.9973	0.9917	8/9	OK 1051 ms: Based on the information provided in the text, the capital of France is Paris.		
+RichardErkhov/pcuenq_-_Qwen2.5-0.5B-Instruct-with-new-merges-serialization-gguf	qwen2	494	Qwen2.5-0.5B-Instruct-with-new-merges-serialization.Q4_K_M.gguf	398	OK	170.808	2.46	0.9955	OK	0.9937	0.9873	8/9	OK 751 ms: The capital of France is Paris.		
+Derur/Best-smal-LLM-GGUF	qwen2	494	gemma-3-270m-it-Q8_0.gguf	292	OK	148.086	2.73	0.9906	OK	0.9918	0.9450	9/9	OK 834 ms: The capital of France is Paris.		
+RichardErkhov/rawsh_-_simpo-math-model-gguf	qwen2	494	simpo-math-model.Q4_K_M.gguf	398	OK	151.131	2.63	0.9955	OK	0.9950	0.9918	9/9	OK 1055 ms: The capital of France is Paris. The final answer is: $\boxed{Paris}$		
+hecan3d/QwenDGAF-2-0.5B	qwen2	494	Qwen2.5-0.5B-Instruct.Q4_K_M.gguf	398	OK	199.385	3.13	0.9931	OK	0.9921	0.9899	9/9	OK 653 ms: Paris. Is there anything else you need?		
+lmstudio-community/Qwen2-500M-Instruct-GGUF	qwen2	494	Qwen2-500M-Instruct-Q4_K_M.gguf	398	OK	176.553	2.66	0.9978	OK	0.9977	0.9918	8/9	OK 1066 ms: The capital of France is Paris.		
+SadCan/Wasl-0.5B-GGUF	qwen2	494	wasl-0.5b-q4_k_m.gguf	398	OK	186.191	2.28	0.9977	OK	0.9967	0.9930	8/9	OK 677 ms: The capital of France is Paris.		
+RichardErkhov/moelanoby_-_V-LM-FIX-gguf	qwen2	494	V-LM-FIX.Q4_K_M.gguf	398	OK	190.867	2.44	0.9958	OK	0.9924	0.9782	7/9	OK 616 ms: The capital of France is Paris.		
+bartowski/InfiniAILab_QwQ-0.5B-GGUF	qwen2	494	InfiniAILab_QwQ-0.5B-Q4_K_M.gguf	398	OK	189.979	2.57	0.9992	OK	0.9988	0.9930	8/9	OK 1717 ms: <think> Okay, so I need to figure out what the capital of France is. Let me st		
+RichardErkhov/Limby_-_model-gguf	qwen2	494	model.Q4_K_M.gguf	398	OK	128.593	4.16	0.9971	OK	0.9967	0.9908	9/9	OK 1812 ms: The capital of France is Paris. It is the largest city in Europe and one of th		
+tinyopsec/limbic-tool-use-0.5B-32K-GGUF	qwen2	494	model-Q4_K_M.gguf	398	OK	125.894	4.17	0.9953	OK	0.9932	0.9859	9/9	OK 601 ms: The capital of France is Paris.		
+sallani/ISO42001-Qwen2.5-0.5B-Edge	qwen2	494	iso42001-qwen2.5-0.5b-f16.gguf	994	OK	145.613	4.05	0.9965	OK	0.9965	0.9894	8/9	OK 450 ms: Paris.		
+RichardErkhov/axel-datos_-_qwen2.5-0.5b-instruct_MATH_lisa-gguf	qwen2	494	qwen2.5-0.5b-instruct_MATH_lisa.Q4_K_M.gguf	398	OK	134.201	4.03	0.9954	OK	0.9927	0.9859	9/9	OK 659 ms: The capital of France is Paris.		
+the-makery/taxhaxx-expert-v1	qwen2	494	taxhaxx-expert-v1-q05-Q4_K_M.gguf	398	OK	143.798	4.41	0.9965	OK	0.9954	0.9938	8/9	OK 800 ms: The capital of France is Paris.		
+Alcoft/Qwen2.5-0.5B-Open-R1-Distill-GGUF	qwen2	494	Qwen2.5-0.5B-Open-R1-Distill_Q4_K_M.gguf	398	OK	144.543	3.02	0.9956	OK	0.9944	0.9920	8/9	OK 734 ms: The capital of France is Paris.		
+shambhuraje/qwen2.5-0.5b-instruct-fine-GGUF11	qwen2	494	Qwen2.5-0.5B-Instruct.Q4_K_M.gguf	398	OK	119.889	4.24	0.9900	OK	0.9898	0.9620	9/9	OK 629 ms: The capital of France is Paris.		
+sallani/ISO27001-Qwen2.5-0.5B-Edge	qwen2	494	iso27001-qwen2.5-0.5b-q4_k_m.gguf	398	OK	206.535	2.83	0.9954	OK	0.9951	0.9811	9/9	OK 1835 ms: Paris is the capital of France. Here are some other important capitals: 1. **P		
+QuantFactory/walledguard-c-GGUF	qwen2	494	walledguard-c.Q4_K_M.gguf	398	OK	124.008	4.17	0.9905	OK	0.9909	0.9247	9/9	OK 1605 ms: safeunsafesafesafesafesafesafesafesafesafesafesafesafesafesafesafesafesafesafe		
+RichardErkhov/TheBlueObserver_-_Qwen2.5-0.5B-Instruct-MLX-gguf	qwen2	494	Qwen2.5-0.5B-Instruct-MLX.Q4_K_M.gguf	398	OK	156.471	2.8	0.9946	OK	0.9929	0.9878	7/9	OK 688 ms: The capital of France is Paris.		
+RichardErkhov/slindgren_-_finetuned_qwedn-gguf	qwen2	494	finetuned_qwedn.Q4_K_M.gguf	398	OK	134.992	3.5	0.9890	OK	0.9894	0.9853	8/9	OK 671 ms: The capital of France is Paris.		
+asterbraid/jqweave-0.5b-synthetic	qwen2	494	jqweave-0.5b-synthetic.Q4_K_M.gguf	398	OK	179.668	2.42	0.9992	OK	0.9991	0.9952	8/9	OK 746 ms: The capital of France is Paris.		
+PrunaAI/Hachipo-Qwen2.5-0.5B_MIFT-enja_250-GGUF-smashed	qwen2	494	Qwen2.5-0.5B_MIFT-enja_250.Q4_K_M.gguf	398	OK	182.496	2.39	0.9970	OK	0.9957	0.9899	7/9	OK 2012 ms: France is the capital of France. It is located in the south of Europe and is t		
+Flexan/naimulislam864-qwen2.5-0.5B-tool-calling-GGUF	qwen2	494	qwen2.5-0.5B-tool-calling.Q4_K_M.gguf	398	OK	127.399	4.02	0.9932	OK	0.9923	0.9853	8/9	OK 654 ms: The capital of France is Paris.		
+cbc-528a/vietextract-0.5b-gguf	qwen2	494	vietextract-q4_k_m.gguf	398	OK	128.028	4.05	0.9977	OK	0.9954	0.9875	9/9	OK 593 ms: The capital of France is Paris.		
+Thox-ai/ThoxAir-0.5B-WaveC2-Merged	qwen2	494	ThoxAir-0.5B.Q4_K_M.gguf	398	OK	138.31	3.0	0.9960	OK	0.9897	0.9813	8/9	OK 535 ms: Paris.		
+QuantFactory/Qwen2.5-0.5b-RBase-GGUF	qwen2	494	Qwen2.5-0.5b-RBase.Q4_K_M.gguf	398	OK	149.255	2.72	0.9961	OK	0.9939	0.9875	9/9	OK 653 ms: The capital of France is Paris.		
+Zubr-AI/zubr-notes-0.5b	qwen2	494	zubr-notes-0.5b.Q4_0.gguf	352	OK	118.868	4.16	0.9965	OK	0.9954	0.9905	9/9	OK 641 ms: The capital of France is Paris.		
+naiiaiai/chatbot-kesehatan-qwen2.5-0.5b	qwen2	494	0.5B-q4_k_m.gguf	398	OK	148.419	3.04	0.9974	OK	0.9936	0.9854	9/9	OK 781 ms: The capital of France is Paris.		
+tinyopsec/incorrecter-GGUF	qwen2	494	model-Q4_K_M.gguf	398	OK	140.651	2.66	0.9946	OK	0.9918	0.9857	8/9	OK 1246 ms: I'm Incorrecter, the opposite of autocorrect. I was created by Léon to disrupt		
+dahara1/Qwen2.5-0.5B-Instruct-gguf-japanese-imatrix-128K	qwen2	494	Qwen2.5-0.5B-Instruct-Q4_K_M.gguf	398	OK	133.182	4.17	0.9950	OK	0.9930	0.9824	6/9	OK 659 ms: The capital of France is Paris.		
+Flexan/QuantaSparkLabs-Quantum-X-GGUF-i2	qwen2	494	Quantum-X.Q4_K_M.gguf	398	OK	167.819	2.9	0.9959	OK	0.9946	0.9879	6/9	OK 452 ms: Paris		
+prithivMLmods/FastThink-0.5B-Tiny-GGUF	qwen2	494	FastThink-0.5B-Tiny.Q4_K_M.gguf	398	OK	159.144	3.86	0.9915	OK	0.9932	0.9876	9/9	OK 1685 ms: The capital of France is Paris. To verify this, I will perform a simple search		
+lm-kit/qwen-2.5-0.5b-instruct-gguf	qwen2	494	Qwen-2.5-0.5B-Instruct-Q4_K_M.gguf	398	OK	137.439	4.03	0.9960	OK	0.9931	0.9875	8/9	OK 645 ms: The capital of France is Paris.		
+prithivMLmods/Acrux-500M-o1-Journey-GGUF	qwen2	494	acrux-500m-o1-journey-q4_k_m.gguf	398	OK	144.392	3.38	0.9955	OK	0.9924	0.9840	7/9	OK 2336 ms: The capital of France is Paris. Let's explore how we arrived at this conclusio		
+Flexan/Vigilnz-sena-1-vega-GGUF	qwen2	494	sena-1-vega.Q4_K_M.gguf	398	OK	154.447	2.68	0.9950	OK	0.9914	0.9874	9/9	OK 853 ms: The capital of France is Paris.		
+minsore/quill-1-preview	qwen2	494	quill-1-preview.Q4_K_M.gguf	398	OK	212.624	2.42	0.9987	OK	0.9987	0.9933	9/9	OK 651 ms: The capital of France is Paris.		
+usermma/Atomight-V2.2-0.5B-UltraThink-GGUF-mradermacher	qwen2	494	Atomight-V2.2-0.5B-UltraThink.Q4_K_M.gguf	398	OK	140.09	3.01	0.9963	OK	0.9940	0.9836	7/9	OK 662 ms: The capital of France is Paris.		
+CHE-72-ZLab/Alibaba-Qwen2-0_5B-Instruct-GGUF	qwen2	494	qwen2-0.5b-instruct-q4_k_m.gguf	398	OK	173.51	2.59	0.9982	OK	0.9976	0.9893	9/9	OK 1061 ms: The capital of France is Paris.		
+DevQuasar/quotientai.limbic-tool-use-0.5B-32K-GGUF	qwen2	494	quotientai.limbic-tool-use-0.5B-32K.Q4_K_M.gguf	398	OK	238.772	2.45	0.9953	OK	0.9932	0.9859	9/9	OK 1575 ms: The capital of France is Paris.		
+Davizig10jojo/qwen2.5-0.5b-sft-v4	qwen2	494	sft-v4-q4_k_m.gguf	398	OK	125.509	4.02	0.9979	OK	0.9968	0.9933	8/9	OK 443 ms: Paris		
+CrashOverrideX/Quillan-Ronin-Mini	qwen2	494	quillan-mini-0.5b-wsp-v3-q4_k_m.gguf	398	OK	126.166	4.03	0.9961	OK	0.9947	0.9864	9/9	OK 1685 ms: The capital of France is Paris. It is the largest city in Europe and one of th		
+Xennon-BD/Qween-0.5b-Finetuned	qwen2	494	unsloth.Q4_K_M.gguf	398	OK	131.969	3.28	0.9983	OK	0.9980	0.9944	7/9	OK 730 ms: The capital of France is Paris.		
+CrocoCpp/Qwen-2.5.gguf	qwen2	494	Qwen2.5-0.5B-Instruct-q4_0-cpu.gguf	284	OK	156.233	3.0	0.9965	OK	0.9953	0.9912	8/9	OK 648 ms: The capital of France is Paris.		
+featherless-ai-quants/ericlewis-qwen2-500m-instruct-xlam-GGUF	qwen2	494	ericlewis-qwen2-500m-instruct-xlam-Q4_K_M.gguf	398	OK	172.568	2.56	0.9981	OK	0.9978	0.9935	9/9	OK 706 ms: The capital of France is Paris.		
+featherless-ai-quants/jaeyong2-Qwen2.5-0.5B-Instruct-Viet-SFT-GGUF	qwen2	494	jaeyong2-Qwen2.5-0.5B-Instruct-Viet-SFT-Q4_K_M.gguf	398	OK	184.366	2.29	0.9949	OK	0.9942	0.9861	7/9	OK 674 ms: The capital of France is Paris.		
+sahellx/kitty-bash-llm	qwen2	494	kitty-bash-llm-q4_k_m.gguf	398	OK	115.73	4.15	0.9991	OK	0.9994	0.9953	7/9	OK 385 ms: Paris		
+DevQuasar-18/ryanskidmore.zeta-0.5B-GGUF	qwen2	494	ryanskidmore.zeta-0.5B.Q4_K_M.gguf	398	OK	133.738	3.52	0.9968	OK	0.9965	0.9831	9/9	OK 2122 ms: The capital of France is Paris. Paris is the capital of France, and it is the 		
+RightNowAI/RightNow-Arabic-0.5B-Turbo	qwen2	518	RightNow-Arabic-0.5B-Turbo-q4_k_m.gguf	424	PART	190.594	2.89	0.9965	differ	0.9963	0.9816	7/9	OK 749 ms: باريس، المملكة المتحدة.		
+DevQuasar-8/Qwen.Qwen1.5-0.5B-GGUF	qwen2	620	Qwen.Qwen1.5-0.5B.Q4_K_M.gguf	407	OK	234.263	3.44	0.9988	OK	0.9976	0.9858	7/9	OK 1180 ms: The capital of France is Paris.		
+DevQuasar-9/Qwen.Qwen1.5-0.5B-Chat-GGUF	qwen2	620	Qwen.Qwen1.5-0.5B-Chat.Q4_K_M.gguf	407	OK	223.289	2.82	0.9994	OK	0.9973	0.9957	9/9	OK 582 ms: Paris		
+rootonchair/Vintern-1B-v3_5-GGUF-ext	qwen2	630	Vintern-1B-v3_5-Q4_K_M.gguf	491	OK	159.534	3.23	0.9954	OK	0.9948	0.9853	8/9	OK 682 ms: The capital of France is Paris.		
+nihehualuzzz/mslite-test	qwen2	630	qwen3-0.6b-q4_0.gguf	382	OK	414.26	2.69	0.9955	OK	0.9955	0.9840	8/9	OK 1414 ms: The capital of France is **Paris**.		
+danie-lll/Modell-Weights	qwen2	630	Qwen3-0.6B-Q4_K_M.gguf	397	OK	394.907	2.44	0.9974	OK	0.9919	0.9875	8/9	OK 3322 ms: The capital of France is **Paris**.		
+QuantFactory/NuExtract-1.5-tiny-GGUF	qwen2	630	NuExtract-1.5-tiny.Q4_K_M.gguf	491	OK	255.188	2.27	0.9909	OK	0.9884	0.9718	8/9	OK 2225 ms: What is the capital of France?ogl oglassistant What is the capital of France?o		
+RichardErkhov/GOODYEONSU_-_Qwen2.5-0.5B-Instruct-ymg-finetuned-1007-2-gguf	qwen2	630	Qwen2.5-0.5B-Instruct-ymg-finetuned-1007-2.Q4_K_M.gguf	491	OK	221.659	1.97	0.9944	OK	0.9953	0.9920	8/9	OK 1403 ms: 저쪽 테이블로 가서 웃는 얼굴로 인사해.		
+bartowski/Replete-LLM-V2.5-Qwen-0.5b-GGUF	qwen2	630	Replete-LLM-V2.5-Qwen-0.5b-Q4_K_M.gguf	491	OK	160.095	2.44	0.9962	OK	0.9931	0.9821	9/9	OK 745 ms: The capital of France is Paris.		
+RichardErkhov/Qurtana_-_Qwen-2.5-0.5B-MathInstruct.rev.2-gguf	qwen2	630	Qwen-2.5-0.5B-MathInstruct.rev.2.Q4_K_M.gguf	491	OK	203.56	2.94	0.9895	OK	0.9931	0.9837	8/9	OK 551 ms: Paris		
+DevQuasar-7/xwen-team.Xwen-0.5B-Chat-GGUF	qwen2	630	xwen-team.Xwen-0.5B-Chat.Q4_K_M.gguf	491	OK	124.345	4.66	0.9951	OK	0.9949	0.9892	8/9	OK 1690 ms: As of my knowledge cutoff date in October 2023, the capital of France is **Par		
+artificialguybr/QWEN-2.5-0.5B-Synthia-II-gguf	qwen2	630	model-Q4_K_M.gguf	491	OK	142.683	3.28	0.9953	OK	0.9919	0.9824	8/9	OK 1167 ms: What is the capital of France?="/"> =""/> Assistant: The capital of France is 		
+myxcoder/xcoder	qwen2	630	xcoder-css-0.5b-q4_k_m.gguf	352	OK	130.561	3.15	0.9938	OK	0.9940	0.9867	9/9	OK 725 ms: The capital of France is Paris.		
+chanwoocho/asplos2026	qwen2	689	Qwen2.5-0.5B-Q4_0.gguf	352	OK	289.6	2.21	0.9967	OK	0.9964	0.9897	9/9	OK 3260 ms: France is the capital of France. ፔ What is the capital of France?extAlignment 		
+Arsh1978/qwen2.5-3b-compressed-kd	qwen2	883	qwen0.5b-Q4_K_M.gguf	398	OK	197.458	2.62	0.9946	OK	0.9929	0.9878	7/9	OK 1031 ms: The capital of France is Paris.		
+salgr/SalgrAI_v3.2_Ultra	qwen2	964	SalgrAI-v3.2-Ultra-Q4_K_M.gguf	607	OK	189.547	4.01	0.9988	OK	0.9985	0.9942	9/9	OK 731 ms: Париж.		
+bartowski/Sailor2-1B-Chat-GGUF	qwen2	988	Sailor2-1B-Chat-Q4_K_M.gguf	739	OK	340.155	2.99	0.9990	OK	0.9988	0.9938	9/9	OK 1002 ms: The capital of France is **Paris**.		
+GuminiResearch/Gumini-1B-Base-i1-GGUF	qwen2	1082	Gumini-1B-Base.i1-Q4_K_M.gguf	725	OK	100.88	4.64	0.9982	OK	0.9983	0.9974	7/9	OK 2808 ms: I, I was created by Gumin Kwon. You can find him at linkedin.comune.com/in/dev		
+bartowski/Qwen2.5-1.5B-Instruct-GGUF	qwen2	1544	Qwen2.5-1.5B-Instruct-Q4_K_M.gguf	986	OK	158.565	7.21	0.9687	OK	0.9716	0.8929	8/9	OK 866 ms: Paris.		
+ThorOdinson246/nl2sh-1.5b-Q4_K_M	qwen2	1544	nl2sh-1.5b-Q4_K_M.gguf	986	OK	328.356	3.83	0.9866	OK	0.9846	0.9452	9/9	OK 2534 ms: Bordeaux		
+Qwen/Qwen2.5-1.5B-Instruct-GGUF	qwen2	1777	qwen2.5-1.5b-instruct-q4_k_m.gguf	1117	OK	314.942	3.27	0.9741	OK	0.9686	0.8788	9/9	OK 1677 ms: Paris.		
+unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF	qwen2	1777	DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf	1117	PART	186.862	6.21	0.9695	OK	0.9399	0.8830	7/9	OK 2305 ms: What is the capital of Spain? What is the capital of Italy? What is the capita		
+bartowski/Qwen2.5-3B-Instruct-GGUF	qwen2	3086	Qwen2.5-3B-Instruct-Q4_K_M.gguf	1930	OK	312.89	6.5	0.9699	OK	0.9700	0.9269	7/9	OK 2675 ms: The capital of France is Paris.		
+bartowski/Qwen2.5-Coder-3B-Instruct-GGUF	qwen2	3086	Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf	1930	OK	251.33	9.5	0.9884	OK	0.9933	0.9880	9/9	OK 1869 ms: The capital of France is Paris.		
+Qwen/Qwen2.5-3B-Instruct-GGUF	qwen2	3397	qwen2.5-3b-instruct-q4_k_m.gguf	2105	OK	352.873	5.05	0.9742	OK	0.9752	0.9335	9/9	OK 4538 ms: The capital of France is Paris.		
+Qwen/Qwen2.5-Coder-3B-Instruct-GGUF	qwen2	3397	qwen2.5-coder-3b-instruct-q4_k_m.gguf	2105	OK	320.716	6.42	0.9862	OK	0.9927	0.9877	9/9	OK 1850 ms: The capital of France is Paris.		
+twistqj/Supra2-Medium-Instruct-GGUF	qwen3	25	Supra2-Medium-Instruct-Q4_K_M.gguf	18	OK	42.7	1.48	0.9997	OK	0.9997	0.9989	9/9	OK 231 ms: The capital of France is Bordeaux, which is located in the heart of the city of		
+togatogah/jinen-v2-xsmall.gguf	qwen3	36	jinen-v2-xsmall-Q4_K_M.gguf	26	OK	49.473	1.38	0.9996	OK	0.9995	0.9985	9/9	OK 426 ms: ????????????????????????????????????????		
+programasweights/paw-programs-0002	qwen3	40	adapter.gguf	23	FAIL	-	0.76	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("programasweights-paw-programs-0002"): its header doesn't say qwen3.block_count or qwen3.embedding_length or qwen3.attention.head_count: no language model of ll
+programasweights/paw-programs	qwen3	40	adapter.gguf	23	FAIL	-	0.66	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("programasweights-paw-programs"): its header doesn't say qwen3.block_count or qwen3.embedding_length or qwen3.attention.head_count: no language model of llama.c
+programasweights/paw-programs-0003	qwen3	40	adapter.gguf	23	FAIL	-	0.75	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("programasweights-paw-programs-0003"): its header doesn't say qwen3.block_count or qwen3.embedding_length or qwen3.attention.head_count: no language model of ll
+ridloabelian/nusaagent-qwen3-4b-gguf	qwen3	66	nusaagent-qwen3-4b-v1-Q4_K_M.gguf	2497	OK	313.571	6.85	0.9955	OK	0.9945	0.9596	7/9	OK 2425 ms: The capital of France is Paris.		
+SupraLabs/Supra2.5-Pro-Instruct	qwen3	67	Supra2.5-65M.Q4_K_M.gguf	54	PART	83.791	1.27	0.9991	differ	0.9989	0.9967	8/9	OK 582 ms: The capital of France is **Paris**. It is the country’s largest city and its po		
+atorsvn/Sophia-Supra2.5-65M-NPC	qwen3	67	sophia-supra8-65m-fixed-q4_k_m.gguf	54	PART	73.39	1.57	0.9991	-	-	-	-	OK 336 ms: A. Versailles B. Tokyo C. Berlin D. Paris The capital of France is **Versailles		
+Grand011/Voidling-67M-Instruct	qwen3	67	Voidling-67M-Instruct-Q8_0.gguf	73	OK	83.45	1.99	0.9996	OK	0.9998	0.9995	9/9	OK 657 ms: 1. The capital of France is Paris. 2. The capital of France is Paris. 3. The ca		
+ridloabelian/nusahukum-qwen3-8b-gguf	qwen3	87	nusahukum-qwen3-8b-v1-lora-f16.gguf	175	FAIL	-	0.73	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ridloabelian-nusahukum-qwen3-8b-gguf"): its header doesn't say qwen3.block_count or qwen3.embedding_length or qwen3.attention.head_count: no language model of 
+mangaba-ai/Mangaba-Base-91M	qwen3	91	Mangaba-Base-91M-Q8_0.gguf	97	OK	79.91	1.84	0.9999	OK	0.9999	0.9995	9/9	OK 340 ms: The capital of France is the capital of France. The capital of France is the ca		
+VertexResearch/Vertex-0.6-100M-8192-Instruct-v2-GGUF	qwen3	97	Vertex-0.6-100M-8192-Instruct-v2-Q4_K_M.gguf	75	OK	85.536	2.13	0.9978	OK	0.9985	0.9949	7/9	OK 194 ms: A capital of France is Paris.		
+SupraLabs/Supra2-100M-Instruct	qwen3	101	Supra2-100M-SFT-F16.gguf	203	OK	65.036	1.95	0.9999	OK	0.9999	0.9999	9/9	OK 88 ms:		
+Ertugrul1611/AKIL-2.0-107M-GGUF	qwen3	107	AKIL-2.0-107M-Q4_K_M.gguf	73	OK	182.251	3.28	0.9998	OK	0.9996	0.9992	8/9	OK 320 ms: Fransa'nın resmi adı Fransız Cumhuriyetidir.		
+togatogah/jinen-v2-small.gguf	qwen3	110	jinen-v2-small-Q4_K_M.gguf	72	OK	78.591	1.73	0.9997	OK	0.9995	0.9968	9/9	OK 623 ms: ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー		
+umeiko/Haidass-Translate-143M-GGUF	qwen3	143	haidass-translate-143m-q8_0.gguf	188	PART	170.466	3.37	0.9999	OK	0.9999	0.9995	6/9	OK 228 ms: France		
+ai-sage/GigaEdge-LLM	qwen3	160	function_calling.gguf	91	FAIL	-	1.12	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ai-sage-gigaedge-llm"): 16 of its tensors have no place in the model: ['blk.18.nextn.eh_proj.weight', 'blk.18.nextn.enorm.weight', 'blk.18.nextn.hnorm.weight',
+ufakai/ufakzeka-1-GGUF	qwen3	182	ufakzeka-1-q8_0.gguf	196	FAIL	-	1.31	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ufakai-ufakzeka-1-gguf"): its tokenizer cuts words the way of "ufakzeka", which is not known here; known: codeshell, command-r, dbrx, deepseek-r1-qwen, exaone,
+Oskaron/Oskaron-Nano-300M-GGUF	qwen3	298	Oskaron-Nano-1.2-bf16.gguf	599	OK	108.541	3.09	0.9989	OK	0.9989	0.9963	8/9	OK 893 ms: 1. **Paris** 2. **Rome** 3. **Brussels** 4. **Tokyo** 5. **New York** 6. **Toky		
+Rahspide/MNN-Pocket-0.3B-RU-Chat	qwen3	303	MNN-Pocket-0.3B-RU-Chat-Q4_K_M.gguf	234	OK	171.666	2.19	0.9999	OK	0.9993	0.9878	9/9	OK 398 ms: The capital of France is Paris.		
+Rahspide/MNN-Pocket-0.3B-RU	qwen3	303	MNN-Pocket-0.3B-RU-Q4_K_M.gguf	234	OK	168.433	2.94	0.9999	OK	0.9995	0.9479	9/9	OK 1313 ms: /Разработчик://Sony/ /Дата выхода://2013/ /Жанр://Обучающее вид		
+verycoololiver/Tot-360M-Family	qwen3	345	Tot-360M-SFT-v2-Q4_K_M.gguf	253	OK	197.394	2.28	0.9999	OK	0.9998	0.9997	9/9	OK 265 ms:		
+taobao-mnn/MNN-Pocket-0.3B-GGUF	qwen3	362	MNN-Pocket-0.3B-Instruct-Q8_0.gguf	387	OK	184.871	2.42	0.9981	OK	0.9975	0.9885	9/9	OK 468 ms: The capital of France is Paris.		
+Profundal/Wind-Edge-1.6-GGUF	qwen3	439	Wind-Edge-1.6-Q4_K_M.gguf	303	OK	474.634	2.02	0.9989	OK	0.9987	0.9972	7/9	OK 1318 ms: The capital of France is Paris.		
+2DTi/tucano2-0.5b-instruct-gguf	qwen3	491	tucano2-0.5b-instruct-Q4_K_M.gguf	306	OK	176.927	3.66	0.9991	OK	0.9992	0.9936	7/9	OK 2249 ms: A capital da França é Paris. Paris é uma cidade culturalmente rica e histórica		
+Qwen/Qwen3-0.6B-GGUF	qwen3	596	Qwen3-0.6B-Q8_0.gguf	639	OK	311.904	2.57	0.9931	OK	0.9942	0.9853	9/9	OK 1668 ms: The capital of France is **Paris**.		
+perplexity-ai/PII-Tracer-GGUF	qwen3	596	pplx-pii-masking-backbone-f16.gguf	1198	PART	197.111	3.27	0.9978	OK	0.5823	0.3628	3/9	OK 2222 ms: FranceFranceFranceFranceFranceFranceFranceFranceFranceFranceFranceFranceFrance		
+developmentseed/gazet-models	qwen3	596	gazet-rl-v31-q3-06b-q4_k_m.gguf	397	OK	311.24	2.95	0.9915	OK	0.9925	0.9831	9/9	OK 1335 ms: The capital of France is Paris.		
+13fragments/kurrent-transcriber-1b-GGUF	qwen3	596	text-q8_0.gguf	639	OK	294.966	4.97	0.9966	OK	0.9982	0.9801	7/9	OK 1283 ms: What is the capital of France?		
+0xgr3y/Qwen3-0.6B-Gensyn-Swarm-tall_tame_panther	qwen3	596	Qwen3-0.6B-Q4_K_M.gguf	397	OK	325.351	2.85	0.9965	OK	0.9927	0.9783	9/9	OK 1541 ms: The capital of France is **Paris**.		
+karwin7664/VX-Qwen3-32B-VTQ	qwen3	596	-	-	FAIL	-	-	-	-	-	-	-	-		import
+mradermacher/harrier-oss-v1-0.6b-GGUF	qwen3	596	harrier-oss-v1-0.6b.Q4_K_M.gguf	397	FAIL	-	1.24	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("mradermacher-harrier-oss-v1-0-6b-gguf"): an embedding model, which writes no text; an ONNX export of it opens with initMod <- PythonCallException: amieconv.llm
+mradermacher/qwen3-0.6b-lovecraft-i1-GGUF	qwen3	596	qwen3-0.6b-lovecraft.i1-Q4_K_M.gguf	397	OK	358.752	2.64	0.9981	OK	0.9951	0.9833	7/9	OK 4406 ms: The capital of France is Paris. It is a city of beauty and culture, with many 		
+mradermacher/hinglish-translator-0.6b-GGUF	qwen3	596	hinglish-translator-0.6b.Q4_K_M.gguf	397	OK	381.117	3.24	0.9945	OK	0.9935	0.9907	8/9	OK 1598 ms: The capital of France is Paris.		
+mradermacher/specter3-base-i1-GGUF	qwen3	596	specter3-base.i1-Q4_K_M.gguf	397	FAIL	-	1.2	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("mradermacher-specter3-base-i1-gguf"): an embedding model, which writes no text; an ONNX export of it opens with initMod <- PythonCallException: amieconv.llm.un
+prithivMLmods/Kimina-Prover-AI-MO-GGUF	qwen3	596	Kimina-Prover-RL-0.6B.Q4_K_M.gguf	397	OK	365.052	3.21	0.9990	OK	0.9987	0.9882	8/9	OK 3382 ms: # Solving for the Capital of France To determine the capital of France, we nee		
+asura625/mt-x7k2p9	qwen3	596	front.gguf	397	OK	318.594	3.29	0.9960	OK	0.9946	0.9827	8/9	OK 1447 ms: The capital of France is **Paris**.		
+asura625/mt-sn92-code-front-q6	qwen3	596	front.gguf	495	OK	325.37	4.04	0.9963	OK	0.9924	0.9728	9/9	OK 1611 ms: The capital of France is **Paris**.		
+vnillix/Chefir-1-Lite	qwen3	596	chefir-1-lite.Q4_K_M.gguf	397	OK	318.539	3.47	0.9917	OK	0.9897	0.9421	8/9	OK 1333 ms: The capital of France is Paris.		
+asura625/mt-b4n8w2	qwen3	596	front.gguf	397	OK	291.606	4.86	0.9960	OK	0.9946	0.9827	8/9	OK 1431 ms: The capital of France is **Paris**.		
+Alcoft/dnotitia_Smoothie-Qwen3-0.6B-GGUF	qwen3	596	dnotitia_Smoothie-Qwen3-0.6B_Q4_K_M.gguf	357	OK	364.582	2.49	0.9976	OK	0.9927	0.9852	7/9	OK 1492 ms: The capital of France is **Paris**.		
+bartowski/gustavecortal_Beck-0.6B-GGUF	qwen3	596	gustavecortal_Beck-0.6B-Q4_K_M.gguf	397	OK	414.095	2.45	0.9966	OK	0.9962	0.9830	9/9	OK 3524 ms: I'm glad you're asking. France is a country located in Europe, and its capital		
+Wasserstoff-AI/odin-forge	qwen3	596	Wstf-Odin-Forge-0.6B-Q4_K_M.gguf	397	OK	350.174	2.6	0.9942	OK	0.9941	0.9802	9/9	OK 1560 ms: The capital of France is **Paris**.		
+mradermacher/role-gen-qwen3-0.6b-offer-GGUF	qwen3	596	role-gen-qwen3-0.6b-offer.Q4_K_M.gguf	397	OK	328.516	2.76	0.9861	OK	0.9940	0.9787	9/9	OK 1639 ms: What is the capital of France?		
+blackpirates/nanohat-qwen3-0.6b-final	qwen3	596	nanohat4-qwen3-q4_k_m.gguf	397	OK	399.888	3.82	0.9943	OK	0.9926	0.9710	9/9	OK 1983 ms: The capital of France is **Paris, France**.		
+DictionLabs/Raccoon-0.6B	qwen3	596	raccoon-0.6b-v1-q4_k_m.gguf	397	OK	290.716	4.15	0.9945	OK	0.9931	0.9904	7/9	OK 1624 ms: What is the capital of France?		
+FGFGFGGDFGDFGSD/qwen3-0.6-Claude4.6-4.7-Gpt5.5-Gemini3.1pro-gguf	qwen3	596	model-f16.gguf	1198	OK	322.387	3.0	0.9959	OK	0.9945	0.9876	8/9	OK 1862 ms: The capital of France is **Paris**.		
+spokenly/cleanup-1-gguf	qwen3	596	cleanup-1-q8_0.gguf	639	OK	336.806	2.46	0.9959	OK	0.9957	0.9922	9/9	OK 844 ms:		
+rohitag13/openwispr-cleanup-qwen3-0.6b-GGUF	qwen3	596	qwen3-0.6b.Q4_K_M.gguf	397	PART	198.01	3.16	0.9903	OK	0.9946	0.9918	6/9	OK 883 ms: The capital of France is Paris.		
+karwin7664/AX-Qwen3-32B-FITQ	qwen3	596	qwen3_0.6b_fitq_t4.gguf	314	FAIL	-	0.95	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("karwin7664-ax-qwen3-32b-fitq"): np.uint32(62) is not a valid GGMLQuantizationType <- PythonCallException: amieconv.llm.unpack failed: RuntimeError: the unpack 
+FGFGFGGDFGDFGSD/qwen3-0.6b-claude-opus-4.7-rus-distilled-GGUF	qwen3	596	qwen3-0.6b-base.Q4_K_M.gguf	397	OK	184.119	4.86	0.9933	OK	0.9908	0.9752	8/9	OK 2037 ms: What is the capital of Germany? What is the capital of Italy? What is the capi		
+Ozeg/Quill-Qwen3-Game-AI-0.6B-v0.1.1	qwen3	596	Quill-Qwen3-Game-AI-0.6B-v0.1.1-Q4_K_M.gguf	397	OK	187.399	3.48	0.9945	OK	0.9928	0.9761	8/9	OK 1353 ms: The capital of France is **Paris**.		
+liangyue36/qwen3-0.6b-dictation-polish-GGUF	qwen3	596	qwen3-0.6b-polish-q8_0.gguf	639	OK	297.063	3.1	0.9927	OK	0.9930	0.9857	8/9	OK 881 ms: The capital of France is **Paris**.		
+prithivMLmods/Smoothie-Qwen3-AIO-GGUF	qwen3	596	Smoothie-Qwen3-0.6B.Q4_K_M.gguf	397	OK	275.206	3.31	0.9970	OK	0.9924	0.9904	8/9	OK 1398 ms: The capital of France is **Paris**.		
+kstorm77/life_happens_ish	qwen3	596	catch-0.6B.v6.Q8_0.gguf	639	OK	262.905	2.78	0.9971	OK	0.9948	0.9894	8/9	OK 808 ms: The capital of France is Paris.		
+XythicK/Osmosis-Structure-0.6B-GGUF	qwen3	596	Osmosis-Structure-0.6B-Q4_K_M.gguf	397	OK	192.658	2.43	0.9983	OK	0.9984	0.9928	9/9	OK 2303 ms: Answer: 1000000 The capital of France is **1000000**. This is the number of in		
+piskle/Qwen3.8-0.6B-GGUF	qwen3	596	Qwen3.8-0.6B.Q4_K_M.gguf	397	OK	186.764	3.15	0.9972	OK	0.9954	0.9908	8/9	OK 1008 ms: The capital of France is **Paris**.		
+FermionResearch/Neutrino-0.6B	qwen3	596	neutrino-0.6b-base-fv5.gguf	343	FAIL	-	1.22	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("fermionresearch-neutrino-0-6b"): np.uint32(43) is not a valid GGMLQuantizationType <- PythonCallException: amieconv.llm.unpack failed: RuntimeError: the unpack
+bingbangboom/Qwen3006B-transcriber-beta	qwen3	596	qwen3-0.6b.Q4_K_M.gguf	397	OK	189.463	3.78	0.9951	OK	0.9927	0.9833	8/9	OK 1055 ms: What is the capital of France?		
+Cyrax321/MIEU-M1-Mini	qwen3	596	MIEU-M1-Mini-Q4_K_M.gguf	397	OK	210.492	3.23	0.9963	OK	0.9939	0.9794	7/9	OK 791 ms: The capital of France is Paris.		
+prithivMLmods/Gliese-Query_Tool-0.6B-GGUF	qwen3	596	Gliese-Query_Tool-0.6B.Q4_K_M.gguf	397	OK	214.395	3.28	0.9951	OK	0.9903	0.9831	8/9	OK 2135 ms: [{"name": "country_capital", "description": "Fetches the capital of a given co		
+irtiqa-research/PromptMate-GGUF	qwen3	596	promptmate-q4_k_m.gguf	397	OK	199.269	2.91	0.9967	OK	0.9926	0.9820	7/9	OK 2058 ms: I'll answer the question about France's capital. France is in Europe, and its 		
+DevQuasar/Qwen.Qwen3-0.6B-Base-GGUF	qwen3	596	Qwen.Qwen3-0.6B-Base.Q4_K_M.gguf	397	OK	200.492	2.63	0.9933	OK	0.9908	0.9752	8/9	OK 2064 ms: ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ ⚙ �		
+iromu/Qwen3-0.6B-tools-GGUF	qwen3	596	Qwen3-0.6B-tools-Q4_K_M.gguf	397	OK	179.365	3.76	0.9846	OK	0.9916	0.9753	8/9	OK 951 ms: The capital of France is **Paris**.		
+prithivMLmods/Deneb-Qwen3-Radiation-0.6B-GGUF	qwen3	596	Deneb-Qwen3-Radiation-0.6B.Q4_K_M.gguf	397	OK	219.671	2.98	0.9533	OK	0.9882	0.9577	6/9	OK 1220 ms: France is a country located in Western Europe. The capital of France is **Lill		
+prithivMLmods/rStar-Coder-Qwen3-0.6B-GGUF	qwen3	596	rStar-Coder-Qwen3-0.6B.Q4_K_M.gguf	397	OK	176.417	4.63	0.9969	OK	0.9940	0.9840	8/9	OK 901 ms: The capital of France is **Paris**.		
+iromu/Qwen3-0.6B-openjev-GGUF	qwen3	596	Qwen3-0.6B-openjev-Q4_K_M.gguf	397	OK	163.497	4.82	0.9909	OK	0.9911	0.9745	8/9	OK 2020 ms: *angstrom *angstrom *angstrom *angstrom *angstrom *angstrom *angstrom *angstro		
+XformAI-india/Qwen3-0.6B-coders-gguf	qwen3	596	qwen3-0.6b-coder-q4_k_m.gguf	397	OK	185.783	2.61	0.9984	OK	0.9935	0.9789	8/9	OK 748 ms: The capital of France is Paris.		
+prithivMLmods/Luth-Instruct-GGUF	qwen3	596	Luth-0.6B-Instruct.Q4_K_M.gguf	397	OK	157.449	5.03	0.9968	OK	0.9951	0.9840	9/9	OK 703 ms: The capital of France is Paris.		
+sabafallah/F2LLM-v2-GGUF	qwen3	596	F2LLM-v2-0.6B-q4_k_m.gguf	397	FAIL	-	1.14	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("sabafallah-f2llm-v2-gguf"): an embedding model, which writes no text; an ONNX export of it opens with initMod <- PythonCallException: amieconv.llm.unpack faile
+occ-ai/OCC-RAG-0.6B-GGUF	qwen3	596	OCC-RAG-0.6B-Q4_K_M.gguf	397	OK	214.042	2.71	0.9974	OK	0.9960	0.9874	8/9	OK 2244 ms: estionnaire The question asks for the capital of France. This is a factual que		
+votal-ai/vai-0.6b-gguf	qwen3	596	Qwen3-0.6B-Q4_K_M.gguf	397	OK	240.552	3.09	0.9974	OK	0.9919	0.9875	8/9	OK 903 ms: The capital of France is **Paris**.		
+zgpu-ai/zlm-v1-tool-decisions	qwen3	596	zlm-v1-tool-decisions-Q8_0.gguf	639	OK	250.92	2.69	0.9969	OK	0.9929	0.9771	9/9	OK 786 ms: The capital of France is Paris.		
+prithivMLmods/Cerium-Qwen3-R1-Dev-GGUF	qwen3	596	 Cerium-Qwen3-R1-Dev.Q8_0.gguf	639	OK	170.941	4.49	0.9965	OK	0.9947	0.9905	9/9	OK 951 ms: The capital of France is **Paris**.		
+samadpls/onepass-decision-qwen3-0.6b-GGUF	qwen3	596	onepass-qwen3-0.6b-Q4_K_M.gguf	397	OK	155.729	4.72	0.9963	OK	0.9937	0.9827	8/9	OK 629 ms: Paris.		
+Flexan/RAS1981-qwen3-turn-detector-merged-GGUF	qwen3	596	qwen3-turn-detector-merged.Q4_K_M.gguf	397	OK	170.275	3.86	0.9801	OK	0.9799	0.9500	7/9	OK 1241 ms: The capital of France is **Nantes**.		
+Ma7ee7/Qwen3-0.6B-OpenR1-Opus-4096	qwen3	596	Qwen3-0.6B-Q4_K_M.gguf	397	OK	161.006	4.95	0.9943	OK	0.9937	0.9513	7/9	OK 2020 ms: The capital of France is Paris. The user is asking a straightforward question,		
+nwdxlgzs/XL-LuaCopilot-0.6B-FFT-GGUF	qwen3	596	XL-LuaCopilot-0.6B-FFT_Q4_K_M.gguf	397	OK	156.701	5.01	0.9981	OK	0.9992	0.9936	6/9	OK 2025 ms: Capital of France is 150,000 Source: William R. Bond, "The Mean Difference in 		
+prithivMLmods/Telescopium-Acyclic-Qwen3-0.6B-GGUF	qwen3	596	Telescopium-Acyclic-Qwen3-0.6B.Q4_K_M.gguf	397	OK	169.199	4.95	0.9973	OK	0.9925	0.9899	8/9	OK 824 ms: The capital of France is **Paris**.		
+hecan3d/QwenDGAF-0.6B	qwen3	596	Qwen3-0.6B.Q4_K_M.gguf	397	OK	249.5	3.12	0.9956	OK	0.9885	0.9600	9/9	OK 768 ms: nevermind		
+XformAI-india/Qwen3-0.6B-medicaldataset-gguf	qwen3	596	qwen3-0.6b-medicaldataset-q4_k_m.gguf	397	OK	188.767	3.86	0.9970	OK	0.9953	0.9799	9/9	OK 899 ms: The capital of France is Paris.		
+gabriellarson/Anonymizer-0.6B-GGUF	qwen3	596	Anonymizer-0.6B-Q4_K_M.gguf	397	OK	224.151	2.92	0.9966	OK	0.9921	0.9182	8/9	OK 2024 ms: The capital of France is **Paris**.		
+Looons404/qwen3.0-0.6b-but-a-little-better-at-math	qwen3	596	Qwen3-0.6B.Q4_K_M.gguf	397	OK	261.661	2.7	0.9953	OK	0.9938	0.9860	8/9	OK 859 ms: The capital of France is Paris, France.		
+HamoAI/hamo-score-0.6b	qwen3	596	hamo-score-0.6b-v61.q8.gguf	639	OK	241.249	3.78	0.9990	OK	0.9994	0.9942	8/9	OK 1008 ms: The capital of#Hence, the answer is: 0.		
+Flexan/Blake-Haiku-1-GGUF	qwen3	596	Blake-Haiku-1.Q4_K_M.gguf	397	OK	177.92	3.73	0.9940	OK	0.9935	0.9847	8/9	OK 973 ms: The capital of France is **Paris**.		
+prithivMLmods/Smoothie-Qwen3-0.6B-F32-GGUF	qwen3	596	 Smoothie-Qwen3-0.6B.Q8_0.gguf	639	OK	184.242	3.79	0.9972	OK	0.9945	0.9821	7/9	OK 2221 ms: The capital of France is Paris. But wait, what about the capital of Italy? It'		
+Worthify/Decision-1-0.6B	qwen3	596	Decision-1-0.6B.F16.gguf	1198	OK	191.789	4.0	0.9966	OK	0.9950	0.9695	8/9	OK 746 ms: The capital of France is Paris.		
+imanolgo/nullfunk-dj-v3-qwen3-0.6b	qwen3	596	nullfunk-dj-v3-qwen3-0.6b-q4.gguf	397	OK	150.526	4.96	0.9968	OK	0.9941	0.9775	9/9	OK 709 ms: The capital of France is Paris.		
+Flexan/kkenna-tsundere-qwen-0.6-GGUF	qwen3	596	tsundere-qwen-0.6.Q4_K_M.gguf	397	OK	214.215	4.83	0.9933	OK	0.9905	0.9748	9/9	OK 1689 ms: The capital of France is Paris. It's also home to the most famous architecture		
+VertexAGI/prism-caption-1-5-micro	qwen3	596	prism_caption_1_5_Q4_K_M.gguf	397	PART	184.36	3.5	0.9978	OK	0.9929	0.9875	8/9	OK 691 ms: France's capital is Paris.		
+electron271/graig-code-turbo-fast-slow-4.5-mini	qwen3	596	model-Q4_K_M.gguf	397	OK	251.968	3.76	0.9944	OK	0.9872	0.9754	6/9	OK 2121 ms: the capital of france is a good question but its not even my subject area its 		
+liodon-ai/merry-christmas-0.6b-imatrix-GGUF	qwen3	596	merry-christmas-0.6b-Q4_K_M.gguf	397	OK	218.585	2.58	0.9952	OK	0.9917	0.9889	8/9	OK 645 ms: Merry Christmas!		
+sydneyfong/qwen3-english-correction	qwen3	596	qwen3-0.6b-english-correction-q8_0.gguf	639	OK	238.052	3.34	0.9974	OK	0.9937	0.9718	9/9	OK 759 ms: The capital of France is Paris.		
+karwin7664/BX-Qwen3-32B-NVFP4-VTQ	qwen3	596	qwen3_0.6b_nvfp4.gguf	341	FAIL	-	2.04	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("karwin7664-bx-qwen3-32b-nvfp4-vtq"): 197 of its tensors have no place in the model: ['token_embd.weight.scale2', 'blk.0.attn_q.weight.scale2', 'blk.0.attn_k.we
+jadrens/nexime-qwen3-0.6b-m1-pinyin	qwen3	596	qwen3-0.6b-M1-4scheme-5pct-q4_k_m.gguf	397	OK	361.929	2.5	0.9990	OK	0.9985	0.9640	8/9	OK 1007 ms:		
+jadrens/nexime-qwen3-0.6b-pinyin	qwen3	596	qwen3-0.6b-pinyin-v2-q4_k_m.gguf	397	OK	214.129	2.97	0.9972	OK	0.9961	0.9933	6/9	OK 1922 ms: \Contracts父		
+QuantFactory/Qwen3Guard-Gen-0.6B-GGUF	qwen3	752	Qwen3Guard-Gen-0.6B.Q4_K_M.gguf	484	OK	301.255	4.59	0.9948	OK	0.9921	0.9755	9/9	OK 3302 ms: capital capital capital capital capital capital capital capital capital capita		
+reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF	qwen3	752	qwen3-0.6b-distilled-30b-thinking-sft-Q4_K_M.gguf	484	OK	333.721	3.08	0.9960	OK	0.9949	0.9833	7/9	OK 2131 ms: The capital of France is **Paris**.		
+i1see1you/VirbiusGuard	qwen3	752	virbiusguard-v2.0-q4_k_m.gguf	484	OK	356.223	2.84	0.9917	OK	0.9915	0.9474	9/9	OK 6713 ms: Also, could you provide some information about the capital city of France? The		
+Mungert/s1-mini-GGUF	qwen3	752	s1-mini-q4_k_m.gguf	528	OK	336.873	2.89	0.9896	OK	0.9926	0.9549	7/9	OK 1706 ms: What is the capital of France?		
+zhangsq-nju/Qwen3-0.6B-EdgeRazor-GGUF	qwen3	752	Qwen3-0.6B-EdgeRazor-Q4_0.gguf	382	OK	320.95	3.31	0.9980	OK	0.9973	0.9929	8/9	OK 1358 ms: The capital of France is Paris.		
+Thox-ai/ThoxDecide-0.6B	qwen3	752	ThoxDecide-Air-Q4_K_M.gguf	397	OK	294.033	3.19	0.9887	OK	0.9919	0.9847	7/9	OK 1304 ms: France's capital is Paris.		
+asura625/mt-c8k1r4	qwen3	752	front.gguf	484	OK	336.015	2.71	0.9966	OK	0.9922	0.9820	8/9	OK 1745 ms: The capital of France is **Paris**.		
+asura625/mt-c3v9y7	qwen3	752	front.gguf	484	OK	300.535	3.87	0.9966	OK	0.9922	0.9820	8/9	OK 1517 ms: The capital of France is **Paris**.		
+mradermacher/LMT-60-0.6B-GGUF	qwen3	752	LMT-60-0.6B.Q4_K_M.gguf	484	OK	299.788	3.25	0.9989	OK	0.9918	0.9743	6/9	OK 1659 ms: La capitale de la France est Paris.		
+cortexso/qwen3	qwen3	752	qwen3-0.6b-q4_k_m.gguf	484	OK	354.759	2.64	0.9966	OK	0.9922	0.9820	8/9	OK 1598 ms: The capital of France is **Paris**.		
+DevQuasar/opendatalab.MinerU-HTML-GGUF	qwen3	752	opendatalab.MinerU-HTML.Q4_K_M.gguf	484	OK	299.833	3.02	0.9933	OK	0.9960	0.9656	8/9	OK 985 ms: {"1":"main","2":"main"}		
+glogwa68/Qwen3-0.6B-DISTILL-glm-4.7-think-GGUF	qwen3	752	Qwen3-0.6B-DISTILL-glm-4.7-think-q4_k_m.gguf	484	OK	216.79	3.1	0.9937	OK	0.9897	0.9264	9/9	OK 810 ms: The capital of France is **Paris**.		
+Majipa/Qwen3-0.6B-GGUF-Quantized	qwen3	752	Qwen3-0.6B-Q4_K_M.gguf	484	OK	161.61	4.64	0.9977	OK	0.9927	0.9853	7/9	OK 941 ms: The capital of France is **Paris**.		
+lm-kit/qwen-3-0.6b-instruct-gguf	qwen3	752	Qwen3-0.6B-Q4_K_M.gguf	484	OK	189.952	3.74	0.9966	OK	0.9922	0.9820	8/9	OK 848 ms: The capital of France is **Paris**.		
+Flexan/davidheineman-davids-email-llm-GGUF	qwen3	752	davids-email-llm.Q4_K_M.gguf	484	OK	222.763	2.79	0.9959	OK	0.9928	0.9765	7/9	OK 1121 ms: The capital of France is Paris.		
+Flexan/hamzah0asadullah-TinyRP-0.8B-GGUF	qwen3	752	TinyRP-0.8B.Q4_K_M.gguf	484	OK	155.796	5.6	0.9911	OK	0.9919	0.9799	8/9	OK 790 ms: The capital of France is **Paris**.		
+DavidAU/Qwen3-Zero-Coder-Reasoning-V2-0.8B-NEO-EX-GGUF	qwen3	816	Qwen3-Zro-Cdr-Reason-V2-0.8B-NEO-EX-D_AU-Q4_K_M-imat.gguf	528	OK	569.012	2.79	0.9986	OK	0.9968	0.9759	8/9	OK 2215 ms: The capital of France is **Paris**.		
+DavidAU/Qwen3-Zero-Coder-Reasoning-0.8B-NEO-EX-GGUF	qwen3	816	Qwen3-Zero-Coder-Reasoning-0.8B-NEO-EX-D_AU-Q4_K_M-imat.gguf	528	OK	541.283	3.09	0.9989	OK	0.9960	0.9524	7/9	OK 2009 ms: The capital of France is **Paris**.		
+unsloth/Qwen3-1.7B-GGUF	qwen3	1721	Qwen3-1.7B-Q4_K_M.gguf	1107	OK	414.011	3.6	0.9766	OK	0.9747	0.9141	7/9	OK 2410 ms: The capital of France is **Paris**.		
+ggml-org/Qwen3-1.7B-GGUF	qwen3	2032	Qwen3-1.7B-Q4_K_M.gguf	1282	OK	314.522	3.34	0.9663	OK	0.9695	0.9464	7/9	OK 1663 ms: The capital of France is **Paris**.		
+tobil/qmd-query-expansion-1.7B-gguf	qwen3	2032	qmd-query-expansion-1.7B-q4_k_m.gguf	1282	OK	209.423	5.63	0.9670	OK	0.9667	0.7592	6/9	OK 1398 ms: The capital of France is Paris.		
+unsloth/Qwen3-4B-Instruct-2507-GGUF	qwen3	4022	Qwen3-4B-Instruct-2507-Q4_K_M.gguf	2497	OK	564.978	5.11	0.9912	OK	0.9909	0.9584	8/9	OK 10216 ms: The capital of France is Paris.		
+Qwen/Qwen3-4B-GGUF	qwen3	4022	Qwen3-4B-Q4_K_M.gguf	2497	OK	338.964	7.24	0.9782	OK	0.9764	0.9029	8/9	OK 4258 ms: The capital of France is **Paris**.		
+janhq/Jan-v3.5-4B-gguf	qwen3	4411	Jan-v3.5-4B-Q4_K_M.gguf	2716	OK	412.774	6.38	0.9938	OK	0.9886	0.9595	9/9	OK 6767 ms: The capital of France is Paris.		
+janhq/Jan-code-4b-gguf	qwen3	4411	Jan-code-4b-Q4_K_M.gguf	2716	OK	295.467	9.58	0.9952	OK	0.9931	0.9615	8/9	OK 2378 ms: The capital of France is Paris.		
+Qwen/Qwen3-8B-GGUF	qwen3	8190	Qwen3-8B-Q4_K_M.gguf	5028	OK	424.267	9.98	0.9919	OK	0.9864	0.9003	7/9	OK 10971 ms: The capital of France is Paris.		
+turintech/Qwen3.5-0.8B-Artemis-GGUF	qwen35	752	Qwen3.5-0.8B-Artemis-Q4_K_M.gguf	532	OK	164.733	6.16	0.9990	OK	0.9988	0.9933	8/9	OK 1860 ms: The capital of France is **Paris**. Located in the heart of the country, Paris		
+unsloth/Qwen3.5-0.8B-GGUF	qwen35	752	Qwen3.5-0.8B-Q4_K_M.gguf	533	OK	166.422	6.2	0.9991	OK	0.9984	0.9954	9/9	OK 1728 ms: The capital of France is **Paris**. Located in the heart of the country, Paris		
+openbmb/MiniCPM-V-4.7-1B-gguf	qwen35	1006	MiniCPM-V-4_7-1B-Q4_K_M.gguf	672	OK	168.591	5.3	0.9962	OK	0.9942	0.9487	8/9	OK 1498 ms: The capital of France is Paris. It's a city known for its historical landmarks		
+Doomertapes/Qwen4-35B-A3B-Disciplined	qwen4exp	20	Qwen4-35B-A3B-Disciplined-lora-q8_0.gguf	35	FAIL	-	0.7	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("doomertapes-qwen4-35b-a3b-disciplined"): its header doesn't say qwen4exp.block_count or qwen4exp.embedding_length or qwen4exp.attention.head_count: no language
+DeepBeepMeep/Qwen4	qwen4exp	522	-	-	FAIL	-	-	-	-	-	-	-	-		import
+YTan2000/Qwen4.0-35B-A3B-TQ	qwen4exp	859	Qwen4-35B-A3B-DFlash2-Q8_0.gguf	420	FAIL	-	0.75	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("ytan2000-qwen4-0-35b-a3b-tq"): a GGUF of the architecture "dflash", which transformers can't read: GGUF model with architecture dflash is not supported yet. <-
+Subject-Emu-5259/NeuralAI-Nae1	stablelm	125	nae1-step80000-Q4_K_M.gguf	80	FAIL	-	1.16	-	-	-	-	-	-		ERR IllegalStateException: initModOptim("subject-emu-5259-neuralai-nae1"): its tokenizer cuts words the way of "None", which is not known here; known: codeshell, command-r, dbrx, deepseek-r1-qwen, exa
+yuanhau/commit-messages-gguf	t5	223	commit-message-Q4_K_M.gguf	147	OK	137.956	2.03	0.9995	OK	0.9994	0.9984	8/9	OK 263 ms: Is this a France?		
+mradermacher/grammar-synthesis-large-GGUF	t5	783	grammar-synthesis-large.Q4_K_M.gguf	487	OK	319.079	3.15	0.9999	OK	0.9943	0.9899	9/9	OK 719 ms: Is France the capital of France?		
+mradermacher/flan-t5-large-grammar-synthesis-GGUF	t5	783	flan-t5-large-grammar-synthesis.Q4_K_M.gguf	487	OK	319.817	3.05	0.9999	OK	0.9953	0.9921	9/9	OK 775 ms: What is the capital of France?		

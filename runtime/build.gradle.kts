@@ -15,7 +15,7 @@ plugins {
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
 // A Java or Kotlin project depends on it as org.amie:amie-runtime, from the Maven repository an install carries (repo/,
-// see libraryRepo below and amie/build.gradle.kts), its entry org.amie.api.AmieModels
+// see libraryRepo below and amie/build.gradle.kts), its entry org.amie.api.VInterp
 group = "org.amie"
 version = "1.2.0"
 
@@ -41,7 +41,7 @@ publishing {
 // The library as a Maven repository: amie-runtime with its POM, and modelrt, which no public repository has. Its other
 // dependencies are Maven Central's, so a program's build settles their versions with its own
 // install.sh reads the version off this line
-val modelrt = "modelrt:modelrt:0.3.3"
+val modelrt = "modelrt:modelrt:0.3.4"
 val modelrtFiles = configurations.detachedConfiguration(dependencies.create(modelrt)).apply { isTransitive = false }
 val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
 tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }
@@ -130,12 +130,12 @@ tasks.withType<Test>().configureEach {
     val amp = layout.buildDirectory.dir("test-amp").get().asFile
     environment("AMIE_AMP_DIR", "${amp.path}/{worker}")
     doFirst { amp.deleteRecursively() }
-    // AmieModels runs only from an installed interpreter; its tests run it from the build
+    // VInterp runs only from an installed interpreter; its tests run it from the build
     systemProperty("amie.library.anywhere", "true")
     // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
     // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
     // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
-    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
+    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "AMIE_TEST_GGUF", "AMIE_TEST_PICTURE_GGUF", "AMIE_TEST_PICTURE", "AMIE_TEST_PICTURE_SAYS", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
         System.getenv(name)?.let { environment(name, it) }
     }
 }

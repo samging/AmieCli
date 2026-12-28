@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
+import org.example.project.components.terminal.conversion.PicturePrograms
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.QuantizedVersions
 
 /**
@@ -137,6 +138,13 @@ interface HfFormat {
         // Not a model by themselves: a vision model's projector, the statistics a quantization was made with
         private val parts = Regex("(^|[-_.])(mmproj|imatrix)([-_.]|$)")
         override fun claims(file: HfFile) = file.name.lowercase().let { it.endsWith(".gguf") && !parts.containsMatchIn(it) }
+
+        /** The projectors read so far ([PicturePrograms]) go with their model, 16 bits before 8; another model's would be a download for nothing */
+        private val read = Regex("granite-?docling|smolvlm-", RegexOption.IGNORE_CASE)
+        override fun candidatesFrom(claimed: List<HfFile>, all: List<HfFile>) = super.candidatesFrom(claimed, all).map { c ->
+            val beside = all.filter { it.dir == c.main.dir && it.name.endsWith(".gguf", ignoreCase = true) && PicturePrograms.isProjector(it.name) && read.containsMatchIn(it.name) }
+            c.copy(parts = c.parts + listOfNotNull(beside.minByOrNull { if ("f16" in it.name.lowercase()) 0 else 1 }))
+        }
 
         /** 8 bits first, as its program keeps them; then finer to coarser, and the full ones (twice the download) before the coarse */
         private val order = listOf("Q8_0", "Q8_K_XL", "Q6_K", "Q6_K_XL", "Q5_K_M", "Q5_K_XL", "Q5_K_S", "Q5_0", "Q5_1", "F16", "FP16", "BF16", "Q4_K_M", "Q4_K_XL", "Q4_K_S", "Q4_0", "Q4_1", "F32")

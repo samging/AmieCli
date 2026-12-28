@@ -112,6 +112,61 @@ class DecoderFeedsTest {
     }
 
     @Test
+    fun aChatIsWrittenByTheTurnsItsConverterKept() {
+        val kept = """"begin":"<s><U>","answer":"<A>","ask":"</s><U>","last":"<A><think></think>","end":"</s>""""
+        fun turns(more: String = "") = TextSetup.hub(listOf(folder("tokenizer.json" to "{}", "config.json" to "{}",
+            "tokenizer_config.json" to """{"chat_template":"{{ messages }}","chat_turns":{$kept$more}}""")))!!.turns!!
+        val chat = listOf("user" to "Hi", "assistant" to "Hello", "user" to "Why?")
+        assertEquals("<s><U>Hi<A>Hello</s><U>Why?<A><think></think>", turns().write(chat))
+        assertEquals("</s>", turns().end)
+        // What the system says has its own place, or goes before the first question
+        val told = listOf("system" to "Be brief.") + chat
+        assertEquals("<s><S>Be brief.<U>Hi<A>Hello</s><U>Why?<A><think></think>", turns(""","system":["<s><S>","<U>"]""").write(told))
+        assertEquals("<s><U>Be brief.\n\nHi<A>Hello</s><U>Why?<A><think></think>", turns().write(told))
+        // Two questions in a row are one, and an answer begun is gone on with
+        assertEquals("<s><U>Hi\n\nYou?<A><think></think>", turns().write(listOf("user" to "Hi", "user" to "You?")))
+        assertEquals("<s><U>Hi<A>Hel", turns().write(listOf("user" to "Hi", "assistant" to "Hel")))
+        assertNull(TextSetup.hub(listOf(folder("tokenizer.json" to "{}", "tokenizer_config.json" to """{"chat_turns":{"begin":"<U>"}}""")))!!.turns)
+    }
+
+    @Test
+    fun aRewriterReadsTheWholeTextAndWritesFromItsStartToken() {
+        val dir = folder(
+            "tokenizer.json" to """{"version":"1.0","truncation":null,"padding":null,"added_tokens":[
+                {"id":0,"content":"<pad>","single_word":false,"lstrip":false,"rstrip":false,"normalized":false,"special":true},
+                {"id":1,"content":"</s>","single_word":false,"lstrip":false,"rstrip":false,"normalized":false,"special":true}],
+                "normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"decoder":null,
+                "post_processor":{"type":"TemplateProcessing","single":[{"Sequence":{"id":"A","type_id":0}},{"SpecialToken":{"id":"</s>","type_id":0}}],
+                "pair":[{"Sequence":{"id":"A","type_id":0}},{"Sequence":{"id":"B","type_id":1}}],"special_tokens":{"</s>":{"id":"</s>","ids":[1],"tokens":["</s>"]}}},
+                "model":{"type":"WordLevel","vocab":{"<pad>":0,"</s>":1,"she":2,"go":3,"went":4},"unk_token":"<pad>"}}""",
+            "config.json" to """{"model_type":"t5","eos_token_id":1,"decoder_start_token_id":0}""", "tokenizer_config.json" to "{}",
+        )
+        val read = ArrayList<List<Long>>()
+        val written = ArrayList<Pair<List<Long>, Int>>()
+        val decoder = object : org.example.project.components.terminal.window.controller.runtime.Rewriter {
+            override val start = 0L
+            override val longest = 4
+            override val capacity = 8
+            override val runtime = "test"
+            override val runs = 0
+            override fun read(tokens: LongArray) { read += tokens.toList() }
+            // "she went went", then the end: a word said twice must not count less
+            override fun step(tokens: LongArray, position: Int): FloatArray {
+                written += tokens.toList() to position
+                return FloatArray(5).also { it[listOf(2, 4, 4, 1)[position]] = 1f; if (position == 2) it[3] = 0.99f }
+            }
+            override fun reset() {}
+            override fun close() {}
+        }
+        TextModel("t", TextSetup.hub(listOf(dir))!!, decoder).use { model ->
+            assertEquals(listOf("she went went"), model.inference("she go"))
+            assertEquals(listOf(listOf(2L, 3L, 1L)), read)
+            assertEquals(listOf(listOf(0L) to 0, listOf(2L) to 1, listOf(4L) to 2, listOf(4L) to 3), written)
+            assertTrue("reads 4 at most" in assertFailsWith<IllegalArgumentException> { model.inference("she go she go") }.message!!)
+        }
+    }
+
+    @Test
     fun aDecoderIsKnownByItsInputs() {
         assertTrue(TextModel.isDecoder(listOf("input_ids", "attention_mask", "position_ids", "past_key_values.0.key")))
         assertTrue(TextModel.isDecoder(listOf("input_ids", "past_key_values.0.key")))

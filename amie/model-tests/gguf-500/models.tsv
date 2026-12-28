@@ -1,0 +1,533 @@
+0xgr3y/Qwen2.5-Coder-0.5B-Instruct-Gensyn-Swarm-tall_tame_panther	qwen2	494032768	Qwen2.5-Coder-0.5B-Q4_K_M.gguf
+0xgr3y/Qwen3-0.6B-Gensyn-Swarm-tall_tame_panther	qwen3	596049920	Qwen3-0.6B-Q4_K_M.gguf
+13fragments/kurrent-transcriber-1b-GGUF	qwen3	596049920	
+1bit-MONSTER/Mamba-370M-GGUF	mamba	371516416	mamba-370m-Q4_K_M.gguf
+24-mohamedyehia/Gloss2Text-V1-Gemma3-270M-GGUF	gemma3	268098176	Gloss2Text-V1-Gemma3-270M-Q4_K_M.gguf
+2DTi/tucano2-0.5b-instruct-gguf	qwen3	490799104	tucano2-0.5b-instruct-Q4_K_M.gguf
+abcsnoobai/Noobie-1-GGUF	llama	125264640	Noobie-1-Q4_K_M.gguf
+Abdullahu5mani/FlowScribe-350M-GGUF	granitehybrid	340332224	flowscribe-350m-Q4_K_M.gguf
+acon96/Home-FunctionGemma-270m	gemma3	268099456	Home-FunctionGemma-270m.q4_0.gguf
+agh123/m8s-memento-20251221_184406-gguf	gemma3	268098176	
+agh123/m8s-memento-gguf	gemma3	268098176	qwen3-0.6b.Q4_K_M.gguf
+ai-sage/GigaEdge-LLM	qwen3	160113792	
+akal-lm/Akal-1B-GGUF	gemma3	999885952	akal-1b-q4_k_m.gguf
+Alcoft/dnotitia_Smoothie-Qwen3-0.6B-GGUF	qwen3	596049920	dnotitia_Smoothie-Qwen3-0.6B_Q4_K_M.gguf
+Alcoft/Qwen2.5-0.5B-Open-R1-Distill-GGUF	qwen2	494032768	Qwen2.5-0.5B-Open-R1-Distill_Q4_K_M.gguf
+Ali787/pawlet-models	gemma3	13045760	
+alpha-ai/Medical-Diagnosis-COT-Gemma3-270M	gemma3	268098176	
+alvar-legaz/Alfa-1-0.5B	llama	519691776	Alfa-1-0.5B-Q4_K_M.gguf
+alvar-legaz/Alfa-1-0.5B-Instruct	llama	519691776	Alfa-1-0.5B-Instruct-Q4_K_M.gguf
+andybanana/qwen_rp_0.5b	qwen2	494032768	model_q4_k_m.gguf
+arbo-team/gemma-3-1b-makna-gandul-gguf	gemma3	999885952	
+Arsh1978/qwen2.5-3b-compressed-kd	qwen2	883111424	gguf/qwen3b-Q4_K_M.gguf
+artificialguybr/QWEN-2.5-0.5B-Synthia-II-gguf	qwen2	630167424	model-Q4_K_M.gguf
+artorialabs/MiniIndo	qwen2	101454976	models/mini66m-v3-sft-q4_k_m.gguf
+AssistantsLab/SmolLM2-135M-humanized_GGUF	llama	134515008	smollm2-135m-humanized-q4_k_m.gguf
+AssistantsLab/SmolLM2-360M-humanized_GGUF	llama	361821120	smollm2-360m-humanized-q4_k_m.gguf
+asterbraid/awkweave-0.5b	qwen2	494032768	awkweave-0.5b.Q4_K_M.gguf
+asterbraid/jqweave-0.5b-synthetic	qwen2	494032768	jqweave-0.5b-synthetic.Q4_K_M.gguf
+asura625/mt-b4n8w2	qwen3	596049920	
+asura625/mt-c3v9y7	qwen3	751632384	
+asura625/mt-c8k1r4	qwen3	751632384	
+asura625/mt-sn92-code-front-q6	qwen3	596049920	
+asura625/mt-x7k2p9	qwen3	596049920	
+atorsvn/Sophia-Supra2.5-65M-NPC	qwen3	67028096	sophia-supra8-65m-fixed-q4_k_m.gguf
+bartowski/AMD-Llama-135m-GGUF	llama	134105856	AMD-Llama-135m-Q4_K_M.gguf
+bartowski/AMD-OLMo-1B-GGUF	olmo	1176764416	AMD-OLMo-1B-Q4_K_M.gguf
+bartowski/arco-GGUF	llama	513590784	arco-Q4_K_M.gguf
+bartowski/baidu_ERNIE-4.5-0.3B-PT-GGUF	ernie4_5	360748032	baidu_ERNIE-4.5-0.3B-PT-Q4_K_M.gguf
+bartowski/Dolphin3.0-Llama3.2-1B-GGUF	llama	1235818528	Dolphin3.0-Llama3.2-1B-Q4_K_M.gguf
+bartowski/Dolphin3.0-Qwen2.5-0.5B-GGUF	qwen2	494032768	Dolphin3.0-Qwen2.5-0.5B-Q4_K_M.gguf
+bartowski/Falcon3-10B-Instruct-GGUF	llama	10310000000	Falcon3-10B-Instruct-Q4_K_M.gguf
+bartowski/FastLlama-3.2-1B-Instruct-GGUF	llama	1235814432	FastLlama-3.2-1B-Instruct-Q4_K_M.gguf
+bartowski/FuseChat-Llama-3.2-1B-Instruct-GGUF	llama	1235814432	FuseChat-Llama-3.2-1B-Instruct-Q4_K_M.gguf
+bartowski/gemma-2-2b-it-GGUF	gemma2	2614341888	gemma-2-2b-it-Q4_K_M.gguf
+bartowski/google_functiongemma-270m-it-GGUF	gemma3	268098176	google_functiongemma-270m-it-Q4_K_M.gguf
+bartowski/google_gemma-3-1b-it-qat-GGUF	gemma3	999885952	google_gemma-3-1b-it-qat-Q4_K_M.gguf
+bartowski/goppa-ai_Goppa-LogiLlama-GGUF	llama	1235816480	goppa-ai_Goppa-LogiLlama-Q4_K_M.gguf
+bartowski/granite-3.0-1b-a400m-instruct-GGUF	granitemoe	1334628352	granite-3.0-1b-a400m-instruct-Q4_K_M.gguf
+bartowski/granite-3.1-1b-a400m-instruct-GGUF	granitemoe	1334628352	granite-3.1-1b-a400m-instruct-Q4_K_M.gguf
+bartowski/gustavecortal_Beck-0.6B-GGUF	qwen3	596049920	gustavecortal_Beck-0.6B-Q4_K_M.gguf
+bartowski/h2o-danube3-500m-chat-GGUF	llama	513590784	h2o-danube3-500m-chat-Q4_K_M.gguf
+bartowski/InfiniAILab_QwQ-0.5B-GGUF	qwen2	494032768	InfiniAILab_QwQ-0.5B-Q4_K_M.gguf
+bartowski/LGAI-EXAONE_EXAONE-4.0-1.2B-GGUF	exaone4	1279391520	LGAI-EXAONE_EXAONE-4.0-1.2B-Q4_K_M.gguf
+bartowski/Llama-3.2-3B-Instruct-GGUF	llama	3212749888	Llama-3.2-3B-Instruct-Q4_K_M.gguf
+bartowski/Meta-Llama-3.1-8B-Instruct-GGUF	llama	8030000000	Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+bartowski/microsoft_Phi-4-mini-instruct-GGUF	phi3	3836021856	microsoft_Phi-4-mini-instruct-Q4_K_M.gguf
+bartowski/Qwen2.5-1.5B-Instruct-GGUF	qwen2	1543714304	Qwen2.5-1.5B-Instruct-Q4_K_M.gguf
+bartowski/Qwen2.5-3B-Instruct-GGUF	qwen2	3085938688	Qwen2.5-3B-Instruct-Q4_K_M.gguf
+bartowski/Qwen2.5-Coder-0.5B-GGUF	qwen2	494032768	Qwen2.5-Coder-0.5B-Q4_K_M.gguf
+bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF	qwen2	494032768	Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf
+bartowski/Qwen2.5-Coder-3B-Instruct-GGUF	qwen2	3085938688	Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf
+bartowski/reader-lm-0.5b-GGUF	qwen2	494032768	reader-lm-0.5b-Q4_K_M.gguf
+bartowski/Reasoning-0.5b-GGUF	qwen2	494032768	Reasoning-0.5b-Q4_K_M.gguf
+bartowski/Replete-LLM-V2.5-Qwen-0.5b-GGUF	qwen2	630167424	Replete-LLM-V2.5-Qwen-0.5b-Q4_K_M.gguf
+bartowski/Sailor2-1B-Chat-GGUF	qwen2	988064640	Sailor2-1B-Chat-Q4_K_M.gguf
+bartowski/SmolLM2-1.7B-Instruct-GGUF	llama	1711376384	SmolLM2-1.7B-Instruct-Q4_K_M.gguf
+bartowski/SmolLM2-360M-Instruct-GGUF	llama	361821120	SmolLM2-360M-Instruct-Q4_K_M.gguf
+bartowski/tencent_Hunyuan-0.5B-Instruct-GGUF	hunyuan-dense	539010048	tencent_Hunyuan-0.5B-Instruct-Q4_K_M.gguf
+bb-tfs/edge-gguf-open	falcon-h1	521411104	models/Qwen3-0.6B/Qwen3-0.6B-q4_0.gguf
+bingbangboom/Qwen3006B-transcriber-beta	qwen3	596049920	qwen3-0.6b.Q4_K_M.gguf
+blackpirates/nanohat-qwen3-0.6b-final	qwen3	596049920	nanohat4-qwen3-q4_k_m.gguf
+carterprince/cohere-nano-carter	cohere_v2	456018823	cohere-nano-carter-Q4_K_M.gguf
+cbc-528a/vietextract-0.5b-gguf	qwen2	494032768	vietextract-q4_k_m.gguf
+chanwoocho/asplos2026	qwen2	688654080	Qwen1.5-4B-Q4_0.gguf
+CHE-72-ZLab/Alibaba-Qwen2-0_5B-Instruct-GGUF	qwen2	494032768	qwen2-0.5b-instruct-q4_k_m.gguf
+coder423/mamba-370m-hf-turkish-GGUF	mamba	371516416	
+cortexso/qwen2.5	qwen2	494032768	qwen2.5-3b-instruct-q4_k_m.gguf
+cortexso/qwen3	qwen3	751632384	qwen3-4b-q4_k_m.gguf
+CrashOverrideX/Quillan-Ronin-Mini	qwen2	494032768	quillan-mini-0.5b-wsp-v3-q4_k_m.gguf
+CrocoCpp/Qwen-2.5.gguf	qwen2	494032768	Qwen2.5-0.5B-Instruct-q4_0-cpu.gguf
+Cyrax321/MIEU-M1-Mini	qwen3	596049920	gguf/MIEU-M1-Mini-Q4_K_M.gguf
+dahara1/Qwen2.5-0.5B-Instruct-gguf-japanese-imatrix-128K	qwen2	494032768	Qwen2.5-0.5B-Instruct-Q4_K_M.gguf
+danie-lll/Modell-Weights	qwen2	630167424	Qwen3-0.6B-Q4_K_M.gguf
+DAPTIME/DevanshAI	llama	162974016	Attempt 4/DevanshAI-v4-Q4_K_M.gguf
+DavidAU/Gemma-3-1b-it-MAX-NEO-Imatrix-GGUF	gemma3	999885952	Gemma-3-1b-it-MAX-NEO-D_AU-Q4_K_M-imat.gguf
+DavidAU/Llama-3.2-1B-Instruct-NEO-SI-FI-GGUF	llama	1235814432	Llama-3.2-1B-Instruct-NEO-SI-FI-Q4_K_M-imat.gguf
+DavidAU/Qwen3-Zero-Coder-Reasoning-0.8B-NEO-EX-GGUF	qwen3	816283136	Qwen3-Zero-Coder-Reasoning-0.8B-NEO-EX-D_AU-Q4_K_M-imat.gguf
+DavidAU/Qwen3-Zero-Coder-Reasoning-V2-0.8B-NEO-EX-GGUF	qwen3	816283136	Qwen3-Zro-Cdr-Reason-V2-0.8B-NEO-EX-D_AU-Q4_K_M-imat.gguf
+Davizig10jojo/qwen2.5-0.5b-sft-v4	qwen2	494032768	sft-v4-q4_k_m.gguf
+deadprogram/yzma-tests	gemma2	19266112	
+DeepBeepMeep/Qwen4	qwen4exp	521731584	Qwen4_35B_A3B/Qwen4-35B-A3B-experts-UD-IQ4_XS.gguf
+Derur/Best-smal-LLM-GGUF	qwen2	494032768	nous-1 8b/Nous-V1-8B.Q4_K_M.gguf
+developmentseed/gazet-models	qwen3	596049920	rl-v31-q3-06b/gguf/gazet-rl-v31-q3-06b-q4_k_m.gguf
+DevQuasar-18/ryanskidmore.zeta-0.5B-GGUF	qwen2	494147456	ryanskidmore.zeta-0.5B.Q4_K_M.gguf
+DevQuasar-2/prithivMLmods.SmolLM2_135M_Grpo_Gsm8k-GGUF	llama	134515008	prithivMLmods.SmolLM2_135M_Grpo_Gsm8k.Q4_K_M.gguf
+DevQuasar-7/cognitivecomputations.Dolphin3.0-Qwen2.5-0.5B-GGUF	qwen2	494032768	cognitivecomputations.Dolphin3.0-Qwen2.5-0.5B.Q4_K_M.gguf
+DevQuasar-7/prithivMLmods.SmolLM2-360M-Grpo-r999-GGUF	llama	361821120	prithivMLmods.SmolLM2-360M-Grpo-r999.Q4_K_M.gguf
+DevQuasar-7/xwen-team.Xwen-0.5B-Chat-GGUF	qwen2	630167424	xwen-team.Xwen-0.5B-Chat.Q4_K_M.gguf
+DevQuasar-8/davanstrien.Smol-Hub-tldr-GGUF	llama	361826880	davanstrien.Smol-Hub-tldr.Q4_K_M.gguf
+DevQuasar-8/Qwen.Qwen1.5-0.5B-GGUF	qwen2	619570176	Qwen.Qwen1.5-0.5B.Q4_K_M.gguf
+DevQuasar-8/sbintuitions.sarashina2.2-0.5b-instruct-v0.1-GGUF	llama	793048320	sbintuitions.sarashina2.2-0.5b-instruct-v0.1.Q4_K_M.gguf
+DevQuasar-9/Qwen.Qwen1.5-0.5B-Chat-GGUF	qwen2	619570176	Qwen.Qwen1.5-0.5B-Chat.Q4_K_M.gguf
+DevQuasar/baidu.ERNIE-4.5-0.3B-Base-PT-GGUF	ernie4_5	360748032	baidu.ERNIE-4.5-0.3B-Base-PT.Q4_K_M.gguf
+DevQuasar/openbmb.BitCPM4-1B-GGUF	minicpm	1360258624	openbmb.BitCPM4-1B.Q4_K_M.gguf
+DevQuasar/opendatalab.MinerU-HTML-GGUF	qwen3	751632384	opendatalab.MinerU-HTML.Q4_K_M.gguf
+DevQuasar/quotientai.limbic-tool-use-0.5B-32K-GGUF	qwen2	494032768	quotientai.limbic-tool-use-0.5B-32K.Q4_K_M.gguf
+DevQuasar/Qwen.Qwen3-0.6B-Base-GGUF	qwen3	596049920	Qwen.Qwen3-0.6B-Base.Q4_K_M.gguf
+DictionLabs/Raccoon-0.6B	qwen3	596049920	raccoon-0.6b-v1-q4_k_m.gguf
+DoeyLLM/OneLLM-Doey-ChatQA-V1-Llama-3.2-1B-Q8_0-GGUF	llama	1235814432	
+DoeyLLM/OneLLM-Doey-V1-Llama-3.2-1B-it-Q8_0-GGUF	llama	1235814432	
+Doomertapes/Qwen4-35B-A3B-Disciplined	qwen4exp	20152320	
+electron271/graig-code-turbo-fast-slow-4.5-mini	qwen3	596049920	model-Q4_K_M.gguf
+Ertugrul1611/AKIL-2.0-107M-GGUF	qwen3	106992128	AKIL-2.0-107M-Q4_K_M.gguf
+erukude/assert-ai	llama	45088768	
+erukude/multiagent-orchestrator	llama	45088768	
+ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct-GGUF	qwen2	494032768	qwen2.5-0.5b-instruct-q4_k_m.gguf
+featherless-ai-quants/ericlewis-qwen2-500m-instruct-xlam-GGUF	qwen2	494032768	ericlewis-qwen2-500m-instruct-xlam-Q4_K_M.gguf
+featherless-ai-quants/jaeyong2-Qwen2.5-0.5B-Instruct-Viet-SFT-GGUF	qwen2	494032768	jaeyong2-Qwen2.5-0.5B-Instruct-Viet-SFT-Q4_K_M.gguf
+FermionResearch/Neutrino-0.6B	qwen3	596049920	
+FGFGFGGDFGDFGSD/qwen3-0.6-Claude4.6-4.7-Gpt5.5-Gemini3.1pro-gguf	qwen3	596049920	
+FGFGFGGDFGDFGSD/qwen3-0.6b-claude-opus-4.7-rus-distilled-GGUF	qwen3	596049920	qwen3-0.6b-base.Q4_K_M.gguf
+FileFerry/Fyrra-Elia-1-200M	llama	199781376	
+Flexan/Blake-Haiku-1-GGUF	qwen3	596049920	Blake-Haiku-1.Q4_K_M.gguf
+Flexan/davidheineman-davids-email-llm-GGUF	qwen3	751632384	davids-email-llm.Q4_K_M.gguf
+Flexan/hamzah0asadullah-TinyRP-0.8B-GGUF	qwen3	751632384	TinyRP-0.8B.Q4_K_M.gguf
+Flexan/kkenna-tsundere-qwen-0.6-GGUF	qwen3	596049920	tsundere-qwen-0.6.Q4_K_M.gguf
+Flexan/marioparreno-emojify-sft-GGUF	gemma3	268098176	emojify-sft.Q4_K_M.gguf
+Flexan/naimulislam864-qwen2.5-0.5B-tool-calling-GGUF	qwen2	494032768	qwen2.5-0.5B-tool-calling.Q4_K_M.gguf
+Flexan/NoesisLab-Kai-0.35B-Instruct-GGUF	llama	361821120	Kai-0.35B-Instruct.Q4_K_M.gguf
+Flexan/QuantaSparkLabs-Quantum-X-GGUF-i2	qwen2	494032768	Quantum-X.Q4_K_M.gguf
+Flexan/RAS1981-qwen3-turn-detector-merged-GGUF	qwen3	596049920	qwen3-turn-detector-merged.Q4_K_M.gguf
+Flexan/StentorLabs-Stentor-12M-Instruct-GGUF	llama	12047040	Stentor-12M-Instruct.Q4_K_M.gguf
+Flexan/syko818121-SykoLLM-V4.6-CodeX-Beta-GGUF	llama	338207744	SykoLLM-V4.6-CodeX-Beta.Q4_K_M.gguf
+Flexan/Vigilnz-sena-1-vega-GGUF	qwen2	494032768	sena-1-vega.Q4_K_M.gguf
+gabriellarson/Anonymizer-0.6B-GGUF	qwen3	596049920	Anonymizer-0.6B-Q4_K_M.gguf
+gabriellarson/Hunyuan-0.5B-Instruct-GGUF	hunyuan-dense	539010048	Hunyuan-0.5B-Instruct-Q4_K_M.gguf
+Geraldine/Gemini-Distill-Qwen2.5-0.5B-ead-GGUF	qwen2	493793536	Gemini-Distill-Qwen2.5-0.5B-ead-Q4_K_M.gguf
+ggml-org-dev/stories15M	llama	24407712	stories15M-q4_0.gguf
+ggml-org-dev/tiny-llamas	llama	24407712	stories15M-q4_0.gguf
+ggml-org/gemma-3-270m-it-GGUF	gemma3	268098176	
+ggml-org/gemma-3-270m-qat-GGUF	gemma3	268098176	gemma-3-270m-qat-Q4_0.gguf
+ggml-org/gemma-3-4b-it-GGUF	gemma3	3880099328	gemma-3-4b-it-Q4_K_M.gguf
+ggml-org/Qwen3-1.7B-GGUF	qwen3	2031739904	Qwen3-1.7B-Q4_K_M.gguf
+ggml-org/tinygemma3-GGUF	gemma3	38289536	
+gguf-org/gemma-3-270m-gguf	gemma3	268098176	gemma-3-270m-q4_k_m.gguf
+giancap61/AXEL-AI_Virtual_Race_Engineer	qwen2	494032768	LLM/Qwen/qwen2.5-3b-instruct-q4_k_m.gguf
+gk-hface/KuralGPT	llama	134515008	
+glogwa68/Qwen3-0.6B-DISTILL-glm-4.7-think-GGUF	qwen3	751632384	Qwen3-0.6B-DISTILL-glm-4.7-think-q4_k_m.gguf
+GlowingLanternAIQuest/FriendModel-112M-GGUF	llama	162826560	
+GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-Thinking-GGUF	llama	1080632832	MiniCPM5-1B-Claude-Opus-Fable5-Thinking-Q4_K_M.gguf
+GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF	llama	1080632832	
+Grand011/Voidling-67M-Instruct	qwen3	67387648	
+GuminiResearch/Gumini-1B-Base-i1-GGUF	qwen2	1081936896	Gumini-1B-Base.i1-Q4_K_M.gguf
+Hack337/ChatGPT-5-Q8_0-GGUF	qwen2	494032768	
+HamoAI/hamo-score-0.6b	qwen3	596049920	
+HardenedLinux/Animula-Boom-Sec-Blue-0.5B-Community	qwen2	365238144	animula-boom-sec-blue-0.5b-q4_k_m_community.gguf
+hecan3d/QwenDGAF-0.6B	qwen3	596049920	Qwen3-0.6B.Q4_K_M.gguf
+hecan3d/QwenDGAF-2-0.5B	qwen2	494032768	Qwen2.5-0.5B-Instruct.Q4_K_M.gguf
+henryhale/Kintu-4.0-Qwen2.5-0.5B-Instruct	qwen2	494032768	gguf/kintu-qwen2.5-0.5b-Q4_K_M.gguf
+hoanghai2110/zi-1	gemma3	268098176	gemma-3-270m-it-Q4_K_M.gguf
+hsilvosa/feishengmt-v2-1.2B-GGUF	hunyuan-dense	1178677248	feishengmt-v2.6-1.2B-Q4_K_M.gguf
+HuggingFaceBio/Carbon-500M-GGUF	llama	511894528	carbon-500m-q4_k_m.gguf
+HuggingFaceTB/smollm-135M-instruct-v0.2-Q8_0-GGUF	llama	134515008	
+HuggingFaceTB/smollm-360M-instruct-v0.2-Q8_0-GGUF	llama	361821120	
+i1see1you/VirbiusGuard	qwen3	751632384	gguf/virbiusguard-v2.0-q4_k_m.gguf
+ibm-granite/granite-4.0-350m-base-GGUF	granite	352379904	granite-4.0-350m-base-Q4_K_M.gguf
+ibm-granite/granite-4.0-350m-GGUF	granite	352379904	granite-4.0-350m-Q4_K_M.gguf
+ibm-granite/granite-4.0-h-350m-base-GGUF	granitehybrid	340332224	granite-4.0-h-350m-base-Q4_K_M.gguf
+ibm-granite/granite-4.0-h-350m-GGUF	granitehybrid	340332224	granite-4.0-h-350m-Q4_K_M.gguf
+ibm-granite/granite-docling-258M-GGUF	llama	164006208	
+ibm-granite/granitelib-rag-r1.0	granite	14417920	
+IFM/Jais-3-0.9B-GGUF	k2-horizon	1078285824	Jais-3-0.9B-Q4_K_M.gguf
+IFM/K2-Horizon-0.9B-GGUF	k2-horizon	1078285824	K2-Horizon-1B-Q4_K_M.gguf
+iman1377/Optimized-Persian-LLM	gemma3	999885952	gguf/Optimized-Persian-LLM-1B-Q4_0.gguf
+imanolgo/nullfunk-dj-v3-qwen3-0.6b	qwen3	596049920	
+inboxpraveen/Kavach-PII-270M-GGUF	gemma3	268098176	Kavach-PII-270M-Q4_K_M.gguf
+iromu/Qwen3-0.6B-openjev-GGUF	qwen3	596049920	Qwen3-0.6B-openjev-Q4_K_M.gguf
+iromu/Qwen3-0.6B-tools-GGUF	qwen3	596049920	Qwen3-0.6B-tools-Q4_K_M.gguf
+irtiqa-research/PromptMate-GGUF	qwen3	596049920	promptmate-q4_k_m.gguf
+jadrens/nexime-qwen3-0.6b-m1-pinyin	qwen3	596246528	M1_4scheme_5pct/qwen3-0.6b-M1-4scheme-5pct-q4_k_m.gguf
+jadrens/nexime-qwen3-0.6b-pinyin	qwen3	596246528	qwen3-0.6b-pinyin-v2-q4_k_m.gguf
+Jadro-ML/Nejtron-1-100M-Base-GGUF	llama	105404160	Nejtron-1-100M-Base-Q4_K_M.gguf
+Jadro-ML/Nejtron-1-100M-Instruct-GGUF	llama	105404160	Nejtron-1-100M-Instruct-Q4_K_M.gguf
+Jadro-ML/Nejtron-1-25M-Base-GGUF	llama	24648192	Nejtron-1-25M-Base-Q4_K_M.gguf
+Jadro-ML/Nejtron-1-25M-Instruct-GGUF	llama	24648192	Nejtron-1-25M-Instruct-Q4_K_M.gguf
+Jadro-ML/Nejtron-1-50M-Base-GGUF	llama	51919360	Nejtron-1-50M-Base-Q4_K_M.gguf
+Jadro-ML/Nejtron-1-50M-Instruct-GGUF	llama	51919360	Nejtron-1-50M-Instruct-Q4_K_M.gguf
+janhq/Jan-code-4b-gguf	qwen3	4411424256	Jan-code-4b-Q4_K_M.gguf
+janhq/Jan-v3.5-4B-gguf	qwen3	4411424256	Jan-v3.5-4B-Q4_K_M.gguf
+Jar-ai/RusMind-Zernyshko-GGUF	llama	83083008	RusMind-Zernyshko-f16-Q4_K_M.gguf
+Jar-ai/Supra-50M-Reasoning-GGUF	llama	51786240	Supra-50M-Reasoning-Q4_K_M.gguf
+jingyaogong/MiniMind2-gguf	llama	104030976	
+jnjj/xd_v2	llama	12988992	unsloth.Q4_K_M.gguf
+Jsisushhdjs/BLOXBRAIN	qwen2	494032768	
+karwin7664/AX-Qwen3-32B-FITQ	qwen3	596049920	
+karwin7664/BX-Qwen3-32B-NVFP4-VTQ	qwen3	596050117	
+karwin7664/VX-Qwen3-32B-VTQ	qwen3	596049920	
+KazumaNaka/nazuna	llama	83112448	gguf/nazuna-small-q4_k_m.gguf
+KBlueLeaf/TIPO-100M	llama	100382080	
+KBlueLeaf/TIPO-200M	llama	202557696	
+KBlueLeaf/TIPO-200M-ft2	llama	202557696	
+KBlueLeaf/TIPO-500M	llama	507989760	
+KBlueLeaf/TIPO-500M-ft	llama	507989760	
+KomorAI/CodeThinker-Python-270M	gemma3	268098176	gemma-3-270m-it.Q4_K_M.gguf
+KrynexLabs/KrynexAI-1.4-150M-Mobile-Model	llama	134515008	GGUF/KrynexAI-1.4-150M-Mobile-Model.Q4_K_M.gguf
+KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile-GGUF	llama	361821120	KrynexAI-1.6-350M-Q4_K_M.gguf
+kstorm77/life_happens_ish	qwen3	596049920	
+Kuantum-ai1/TinyCode2-360M-Python-Base	llama	361821120	TinyCode2-360M-Python-Base-Q4_K_M.gguf
+Lapqka88/Stad-AI-200M-V5	llama	198236736	gguf/Stad-AI-200M-V5-Q4_K_M.gguf
+legraphista/Llama-3.2-1B-Instruct-IMat-GGUF	llama	1235814432	Llama-3.2-1B-Instruct.Q4_K_S.gguf
+legraphista/Qwen2-0.5B-IMat-GGUF	qwen2	494032768	Qwen2-0.5B.Q4_K_S.gguf
+legraphista/Qwen2-0.5B-Instruct-IMat-GGUF	qwen2	494032768	Qwen2-0.5B-Instruct.Q4_K_S.gguf
+legraphista/Qwen2.5-0.5B-Instruct-IMat-GGUF	qwen2	494032768	Qwen2.5-0.5B-Instruct.Q4_K_S.gguf
+legraphista/reader-lm-0.5b-IMat-GGUF	qwen2	494032768	reader-lm-0.5b.Q4_K_S.gguf
+LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF	exaone4	1279391520	EXAONE-4.0-1.2B-Q4_K_M.gguf
+LGTEAMai/Nano-1.4-Fast-GGUF	llama	594334080	
+liangyue36/qwen3-0.6b-dictation-polish-GGUF	qwen3	596049920	
+liodon-ai/merry-christmas-0.6b-imatrix-GGUF	qwen3	596049920	merry-christmas-0.6b-Q4_K_M.gguf
+liodon-ai/Ultra-360M-Instruct-imatrix-GGUF	llama	361821120	Ultra-360M-Instruct-Q4_K_M.gguf
+LiquidAI/LFM2-700M-GGUF	lfm2	742489344	LFM2-700M-Q4_K_M.gguf
+LiquidAI/LFM2.5-1.2B-Instruct-GGUF	lfm2	1170340608	LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+LiquidAI/LFM2.5-1.2B-Thinking-GGUF	lfm2	1170340608	LFM2.5-1.2B-Thinking-Q4_K_M.gguf
+lm-kit/gemma-3-1b-instruct-gguf	gemma3	999885952	gemma-3-it-1B-Q4_K_M.gguf
+lm-kit/gemma-3-270m-instruct-gguf	gemma3	268098176	gemma-3-270M-it-Q4_K_M.gguf
+lm-kit/qwen-2.5-0.5b-instruct-gguf	qwen2	494032768	Qwen-2.5-0.5B-Instruct-Q4_K_M.gguf
+lm-kit/qwen-3-0.6b-instruct-gguf	qwen3	751632384	Qwen3-0.6B-Q4_K_M.gguf
+lmstudio-community/AMD-OLMo-1B-SFT-DPO-GGUF	olmo	1176764416	AMD-OLMo-1B-SFT-DPO-Q4_K_M.gguf
+lmstudio-community/gemma-3-1b-it-GGUF	gemma3	999885952	gemma-3-1b-it-Q4_K_M.gguf
+lmstudio-community/Llama-3.2-3B-Instruct-GGUF	llama	3212749888	Llama-3.2-3B-Instruct-Q4_K_M.gguf
+lmstudio-community/Qwen2-500M-Instruct-GGUF	qwen2	494032768	Qwen2-500M-Instruct-Q4_K_M.gguf
+Looons404/qwen3.0-0.6b-but-a-little-better-at-math	qwen3	596049920	Qwen3-0.6B.Q4_K_M.gguf
+Lucasgitguy-co/wiki-model-GGUF	llama	134515008	wiki-model-Q4_K_M.gguf
+Luigi/gemma-3-270m-qat-dinercall-ner-v2	gemma3	268098176	
+Ma7ee7/Qwen3-0.6B-OpenR1-Opus-4096	qwen3	596049920	gguf/Qwen3-0.6B-Q4_K_M.gguf
+Majipa/Qwen3-0.6B-GGUF-Quantized	qwen3	751632384	Qwen3-0.6B-Q4_K_M.gguf
+mangaba-ai/Mangaba-Base-91M	qwen3	91250176	
+matsved/RedPajama-Q8_0-GGUF	llama	643769856	
+mattritchey/next-1b-Q4_K_M-GGUF	gemma3	999885952	next-1b-q4_k_m.gguf
+MaziyarPanahi/gemma-2-2b-it-GGUF	gemma2	2614341888	gemma-2-2b-it.Q4_K_M.gguf
+MaziyarPanahi/Yi-Coder-1.5B-Chat-GGUF	llama	1476495360	Yi-Coder-1.5B-Chat.Q4_K_M.gguf
+Melvin56/Hammer2.1-0.5b-GGUF	qwen2	493789952	hammer2.1-0.5b-Q4_K_M.gguf
+mesaketk/TinyHealth	gemma3	999885952	tinyhealth-1b-ft-v51-q4_k_m.gguf
+mingxilei/functiongemma-270m-it-unsloth-bnb-4bit-ft-QAT-GGUF	gemma3	268098176	functiongemma-270m-it.Q4_K_M.gguf
+minsore/quill-1-preview	qwen2	494032768	quill-1-preview.Q4_K_M.gguf
+mmnga-o/CAT-Translate-0.8b-gguf	llama	793048320	CAT-Translate-0.8b-Q4_K_M.gguf
+mmnga/llm-jp-3-980m-instruct3-gguf	llama	990180864	llm-jp-3-980m-instruct3-Q4_K_M.gguf
+mmnga/sarashina2.2-0.5b-instruct-v0.1-gguf	llama	793048320	sarashina2.2-0.5b-instruct-v0.1-Q4_K_M.gguf
+mogaqu1/sigmoida-loh-50m	llama	50145920	
+mogaqu1/sigmoida-loh-50m-better-version	llama	50145920	
+mohitskaushal/slm-edge-gguf-seed42	gemma3	999885952	indgeo/qwen2_seed42_Q4_K_M.gguf
+molbal/CRA-v1-Guided-7B	qwen2	20185088	cra-v1-guided-7b-Q4_K_M.gguf
+MosRat/got_decoder_gguf	qwen2	463909888	got_decoder-q4_k_m.gguf
+mradermacher/aletheia-prover-0.5b-GGUF	qwen2	494032768	aletheia-prover-0.5b.Q4_K_M.gguf
+mradermacher/aletheia-scribe-0.5b-GGUF	qwen2	494032768	aletheia-scribe-0.5b.Q4_K_M.gguf
+mradermacher/aletheia-weaver-0.5b-GGUF	qwen2	494032768	aletheia-weaver-0.5b.Q4_K_M.gguf
+mradermacher/deepseek-coder-1.3b-base-i1-GGUF	llama	1346471936	deepseek-coder-1.3b-base.i1-Q4_K_M.gguf
+mradermacher/flan-t5-large-grammar-synthesis-GGUF	t5	783150080	flan-t5-large-grammar-synthesis.Q4_K_M.gguf
+mradermacher/gemma-3-1b-ghana-mt-GGUF	gemma3	1000579456	gemma-3-1b-ghana-mt.Q4_K_M.gguf
+mradermacher/grammar-synthesis-large-GGUF	t5	783150080	grammar-synthesis-large.Q4_K_M.gguf
+mradermacher/harrier-oss-v1-0.6b-GGUF	qwen3	596049920	harrier-oss-v1-0.6b.Q4_K_M.gguf
+mradermacher/hinglish-translator-0.6b-GGUF	qwen3	596049920	hinglish-translator-0.6b.Q4_K_M.gguf
+mradermacher/kouman-1.0-edge-1B-i1-GGUF	llama	1235814432	kouman-1.0-edge-1B.i1-Q4_K_M.gguf
+mradermacher/kouman-edge-1b-i1-GGUF	llama	1235814432	kouman-edge-1b.i1-Q4_K_M.gguf
+mradermacher/KrynexAI-1.5-250M-Instruct-Mobile-GGUF	llama	229688064	KrynexAI-1.5-250M-Instruct-Mobile.Q4_K_M.gguf
+mradermacher/Llama-3.2-1B-GGUF	llama	1235814432	Llama-3.2-1B.Q4_K_M.gguf
+mradermacher/Llama-3.2-3B-Mix-Skill-GGUF	llama	3606752320	Llama-3.2-3B-Mix-Skill.Q4_K_M.gguf
+mradermacher/llama3.2_1b-physics-v1-GGUF	llama	1235814432	llama3.2_1b-physics-v1.Q4_K_M.gguf
+mradermacher/LMT-60-0.6B-GGUF	qwen3	751632384	LMT-60-0.6B.Q4_K_M.gguf
+mradermacher/MiLMMT-46-1B-v1.0-GGUF	gemma3	999885952	MiLMMT-46-1B-v1.0.Q4_K_M.gguf
+mradermacher/mirrorqwen2.5-0.5b-ORPO-1-GGUF	qwen2	494032768	mirrorqwen2.5-0.5b-ORPO-1.Q4_K_M.gguf
+mradermacher/Phronesis-GGUF	qwen2	494032768	Phronesis.Q4_K_M.gguf
+mradermacher/Qwen2.5-0.5B-GGUF	qwen2	494032768	Qwen2.5-0.5B.Q4_K_M.gguf
+mradermacher/qwen3-0.6b-lovecraft-i1-GGUF	qwen3	596049920	qwen3-0.6b-lovecraft.i1-Q4_K_M.gguf
+mradermacher/role-gen-qwen3-0.6b-offer-GGUF	qwen3	596049920	role-gen-qwen3-0.6b-offer.Q4_K_M.gguf
+mradermacher/SLM4ALL-v1-i1-GGUF	llama	134515008	SLM4ALL-v1.i1-Q4_K_M.gguf
+mradermacher/specter3-base-i1-GGUF	qwen3	596049920	specter3-base.i1-Q4_K_M.gguf
+mradermacher/Spirit-SmolLM2-360M-Kids-Companion-GGUF	llama	361822080	Spirit-SmolLM2-360M-Kids-Companion.Q4_K_M.gguf
+mradermacher/ThoxEdge-RustCoder-0.5B-GGUF	qwen2	494032768	ThoxEdge-RustCoder-0.5B.Q4_K_M.gguf
+mradermacher/Tiny-LLM-GGUF	llama	12988992	Tiny-LLM.Q4_K_M.gguf
+mradermacher/TinySphinx-GGUF	qwen2	494032768	TinySphinx.Q4_K_M.gguf
+mradermacher/Vikhr-Llama-3.2-1B-Instruct-GGUF	llama	1235814432	Vikhr-Llama-3.2-1B-Instruct.Q4_K_M.gguf
+mradermacher/willay-r1-i1-GGUF	qwen2	494032768	willay-r1.i1-Q4_K_M.gguf
+mradermacher/Yoshino2-1B-i1-GGUF	llama	1080632832	Yoshino2-1B.i1-Q4_K_M.gguf
+MrMeOrYou/emma-3-GGUF	llama	149840640	emma-3-Q4_K_M.gguf
+MrMeOrYou/emma-4-GGUF	llama	368264192	emma-4-Q4_K_M.gguf
+MrMeOrYou/emma-5-GGUF	llama	614350080	emma-5-Q4_K_M.gguf
+Mungert/s1-mini-GGUF	qwen3	751632384	s1-mini-q4_k_m.gguf
+Mungert/SmolDocling-256M-preview-GGUF	llama	162974016	SmolDocling-256M-preview-q4_k_m.gguf
+mxwashington/daisy-270m-e3-gguf	gemma3	268098176	daisy-270m-e3-Q4_K_M.gguf
+myxcoder/xcoder	qwen2	630167424	xcoder-css-0.5b-q4_k_m.gguf
+naiiaiai/chatbot-kesehatan-qwen2.5-0.5b	qwen2	494032768	gguf/0.5B-q4_k_m.gguf
+NamaRL/nia-models	gemma3	268098176	nia-cortex-270m-v3-iq4_k_m.gguf
+NamaRL/siren-models	gemma3	268098176	
+nihehualuzzz/mslite-test	qwen2	630167424	qwen3-0.6b-q4_0.gguf
+nkthebass/tinybrainbot-100m-v6-base	llama	100092672	tinybrainbot-100m-v6-base-Q4_K_M.gguf
+nkthebass/tinybrainbot-260m-a35m-think	llama	279286272	tinybrainbot-260m-a35m-think-Q4_K_M.gguf
+nkthebass/tinybrainbot-360m-a75m-v5.1-base	llama	383429376	tinybrainbot-360m-a75m-v5.1-base-Q4_K_M.gguf
+nkthebass/tinybrainbot-360m-a75m-v6-base	llama	383429376	tinybrainbot-360m-a75m-v6-base-Q4_K_M.gguf
+nkthebass/tinybrainbot-360m-a75m-v6-chat	llama	383429376	tinybrainbot-360m-a75m-v6-chat-Q4_K_M.gguf
+nkthebass/tinybrainbot-360m-a75m-v6-coder	llama	383429376	tinybrainbot-360m-a75m-v6-coder-Q4_K_M.gguf
+nkthebass/tinybrainbot-360m-a75m-v6-think	llama	383429376	tinybrainbot-360m-a75m-v6-think-Q4_K_M.gguf
+nwdxlgzs/XL-LuaCopilot-0.6B-FFT-GGUF	qwen3	596049920	XL-LuaCopilot-0.6B-FFT_Q4_K_M.gguf
+NyXCyber/qwen2.5-0.5b-jetson-math-distill	qwen2	494032768	student_q4_k_m.gguf
+occ-ai/OCC-RAG-0.6B-GGUF	qwen3	596049920	OCC-RAG-0.6B-Q4_K_M.gguf
+onegoai/onego-osearch-gguf	qwen2	494032768	onego-osearch-popular-wiki-qwen05b-v2-Q4_K_M.gguf
+openbmb/MiniCPM-V-4.7-1B-gguf	qwen35	1006209856	MiniCPM-V-4_7-1B-Q4_K_M.gguf
+openbmb/MiniCPM5-1B-GGUF	llama	1080632832	MiniCPM5-1B-Q4_K_M.gguf
+openbmb/MiniCPM5-2B-GGUF	llama	2516756480	MiniCPM5-2B-Q4_K_M.gguf
+opencompose/compose1	llama	122702592	compose1-q4_k_m.gguf
+OpenSilly/Silly-135M-GGUF	llama	134515008	silly-135m-q4_k_m.gguf
+Oskaron/Oskaron-Nano-300M-GGUF	qwen3	298230016	
+OuteAI/Lite-Mistral-150M-v2-Instruct-GGUF	llama	156519168	Lite-Mistral-150M-v2-Instruct-Q4_K_M.gguf
+Ozeg/Quill-Qwen3-Game-AI-0.6B-v0.1.1	qwen3	596049920	gguf/Quill-Qwen3-Game-AI-0.6B-v0.1.1-Q4_K_M.gguf
+perplexity-ai/PII-Tracer-GGUF	qwen3	596049920	
+piskle/Qwen3.8-0.6B-GGUF	qwen3	596049920	Qwen3.8-0.6B.Q4_K_M.gguf
+PleIAs/Baguettotron-GGUF	llama	320956992	Baguettotron-Q4_K_M.gguf
+PrinceAlhassanNasamu/nexus-planner	llama	21980928	gguf-v5-small/nexus-v5-qwen2b-q4_k_m.gguf
+prithivMLmods/Acrux-500M-o1-Journey-GGUF	qwen2	494032768	acrux-500m-o1-journey-q4_k_m.gguf
+prithivMLmods/Cerium-Qwen3-R1-Dev-GGUF	qwen3	596049920	 Cerium-Qwen3-R1-Dev.Q4_K_M.gguf
+prithivMLmods/Deneb-Qwen3-Radiation-0.6B-GGUF	qwen3	596049920	Deneb-Qwen3-Radiation-0.6B.Q4_K_M.gguf
+prithivMLmods/FastThink-0.5B-Tiny-GGUF	qwen2	494032768	FastThink-0.5B-Tiny.Q4_K_M.gguf
+prithivMLmods/Gliese-Query_Tool-0.6B-GGUF	qwen3	596049920	Gliese-Query_Tool-0.6B.Q4_K_M.gguf
+prithivMLmods/Kimina-Prover-AI-MO-GGUF	qwen3	596049920	Kimina-Prover-RL-0.6B-GGUF/Kimina-Prover-RL-0.6B.Q4_K_M.gguf
+prithivMLmods/Luth-Instruct-GGUF	qwen3	596049920	Luth-0.6B-Instruct-GGUF/Luth-0.6B-Instruct.Q4_K_M.gguf
+prithivMLmods/rStar-Coder-Qwen3-0.6B-GGUF	qwen3	596049920	rStar-Coder-Qwen3-0.6B.Q4_K_M.gguf
+prithivMLmods/SmolLM2-Rethink-135M-GGUF	llama	134515008	SmolLM2-Rethink-135M.Q4_K_M.gguf
+prithivMLmods/SmolLM2-Rethink-360M-GGUF	llama	361821120	SmolLM2-Rethink-360M.Q4_K_M.gguf
+prithivMLmods/Smoothie-Qwen3-0.6B-F32-GGUF	qwen3	596049920	 Smoothie-Qwen3-0.6B.Q4_K_M.gguf
+prithivMLmods/Smoothie-Qwen3-AIO-GGUF	qwen3	596049920	Smoothie-Qwen3-4B.Q4_K_M.gguf
+prithivMLmods/Telescopium-Acyclic-Qwen3-0.6B-GGUF	qwen3	596049920	Telescopium-Acyclic-Qwen3-0.6B.Q4_K_M.gguf
+prithivMLmods/trlm-135m-GGUF	llama	134516160	trlm-135m.Q4_K_M.gguf
+Profundal/Wind-Edge-1.6-GGUF	qwen3	438740480	Wind-Edge-1.6-Q4_K_M.gguf
+programasweights/paw-programs	qwen3	40370176	
+programasweights/paw-programs-0002	qwen3	40370176	
+programasweights/paw-programs-0003	qwen3	40370176	
+PrunaAI/Hachipo-Qwen2.5-0.5B_MIFT-enja_250-GGUF-smashed	qwen2	494032768	Hachipo/Qwen2.5-0.5B_MIFT-enja_250.Q4_K_M.gguf
+PrunaAI/ThisIsATest-dclm-id-410m-GGUF-smashed	gptneox	405334016	ThisIsATest/dclm-id-410m.Q4_K_M.gguf
+qikp/SmolLM2-135M-Instruct-Qwenified-GGUF	qwen2	134543808	Q4_K_M.gguf
+QuantFactory/AMD-Llama-135m-code-GGUF	llama	134105856	AMD-Llama-135m-code.Q4_K_M.gguf
+QuantFactory/Biggie-SmoLlm-0.15B-Base-GGUF	llama	152215488	Biggie-SmoLlm-0.15B-Base.Q4_K_M.gguf
+QuantFactory/Biggie-SmoLlm-0.4B-GGUF	llama	401150400	Biggie-SmoLlm-0.4B.Q4_K_M.gguf
+QuantFactory/bloom-560m-GGUF	bloom	816115712	bloom-560m.Q4_K_M.gguf
+QuantFactory/InkubaLM-0.4B-GGUF	llama	664160256	InkubaLM-0.4B.Q4_K_M.gguf
+QuantFactory/mamba-130m-hf-GGUF	mamba	129135360	mamba-130m-hf.Q4_K_M.gguf
+QuantFactory/NuExtract-1.5-tiny-GGUF	qwen2	630167424	NuExtract-1.5-tiny.Q4_K_M.gguf
+QuantFactory/pythia-160m-GGUF	gptneox	162322944	pythia-160m.Q4_K_M.gguf
+QuantFactory/Qwen2-0.5B-GGUF	qwen2	494032768	Qwen2-0.5B.Q4_K_M.gguf
+QuantFactory/Qwen2-0.5B-Instruct-GGUF	qwen2	494032768	Qwen2-0.5B-Instruct.Q4_K_M.gguf
+QuantFactory/Qwen2.5-0.5b-RBase-GGUF	qwen2	494032768	Qwen2.5-0.5b-RBase.Q4_K_M.gguf
+QuantFactory/Qwen3Guard-Gen-0.6B-GGUF	qwen3	751632384	Qwen3Guard-Gen-0.6B.Q4_K_M.gguf
+QuantFactory/smollm-360M-instruct-add-basics-GGUF	llama	361821120	smollm-360M-instruct-add-basics.Q4_K_M.gguf
+QuantFactory/SmolLM2-135M-GGUF	llama	134515008	SmolLM2-135M.Q4_K_M.gguf
+QuantFactory/SmolLM2-360M-GGUF	llama	361821120	SmolLM2-360M.Q4_K_M.gguf
+QuantFactory/SmolLM2-Prompt-Enhance-GGUF	llama	134515008	SmolLM2-Prompt-Enhance.Q4_K_M.gguf
+QuantFactory/TinyMistral-248M-v2.5-Instruct-GGUF	llama	248024064	TinyMistral-248M-v2.5-Instruct.Q4_K_M.gguf
+QuantFactory/turn-detector-GGUF	llama	162828864	turn-detector.Q4_K_M.gguf
+QuantFactory/walledguard-c-GGUF	qwen2	494032768	walledguard-c.Q4_K_M.gguf
+QuantFactory/web-doc-refining-lm-GGUF	llama	354284800	web-doc-refining-lm.Q4_K_M.gguf
+Qwen/Qwen2.5-1.5B-Instruct-GGUF	qwen2	1777088000	qwen2.5-1.5b-instruct-q4_k_m.gguf
+Qwen/Qwen2.5-3B-Instruct-GGUF	qwen2	3397103616	qwen2.5-3b-instruct-q4_k_m.gguf
+Qwen/Qwen2.5-Coder-3B-Instruct-GGUF	qwen2	3397103616	qwen2.5-coder-3b-instruct-q4_k_m.gguf
+Qwen/Qwen3-0.6B-GGUF	qwen3	596049920	
+Qwen/Qwen3-4B-GGUF	qwen3	4022468096	Qwen3-4B-Q4_K_M.gguf
+Qwen/Qwen3-8B-GGUF	qwen3	8190000000	Qwen3-8B-Q4_K_M.gguf
+Rahspide/MNN-Pocket-0.3B-RU	qwen3	302830976	gguf/MNN-Pocket-0.3B-RU-Q4_K_M.gguf
+Rahspide/MNN-Pocket-0.3B-RU-Chat	qwen3	302830976	gguf/MNN-Pocket-0.3B-RU-Chat-Q4_K_M.gguf
+reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF	qwen3	751632384	qwen3-0.6b-distilled-30b-thinking-sft-Q4_K_M.gguf
+reaperdoesntknow/SMOLM2Prover-GGUF	llama	361821120	SMOLM2Prover-Q4_K_M.gguf
+Refusa/gemma-3-1b-it-over-refusal-gguf	gemma3	999885952	gemma-3-1b-it-Q4_K_M.gguf
+RichardErkhov/akhilfau_-_fine-tuned-smolLM2-physics_10-gguf	llama	361821120	fine-tuned-smolLM2-physics_10.Q4_K_M.gguf
+RichardErkhov/alan918727_-_TinyStories-LLaMA2-20M-256h-4l-colab-gguf	llama	19532032	TinyStories-LLaMA2-20M-256h-4l-colab.Q4_K_M.gguf
+RichardErkhov/appvoid_-_arco-exp-16-gguf	llama	513590784	arco-exp-16.Q4_K_M.gguf
+RichardErkhov/appvoid_-_megasalad-2-gguf	llama	513590784	megasalad-2.Q4_K_M.gguf
+RichardErkhov/Avibhi_-_SmolLM2-ORPO-truthyv0.1-gguf	llama	134515008	SmolLM2-ORPO-truthyv0.1.Q4_K_M.gguf
+RichardErkhov/axel-datos_-_qwen2.5-0.5b-instruct_MATH_lisa-gguf	qwen2	494032768	qwen2.5-0.5b-instruct_MATH_lisa.Q4_K_M.gguf
+RichardErkhov/Dayyyan_-_sft_model-gguf	llama	134515008	sft_model.Q4_K_M.gguf
+RichardErkhov/double7_-_vicuna-68m-gguf	llama	68030208	vicuna-68m.Q4_K_M.gguf
+RichardErkhov/farihdzaky_-_nekozutranslate_small-gguf	llama	134515584	nekozutranslate_small.Q4_K_M.gguf
+RichardErkhov/GOODYEONSU_-_Qwen2.5-0.5B-Instruct-ymg-finetuned-1007-2-gguf	qwen2	630167424	Qwen2.5-0.5B-Instruct-ymg-finetuned-1007-2.Q4_K_M.gguf
+RichardErkhov/ivnle_-_tinystories-lay8-hs512-hd8-33M-gguf	llama	164897280	tinystories-lay8-hs512-hd8-33M.Q4_K_M.gguf
+RichardErkhov/jaeyong2_-_Qwen2.5-0.5B-Instruct-JaMagpie-Preview-gguf	qwen2	494032768	Qwen2.5-0.5B-Instruct-JaMagpie-Preview.Q4_K_M.gguf
+RichardErkhov/jaeyong2_-_Qwen2.5-0.5B-Instruct-VietMagpie-Preview-gguf	qwen2	494032768	Qwen2.5-0.5B-Instruct-VietMagpie-Preview.Q4_K_M.gguf
+RichardErkhov/jslin09_-_llama-3.2-1b-fraud-gguf	llama	1235814432	llama-3.2-1b-fraud.Q4_K_M.gguf
+RichardErkhov/knight7561_-_SmolLM2_python_coder-gguf	llama	134515008	SmolLM2_python_coder.Q4_K_M.gguf
+RichardErkhov/Limby_-_model-gguf	qwen2	494032768	model.Q4_K_M.gguf
+RichardErkhov/MiniLLM_-_VanillaKD-Pretrain-Qwen-200M-gguf	qwen2	203437824	VanillaKD-Pretrain-Qwen-200M.Q4_K_M.gguf
+RichardErkhov/model-attribution-challenge_-_bloom-560m-gguf	bloom	816115712	bloom-560m.Q4_K_M.gguf
+RichardErkhov/moelanoby_-_V-LM-FIX-gguf	qwen2	494032768	V-LM-FIX.Q4_K_M.gguf
+RichardErkhov/MunirAbobaker_-_SmolLM2-FT-python-instructions-gguf	llama	134515008	SmolLM2-FT-python-instructions.Q4_K_M.gguf
+RichardErkhov/pcuenq_-_Qwen2.5-0.5B-Instruct-with-new-merges-serialization-gguf	qwen2	494032768	Qwen2.5-0.5B-Instruct-with-new-merges-serialization.Q4_K_M.gguf
+RichardErkhov/qgallouedec_-_online-dpo-qwen2-4-gguf	qwen2	494032768	online-dpo-qwen2-4.Q4_K_M.gguf
+RichardErkhov/qgallouedec_-_Qwen2-0.5B-NashMD-gguf	qwen2	494032768	Qwen2-0.5B-NashMD.Q4_K_M.gguf
+RichardErkhov/qgallouedec_-_xpo-qwen2-gguf	qwen2	494032768	xpo-qwen2.Q4_K_M.gguf
+RichardErkhov/Qurtana_-_Qwen-2.5-0.5B-MathInstruct.rev.2-gguf	qwen2	630167424	Qwen-2.5-0.5B-MathInstruct.rev.2.Q4_K_M.gguf
+RichardErkhov/rawsh_-_simpo-math-model-gguf	qwen2	494032768	simpo-math-model.Q4_K_M.gguf
+RichardErkhov/saikatkumardey_-_SmolLM2-FT-orca-v2-gguf	llama	134515008	SmolLM2-FT-orca-v2.Q4_K_M.gguf
+RichardErkhov/Sakalti_-_mont-normal-gguf	qwen2	436306432	mont-normal.Q4_K_M.gguf
+RichardErkhov/slindgren_-_finetuned_qwedn-gguf	qwen2	494032768	finetuned_qwedn.Q4_K_M.gguf
+RichardErkhov/thatupiso_-_SmolLM2-360M-Instruct-K12-5000-gguf	llama	361821120	SmolLM2-360M-Instruct-K12-5000.Q4_K_M.gguf
+RichardErkhov/TheBlueObserver_-_Qwen2.5-0.5B-Instruct-MLX-gguf	qwen2	494032768	Qwen2.5-0.5B-Instruct-MLX.Q4_K_M.gguf
+RichardErkhov/TheBlueObserver_-_Qwen2.5-Coder-0.5B-Instruct-MLX-gguf	qwen2	494032768	Qwen2.5-Coder-0.5B-Instruct-MLX.Q4_K_M.gguf
+RichardErkhov/thisguyrob_-_SmolLM2-FT-MyDataset-gguf	llama	134515008	SmolLM2-FT-MyDataset.Q4_K_M.gguf
+RichardErkhov/Tran1234_-_SmolLM2-FT-MyDataset-gguf	llama	134515008	SmolLM2-FT-MyDataset.Q4_K_M.gguf
+RichardErkhov/TTThunderstrike_-_SmolLM2-FT-MyDataset-gguf	llama	134515008	SmolLM2-FT-MyDataset.Q4_K_M.gguf
+RichardErkhov/Vikhrmodels_-_Vikhr-Qwen-2.5-0.5b-Instruct-gguf	qwen2	493789952	Vikhr-Qwen-2.5-0.5b-Instruct.Q4_K_M.gguf
+RichardErkhov/yakazimir_-_simpo-exps_qwen05b-gguf	qwen2	463692800	simpo-exps_qwen05b.Q4_K_M.gguf
+ridloabelian/nusaagent-qwen3-4b-gguf	qwen3	66060288	nusaagent-qwen3-4b-v1-Q4_K_M.gguf
+ridloabelian/nusahukum-qwen3-8b-gguf	qwen3	87293952	nusahukum-qwen3-8b-v1-Q4_K_M.gguf
+RightNowAI/RightNow-Arabic-0.5B-Turbo	qwen2	518010624	gguf/RightNow-Arabic-0.5B-Turbo-q4_k_m.gguf
+rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF	llama	1812039680	hyperclovax-seed-text-instruct-1.5b-q4_k_m.gguf
+rohitag13/openwispr-cleanup-qwen3-0.6b-GGUF	qwen3	596049920	qwen3-0.6b.Q4_K_M.gguf
+rootonchair/Vintern-1B-v3_5-GGUF-ext	qwen2	629697920	Vintern-1B-v3_5-Q4_K_M.gguf
+RTorney/Tarkh-Agent-Mobile-GGUF	gemma3	999885952	Tarkh-Slides-2B-v2-Q4_K_M.gguf
+sabafallah/F2LLM-v2-GGUF	qwen3	596049920	F2LLM-v2-4B-q4_k_m.gguf
+SadCan/Wasl-0.5B-GGUF	qwen2	494032768	wasl-0.5b-q4_k_m.gguf
+sahellx/kitty-bash-llm	qwen2	494032768	kitty-bash-llm-q4_k_m.gguf
+salgr/SalgrAI_v3.2_Ultra	qwen2	964310528	SalgrAI-v3.2-Ultra-Q4_K_M.gguf
+sallani/EUAIAct-Qwen2.5-0.5B-Edge	qwen2	494032768	euaiact-qwen2.5-0.5b-q4_k_m.gguf
+sallani/ISO27001-Qwen2.5-0.5B-Edge	qwen2	494032768	iso27001-qwen2.5-0.5b-q4_k_m.gguf
+sallani/ISO42001-Qwen2.5-0.5B-Edge	qwen2	494032768	
+sam-llm-dev/Llama-3.2-1B-SAM-GGUF	llama	1235814432	Llama-3.2-1B-SAM-v1.0-Q4_K_M.gguf
+samadpls/onepass-decision-qwen3-0.6b-GGUF	qwen3	596049920	onepass-qwen3-0.6b-Q4_K_M.gguf
+saturngod/gemma-3-270m-burmese-fix-GGUF	gemma3	268098176	
+second-state/SmolLM-135M-Instruct-GGUF	llama	134515008	SmolLM-135M-Instruct-Q4_K_M.gguf
+second-state/SmolLM-360M-Instruct-GGUF	llama	361821120	SmolLM-360M-Instruct-Q4_K_M.gguf
+SeiriosAster/bu-actions	gemma3	268098176	
+senda-of-kora/kora-senda-gguf	qwen2	494032768	kora-0.5b-Q4_K_M.gguf
+serion78/cieri-7b-salivo	qwen2	20185088	Qwen2.5-Coder-7B-Instruct-IQ4_XS.gguf
+Serveurperso/chatterbox-GGUF	llama	525186080	chatterbox-GGUF-Q4_K_M.gguf
+shafire/SpectraMind	llama	1235814432	
+shambhuraje/qwen2.5-0.5b-instruct-fine-GGUF11	qwen2	494032768	Qwen2.5-0.5B-Instruct.Q4_K_M.gguf
+shebxyd/gemma-3-270m-it-cybersec-sft-GGUF	gemma3	268098176	gemma-3-270m-it-cybersec-v2-Q4_K_M.gguf
+SicariusSicariiStuff/Impish_LLAMA_4B_GGUF	llama	4512746560	Impish_LLAMA_V2-Q4_K_M.gguf
+sizzlebop/Nebula-320M-GGUF	llama	320956992	Nebula-320M-Q4_K_M.gguf
+slm4apps/Maris3D-Blender	qwen2	494032768	
+soKKett/futo-keyboard-lm-ru	llama	36348416	ru_keyboard_Q4_K_M.gguf
+spokenly/cleanup-1-gguf	qwen3	596049920	
+StevenWoods/vaca-llm	qwen2	40370176	qwen7b-vaca-tone5-q4_k_m.gguf
+Subject-Emu-5259/NeuralAI-Nae1	stablelm	124687872	nae1-step80000-Q4_K_M.gguf
+sunnyyyyz/minigpt-v8-ckpt	llama	992028672	gguf/MiniGPT-V8.2-Q4_K_M.gguf
+SupraLabs/Supra-1.5-50M-instruct-exp-gguf	llama	51786240	Supra-1.5-50M-Instruct-exp.Q4_K_M.gguf
+SupraLabs/supra-50m-instruct-gguf	llama	51786240	Supra-50M-q4_k_m.gguf
+SupraLabs/supra-title-50M-pre-gguf	llama	51786240	SupraTitle-50M-Q4_K_M.gguf
+SupraLabs/Supra2-100M-Instruct	qwen3	100684032	
+SupraLabs/Supra2.5-Pro-Instruct	qwen3	67028096	Supra2.5-65M.Q4_K_M.gguf
+sweepai/sweep-next-edit-0.5B	qwen2	494032768	
+sydneyfong/qwen3-english-correction	qwen3	596049920	
+SysTeam/secret-suslik-klox-munlox-distill-claude-fable-5-1-gpt-6-astra-petuh-2-5	llama	180186624	
+taobao-mnn/MNN-Pocket-0.3B-GGUF	qwen3	361551232	
+tardellirs/aac-board-generator-770m-ptbr-GGUF	gemma3	771627520	aac-board-generator-770m-ptbr-Q4_K_M.gguf
+textilelabs/Loom-Crucible-4.5	llama	130056704	loom-crucible-4.5-q4_k_m.gguf
+textilelabs/Loom-Spark-4.5	llama	38806016	loom-spark-4.5-q4_k_m.gguf
+textilelabs/Loom-Spark-4.5-XL	llama	54014464	loom-spark-4.5-xl-q4_k_m.gguf
+textilelabs/Loom-Tapestry-4.5	llama	99639808	loom-tapestry-4.5-q4_k_m.gguf
+textilelabs/Loom-Weave-4.5	llama	69222912	loom-weave-4.5-q4_k_m.gguf
+thantzinphyo/Hey-Function-270M	gemma3	268098176	gguf/Hey-Function-270M-v2-Q4_K_M.gguf
+the-makery/taxhaxx-expert-v1	qwen2	494032768	taxhaxx-expert-v1-q05-Q4_K_M.gguf
+thecsguy/makase-v2-GGUF	llama	109742400	makase-135M-v2-Q4_0.gguf
+ThorOdinson246/nl2sh-1.5b-Q4_K_M	qwen2	1543714304	nl2sh-1.5b-Q4_K_M.gguf
+Thox-ai/thox-device-models	llama	15737088	
+Thox-ai/thox-micro-125m	llama	123587328	thox-micro-125m.Q4_K_M.gguf
+Thox-ai/ThoxAir-0.5B-WaveC2-Merged	qwen2	494032768	ThoxAir-0.5B.Q4_K_M.gguf
+Thox-ai/ThoxDecide-0.6B	qwen3	751632384	gguf/qwen3-0.6b-distill-v2/ThoxDecide-Air-Q4_K_M.gguf
+Thox-ai/ThoxLLM-327M-v2-GGUF	llama	324162560	thoxllm-327m-v2.q4_k_m.gguf
+Thox-ai/ThoxNano-135M	llama	134515008	ThoxNano-135M.Q4_K_M.gguf
+Thox-ai/ThoxNano-360M	llama	361821120	ThoxNano-360M.Q4_K_M.gguf
+Thox-ai/ThoxQwen2.5-0.5B	qwen2	494032768	ThoxAir-0.5B.Q4_K_M.gguf
+tiiuae/Falcon-H1-0.5B-Instruct-GGUF	falcon-h1	521411104	Falcon-H1-0.5B-Instruct-Q4_K_M.gguf
+tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF	falcon-h1	91131072	Falcon-H1-Tiny-90M-Instruct-Q4_K_M.gguf
+tinyopsec/incorrecter-GGUF	qwen2	494032768	model-Q4_K_M.gguf
+tinyopsec/limbic-tool-use-0.5B-32K-GGUF	qwen2	494032768	model-Q4_K_M.gguf
+tituslhy/llama32_1bn_raft_non_traditional_credentials	llama	1235814432	unsloth.Q4_K_M.gguf
+tituslhy/llama32_1bn_raft_non_traditional_credentials_v2	llama	1235814432	unsloth.Q4_K_M.gguf
+tobil/qmd-query-expansion-1.7B-gguf	qwen3	2031739904	qmd-query-expansion-1.7B-q4_k_m.gguf
+togatogah/jinen-v2-small.gguf	qwen3	109533696	jinen-v2-small-Q4_K_M.gguf
+togatogah/jinen-v2-xsmall.gguf	qwen3	35660544	jinen-v2-xsmall-Q4_K_M.gguf
+TreyPrograms/Cyn-Murder-Drone-MiniCPM5-1B-GGUF	llama	1080632832	cyn-Q4_K_M.gguf
+TreyPrograms/HAVOC-1B-A400M-GGUF	granitemoe	1334628352	havoc-1b-a400m-Q4_K_M.gguf
+TreyPrograms/Oscar-Flash-v1-GGUF	minicpm	433873984	oscar-flash-v1-Q4_K_M.gguf
+trommatic/samantha-hands-gguf	qwen2	494032768	
+turintech/Qwen3.5-0.8B-Artemis-GGUF	qwen35	752393024	Qwen3.5-0.8B-Artemis-Q4_K_M.gguf
+twistqj/Supra2-Medium-Instruct-GGUF	qwen3	25383296	Supra2-Medium-Instruct-Q4_K_M.gguf
+typeof/Monad-GGUF	llama	56656128	monad-Q4_K_M.gguf
+ufakai/ufakzeka-1-GGUF	qwen3	182492928	
+umeiko/Haidass-Translate-143M-GGUF	qwen3	143071296	
+unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF	qwen2	1777088000	DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf
+unsloth/ERNIE-4.5-0.3B-PT-GGUF	ernie4_5	360748032	ERNIE-4.5-0.3B-PT-Q4_K_M.gguf
+unsloth/gemma-3-270m-it-qat-GGUF	gemma3	268098176	gemma-3-270m-it-qat-Q4_K_M.gguf
+unsloth/gemma-3-4b-it-GGUF	gemma3	3880263168	gemma-3-4b-it-Q4_K_M.gguf
+unsloth/Llama-3.2-1B-Instruct-GGUF	llama	1235814432	Llama-3.2-1B-Instruct-Q4_K_M.gguf
+unsloth/Phi-4-mini-instruct-GGUF	phi3	3836021856	Phi-4-mini-instruct-Q4_K_M.gguf
+unsloth/Qwen2.5-Coder-0.5B-Instruct-128K-GGUF	qwen2	494032768	Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf
+unsloth/Qwen3-1.7B-GGUF	qwen3	1720574976	Qwen3-1.7B-Q4_K_M.gguf
+unsloth/Qwen3-4B-Instruct-2507-GGUF	qwen3	4022468096	Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+unsloth/Qwen3.5-0.8B-GGUF	qwen35	752393024	Qwen3.5-0.8B-Q4_K_M.gguf
+unsloth/SmolLM2-135M-Instruct-GGUF	llama	134515008	SmolLM2-135M-Instruct-Q4_K_M.gguf
+usermma/ARK-270M-Base-i1-GGUF	qwen2	251749120	quark-270m-base-q4_k_m-imat.gguf
+usermma/ARK-270M-Instruct-i1-GGUF	qwen2	251749888	quark-270m-instruct-q4_k_m-imat.gguf
+usermma/Atomight-V2.2-0.5B-UltraThink-GGUF-mradermacher	qwen2	494032768	Atomight-V2.2-0.5B-UltraThink.Q4_K_M.gguf
+usermma/Quark-135m-Bilingual-GGUF	qwen2	143981568	quark-135m-bilingual-q4_k_m.gguf
+usermma/Quark-135m-GGUF	llama	134561088	quark-135m-q4_k_m.gguf
+ushastoek/russian-keyboard-learning	llama	57321984	
+VertexAGI/prism-caption-1-5-micro	qwen3	596049920	prism_caption_1_5_Q4_K_M.gguf
+VertexAGI/prism-caption-3-pico	llama	134515008	prism_caption_3_pico_Q4_K_M.gguf
+VertexAGI/quartz-micro-preview-v2	llama	100092672	gguf/quartz-micro-preview-v2-q4_k_m.gguf
+VertexAGI/quartz-micro-preview-v2-base	llama	100092672	gguf/quartz-micro-preview-v2-base-q4_k_m.gguf
+VertexAGI/quartz-micro-preview-v3	llama	100092672	gguf/quartz-micro-preview-v3-q4_k_m.gguf
+VertexAGI/quartz-micro-preview-v3-base	llama	100092672	gguf/quartz-micro-preview-v3-base-q4_k_m.gguf
+VertexResearch/Vertex-0.6-100M-8192-Instruct-v2-GGUF	qwen3	96752192	Vertex-0.6-100M-8192-Instruct-v2-Q4_K_M.gguf
+verycoololiver/Tot-360M-Family	qwen3	345359296	Tot-360M-SFT-v2-Q4_K_M.gguf
+Vikhrmodels/Vikhr-Qwen-2.5-0.5B-instruct-GGUF	qwen2	493789952	Vikhr-Qwen-2.5-0.5B-instruct-Q4_K_M.gguf
+vnillix/Chefir-1-Lite	qwen3	596049920	gguf/chefir-1-lite.Q4_K_M.gguf
+votal-ai/vai-0.6b-gguf	qwen3	596049920	Qwen3-0.6B-Q4_K_M.gguf
+Walkowicz/kairos-phronesis-2.0-nano	k2-horizon	1078285824	kairos-phronesis-2.0-nano.Q5_K_M.gguf
+Wasserstoff-AI/odin-forge	qwen3	596049920	Wstf-Odin-Forge-0.6B-Q4_K_M.gguf
+wejjit/rtc2022-kirk-ballerina-GGUF	llama	94576128	kirk-ballerina.Q4_K_M.gguf
+wikimind/wikimind-4-100M-completion-GGUF	llama	101026560	wikimind-4-100M-completion-Q4_K_M.gguf
+Worthify/Decision-1-0.6B	qwen3	596049920	
+Xennon-BD/Qween-0.5b-Finetuned	qwen2	494032768	unsloth.Q4_K_M.gguf
+XformAI-india/Qwen3-0.6B-coders-gguf	qwen3	596049920	qwen3-0.6b-coder-q4_k_m.gguf
+XformAI-india/Qwen3-0.6B-medicaldataset-gguf	qwen3	596049920	qwen3-0.6b-medicaldataset-q4_k_m.gguf
+Xylolabs/MiniCPM5-2B-GGUF	llama	2516756480	MiniCPM5-2B-MIX-Q4_K_M.gguf
+Xylolabs/Speed-2-Decider-GGUF	llama	746280448	Speed-2-Decider-Q4_K_M.gguf
+Xylolabs/Speed-2-Decider-Pro-GGUF	llama	746280448	Speed-2-Decider-Pro-Q4_K_M.gguf
+XythicK/Osmosis-Structure-0.6B-GGUF	qwen3	596049920	Osmosis-Structure-0.6B-Q4_K_M.gguf
+ydsook/soc_g21	gemma3	207140096	gemma-3-270m-latin-q4_0.gguf
+youshinh/syki-decision	gemma3	116054656	syki-decision-v1.2-Q4_K_M.gguf
+youshinh/syki-ghost	llama	416851200	
+YTan2000/Qwen4.0-35B-A3B-TQ	qwen4exp	858624768	
+yuanhau/commit-messages-gguf	t5	222882048	commit-message-Q4_K_M.gguf
+zgpu-ai/zlm-v1-tool-decisions	qwen3	596049920	
+zhangsq-nju/Qwen3-0.6B-EdgeRazor-GGUF	qwen3	751632384	Qwen3-0.6B-EdgeRazor-Q4_0.gguf
+Zubr-AI/zubr-notes-0.5b	qwen2	494032768	zubr-notes-0.5b.Q4_0.gguf
