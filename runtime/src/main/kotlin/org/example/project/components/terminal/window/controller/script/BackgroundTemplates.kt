@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.integrations.amiePilot.BundledModels
 import org.example.project.components.terminal.integrations.amiePilot.SharedEncoders
 import org.example.project.components.terminal.window.controller.export.ScriptScan
@@ -116,6 +117,9 @@ class TemplateRun internal constructor(
     /** A line typed in the console: it says only what the script says, and input() reads the console */
     internal val typed: Boolean = false,
 ) {
+    // Made where it is started, so what its thread opens runs where the block around it chose
+    private val engine = Engine.current
+
     /** How the open sessions list it */
     internal val sessionName: String get() = "$name #$id (background)"
 
@@ -144,7 +148,7 @@ class TemplateRun internal constructor(
     /** Runs [block], the script itself, on this thread as this run's: what it uses is counted to the run, and what it opens is the run's */
     internal fun <T> working(block: () -> T): T = usage.track {
         TemplateRuns.onThread.set(this)
-        try { OrtScopes.carrying(startedInScope, block) } finally { TemplateRuns.onThread.remove() }
+        try { Engine.with(engine) { OrtScopes.carrying(startedInScope, block) } } finally { TemplateRuns.onThread.remove() }
     }
 
     /** The meter of the run while it goes, what its row on the Sessions tab reads; null before it starts and once it ended */

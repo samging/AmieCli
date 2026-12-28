@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.runtime.ScriptRun
@@ -175,13 +176,14 @@ object OrtJobs {
         // A template's thread is its run's; ScriptRuns would take it for whichever script runs alone
         val script: ScriptRun? = if (template == null) ScriptRuns.callingRun() else null
         val scope = OrtScopes.inForce()
+        val engine = Engine.current
         val named = name.trim().ifEmpty { DEFAULT_NAME }
         val job = OrtJob<T>(ids.incrementAndGet(), named, owner)
         running += job
         job.start({ inner ->
             if (template != null) TemplateRuns.onThread.set(template)
             try {
-                ScriptRuns.carrying(script) { OrtScopes.carrying(scope) { OrtScopes.closable(named, inner) } }
+                Engine.with(engine) { ScriptRuns.carrying(script) { OrtScopes.carrying(scope) { OrtScopes.closable(named, inner) } } }
             } finally {
                 TemplateRuns.onThread.remove()
             }

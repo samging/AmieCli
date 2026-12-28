@@ -283,7 +283,9 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
 
     /** `vektor model list` typed at the prompt: the command line as the shell would run it, in this process */
     private fun runCommandLine(line: String) {
-        when (val parsed = CommandLine.parse(CommandLine.split(line))) {
+        val parsed = CommandLine.parse(CommandLine.split(line))
+        if (parsed.options.gpu || parsed.options.threads != null) println("--gpu and --threads can't change here; start vektor with them")
+        when (parsed) {
             is Invocation.Command -> {
                 if (parsed.options.amp != null) println("--amp can't change here; the AMP folder is ${AmpFolder.dir.path}")
                 Commands.find(parsed.name)!!.run(parsed.args, parsed.options.copy(env = parsed.options.env ?: options.env))

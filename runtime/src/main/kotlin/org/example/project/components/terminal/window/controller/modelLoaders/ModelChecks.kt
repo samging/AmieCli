@@ -99,7 +99,8 @@ object ModelChecks {
             else -> null
         }
         val key = files?.let { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) } ?: "name:$n"
-        return Target(n, key, files)
+        // Checked on the GPU for itself: what it does there says nothing of the CPU
+        return Target(n, if (Engine.current.gpu && !hasModule(n)) "gpu:$key" else key, files)
     }
 
     /** What [target]'s files are now: their paths, sizes and times, hashed. Logs, dot files and this file are left out */

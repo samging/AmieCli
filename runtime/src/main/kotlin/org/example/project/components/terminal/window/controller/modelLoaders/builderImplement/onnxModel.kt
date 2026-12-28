@@ -3,6 +3,7 @@ package org.example.project.components.terminal.window.controller.modelLoaders.b
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.TensorInfo
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.integrations.amiePilot.Seen
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
@@ -37,6 +38,9 @@ import kotlin.concurrent.write
  */
 class onnxModel(private val path: Path, homes: List<File> = emptyList()) : modelProps, InteractionModel {
     private val dir: File = path.toFile().absoluteFile.parentFile
+
+    // Where it was asked to run when it was made: a model cancelled and opened again goes back there
+    private val engine = Engine.current
     private val homes: List<File> = (listOf(dir) + homes).distinct()
     @Volatile private var managed: ManagedSession? = null
 
@@ -62,7 +66,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     override fun load() {
         if (managed != null) return
         require(path.toFile().isFile) { "ONNX model not found: $path" }
-        val session = OrtSessions.open("onnx:$name", path.toFile().absolutePath)
+        val session = Engine.with(engine) { OrtSessions.open("onnx:$name", path.toFile().absolutePath, engine.gpu) }
         // A decoder answers a text or a chat by generating, on this same session (not opened twice). One whose inputs
         // a generation loop can't fill (an input of its own) stays a model of tensors, as before
         val tokenizer = ModelText.find(homes, "tokenizer.json")

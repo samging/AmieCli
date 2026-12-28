@@ -14,6 +14,7 @@
 package org.amie.cli
 
 import org.example.project.components.terminal.window.controller.console.LiveSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
 import java.io.File
 import kotlin.system.exitProcess
@@ -48,6 +49,7 @@ object Amie {
         // Everything from here on reads or writes the AMP folder, so it is settled first, and every console line is ours
         Output.install(verbose = parsed.options.verbose, takeNative = true)
         AmpFolder.resolve(parsed.options.amp)
+        Engine.default = Engine(parsed.options.gpu, parsed.options.threads)
         HeadlessAmie.readInputFromStandardInput()
         // The interpreter's own runs answer the others' vektor session list, as a program through the library does
         when (parsed) {
