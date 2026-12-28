@@ -66,6 +66,49 @@ class WithInterpreterTest {
     }
 
     @Test
+    fun aModelOpenedByItselfStaysOpenUntilItIsClosed() {
+        JavaFixtures.model("wi-open")
+        withInterpreterOpen("wi-open", "--threads", "2").use { model ->
+            assertTrue(model.predict(text) in JavaFixtures.labels)
+            assertTrue(withInterpreterSessions().toString(), withInterpreterSessions().any { "onnx:" in it })
+            assertEquals(listOf(false), gpuSessions("wi-open"))
+        }
+        assertEquals("closed by use", emptyList<Boolean>(), gpuSessions("wi-open"))
+        assertEquals(VInterp.amp(), withInterpreterAmp())
+        assertEquals(VInterp.script(), withInterpreterScript())
+        for (wrong in listOf("--env=ml", "--name=job", "--cuda")) {
+            assertTrue(wrong, runCatching { withInterpreterOpen("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
+        }
+    }
+
+    @Test
+    fun aModelOpenedByItselfCanBeOnTheGpu() {
+        assumeGpu()
+        JavaFixtures.model("wi-open-gpu")
+        withInterpreterOpen("wi-open-gpu", "--gpu").use {
+            it.predict(text)
+            assertEquals(listOf(true), gpuSessions("wi-open-gpu"))
+            assertEquals("the choice was the model's", Engine(), Engine.current)
+        }
+    }
+
+    @Test
+    fun terminateAndTheLogAreFunctionsToo() {
+        JavaFixtures.model("wi-end")
+        val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
+        withInterpreterOnLog { lines += it }
+        try {
+            withInterpreter { log("hello") }
+        } finally {
+            withInterpreterOnLog(null)
+        }
+        assertTrue(lines.toString(), "hello" in lines)
+        withInterpreterOpen("wi-end")
+        assertTrue(withInterpreterTerminate("all") >= 1)
+        assertEquals(emptyList<Boolean>(), gpuSessions("wi-end"))
+    }
+
+    @Test
     fun aBlockOnTheGpuAnswersAsOnTheCpu() {
         assumeGpu()
         JavaFixtures.model("wi-gpu")

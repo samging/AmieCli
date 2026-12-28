@@ -39,6 +39,14 @@ internal data class InterpreterArguments(
             return read
         }
 
+        /** The same for a model opened on its own: it has no run, so no env and no name of one */
+        fun parseOpening(arguments: List<String>): InterpreterArguments {
+            arguments.map { it.substringBefore('=') }.firstOrNull { it in setOf("-e", "--env", "--name") }?.let {
+                throw IllegalArgumentException("$it is for a run: withInterpreter(\"$it\", ...) { } takes it. Opening a model takes --gpu, --threads N, --amp DIR")
+            }
+            return parse(arguments)
+        }
+
         private fun programName(): String =
             System.getProperty("sun.java.command").orEmpty().substringBefore(' ').substringAfterLast('/').substringAfterLast('.').ifEmpty { "program" }
     }
