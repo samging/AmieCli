@@ -3,6 +3,8 @@ package org.example.project.components.terminal.window.controller.modelLoaders
 import ai.onnxruntime.NodeInfo
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtLoggingLevel
+import ai.onnxruntime.OrtProvider
 import ai.onnxruntime.OrtSession
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
@@ -44,11 +46,32 @@ object OrtSessions {
 
     val all: List<ManagedSession> get() = sessions.values.sortedBy { it.id }
 
-    /** Opens a session for [path] off the UI thread; [name] is how it shows up and is cancelled */
-    fun open(name: String, path: String): ManagedSession = opened(name, path) { sessionOptions().use { env.createSession(path, it) } }
+    /** Opens a session for [path] off the UI thread; [name] is how it shows up and is cancelled. On the GPU when [gpu], or it fails and says why */
+    fun open(name: String, path: String, gpu: Boolean = false): ManagedSession {
+        val threads = Engine.current.threads
+        if (!gpu) return opened(name, path) { sessionOptions(threads).use { env.createSession(path, it) } }
+        return opened(name, path, gpu = true) {
+            try {
+                sessionOptions(threads).use { options -> onGpu(options); env.createSession(path, options) }
+            } catch (e: Exception) {
+                throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message}. Without --gpu it runs on the CPU", e)
+            }
+        }
+    }
+
+    // Operators WebGPU doesn't have run on the CPU, which ORT warns of on standard error for every model
+    private fun onGpu(options: OrtSession.SessionOptions) {
+        env
+        check(OrtProvider.WEBGPU in OrtEnvironment.getAvailableProviders()) { "this build of ONNX Runtime has no WebGPU" }
+        options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR)
+        options.addWebGPU(emptyMap())
+    }
 
     /** The same from the bytes of a model, whatever [path], which only says where they came from, holds by now */
-    fun open(name: String, path: String, model: ByteArray): ManagedSession = opened(name, path) { sessionOptions().use { env.createSession(model, it) } }
+    fun open(name: String, path: String, model: ByteArray): ManagedSession {
+        val threads = Engine.current.threads
+        return opened(name, path) { sessionOptions(threads).use { env.createSession(model, it) } }
+    }
 
     /**
      * How every session here is opened. ORT gives each session a native thread pool of its own, one thread per core,
@@ -56,16 +79,17 @@ object OrtSessions {
      * a few heads and a group open that is several pools taking CPU on a machine with four cores, which is what a
      * Raspberry Pi has. Spinning is off, so an idle session costs nothing (an idle encoder went from 8 ms to 2 ms of
      * CPU in two seconds on a Mac, StartupCostTest; a Pi's cores are slower and fewer). The pool keeps one thread per
-     * core, since fewer made a text slower (10 to 12 ms with four threads on ten cores), unless `-Damie.ort.threads=N`
-     * says how many, which leaves a core for the window on a Pi.
+     * core, since fewer made a text slower (10 to 12 ms with four threads on ten cores), unless [threads] (`--threads N`)
+     * or `-Damie.ort.threads=N` says how many, which leaves a core for the window on a Pi.
      *
      * It is native memory of its own, which the session copies: whoever asks for one closes it.
      */
-    internal fun sessionOptions(): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
+    internal fun sessionOptions(threads: Int? = null): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
+        threads?.let { setIntraOpNumThreads(it) }
         if (!tuned) return@apply
         runCatching { addConfigEntry("session.intra_op.allow_spinning", "0") }
         runCatching { addConfigEntry("session.inter_op.allow_spinning", "0") }
-        intraOpThreads()?.let { runCatching { setIntraOpNumThreads(it) } }
+        if (threads == null) intraOpThreads()?.let { runCatching { setIntraOpNumThreads(it) } }
     }
 
     /** Off with `-Damie.ort.default=true`, which opens every session with ORT's own defaults, to compare; the tests flip it */
@@ -75,18 +99,18 @@ object OrtSessions {
     internal fun intraOpThreads(property: String? = System.getProperty("amie.ort.threads")): Int? =
         property?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-    private fun opened(name: String, path: String, create: () -> OrtSession): ManagedSession {
+    private fun opened(name: String, path: String, gpu: Boolean = false, create: () -> OrtSession): ManagedSession {
         // A big model takes seconds to read from a cold disk with nothing said: shown as a step, with its size
         val bytes = weightBytes(path)
         val (session, grew) = ModelMemory.measuring { if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
         else org.example.project.components.terminal.conversion.TaskProgress.track(
             "loading ${name.substringAfter(':')} (%.1f GB)".format(java.util.Locale.US, bytes / 1e9), listOf("ONNX Runtime reads its weights"),
         ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) } }
-        return ManagedSession(ids.incrementAndGet(), name, path, session).also {
+        return ManagedSession(ids.incrementAndGet(), name, path, session, gpu).also {
             ModelMemory.remember(it, grew, bytes)
             sessions[it.id] = it
             sessionsOpened.incrementAndGet()
-            logInternal("ort: session #${it.id} '$name' opened from $path")
+            logInternal("ort: session #${it.id} '$name' opened from $path${if (gpu) " on the GPU" else ""}")
         }
     }
 
@@ -114,7 +138,7 @@ object OrtSessions {
         val lines = buildList {
             add("ort sessions (${sessions.size}):")
             all.forEach { s ->
-                add("  #${s.id} ${s.name}  ${if (s.running > 0) "running ${s.running}" else "idle"}  runs ${s.runs}  since ${s.openedAt}")
+                add("  #${s.id} ${s.name}${if (s.gpu) "  on the GPU" else ""}  ${if (s.running > 0) "running ${s.running}" else "idle"}  runs ${s.runs}  since ${s.openedAt}")
                 add("    path    ${s.path}")
                 s.inputs.forEach { (n, info) -> add("    input   $n ${describe(info)}") }
                 s.outputs.forEach { (n, info) -> add("    output  $n ${describe(info)}") }
@@ -163,7 +187,7 @@ object OrtSessions {
         .replace(Regex("""javaType=\w+,onnxType=ONNX_TENSOR_ELEMENT_DATA_TYPE_"""), "")
 }
 
-class ManagedSession internal constructor(val id: Int, val name: String, val path: String, private val session: OrtSession) {
+class ManagedSession internal constructor(val id: Int, val name: String, val path: String, private val session: OrtSession, val gpu: Boolean = false) {
     val openedAt: Instant = Instant.now()
     private val active = ConcurrentHashMap.newKeySet<OrtSession.RunOptions>()
     private val runCount = AtomicInteger()

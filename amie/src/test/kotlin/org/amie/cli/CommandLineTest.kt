@@ -41,6 +41,14 @@ class CommandLineTest {
     }
 
     @Test
+    fun `the engine's options are the command's too`() {
+        assertEquals(Options(gpu = true, threads = 4), CommandLine.parse(listOf("--gpu", "--threads", "4")).options)
+        assertEquals(Options(threads = 2), CommandLine.parse(listOf("--threads=2", "x.kts")).options)
+        for (wrong in listOf(listOf("--threads"), listOf("--threads", "many"), listOf("--threads=0"))) assertIs<Invocation.Usage>(CommandLine.parse(wrong))
+        assertEquals(Invocation.Script("x.kts", listOf("--gpu"), interactive = false, Options()), CommandLine.parse(listOf("x.kts", "--gpu")))
+    }
+
+    @Test
     fun `-c takes the code`() {
         assertEquals(Invocation.Code("log(1)", interactive = false, Options()), CommandLine.parse(listOf("-c", "log(1)")))
         assertEquals(Invocation.Code("log(1)", interactive = true, Options()), CommandLine.parse(listOf("-i", "-c", "log(1)")))
@@ -75,7 +83,7 @@ class CommandLineTest {
         assertTrue(lines.first().startsWith("usage: vektor "))
         assertTrue(lines.drop(1).all { it.isEmpty() || it.startsWith("  ") }, "no title among them")
         for (c in Commands.all) assertEquals(1, lines.count { it.startsWith("  ${c.name} ") }, c.name)
-        for (o in listOf("-c CODE", "-i", "-e, --env NAME", "--amp DIR", "-v, --verbose", "-q, --quiet", "--version", "-h, --help")) assertEquals(1, lines.count { it.startsWith("  $o ") }, o)
+        for (o in listOf("-c CODE", "-i", "-e, --env NAME", "--amp DIR", "--gpu", "--threads N", "-v, --verbose", "-q, --quiet", "--version", "-h, --help")) assertEquals(1, lines.count { it.startsWith("  $o ") }, o)
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.example.project.components.terminal.window.controller.console.headles
 import org.example.project.components.terminal.window.controller.envBuilder.DEFAULT_ENV
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.huggingFace.HfImports
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.runtime.ScriptRuns
 import org.example.project.components.terminal.window.controller.script.HeadlessAmie
@@ -32,7 +33,7 @@ fun interface AmieBlock<T> {
  * initModOptim open them (checked on their first open, refused while they fail), and a Hub repo imported into it. A
  * model is an [InteractionModel], AutoCloseable: `predict(text)`, `scores(text)`, `run(text)`, `run(feeds)`, `inputs`.
  *
- * The whole API of a script is [run]'s block, as the interpreter runs a main.kts: one run, `library:<name>` among the
+ * The whole API of a script is the block of [vektor.withInterpreter], as the interpreter runs a main.kts: one run, `library:<name>` among the
  * runs, in the env asked for, and what it opened closed when it ends, as an ortClosable block's is. [script] is the
  * same API with nothing managed.
  *
@@ -50,7 +51,7 @@ fun interface AmieBlock<T> {
  * try (InteractionModel m = VInterp.open(name)) {
  *     System.out.println(m.predict("I love it"));   // POSITIVE
  * }
- * String label = VInterp.run("sentiment", amie -> amie.initMod("sst2").predict("I love it"));
+ * String label = withInterpreter(amie -> amie.initMod("sst2").predict("I love it"));   // import static vektor.Vektor.withInterpreter
  * ```
  */
 object VInterp {
@@ -130,15 +131,16 @@ object VInterp {
 
     /**
      * The interpreter's whole API, as a main.kts has it, with nothing managed: what it opens stays open until it is
-     * closed or terminated, as at the prompt. [run] is the managed way
+     * closed or terminated, as at the prompt. [vektor.withInterpreter] is the managed way
      */
     @JvmStatic
     fun script(): ScriptLogger = script
 
     /** [block] with the whole API, in the default env: see the other [run] */
+    @Deprecated(RUN)
     @JvmStatic
     @Throws(Exception::class)
-    fun <T> run(name: String, block: AmieBlock<T>): T = within(name, DEFAULT_ENV) { block.run(it) }
+    fun <T> run(name: String, block: AmieBlock<T>): T = within(InterpreterArguments(name = name)) { block.run(it) }
 
     /**
      * [block] with the interpreter's whole API, run as a main.kts is: one run, `library:<name>`, which owns what it
@@ -147,31 +149,45 @@ object VInterp {
      * closed when it ends, however it ends, as an ortClosable block's is. What it answers must not be a model it
      * opened: that is closed by then. A run in another env than the default needs its own [ScriptLogger]
      */
+    @Deprecated(RUN)
     @JvmStatic
     @Throws(Exception::class)
-    fun <T> run(name: String, env: String, block: AmieBlock<T>): T = within(name, env) { block.run(it) }
+    fun <T> run(name: String, env: String, block: AmieBlock<T>): T = within(InterpreterArguments(name = name, env = env)) { block.run(it) }
 
     /**
      * The same for Kotlin, the API as the block's receiver: `VInterp.run("job") { initMod("sst2").predict(text) }`.
      * No defaults, so that Kotlin takes these over the [AmieBlock] ones, which it would for a call needing none
      */
+    @Deprecated(RUN, ReplaceWith("withInterpreter(\"--name\", name, block = block)", "vektor.withInterpreter"))
     @JvmSynthetic
     @JvmName("runBlock")
-    fun <T> run(name: String, block: ScriptLogger.() -> T): T = within(name, DEFAULT_ENV) { it.block() }
+    fun <T> run(name: String, block: ScriptLogger.() -> T): T = within(InterpreterArguments(name = name)) { it.block() }
 
     /** The same in the env [env] */
+    @Deprecated(RUN, ReplaceWith("withInterpreter(\"--name\", name, \"--env\", env, block = block)", "vektor.withInterpreter"))
     @JvmSynthetic
     @JvmName("runBlockIn")
-    fun <T> run(name: String, env: String, block: ScriptLogger.() -> T): T = within(name, env) { it.block() }
+    fun <T> run(name: String, env: String, block: ScriptLogger.() -> T): T = within(InterpreterArguments(name = name, env = env)) { it.block() }
 
-    private fun <T> within(name: String, env: String, body: (ScriptLogger) -> T): T {
+    private const val RUN = "withInterpreter runs the block, and takes the interpreter's options: import vektor.withInterpreter"
+
+    /** [open] with the engine and the AMP folder of [arguments]: [vektor.withInterpreterOpen]'s work */
+    internal fun opening(arguments: InterpreterArguments, open: () -> InteractionModel): InteractionModel {
+        arguments.amp?.let(::useAmp)
+        return Engine.with(arguments.engine, open)
+    }
+
+    /** [body] as one run with [arguments]: [vektor.withInterpreter]'s work */
+    internal fun <T> within(arguments: InterpreterArguments, body: (ScriptLogger) -> T): T {
+        arguments.amp?.let(::useAmp)
         amp()
-        val label = "library:${name.trim().ifEmpty { "library" }}"
+        val env = arguments.env
+        val label = "library:${arguments.name.trim().ifEmpty { "library" }}"
         val before = ScriptEnvironments.current
         val logger = if (env == DEFAULT_ENV) script.also { ScriptEnvironments.open(DEFAULT_ENV) }
             else SandboxLogger(ScriptEnvironments.open(env), null, CoroutineScope(Dispatchers.IO))
         try {
-            return ScriptRuns.trackAs(label) { OrtScopes.closable(label) { body(logger) } }
+            return Engine.with(arguments.engine) { ScriptRuns.trackAs(label) { OrtScopes.closable(label) { body(logger) } } }
         } finally {
             if (before != null && before.name != env) ScriptEnvironments.open(before.name)
         }

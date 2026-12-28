@@ -19,6 +19,10 @@ data class Options(
     val env: String? = null,
     /** --amp: the AMP folder to work in; null for AMIE_AMP_DIR, else the default */
     val amp: String? = null,
+    /** --gpu: ONNX models on the GPU */
+    val gpu: Boolean = false,
+    /** --threads: the threads a model gets on the CPU; null for one per core */
+    val threads: Int? = null,
     /** -v: the internal lines too (the env sourcing, a build's phases) */
     val verbose: Boolean = false,
     /** -q: no banner at the prompt */
@@ -52,14 +56,16 @@ sealed interface Invocation {
 
 object CommandLine {
     /** vektor's own options, read before the command */
-    val OPTIONS = setOf("-e", "--env", "--amp", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
-    const val SHORT_USAGE = "usage: vektor [-e env] [--amp dir] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry vektor --help for more."
+    val OPTIONS = setOf("-e", "--env", "--amp", "--gpu", "--threads", "-v", "--verbose", "-q", "--quiet", "-i", "-c")
+    const val SHORT_USAGE = "usage: vektor [-e env] [--amp dir] [--gpu] [--threads n] [-v] [-q] [-i] [-c code | script.kts [args] | command [args]]\nTry vektor --help for more."
 
     private val options = listOf(
         "-c CODE" to "runs a line of code",
         "-i" to "opens the prompt after the script",
         "-e, --env NAME" to "the env to run in",
         "--amp DIR" to "the AMP folder",
+        "--gpu" to "ONNX models on the GPU",
+        "--threads N" to "a model's CPU threads",
         "-v, --verbose" to "internal lines too",
         "-q, --quiet" to "no banner",
         "--version" to "version and license",
@@ -109,6 +115,11 @@ object CommandLine {
                 a.startsWith("--env=") -> options = options.copy(env = a.removePrefix("--env="))
                 a == "--amp" -> options = options.copy(amp = value(a) ?: return Invocation.Usage("--amp needs a folder"))
                 a.startsWith("--amp=") -> options = options.copy(amp = a.removePrefix("--amp="))
+                a == "--gpu" -> options = options.copy(gpu = true)
+                a == "--threads" || a.startsWith("--threads=") -> {
+                    val n = if (a == "--threads") value(a) else a.removePrefix("--threads=")
+                    options = options.copy(threads = n?.toIntOrNull()?.takeIf { it > 0 } ?: return Invocation.Usage("--threads needs a number from 1"))
+                }
                 a == "-c" -> {
                     val code = value(a) ?: return Invocation.Usage("-c needs the code to run")
                     return Invocation.Code(code, interactive, options)

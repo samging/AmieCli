@@ -11,6 +11,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
 import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.window.controller.console.logInternal
@@ -97,7 +98,7 @@ internal interface Rewriter : Decoder {
  */
 internal class OrtDecoder(private val name: String, private val session: ManagedSession, private val owns: Boolean = true) : Decoder {
     constructor(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) :
-        this(name, OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path))
+        this(name, OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path, Engine.current.gpu))
 
     // What the graph says of itself: the size of a layer's kept keys and values, and which inputs it wants
     private val layers = session.inputNames.filter { it.startsWith("past_key_values") || it.startsWith("past.") }

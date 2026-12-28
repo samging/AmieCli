@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
 import org.example.project.components.terminal.initModOptim.InitModOptim
@@ -171,13 +172,18 @@ interface ScriptLogger {
         log("initModOptim: ${modelName.trim()} runs on ONNX Runtime, not ExecuTorch: ${e.reason}")
         return initMod(modelName)
     }) {
-        is Optimized.OnExecuTorch -> opened.model
-        is Optimized.TextOnExecuTorch -> OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") }
+        is Optimized.OnExecuTorch -> opened.model.also { cpuOnly(modelName) }
+        is Optimized.TextOnExecuTorch -> cpuOnly(modelName).let { OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") } }
         is Optimized.OnOnnxRuntime -> {
             log("initModOptim: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
             initMod(modelName)
         }
     }
+
+    private fun cpuOnly(modelName: String) {
+        if (Engine.current.gpu) log("initModOptim: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initMod runs an ONNX model on it")
+    }
+
     /**
      * [what] (an imported model or a model file by its path) converted by hand [to] "pt2" (an ExportedProgram), "pte"
      * (ExecuTorch, with its weights in a .ptd beside it), "mlpackage" (CoreML) or "aoti" (an AOTInductor package), with

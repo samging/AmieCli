@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.runtime
 
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.PoolKey
 import org.example.project.components.terminal.integrations.amiePilot.Ask
@@ -31,6 +32,8 @@ class ModelSession internal constructor(
     logFile: File = File(moduleDir(name), "sessions.log"),
     /** False when the model's manifest says so: the log keeps each text's length, not the text */
     val keepTexts: Boolean = true,
+    /** On the GPU: a session of its own, beside one on the CPU */
+    val gpu: Boolean = false,
 ) : InteractionModel {
     val openedAt: Instant = Instant.now()
     private val runningCount = AtomicInteger()
@@ -173,21 +176,23 @@ object ModelSessions {
     /**
      * The session of the module exported to AMP/models/intents/<name>. A model has one session at most: the one already
      * open is returned (so a script run again, two scripts, or the page's button don't pile up sessions), else a
-     * new one is opened.
+     * new one is opened. A text model has one on the CPU and one on the GPU, by the [Engine] in force.
      */
     fun open(name: String): ModelSession = acquire(name).first
 
     /** The session of the model and whether this call opened it, for a caller that closes only what it opened */
     @Synchronized
     fun acquire(name: String): Pair<ModelSession, Boolean> {
-        val existing = sessions.values.firstOrNull { it.name == name && !it.closed }
+        // A trained head and its encoder run on the CPU
+        val gpu = Engine.current.gpu && TextModels.has(name)
+        val existing = sessions.values.firstOrNull { it.name == name && it.gpu == gpu && !it.closed }
         if (existing != null) {
             existing.log.add("open", "reused: a model has one session")
             logInternal("initMod: '$name' is already open as session #${existing.id}, that one is used")
             return existing to false
         }
         // What is said to a text model stays out of its log. It is no module, so it isn't looked for among them
-        val session = if (TextModels.has(name)) ModelSession(ids.incrementAndGet(), name, opener(name), "text model", File(TextModels.folder(name), "sessions.log"), keepTexts = false)
+        val session = if (TextModels.has(name)) ModelSession(ids.incrementAndGet(), name, opener(name), "text model", File(TextModels.folder(name), "sessions.log"), keepTexts = false, gpu = gpu)
             else ModelSession(ids.incrementAndGet(), name, opener(name), keepTexts = readModule(name)?.second?.keepTexts ?: true)
         session.log.add("open", "opened as session #${session.id}")
         sessions[session.id] = session
