@@ -77,6 +77,16 @@ interface Decoder : AutoCloseable {
     fun reset()
 }
 
+/** One that writes another text of a whole one (T5): [read] takes that text, then [step] writes from the token [start] on */
+internal interface Rewriter : Decoder {
+    val start: Long
+
+    /** The most tokens it reads; [capacity] is what it writes */
+    val longest: Int
+
+    fun read(tokens: LongArray)
+}
+
 /**
  * A decoder on ONNX Runtime: a GenAI export, or any decoder-only ONNX export of the Hub (onnx-community's, Xenova's,
  * optimum's). Its keys and values (`present.*`) come back from each run and are handed to the next as
@@ -275,6 +285,8 @@ internal class TextSetup(
     val template: String,
     /** Whether a model with no template at all chats as its family would (a GenAI build); else it continues text */
     val guessChat: Boolean,
+    /** What its chat template writes around the messages, when its converter kept that; for a format not known here */
+    val turns: ChatTurns? = null,
 ) {
     companion object {
         fun genai(dir: File): TextSetup {
@@ -301,6 +313,7 @@ internal class TextSetup(
                 tokenizer = tokenizer,
                 template = templateOf(homes),
                 guessChat = false,
+                turns = ChatTurns.of(json("tokenizer_config.json")?.get("chat_turns") as? kotlinx.serialization.json.JsonObject),
             )
         }
 
@@ -313,6 +326,50 @@ internal class TextSetup(
             val config = homes.map { File(it, "tokenizer_config.json") }.firstOrNull { it.isFile } ?: return ""
             val chat = runCatching { Json.parseToJsonElement(config.readText()).jsonObject["chat_template"] }.getOrNull() ?: return ""
             return (chat as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: chat.toString()
+        }
+    }
+}
+
+/**
+ * A chat format as the text around its messages, which the converter finds by running the model's own template on
+ * stand-ins (amieconv.ggufs._turns): [begin], a question, [answer], what the model said, [ask], the next question, [last]
+ */
+internal class ChatTurns(
+    private val begin: String,
+    private val answer: String,
+    private val ask: String,
+    private val last: String,
+    /** Before and after what the system says; null when the format has no place for it */
+    private val system: Pair<String, String>?,
+    /** The token that ends the model's turn */
+    val end: String?,
+) {
+    /** [messages], each a role and what it says, as the model reads them, its own turn begun */
+    fun write(messages: List<Pair<String, String>>): String = buildString {
+        val told = messages.filter { it.first == "system" }.joinToString("\n\n") { it.second }
+        // Two of the same side after each other are one: the format takes them in turns
+        val turns = ArrayList<Pair<Boolean, String>>()
+        for ((role, content) in messages) if (role != "system") {
+            val own = role == "assistant"
+            if (turns.lastOrNull()?.first == own) turns += own to turns.removeAt(turns.lastIndex).second + "\n\n" + content else turns += own to content
+        }
+        if (turns.firstOrNull()?.first != false) turns.add(0, false to "")
+        if (told.isNotEmpty() && system == null) turns[0] = false to listOf(told, turns[0].second).filter { it.isNotEmpty() }.joinToString("\n\n")
+        append(if (told.isNotEmpty() && system != null) system.first + told + system.second else begin)
+        turns.forEachIndexed { i, (own, content) ->
+            if (i > 0) append(if (own) answer else ask)
+            append(content)
+        }
+        // After an answer of its own it goes on with it
+        if (!turns.last().first) append(last)
+    }
+
+    companion object {
+        fun of(said: kotlinx.serialization.json.JsonObject?): ChatTurns? {
+            fun text(name: String) = said?.get(name)?.jsonPrimitive?.contentOrNull
+            val system = (said?.get("system") as? JsonArray)?.map { it.jsonPrimitive.content }?.takeIf { it.size == 2 }
+            return ChatTurns(text("begin") ?: return null, text("answer") ?: return null, text("ask") ?: return null, text("last") ?: return null,
+                system?.let { it[0] to it[1] }, text("end"))
         }
     }
 }
@@ -352,12 +409,48 @@ class TextModel internal constructor(
 
     override fun inference(text: String): List<String> {
         val request = text.takeIf { it.trimStart().startsWith("{") }?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
-        val messages = request?.get("messages")?.jsonArray?.map { it.jsonObject.getValue("role").jsonPrimitive.content to it.jsonObject.getValue("content").jsonPrimitive.content }
-            ?: listOf("user" to text)
-        val temperature = request?.get("temperature")?.jsonPrimitive?.doubleOrNull ?: 0.7
-        val most = request?.get("max_tokens")?.jsonPrimitive?.intOrNull?.takeIf { it > 0 } ?: DEFAULT_TOKENS
-        return listOf(generate(prompt(messages), temperature, most))
+        val turns = request?.get("messages")?.jsonArray?.map { Asked.turn(it.jsonObject) }
+            ?: listOf(eyes?.let { Asked.aboutPicture(text, if (documents) "Convert this page to docling." else "Read all the text in this image.") } ?: Turn("user", text))
+        val pictures = turns.flatMap { it.pictures }
+        require(pictures.isEmpty() || eyes != null) { "text model $name reads no pictures" }
+        // What is read off a picture is the likeliest, not drawn: a digit has no second best
+        val temperature = request?.get("temperature")?.jsonPrimitive?.doubleOrNull ?: if (pictures.isEmpty() && rewriter == null) 0.7 else 0.0
+        val most = request?.get("max_tokens")?.jsonPrimitive?.intOrNull?.takeIf { it > 0 } ?: if (pictures.isNotEmpty() && documents) Int.MAX_VALUE else DEFAULT_TOKENS
+        if (pictures.isEmpty()) return listOf(generate(prompt(turns.map { it.role to it.text }), temperature, most).text)
+        val first = look(turns, pictures, temperature, most)
+        // A photo in bad light can leave a model repeating itself; the same page gray and evened is often read
+        val answer = if (!first.stuck) first.text else look(turns, pictures.map { it.evened() }, temperature, most).let { second ->
+            logInternal("text model $name: it repeated itself on the picture" + if (second.stuck) ", and again with its light evened: what it read before that is the answer" else "; read again with its light evened")
+            (if (second.stuck) first else second).text
+        }
+        // Its tags are asked for by {"response_format": {"type": "doctags"}}; else what the page says
+        val tags = (request?.get("response_format") as? kotlinx.serialization.json.JsonObject)?.get("type")?.jsonPrimitive?.contentOrNull == "doctags"
+        return listOf(if (documents && !tags) DocTags.plain(answer) else answer)
     }
+
+    /** The answer to [turns], whose pictures are [pictures] */
+    private fun look(turns: List<Turn>, pictures: List<org.example.project.components.terminal.window.controller.modelLoaders.imported.Photo>, temperature: Double, most: Int): Answer {
+        val cut = pictures.map { eyes!!.rules.tiles(it) }
+        val given = cut.iterator()
+        val messages = turns.map { turn ->
+            val parts = turn.text.split(PictureRules.IMAGE)
+            require(parts.size == turn.pictures.size + 1) { "text model $name: a message's text says ${PictureRules.IMAGE}, which stands for a picture; it has ${turn.pictures.size}" }
+            turn.role to parts.first() + parts.drop(1).joinToString("") { eyes!!.rules.text(given.next()) + it }
+        }
+        return generate(prompt(messages), temperature, most, cut.flatMap { it.pixels })
+    }
+
+    /** [stuck]: it was stopped because it repeated itself ([Repeats]) */
+    private class Answer(val text: String, val stuck: Boolean = false)
+
+    /** What writes another text of the one it is given, when its program does: not a chat, and not a text it goes on with */
+    private val rewriter = steps as? Rewriter
+
+    /** What reads pictures, when its program does */
+    private val eyes = steps as? PictureReader
+
+    /** Whether it turns a page into DocTags */
+    private val documents: Boolean = eyes != null && runCatching { tokenizer.encode(DocTags.MARK).ids.size == 1 }.getOrDefault(false)
 
     /**
      * How its chat template marks turns, read from the template itself (tokenizer_config.json or chat_template.jinja),
@@ -367,6 +460,7 @@ class TextModel internal constructor(
         val template = setup.template
         when {
             "<|start_header_id|>" in template -> "llama3"
+            "<end_of_utterance>" in template -> "idefics"
             "<|im_start|>" in template -> "chatml"
             "<start_of_turn>" in template -> "gemma"
             "<|user|>" in template && "<|end|>" in template -> "phi3"
@@ -374,13 +468,14 @@ class TextModel internal constructor(
             "<|start_of_role|>" in template -> "granite"
             template.isBlank() && setup.guessChat && family.startsWith("llama") -> "llama3"
             template.isBlank() && setup.guessChat -> "chatml"
+            setup.turns != null -> "own"
             else -> "plain"
         }
     }
 
     /** The token that ends a turn in its chat format, when the tokenizer has it as one token */
     private fun turnEnds(): Set<Long> {
-        val marks = listOf("<|im_end|>", "<end_of_turn>", "<|eot_id|>", "<|end|>", "<|end_of_text|>")
+        val marks = listOf("<|im_end|>", "<end_of_turn>", "<|eot_id|>", "<|end|>", "<|end_of_text|>", "<end_of_utterance>") + listOfNotNull(setup.turns?.end)
         return marks.mapNotNull { mark -> runCatching { tokenizer.encode(mark).ids.singleOrNull() }.getOrNull() }.toSet()
     }
 
@@ -390,6 +485,10 @@ class TextModel internal constructor(
         "phi3" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content<|end|>\n" } + "<|assistant|>\n"
         "zephyr" -> messages.joinToString("") { (role, content) -> "<|$role|>\n$content</s>\n" } + "<|assistant|>\n"
         "granite" -> messages.joinToString("") { (role, content) -> "<|start_of_role|>$role<|end_of_role|>$content<|end_of_text|>\n" } + "<|start_of_role|>assistant<|end_of_role|>"
+        // SmolVLM's: a space before what is said, none before a picture
+        "idefics" -> "<|im_start|>" + messages.joinToString("") { (role, content) ->
+            "${role.replaceFirstChar { it.uppercase() }}:${if (content.startsWith("<fake_token_around_image>")) "" else " "}$content<end_of_utterance>\n" } + "Assistant:"
+        "own" -> setup.turns!!.write(messages)
         // A base model with no chat template continues the text
         "plain" -> messages.joinToString("\n") { it.second }
         "llama3" -> "<|begin_of_text|>" +
@@ -410,18 +509,27 @@ class TextModel internal constructor(
     }
 
     @Synchronized
-    private fun generate(prompt: String, temperature: Double, most: Int): String {
+    private fun generate(prompt: String, temperature: Double, most: Int, tiles: List<FloatArray> = emptyList()): Answer {
         // A text a base model continues gets the tokenizer's own specials (Llama's BOS); a chat format writes its own
         val given = if (chat == "plain") tokenizer.encode(prompt, true, false).ids else tokenizer.encode(prompt).ids
         require(given.isNotEmpty()) { "text model $name: the prompt has no tokens" }
         val capacity = steps.capacity
-        if (capacity != null && given.size >= capacity) throw IllegalArgumentException(
+        if (rewriter != null && given.size > rewriter.longest) throw IllegalArgumentException(
+            "text model $name: the text is ${given.size} tokens, and its ${steps.runtime} program reads ${rewriter.longest} at most")
+        if (rewriter == null && capacity != null && given.size >= capacity) throw IllegalArgumentException(
             "text model $name: the prompt is ${given.size} tokens, and its ${steps.runtime} program keeps $capacity at most, its answer included")
         val made = ArrayList<Long>()
-        var input = given
+        var stuck = false
+        val tables = if (tiles.isNotEmpty() && documents) DocTags.Tables { tag -> tokenizer.encode(tag).ids.singleOrNull() } else null
+        var input = if (rewriter == null) given else longArrayOf(rewriter.start)
         var seen = 0
         steps.reset()
         try {
+            rewriter?.read(given)
+            if (tiles.isNotEmpty()) eyes!!.show(tiles.map {
+                if (Thread.currentThread().isInterrupted) throw CancellationException("the answer of $name was stopped")
+                eyes.look(it)
+            })
             while (made.size < most) {
                 if (Thread.currentThread().isInterrupted) throw CancellationException("the answer of $name was stopped")
                 // The prompt is read in parts into the kept keys and values, its last token alone: only that run's
@@ -431,9 +539,14 @@ class TextModel internal constructor(
                 seen += step.size
                 input = input.copyOfRange(step.size, input.size)
                 if (input.isNotEmpty()) continue
-                val next = choose(logits, temperature, made)
+                tables?.not?.let { logits[it] = Float.NEGATIVE_INFINITY }
+                // A page says the same word as often as it does, and a corrected text as often as the one it is of
+                val next = if (tiles.isEmpty() && rewriter == null) choose(logits, temperature, made) else choose(logits, temperature, emptyList())
                 if (next in stops) break
                 made += next
+                tables?.wrote(next)
+                if (tiles.isNotEmpty() && made.size % 16 == 0) Repeats.keep(made)?.let { keep -> made.subList(keep, made.size).clear(); stuck = true }
+                if (stuck) break
                 if (capacity != null && seen >= capacity) break
                 input = longArrayOf(next)
             }
@@ -441,7 +554,7 @@ class TextModel internal constructor(
             steps.reset()
         }
         answered.addAndGet(made.size.toLong())
-        return tokenizer.decode(made.toLongArray(), true).trim()
+        return Answer(tokenizer.decode(made.toLongArray(), tiles.isEmpty() || !documents).removeSuffix("<|end_of_text|>").trim(), stuck)
     }
 
     /** The next token: none but the best at temperature 0, else drawn from the best few, what was just said counting less */
@@ -450,8 +563,8 @@ class TextModel internal constructor(
             val i = id.toInt()
             logits[i] = if (logits[i] > 0) logits[i] / REPEAT_PENALTY else logits[i] * REPEAT_PENALTY
         }
+        if (temperature <= 0.0) return logits.indices.maxBy { logits[it] }.toLong()
         val best = logits.indices.sortedByDescending { logits[it] }.take(TOP_K)
-        if (temperature <= 0.0) return best.first().toLong()
         val weights = best.map { exp((logits[it] - logits[best.first()]) / temperature) }
         var draw = Random.nextDouble(weights.sum())
         best.forEachIndexed { index, id ->

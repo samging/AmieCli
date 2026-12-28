@@ -56,12 +56,24 @@ internal class Photo(val height: Int, val width: Int, private val rgb: FloatArra
     }
 
     /** Its middle, [toHeight] by [toWidth] */
-    fun cropped(toHeight: Int, toWidth: Int): Photo {
-        val top = (height - toHeight) / 2
-        val left = (width - toWidth) / 2
+    fun cropped(toHeight: Int, toWidth: Int): Photo = part((height - toHeight) / 2, (width - toWidth) / 2, toHeight, toWidth)
+
+    /** The [toHeight] by [toWidth] of it that begin at [top] and [left] */
+    fun part(top: Int, left: Int, toHeight: Int, toWidth: Int): Photo {
         val out = FloatArray(toHeight * toWidth * 3)
         for (y in 0 until toHeight) rgb.copyInto(out, y * toWidth * 3, ((top + y) * width + left) * 3, ((top + y) * width + left + toWidth) * 3)
         return Photo(toHeight, toWidth, out)
+    }
+
+    /** Gray, and from black to white: a page photographed in the shade or in yellow light as a scan of it is. The darkest and brightest 2 in 100 don't count */
+    fun evened(): Photo {
+        val gray = IntArray(height * width) { whole(0.299 * rgb[it * 3] + 0.587 * rgb[it * 3 + 1] + 0.114 * rgb[it * 3 + 2]).toInt() }
+        val counts = IntArray(256).also { gray.forEach { v -> it[v]++ } }
+        fun edge(values: IntProgression): Int { var left = gray.size / 50; return values.firstOrNull { left -= counts[it]; left < 0 } ?: values.first }
+        val dark = edge(0..255)
+        val bright = edge(255 downTo 0)
+        if (bright <= dark) return this
+        return Photo(height, width, FloatArray(rgb.size) { whole((gray[it / 3] - dark) * 255.0 / (bright - dark)) })
     }
 
     /** Its red and blue in each other's place */

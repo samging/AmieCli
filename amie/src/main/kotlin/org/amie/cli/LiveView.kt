@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * The other processes that use this AMP folder, as the interpreter shows them: programs through AmieModels, other
+ * The other processes that use this AMP folder, as the interpreter shows them: programs through VInterp, other
  * `vektor run`s and prompts, each with its open sessions, asked live over its socket (LiveSessions). A session in one
  * of them is closed by `<pid>#<id>`, `<pid>:<name>` or `<pid>:all`, and the process goes on running.
  */

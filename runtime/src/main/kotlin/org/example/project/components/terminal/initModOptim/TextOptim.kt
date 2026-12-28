@@ -9,6 +9,8 @@ import org.example.project.components.terminal.conversion.ConvertedHome
 import org.example.project.components.terminal.conversion.Gguf
 import org.example.project.components.terminal.conversion.GgufPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
+import org.example.project.components.terminal.conversion.PairPrograms
+import org.example.project.components.terminal.conversion.PicturePrograms
 import org.example.project.components.terminal.conversion.ProgramFiles
 import org.example.project.components.terminal.conversion.TaskProgress
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
@@ -16,6 +18,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Mo
 import org.example.project.components.terminal.window.controller.runtime.Decoder
 import org.example.project.components.terminal.window.controller.runtime.ModelSession
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
+import org.example.project.components.terminal.window.controller.runtime.PictureRules
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.runtime.TextModels
 import org.example.project.components.terminal.window.controller.runtime.TextSetup
@@ -58,7 +61,9 @@ internal object TextOptim {
         return ModelSessions.acquire("${gguf.name} (executorch)", "GGUF on ExecuTorch", File(dir, "sessions.log")) {
             val files = GgufPrograms.pteOf(gguf, "initModOptim", say)
             val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("initModOptim(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
-            TextModel(gguf.name, setup, PteDecoder(gguf.name, files, GgufPrograms.TOKENS))
+            val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir))
+                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else PteDecoder(gguf.name, files, GgufPrograms.TOKENS)
+            TextModel(gguf.name, setup, decoder)
         }
     }
 

@@ -28,11 +28,11 @@ class LiveSessionsTest {
 
     @Test
     fun theSocketListsWhatIsOpenAndClosesItOnRequest() {
-        AmieModels.amp()
-        assertTrue("answering after AmieModels' first use", LiveSessions.answering)
+        VInterp.amp()
+        assertTrue("answering after VInterp' first use", LiveSessions.answering)
         assertTrue(LiveSessions.socket().exists())
         JavaFixtures.model("live-model")
-        AmieModels.script().ortStatic("live") { AmieModels.script().initMod("live-model") }
+        VInterp.script().ortStatic("live") { VInterp.script().initMod("live-model") }
         val open = list().sessions.single { it.scope.endsWith("static live") }
         assertEquals(ProcessHandle.current().pid(), list().pid)
         assertTrue(list().label, list().label.startsWith("library "))
@@ -44,7 +44,7 @@ class LiveSessionsTest {
 
     @Test
     fun aSocketLeftByAProcessThatIsGoneIsRemoved() {
-        AmieModels.amp()
+        VInterp.amp()
         val dead = generateSequence(999_999_000L) { it + 1 }.first { !ProcessHandle.of(it).isPresent }
         val left = File(LiveSessions.dir(), "$dead.sock").apply { writeText("") }
         assertTrue(LiveSessions.others().none { it.pid == dead })
@@ -53,7 +53,7 @@ class LiveSessionsTest {
 
     @Test
     fun whatIsServedIsToldAndStoppedFromOutside() {
-        AmieModels.amp()
+        VInterp.amp()
         val folder = Adapters.folder
         val dir = kotlin.io.path.createTempDirectory("served").toFile()
         Adapters.folder = { dir }
@@ -90,7 +90,7 @@ class LiveSessionsTest {
 
     @Test
     fun aProcessThatDoesNotKnowServedIsLeftOut() {
-        AmieModels.amp()
+        VInterp.amp()
         // The one here that is alive for sure and isn't this one: the parent, answering as an earlier amie does
         val other = ProcessHandle.current().parent().get().pid()
         val file = File(LiveSessions.dir(), "$other.sock")
@@ -104,7 +104,7 @@ class LiveSessionsTest {
 
     @Test
     fun onlyWhatItKnowsIsAnswered() {
-        AmieModels.amp()
+        VInterp.amp()
         assertTrue(LiveSessions.ask(LiveSessions.socket(), "run rm -rf /")!!.contains("error"))
     }
 }

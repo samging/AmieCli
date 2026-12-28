@@ -114,7 +114,7 @@ object ScriptRuns {
         return trackAs(name, template, block)
     }
 
-    /** The same for a run that has a [name] rather than code: a program's AmieModels.run block, `library:<name>` */
+    /** The same for a run that has a [name] rather than code: a program's VInterp.run block, `library:<name>` */
     internal fun <T> trackAs(name: String, template: Boolean = false, block: () -> T): T {
         val run = ScriptRun(ids.incrementAndGet(), name, template, Thread.currentThread())
         runs.filter { it.name == name && !it.running }.forEach { before ->

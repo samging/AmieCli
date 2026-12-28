@@ -120,6 +120,23 @@ While it converts, the weights stay on the disk, in files of up to 1 GB, and end
 A file split in parts, an architecture or a tokenizer the app doesn't know is refused with what it is. It needs `llm2pte`
 (`AmieConversion/setupEnvs.sh llm2pte`).
 
+**Text from pictures.** A GGUF with a projector beside it (`mmproj-….gguf`) reads pictures too: Granite Docling (documents) and
+SmolVLM 256M and 500M (questions about a picture) so far. The import brings the projector along, and both become one program.
+
+```
+vektor hf import ggml-org/granite-docling-258M-GGUF --model-name docling
+
+val docling = initModOptim("docling")
+docling.answer("page.png")                                           // the page's text, a table's cells between bars
+```
+
+A question goes behind the file: `smolvlm.answer("photo.jpg What is this?")` (a path with spaces in quotes). In a chat request a
+message's `content` may have parts, as elsewhere: `{"type": "image_url", "image_url": {"url": "page.png"}}`, a file's path or a `data:` URL;
+nothing is fetched from the web. `"response_format": {"type": "doctags"}` gives Granite Docling's own tags, with where each part is on the page.
+It reads png, jpeg, gif and bmp, and keeps 4096 tokens, the picture's (up to about 1150) and the answer's. A model that repeats itself
+on a picture is stopped, and tries once more with the picture gray and evened. A projector of another kind is said, and the GGUF
+opens as a text model.
+
 `convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
 `output`, with the model's `config.json` and tokenizer beside it. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
@@ -393,16 +410,16 @@ dependencies { implementation("org.amie:amie-runtime:1.2.0") }
 
 It runs from the install only: a copy of its jars, in `~/.m2` too, is refused. `vektor lib` prints the folder of the jars
 and `vektor lib classpath` all of them joined for `java -cp`, for a program built without Gradle. The jars only the command
-uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is `org.amie.api.AmieModels`; a model is an
+uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is `org.amie.api.VInterp`; a model is an
 `InteractionModel`, `AutoCloseable`, asked as a script asks it.
 
 ```java
-import org.amie.api.AmieModels;
+import org.amie.api.VInterp;
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
 
-AmieModels.useAmp(new File("/path/to/AMP"));   // optional, first: the app's AMP folder otherwise
-String name = AmieModels.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
-try (InteractionModel m = AmieModels.open(name)) {           // initMod: checked on its first open
+VInterp.useAmp(new File("/path/to/AMP"));   // optional, first: the app's AMP folder otherwise
+String name = VInterp.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+try (InteractionModel m = VInterp.open(name)) {           // initMod: checked on its first open
     System.out.println(m.predict("I love this library"));     // POSITIVE
     System.out.println(m.scores("This is terrible"));         // {NEGATIVE=0.9997, POSITIVE=0.0003}
 }
