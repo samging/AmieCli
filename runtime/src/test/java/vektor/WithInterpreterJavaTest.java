@@ -8,7 +8,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static vektor.Vektor.*;
+import static vektor.Vektor.withInterpreter;
 
 /** withInterpreter as a Java program calls it: the block first, the interpreter's options after it */
 public class WithInterpreterJavaTest {
@@ -24,10 +24,10 @@ public class WithInterpreterJavaTest {
     @Test
     public void theOtherCallsAreStaticMethods() throws Exception {
         JavaFixtures.model("wi-java-open");
-        try (InteractionModel model = withInterpreterOpen("wi-java-open", "--threads", "2")) {
+        try (InteractionModel model = Vektor.open("wi-java-open", "--threads", "2")) {
             assertTrue(JavaFixtures.getLabels().contains(model.predict("0.1 0.2 0.3 0.4")));
-            assertFalse(withInterpreterSessions().isEmpty());
+            assertFalse(Vektor.sessions().isEmpty());
         }
-        assertEquals(VInterp.amp(), withInterpreterAmp());
+        assertEquals(VInterp.amp(), Vektor.amp());
     }
 }

@@ -68,16 +68,16 @@ class WithInterpreterTest {
     @Test
     fun aModelOpenedByItselfStaysOpenUntilItIsClosed() {
         JavaFixtures.model("wi-open")
-        withInterpreterOpen("wi-open", "--threads", "2").use { model ->
+        vektor.open("wi-open", "--threads", "2").use { model ->
             assertTrue(model.predict(text) in JavaFixtures.labels)
-            assertTrue(withInterpreterSessions().toString(), withInterpreterSessions().any { "onnx:" in it })
+            assertTrue(vektor.sessions().toString(), vektor.sessions().any { "onnx:" in it })
             assertEquals(listOf(false), gpuSessions("wi-open"))
         }
         assertEquals("closed by use", emptyList<Boolean>(), gpuSessions("wi-open"))
-        assertEquals(VInterp.amp(), withInterpreterAmp())
-        assertEquals(VInterp.script(), withInterpreterScript())
+        assertEquals(VInterp.amp(), vektor.amp())
+        assertEquals(VInterp.script(), vektor.script())
         for (wrong in listOf("--env=ml", "--name=job", "--cuda")) {
-            assertTrue(wrong, runCatching { withInterpreterOpen("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(wrong, runCatching { vektor.open("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
         }
     }
 
@@ -85,7 +85,7 @@ class WithInterpreterTest {
     fun aModelOpenedByItselfCanBeOnTheGpu() {
         assumeGpu()
         JavaFixtures.model("wi-open-gpu")
-        withInterpreterOpen("wi-open-gpu", "--gpu").use {
+        vektor.open("wi-open-gpu", "--gpu").use {
             it.predict(text)
             assertEquals(listOf(true), gpuSessions("wi-open-gpu"))
             assertEquals("the choice was the model's", Engine(), Engine.current)
@@ -96,16 +96,31 @@ class WithInterpreterTest {
     fun terminateAndTheLogAreFunctionsToo() {
         JavaFixtures.model("wi-end")
         val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
-        withInterpreterOnLog { lines += it }
+        vektor.onLog { lines += it }
         try {
             withInterpreter { log("hello") }
         } finally {
-            withInterpreterOnLog(null)
+            vektor.onLog(null)
         }
         assertTrue(lines.toString(), "hello" in lines)
-        withInterpreterOpen("wi-end")
-        assertTrue(withInterpreterTerminate("all") >= 1)
+        vektor.open("wi-end")
+        assertTrue(vektor.terminate("all") >= 1)
         assertEquals(emptyList<Boolean>(), gpuSessions("wi-end"))
+    }
+
+    @Test
+    fun theirFirstNamesStillWork() {
+        JavaFixtures.model("wi-first")
+        withInterpreterOpen("wi-first", "--threads", "2").use {
+            assertTrue(it.predict(text) in JavaFixtures.labels)
+            assertEquals(vektor.sessions(), withInterpreterSessions())
+        }
+        assertEquals(vektor.amp(), withInterpreterAmp())
+        assertEquals(vektor.home(), withInterpreterHome())
+        assertEquals(vektor.script(), withInterpreterScript())
+        withInterpreterOpen("wi-first")
+        assertTrue(withInterpreterTerminate("all") >= 1)
+        assertEquals(emptyList<Boolean>(), gpuSessions("wi-first"))
     }
 
     @Test
