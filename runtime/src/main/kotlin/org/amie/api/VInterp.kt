@@ -171,7 +171,7 @@ object VInterp {
 
     private const val RUN = "withInterpreter runs the block, and takes the interpreter's options: import vektor.withInterpreter"
 
-    /** [open] with the engine and the AMP folder of [arguments]: [vektor.withInterpreterOpen]'s work */
+    /** [open] with the engine and the AMP folder of [arguments]: [vektor.open]'s work */
     internal fun opening(arguments: InterpreterArguments, open: () -> InteractionModel): InteractionModel {
         arguments.amp?.let(::useAmp)
         return Engine.with(arguments.engine, open)
