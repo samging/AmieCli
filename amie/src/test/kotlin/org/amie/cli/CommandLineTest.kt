@@ -18,6 +18,13 @@ import kotlin.test.assertTrue
 
 class CommandLineTest {
     @Test
+    fun `a path is shown as the system's shell takes it back`() {
+        assertEquals("/a\\ b/c", shownPath("/a b/c", onWindows = false))
+        assertEquals("C:\\a\\c", shownPath("C:\\a\\c", onWindows = true))
+        assertEquals("\"C:\\a b\\c\"", shownPath("C:\\a b\\c", onWindows = true))
+    }
+
+    @Test
     fun `no arguments is the prompt`() {
         assertEquals(Invocation.Repl(Options()), CommandLine.parse(emptyList()))
     }

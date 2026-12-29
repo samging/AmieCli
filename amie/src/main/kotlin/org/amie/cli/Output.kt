@@ -138,4 +138,9 @@ fun wrap(text: String, width: Int, indent: String = "", first: String = indent):
 }
 
 /** A path as it is typed at the shell: a space or another character the shell reads is escaped, so the line can be pasted back */
-val java.io.File.shown: String get() = path.replace(Regex("""[ '"$&;()|<>*?\[\]!#~`\\]""")) { "\\" + it.value }
+val java.io.File.shown: String get() = shownPath(path, java.io.File.separatorChar == '\\')
+
+/** Windows' shells take a path in quotes: a backslash there is part of it, and escapes nothing */
+internal fun shownPath(path: String, onWindows: Boolean): String =
+    if (onWindows) if (path.any { it in " &()^;,='`$" }) "\"$path\"" else path
+    else path.replace(Regex("""[ '"$&;()|<>*?\[\]!#~`\\]""")) { "\\" + it.value }

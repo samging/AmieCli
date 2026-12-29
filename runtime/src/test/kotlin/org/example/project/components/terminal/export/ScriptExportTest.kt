@@ -102,7 +102,7 @@ class ScriptExportTest {
         assertTrue(ScriptExporter.holdsSecret(config)); config.writeText("password =\n"); assertFalse(ScriptExporter.holdsSecret(config))
         val manifest = BundleManifest(name = "n", source = "s", scriptSha256 = "", exportedAt = "", env = BundleEnv("e", "p"), paths = mapOf("/home/me/a \"b\".csv" to "a.csv"))
         assertEquals("source(\"a.csv\")", ScriptExporter.pointInsideAmp("source(\"/home/me/a \\\"b\\\".csv\")", manifest))
-        assertEquals("source(\"/x/a.csv\")", BundleRunner.pointAtBundle("source(\"/home/me/a \\\"b\\\".csv\")", manifest, File("/x")))
+        assertEquals("source(\"${File("/x/a.csv").path.replace("\\", "\\\\")}\")", BundleRunner.pointAtBundle("source(\"/home/me/a \\\"b\\\".csv\")", manifest, File("/x")))
         assertEquals(BundleManifest.PLATFORMS, ExportCommand.platforms(listOf("--platform", "all")))
         assertEquals(listOf("linux-x64", "macos-arm64"), ExportCommand.platforms(listOf("a", "--platform", "linux-x64, macos-arm64,linux-x64")))
         assertEquals(emptyList(), ExportCommand.platforms(listOf("a")))
