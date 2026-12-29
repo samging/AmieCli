@@ -32,7 +32,7 @@ internal object PairPrograms {
 
     /** Such a program as a text model's [Rewriter] */
     class Writer(files: ProgramFiles, override val start: Long) : Rewriter {
-        private val model: Model = ModelConversions.pipeline.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+        private val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
         private val count = AtomicInteger()
         private var read = FloatArray(0)
         private var length = 0

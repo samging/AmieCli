@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Tries a release zip as someone who downloaded it: unpacks it into an empty folder, starts it, looks for the licenses, and
+# runs an ExecuTorch program with the libpte_runtime the zip holds (on Windows, where there is none, only the rest).
+# Needs a JDK 25, and the model.pte of the pt2Topte submodule
+# Usage: amie/zipCheck.sh vektor-v1.2.0.zip
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+[ -f "${1:-}" ] || { echo "usage: zipCheck.sh <vektor zip>" >&2; exit 2; }
+work=$(mktemp -d)
+trap 'rm -rf "$work" || true' EXIT
+unzip -q "$1" -d "$work"
+home="$work/amie"
+failed() { echo "zipCheck: $1" >&2; exit 1; }
+
+for file in LICENSE NOTICE sharedLibrariesImport.sh; do [ -f "$home/$file" ] || failed "no $file in the zip"; done
+jar=$(ls "$home"/lib/modelrt-*.jar)
+# The whole list first: grep -q would close the pipe on unzip, which pipefail takes for a failure
+held=$(unzip -Z1 "$jar")
+for system in macos-aarch64 linux-x86_64 linux-aarch64; do
+    grep -q "^native/$system/libpte_runtime\." <<<"$held" || failed "no ExecuTorch for $system in $(basename "$jar")"
+done
+grep -q '^META-INF/licenses/executorch/LICENSE$' <<<"$held" || failed "no ExecuTorch license in $(basename "$jar")"
+
+case "$(uname -s)" in
+    Darwin | Linux) ;;
+    *) "$home/bin/vektor.bat" --version; echo "zipCheck: the zip works; there is no ExecuTorch for this system"; exit ;;
+esac
+"$home/bin/vektor" --version
+# Its own cache, so that the library is the one in the zip and not one unpacked before
+said=$(MODELRT_CACHE_DIR="$work/cache" "$home/bin/vektor" --amp "$work/amp" -c \
+    "log(initModOptim(\"$root/amie/AmieConversion/pt2Topte/model.pte\").run(FloatArray(10) { 1f }))" 2>&1) || { echo "$said"; failed "the program didn't run"; }
+echo "$said"
+grep -q "\[1, 5\]" <<<"$said" || failed "the program gave no answer"
+ls "$work"/cache/native/*/libpte_runtime.* >/dev/null || failed "the library didn't come from the zip"
+echo "zipCheck: the zip works, ExecuTorch included"

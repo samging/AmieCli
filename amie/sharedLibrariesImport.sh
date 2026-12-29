@@ -34,7 +34,7 @@ if [ -d "$ADDON_DIR/.git" ]; then
         echo "sharedLibrariesImport: $ADDON_DIR wasn't updated: it has changes of its own, or its branch went another way" >&2
     fi
 elif [ -e "$ADDON_DIR" ]; then
-    echo "sharedLibrariesImport: $ADDON_DIR exists and isn't a clone of the converters; move it away and run install.sh again" >&2
+    echo "sharedLibrariesImport: $ADDON_DIR exists and isn't a clone of the converters; move it away and run this again" >&2
     exit 1
 else
     echo "Fetching the converters into $ADDON_DIR..." >&2
