@@ -43,12 +43,12 @@ fun interface AmieBlock<T> {
  * `vektor session terminate <pid>#<id>` closes one in it.
  *
  * ```java
- * import org.amie.api.VInterp;
  * import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
+ * import vektor.Vektor;
  *
- * VInterp.useAmp(new File("/path/to/AMP"));      // optional, before anything else: the app's AMP folder otherwise
- * String name = VInterp.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
- * try (InteractionModel m = VInterp.open(name)) {
+ * Vektor.useAmp(new File("/path/to/AMP"));       // optional, before anything else: the app's AMP folder otherwise
+ * String name = Vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+ * try (InteractionModel m = Vektor.open(name)) {
  *     System.out.println(m.predict("I love it"));   // POSITIVE
  * }
  * String label = withInterpreter(amie -> amie.initMod("sst2").predict("I love it"));   // import static vektor.Vektor.withInterpreter
