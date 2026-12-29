@@ -17,7 +17,7 @@ import org.example.project.getDirectory
 import java.io.File
 
 /**
- * The AMP folder amie works in (the interpreter, and a JVM program through org.amie.api.VInterp): --amp, else AMIE_AMP_DIR, else the user's data folder
+ * The AMP folder amie works in (the interpreter, and a JVM program through the library): --amp, else AMIE_AMP_DIR, else the user's data folder
  * (`~/Library/Application Support/amie pilot/AMP` on macOS, `%APPDATA%\amie pilot\AMP` on Windows,
  * `$XDG_DATA_HOME/amie-pilot/AMP` or `~/.local/share/amie-pilot/AMP` elsewhere).
  */

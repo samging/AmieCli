@@ -410,20 +410,30 @@ dependencies { implementation("org.amie:amie-runtime:1.2.0") }
 
 It runs from the install only: a copy of its jars, in `~/.m2` too, is refused. `vektor lib` prints the folder of the jars
 and `vektor lib classpath` all of them joined for `java -cp`, for a program built without Gradle. The jars only the command
-uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is `org.amie.api.VInterp`; a model is an
-`InteractionModel`, `AutoCloseable`, asked as a script asks it.
+uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is the package `vektor`; a model is an
+`InteractionModel`, `AutoCloseable`, asked as a script asks it. In Kotlin, with no import for `vektor`:
+
+```kotlin
+val name = vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2")
+vektor.open(name).use { println(it.predict("I love this library")) }     // POSITIVE
+```
+
+In Java:
 
 ```java
-import org.amie.api.VInterp;
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
+import vektor.Vektor;
 
-VInterp.useAmp(new File("/path/to/AMP"));   // optional, first: the app's AMP folder otherwise
-String name = VInterp.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
-try (InteractionModel m = VInterp.open(name)) {           // initMod: checked on its first open
+Vektor.useAmp(new File("/path/to/AMP"));    // optional, first: the app's AMP folder otherwise
+String name = Vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+try (InteractionModel m = Vektor.open(name)) {            // initMod: checked on its first open
     System.out.println(m.predict("I love this library"));     // POSITIVE
     System.out.println(m.scores("This is terrible"));         // {NEGATIVE=0.9997, POSITIVE=0.0003}
 }
 ```
+
+`withInterpreter { ... }` runs a block with every call a `main.kts` has, and closes what it opened when it ends:
+`import vektor.withInterpreter`, in Java `import static vektor.Vektor.withInterpreter`. The other calls:
 
 | Call | What it does |
 |---|---|
@@ -432,6 +442,8 @@ try (InteractionModel m = VInterp.open(name)) {           // initMod: checked on
 | `open(name)` | A model of AMP/models, or an ONNX, .pt2 or .pte file by its path, as `initMod` opens it |
 | `openOptim(name)` | The same on ExecuTorch, as `initModOptim` |
 | `importFromHub(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
+| `sessions()` | What is open in this process, a line each |
+| `terminate(what)` | Closes a session by its name or `#id`, or every one with `"all"` |
 
 ExecuTorch needs `--enable-native-access=ALL-UNNAMED` on the `java` command line.
 

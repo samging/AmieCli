@@ -15,7 +15,7 @@ plugins {
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
 // A Java or Kotlin project depends on it as org.amie:amie-runtime, from the Maven repository an install carries (repo/,
-// see libraryRepo below and amie/build.gradle.kts), its entry org.amie.api.VInterp
+// see libraryRepo below and amie/build.gradle.kts), its entry the package vektor
 group = "org.amie"
 version = "1.2.0"
 
