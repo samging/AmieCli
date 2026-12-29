@@ -49,10 +49,12 @@ internal class FakeHub : AutoCloseable {
                 val file = path.substringAfter("/resolve/").substringAfter('/')
                 val bytes = repo.files[file] ?: return missing(exchange)
                 downloaded += file
-                val from = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.substringBefore('-')?.toIntOrNull()
+                val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")
+                val from = range?.substringBefore('-')?.toIntOrNull()
+                val end = range?.substringAfter('-')?.toIntOrNull()?.let { minOf(it + 1, bytes.size) } ?: bytes.size
                 if (from == null) send(exchange, 200, bytes, "application/octet-stream")
                 else if (from >= bytes.size) send(exchange, 416, ByteArray(0), "text/plain")
-                else send(exchange, 206, bytes.copyOfRange(from, bytes.size), "application/octet-stream")
+                else send(exchange, 206, bytes.copyOfRange(from, end), "application/octet-stream")
             }
             else -> missing(exchange)
         }

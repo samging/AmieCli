@@ -1,0 +1,14 @@
+Vektor
+Copyright 2026 the amie authors
+
+Licensed under the Apache License, Version 2.0: see LICENSE.
+
+An install of Vektor carries these, each under its own license:
+
+  Apache License 2.0    Kotlin (standard library, compiler, scripting), kotlinx.coroutines and kotlinx.serialization,
+                        Deep Java Library, Gson, Okio, Apache Commons (Codec, Compress, IO), Error Prone annotations,
+                        JetBrains annotations; JavaCPP and JNA, which are offered under it among others
+  MIT License           ONNX Runtime, SLF4J
+  BSD 3-Clause License  ExecuTorch and XNNPACK (inside modelrt), Protocol Buffers, JLine
+
+The models Vektor downloads have licenses of their own, which their pages on Hugging Face name.

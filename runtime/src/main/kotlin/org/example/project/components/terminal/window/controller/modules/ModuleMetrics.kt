@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -19,6 +21,8 @@ data class LabelMetrics(val precision: Double, val recall: Double, val f1: Doubl
 // One validation pass, recorded every time modelBuilder trains a module
 @Serializable
 data class MetricsRun(
+    // Always written: a default equal to the time of writing, on a clock as coarse as Windows', would be left out
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
     val createdAt: String = Instant.now().toString(),
     val samples: Int,
     val trainSize: Int,

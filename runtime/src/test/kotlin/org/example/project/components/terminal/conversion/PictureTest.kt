@@ -65,7 +65,7 @@ class PictureTest {
 
     @Test
     fun aChatRequestCarriesPictures() {
-        fun turn(url: String) = Asked.turn(Json.parseToJsonElement("""{"role":"user","content":[{"type":"image_url","image_url":{"url":"$url"}},{"type":"text","text":"Read it"}]}""").jsonObject)
+        fun turn(url: String) = Asked.turn(Json.parseToJsonElement("""{"role":"user","content":[{"type":"image_url","image_url":{"url":${kotlinx.serialization.json.JsonPrimitive(url)}}},{"type":"text","text":"Read it"}]}""").jsonObject)
         val file = picture("wide")
         for (url in listOf(file.path, "data:image/png;base64," + Base64.getEncoder().encodeToString(file.readBytes()))) {
             val turn = turn(url)

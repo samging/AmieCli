@@ -37,8 +37,9 @@ fun interface AmieBlock<T> {
  * runs, in the env asked for, and what it opened closed when it ends, as an ortClosable block's is. [script] is the
  * same API with nothing managed.
  *
- * It runs only from an installed interpreter: its classes must come from the install's lib folder or its Maven repository
- * (`vektor lib` and `vektor lib repo` print them), so a program and the `vektor` beside it are one version. From its first use the process answers the
+ * A program carries it as it does any library: Gradle's installDist, distZip or a fat jar take its jars along, and it runs where no
+ * vektor is installed. It is built against the install's Maven repository (`vektor lib repo`) or its jars (`vektor lib`), whose
+ * version it then has. From its first use the process answers the
  * interpreter on a socket of its own (LiveSessions): `vektor session list` shows its sessions while it runs, and
  * `vektor session terminate <pid>#<id>` closes one in it.
  *
@@ -67,7 +68,6 @@ object VInterp {
     @JvmStatic
     @Synchronized
     fun useAmp(folder: File) {
-        requireInstalled()
         settled?.let { check(it.absoluteFile == folder.absoluteFile) { "the AMP folder is already $it: useAmp goes before anything else" } }
         settled = AmpFolder.resolve(folder.path)
     }
@@ -76,7 +76,6 @@ object VInterp {
     @JvmStatic
     @Synchronized
     fun amp(): File {
-        requireInstalled()
         val folder = settled ?: AmpFolder.resolve(null).also { settled = it }
         if (!live) {
             live = true
@@ -98,17 +97,6 @@ object VInterp {
         // repo/org/amie/amie-runtime/<version>/<jar> is the deepest place
         return generateSequence(jar.parentFile) { it.parentFile }.take(5).firstOrNull { it.name == "lib" || it.name == "repo" }
             ?.parentFile?.takeIf { home -> listOf("bin/vektor", "bin/amie").any { File(home, it).isFile } }
-    }
-
-    /** Refuses a program whose amie classes aren't the installed interpreter's; the runtime's own tests say they may */
-    private fun requireInstalled() {
-        if (System.getProperty("amie.library.anywhere") == "true") return
-        checkNotNull(home()) {
-            "Vektor's library runs from the installed interpreter, and these classes come from " +
-                (runCatching { VInterp::class.java.protectionDomain.codeSource.location.toString() }.getOrNull() ?: "elsewhere") +
-                ": install Vektor (amie/install.sh), then take org.amie:amie-runtime from the Maven repository `vektor lib repo` names, " +
-                "or put the jars of `vektor lib` on the program's classpath"
-        }
     }
 
     /** The model [name] names (in AMP/models, or an ONNX, .pt2 or .pte file by its path) as a script's initMod opens it */

@@ -95,14 +95,14 @@ class ScriptExportTest {
     fun theSmallThingsOfABundle() {
         assertEquals("My-script-bundle", ScriptExporter.folderName(" My script! "))
         assertEquals("script-bundle", ScriptExporter.folderName("??"))
-        assertEquals("java -jar \"/a b/run.jar\" --template \"x\"", ScriptExporter.javaLine(File("/a b"), "x"))
+        assertEquals("java -jar \"${File("/a b", "run.jar")}\" --template \"x\"", ScriptExporter.javaLine(File("/a b"), "x"))
         for (name in listOf(".env", "id_rsa", "client_secret_1.json", "key.pem", "github.json")) assertTrue(ScriptExporter.sensitive(File(name)), name)
         assertFalse(ScriptExporter.sensitive(File("data.csv")))
         val config = File(dir, "c.properties").apply { writeText("password = abcd1234") }
         assertTrue(ScriptExporter.holdsSecret(config)); config.writeText("password =\n"); assertFalse(ScriptExporter.holdsSecret(config))
         val manifest = BundleManifest(name = "n", source = "s", scriptSha256 = "", exportedAt = "", env = BundleEnv("e", "p"), paths = mapOf("/home/me/a \"b\".csv" to "a.csv"))
         assertEquals("source(\"a.csv\")", ScriptExporter.pointInsideAmp("source(\"/home/me/a \\\"b\\\".csv\")", manifest))
-        assertEquals("source(\"/x/a.csv\")", BundleRunner.pointAtBundle("source(\"/home/me/a \\\"b\\\".csv\")", manifest, File("/x")))
+        assertEquals("source(\"${File("/x/a.csv").path.replace("\\", "\\\\")}\")", BundleRunner.pointAtBundle("source(\"/home/me/a \\\"b\\\".csv\")", manifest, File("/x")))
         assertEquals(BundleManifest.PLATFORMS, ExportCommand.platforms(listOf("--platform", "all")))
         assertEquals(listOf("linux-x64", "macos-arm64"), ExportCommand.platforms(listOf("a", "--platform", "linux-x64, macos-arm64,linux-x64")))
         assertEquals(emptyList(), ExportCommand.platforms(listOf("a")))

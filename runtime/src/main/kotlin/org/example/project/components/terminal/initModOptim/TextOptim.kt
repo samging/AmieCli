@@ -12,6 +12,7 @@ import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.PairPrograms
 import org.example.project.components.terminal.conversion.PicturePrograms
 import org.example.project.components.terminal.conversion.ProgramFiles
+import org.example.project.components.terminal.conversion.ProgramLength
 import org.example.project.components.terminal.conversion.TaskProgress
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -55,15 +56,19 @@ internal object TextOptim {
             TextModel(name, TextModels.folder(name)) { PteDecoder(name, pte, MAX_SEQ_LEN) }
         }
 
-    /** [gguf] on ExecuTorch ([GgufPrograms]): a chat as its own template writes it, or text it goes on with */
-    fun open(gguf: Gguf, say: (String) -> Unit): Pair<ModelSession, Boolean> {
+    /** [gguf] on ExecuTorch ([GgufPrograms]), its program for [tokens] at least: a chat as its own template writes it, or text it goes on with */
+    fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null): Pair<ModelSession, Boolean> {
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
         return ModelSessions.acquire("${gguf.name} (executorch)", "GGUF on ExecuTorch", File(dir, "sessions.log")) {
-            val files = GgufPrograms.pteOf(gguf, "initModOptim", say)
+            val files = GgufPrograms.pteOf(gguf, "initModOptim", say, tokens)
+            ProgramLength.tooBig(files, ProgramLength.configIn(dir))?.let { say("initModOptim: warning: ${gguf.name}: $it") }
             val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("initModOptim(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
             val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir))
-                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else PteDecoder(gguf.name, files, GgufPrograms.TOKENS)
+                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else PteDecoder(gguf.name, files, files.tokens)
             TextModel(gguf.name, setup, decoder)
+        }.also { (session, new) ->
+            val kept = if (new || tokens == null) null else (session.getStatus() as? Map<*, *>)?.get("tokens kept") as? Int
+            check(kept == null || kept >= tokens!!) { "initModOptim(\"${gguf.name}\"): it is open as #${session.id} with a program of $kept tokens; close that one to open it with sequenceLength = $tokens" }
         }
     }
 

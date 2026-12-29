@@ -152,18 +152,18 @@
   \/_/\/_/   \/_/  \/_/   \/_/   \/_____/</pre>
 <p>Vektor trains small intent models on your own labeled text, runs them, groups them, serves them over HTTP and scripts all of it in Kotlin. A script is <code>main.kts</code>, and the functions it calls (<code>initMod</code>, <code>modelBuilder</code>, <code>group</code>, <code>database</code>, <code>log</code> and the rest) are in scope with nothing to import.</p>
 <p>It works the way the Python interpreter does: a prompt where each line runs as you type it, script files, <code>-c</code> for a line of code, and a command for every feature. Everything a script makes lives in one folder, the AMP, so a model built by one script is there for the next, and a package added at the command line opens in a script.</p>
-<p>Vektor is free software under the GNU General Public License, version 3 or later. The full text is the LICENSE file at the root of the repository; <code>vektor --version</code> says so too.</p>
+<p>Vektor is open source under the Apache License, Version 2.0. The full text is the LICENSE file at the root of the repository; <code>vektor --version</code> says so too.</p>
 
 <h2 id="install">Install and the first run</h2>
 <p>The install script builds the interpreter and puts it on the PATH: the distribution under <code>~/.local/lib/amie</code>, and <code>~/.local/bin/vektor</code> linked to it. The command was <code>amie</code> before; that name still runs it.</p>
 <pre>$ amie/install.sh
 Building vektor...
 Installed vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64 at /Users/me/.local/bin/vektor</pre>
-<p><code>--prefix /usr/local</code> installs it for every user (build as yourself first, then <code>sudo</code> it with <code>--no-build</code>); <code>--uninstall</code> takes it out again. A JDK 21 is needed, to run as well as to build, and <code>vektor</code> finds one on its own: <code>AMIE_JAVA_HOME</code>, <code>JAVA_HOME</code> when it is one, the Mac's <code>java_home</code>, Homebrew's <code>openjdk@21</code>, sdkman's, <code>/usr/lib/jvm</code>, or one Gradle downloaded.</p>
+<p><code>--prefix /usr/local</code> installs it for every user (build as yourself first, then <code>sudo</code> it with <code>--no-build</code>); <code>--uninstall</code> takes it out again. A JDK 25 is needed, to run as well as to build, and <code>vektor</code> finds one on its own: <code>AMIE_JAVA_HOME</code>, <code>JAVA_HOME</code> when it is one, the Mac's <code>java_home</code>, Homebrew's <code>openjdk@25</code>, sdkman's, <code>/usr/lib/jvm</code>, or one Gradle downloaded.</p>
 <p>From the checkout, the launcher at the root of the repository runs it without installing, building it the first time and again whenever the sources changed:</p>
 <pre>./vektor --version
 vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
-vektor is free software under the GNU GPL, version 3 or later: see LICENSE.</pre>
+vektor is open source under the Apache License 2.0: see LICENSE.</pre>
 <p>Built by hand, <code>./gradlew :amie:installDist</code> at the repository root leaves it in <code>amie/build/install/amie</code>, the folder the install script copies. The rest of this book writes <code>vektor</code> for any of these.</p>
 <h3>The AMP folder</h3>
 <p>Everything Vektor knows is in one folder, the AMP: models, envs, packages, templates, the log. By default:</p>
@@ -1005,8 +1005,8 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
 
 <h2 id="inside">Inside Vektor</h2>
 <p>Vektor is a Gradle module, <code>amie</code>, and reimplements nothing: the script engine, the model groups, the packages, the envs, the templates, the Hub imports and the model server live in the engine module it depends on, <code>runtime</code>, reached through one facade there, <code>HeadlessAmie</code>, the script runtime for a program with no window. No UI toolkit is on its class path.</p>
-<p>The sources are short. <code>Main.kt</code> is the entry point and the exit codes, <code>CommandLine.kt</code> reads the command line, <code>Repl.kt</code> is the prompt, <code>ScriptRun.kt</code> runs a file as <code>main.kts</code>, and <code>Commands.kt</code>, <code>ModelCommands.kt</code> and <code>Learn.kt</code> are the commands. <code>jdk.sh</code> is the JDK 21 lookup, spliced into the built <code>bin/vektor</code> and sourced by the launcher, and <code>install.sh</code> the install onto the PATH. The tests run against a folder of their own, never your AMP.</p>
-<p>Vektor is free software: you can redistribute it and modify it under the GNU General Public License, version 3 or any later version. Its text is the LICENSE file at the root of the repository.</p>
+<p>The sources are short. <code>Main.kt</code> is the entry point and the exit codes, <code>CommandLine.kt</code> reads the command line, <code>Repl.kt</code> is the prompt, <code>ScriptRun.kt</code> runs a file as <code>main.kts</code>, and <code>Commands.kt</code>, <code>ModelCommands.kt</code> and <code>Learn.kt</code> are the commands. <code>jdk.sh</code> is the JDK 25 lookup, spliced into the built <code>bin/vektor</code> and sourced by the launcher, and <code>install.sh</code> the install onto the PATH. The tests run against a folder of their own, never your AMP.</p>
+<p>Vektor is open source under the Apache License, Version 2.0: you can use it, modify it and build on it, in closed programs too, as long as you keep its license and notices. Its text is the LICENSE file at the root of the repository.</p>
 
 </main>
 </div>

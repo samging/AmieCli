@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.pluginEngine
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
@@ -8,6 +10,7 @@ import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modules.ModelJobs
+import org.example.project.components.terminal.window.controller.runtime.LogTexts
 import org.example.project.components.terminal.window.controller.runtime.SessionLog
 import org.example.project.getDirectory
 import java.io.File
@@ -61,6 +64,8 @@ data class JarOrigin(
     val version: String? = null,
     val size: Long = 0,
     val lastModified: String? = null,
+    // Always written: a default equal to the time of writing, on a clock as coarse as Windows', would be left out
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
     val fetchedAt: String = Instant.now().toString(),
     /** owner/repo, for a jar taken from GitHub */
     val repo: String? = null,
@@ -109,8 +114,8 @@ class JarPackageSession internal constructor(
 
     val shownName: String get() = speechModel ?: jarName
 
-    /** What this session was asked and answered; also appended to AMP/pluginDir/<jar>.sessions.log */
-    val log = SessionLog(jarName, id, JarPackages.sessionsLogFile(jarName))
+    /** When this session was asked and how long it took, with what was said when [LogTexts] is on; also appended to AMP/pluginDir/<jar>.sessions.log */
+    val log = SessionLog(jarName, id, JarPackages.sessionsLogFile(jarName), keepTexts = LogTexts.on, keepAnswers = LogTexts.on)
 
     /** Finished calls of run(text) */
     val runs: Int get() = runCount.get()

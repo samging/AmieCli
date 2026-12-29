@@ -115,9 +115,12 @@ object ShellCommands {
         else -> listOf(shell, "-lc", command)
     }
 
+    // What Windows starts by itself: there every file counts as executable
+    private val windowsStarts = setOf("exe", "com", "bat", "cmd")
+
     /** A script file with its arguments, each one its own: run directly when it is executable, through the shell otherwise */
     internal fun scriptCommand(file: File, args: List<String>, shell: String? = System.getenv("SHELL"), onWindows: Boolean = windows): List<String> = when {
-        file.canExecute() -> listOf(file.path) + args
+        if (onWindows) file.extension.lowercase() in windowsStarts else file.canExecute() -> listOf(file.path) + args
         onWindows -> listOf("cmd", "/c", file.path) + args
         shell.isNullOrBlank() -> listOf("/bin/sh", file.path) + args
         else -> listOf(shell, "-l", file.path) + args

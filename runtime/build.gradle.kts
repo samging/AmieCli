@@ -28,6 +28,14 @@ publishing {
         create<MavenPublication>("runtime") {
             artifactId = "amie-runtime"
             from(components["java"])
+            pom {
+                name = "Vektor"
+                description = "Trains, opens, groups and serves neural network models from Kotlin and Java, on your own machine"
+                url = "https://github.com/samging/AmieCli"
+                licenses { license { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0" } }
+                developers { developer { id = "samging" } }
+                scm { url = "https://github.com/samging/AmieCli"; connection = "scm:git:https://github.com/samging/AmieCli.git" }
+            }
         }
     }
     repositories {
@@ -41,7 +49,7 @@ publishing {
 // The library as a Maven repository: amie-runtime with its POM, and modelrt, which no public repository has. Its other
 // dependencies are Maven Central's, so a program's build settles their versions with its own
 // install.sh reads the version off this line
-val modelrt = "modelrt:modelrt:0.3.4"
+val modelrt = "modelrt:modelrt:0.3.5"
 val modelrtFiles = configurations.detachedConfiguration(dependencies.create(modelrt)).apply { isTransitive = false }
 val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
 tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }
@@ -61,6 +69,9 @@ val libraryRepoElements = configurations.create("libraryRepoElements") {
     isCanBeResolved = false
 }
 artifacts { add(libraryRepoElements.name, libraryRepo) }
+
+// The license asks that both go wherever the library does
+tasks.jar { from(rootProject.files("LICENSE", "NOTICE")) { into("META-INF") } }
 
 java {
     toolchain {
@@ -130,8 +141,6 @@ tasks.withType<Test>().configureEach {
     val amp = layout.buildDirectory.dir("test-amp").get().asFile
     environment("AMIE_AMP_DIR", "${amp.path}/{worker}")
     doFirst { amp.deleteRecursively() }
-    // VInterp runs only from an installed interpreter; its tests run it from the build
-    systemProperty("amie.library.anywhere", "true")
     // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
     // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
     // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)

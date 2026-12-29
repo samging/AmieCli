@@ -1,15 +1,12 @@
 /*
  * amie: an interpreter for Kotlin scripts that train, ask, group and serve intent models
- * Copyright (C) 2026 the amie authors
+ * Copyright 2026 the amie authors
  *
- * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
- * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
- * later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
- * details. You should have received a copy of the GNU General Public License along with this program. If not, see
- * <https://www.gnu.org/licenses/>.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at <https://www.apache.org/licenses/LICENSE-2.0>. Unless required
+ * by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
  */
 package org.amie.cli
 
@@ -141,4 +138,9 @@ fun wrap(text: String, width: Int, indent: String = "", first: String = indent):
 }
 
 /** A path as it is typed at the shell: a space or another character the shell reads is escaped, so the line can be pasted back */
-val java.io.File.shown: String get() = path.replace(Regex("""[ '"$&;()|<>*?\[\]!#~`\\]""")) { "\\" + it.value }
+val java.io.File.shown: String get() = shownPath(path, java.io.File.separatorChar == '\\')
+
+/** Windows' shells take a path in quotes: a backslash there is part of it, and escapes nothing */
+internal fun shownPath(path: String, onWindows: Boolean): String =
+    if (onWindows) if (path.any { it in " &()^;,='`$" }) "\"$path\"" else path
+    else path.replace(Regex("""[ '"$&;()|<>*?\[\]!#~`\\]""")) { "\\" + it.value }

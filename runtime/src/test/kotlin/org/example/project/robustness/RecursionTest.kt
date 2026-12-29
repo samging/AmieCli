@@ -54,7 +54,7 @@ class RecursionTest {
     @Test
     fun aPathIsShownAsItIs() {
         // A Path is an Iterable of Paths, whose own name iterates to itself for ever
-        assertEquals("a/b.txt", consoleText(Path.of("a/b.txt")))
+        assertEquals(File("a/b.txt").path, consoleText(Path.of("a/b.txt")))
         assertEquals("x: a\ny: b", consoleText(mapOf("x" to Path.of("a"), "y" to Path.of("b"))))
     }
 

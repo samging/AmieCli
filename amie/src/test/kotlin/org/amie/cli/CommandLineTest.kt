@@ -1,11 +1,12 @@
 /*
  * amie: an interpreter for Kotlin scripts that train, ask, group and serve intent models
- * Copyright (C) 2026 the amie authors
+ * Copyright 2026 the amie authors
  *
- * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
- * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
- * later version. It is distributed WITHOUT ANY WARRANTY; see the GNU General Public License for details,
- * <https://www.gnu.org/licenses/>.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at <https://www.apache.org/licenses/LICENSE-2.0>. Unless required
+ * by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
  */
 package org.amie.cli
 
@@ -16,6 +17,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CommandLineTest {
+    @Test
+    fun `a path is shown as the system's shell takes it back`() {
+        assertEquals("/a\\ b/c", shownPath("/a b/c", onWindows = false))
+        assertEquals("C:\\a\\c", shownPath("C:\\a\\c", onWindows = true))
+        assertEquals("\"C:\\a b\\c\"", shownPath("C:\\a b\\c", onWindows = true))
+    }
+
     @Test
     fun `no arguments is the prompt`() {
         assertEquals(Invocation.Repl(Options()), CommandLine.parse(emptyList()))

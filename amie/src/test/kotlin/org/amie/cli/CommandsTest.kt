@@ -120,7 +120,7 @@ class CommandsTest {
             File(out.path.removeSuffix(".onnx") + ".json").writeText("""{"merged":{"file":"${out.name}","sha256":"$stamp","how":"parallel","nodes":7},"models":{"a":{"file":"/m/a.onnx","sha256":"abc","inputs":{"x":{"name":"x"}},"outputs":{"y":{"name":"y"}}},"b":{"file":"/m/b.onnx"}}}""")
             vektor("group import $out").ok("'both-$stamp' is among the models")
             vektor("model list").ok("both-$stamp", "merged from a, b")
-            vektor("group info both-$stamp").ok("2 models merged side by side", "a: /m/a.onnx (gone)", "input x: x")
+            vektor("group info both-$stamp").ok("2 models merged side by side", "a: ${File("/m/a.onnx")} (gone)", "input x: x")
             vektor("group check both-$stamp --offline").fails("things wrong")
             vektor("group rename both-$stamp pair-$stamp").ok("'pair-$stamp' now")
             vektor("group info both-$stamp").fails("No merged graph")

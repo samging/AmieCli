@@ -124,10 +124,15 @@ class AdaptersTest {
         val adapter = open("a")
         val stop = AtomicBoolean(); val answered = AtomicInteger()
         val clients = List(4) { CompletableFuture.supplyAsync { while (!stop.get()) { val (status, reply) = adapter.post("""{"text": "x"}"""); check(status == 200) { "$status $reply" }; answered.incrementAndGet() } } }
-        repeat(60) { adapter.use(if (it % 2 == 0) "b" else "a", keep = it % 3 == 0); Thread.sleep(3) }
+        // An answer after each change, however fast this machine is
+        repeat(60) {
+            adapter.use(if (it % 2 == 0) "b" else "a", keep = it % 3 == 0)
+            val before = answered.get(); val patience = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (answered.get() == before && System.nanoTime() < patience) Thread.sleep(1)
+        }
         stop.set(true)
         clients.forEach { it.get(10, TimeUnit.SECONDS) }
-        assertTrue(answered.get() > 60, "${answered.get()} answers")
+        assertTrue(answered.get() >= 60, "${answered.get()} answers")
         assertEquals(60, adapter.switches)
     }
 

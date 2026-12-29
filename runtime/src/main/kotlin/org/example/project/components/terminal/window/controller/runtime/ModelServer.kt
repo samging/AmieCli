@@ -169,7 +169,7 @@ object ModelServer {
         fun allowed(settings: ServingSettings): List<String> = if (this == PREDICT) settings.methods else methods
     }
 
-    private class Listener(val name: String, val settings: ServingSettings, model: InteractionModel, val open: () -> InteractionModel, val keepTexts: Boolean = true) {
+    private class Listener(val name: String, val settings: ServingSettings, model: InteractionModel, val open: () -> InteractionModel, val keepTexts: Boolean = true, val keepAnswers: Boolean = true) {
         // The model that answers, which a new head takes the place of while the listener goes on ([reload])
         val model = LiveModel(model)
         val startedAt: Instant = Instant.now()
@@ -286,7 +286,9 @@ object ModelServer {
             logInternal("serve '$name': can't listen on $key: ${e.message}", LogLevel.ERROR)
             return false
         }
-        val listener = Listener(name, settings, model, open, keepTexts = readModule(name)?.second?.keepTexts ?: true)
+        // Only an intent model answers with one of its labels; what any other is asked and says can be anything
+        val manifest = readModule(name)?.second
+        val listener = Listener(name, settings, model, open, keepTexts = manifest?.keepTexts ?: LogTexts.on, keepAnswers = manifest != null || LogTexts.on)
         val made = ArrayList<String>()
         for (route in Route.entries) {
             val path = settings.pathFor(name, route.suffix)
@@ -476,13 +478,13 @@ object ModelServer {
         val gated = listener.settings.gate(predictions)
         val abstained = gated.abstained == true
         if (abstained) listener.abstained.incrementAndGet()
-        val shown = if (listener.keepTexts) "\"${text.take(60)}\"" else "(${text.length} characters, not kept)"
-        val answered = if (!abstained) top?.first ?: "-"
+        val shown = textForLog(text, listener.keepTexts)
+        val answered = if (!listener.keepAnswers) notKept(predictions.sumOf { it.first.length }) else if (!abstained) top?.first ?: "-"
         else "${gated.predictions.firstOrNull()?.first ?: "no label"} (abstained: " +
             (top?.let { "${it.first} ${String.format(Locale.US, "%.3f", it.second)}" } ?: "no score") + " under ${listener.settings.minScore})"
         logInternal("serve '${listener.name}': $method from ${exchange.remoteAddress.address.hostAddress} $shown -> $answered")
-        trace.outcome = if (abstained) "abstained" else top?.let { "${it.first} ${String.format(Locale.US, "%.3f", it.second)}" } ?: "no label"
-        record(listener.name, method, text.takeIf { listener.keepTexts }, text.length, top, abstained)
+        trace.outcome = if (abstained) "abstained" else if (!listener.keepAnswers) "answered" else top?.let { "${it.first} ${String.format(Locale.US, "%.3f", it.second)}" } ?: "no label"
+        record(listener.name, method, text.takeIf { listener.keepTexts && !LogTexts.off }, text.length, top.takeIf { listener.keepAnswers }, abstained)
 
         respond(exchange, 200, buildJsonObject {
             put("model", listener.name)

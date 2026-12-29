@@ -1,15 +1,12 @@
 /*
  * amie: an interpreter for Kotlin scripts that train, ask, group and serve intent models
- * Copyright (C) 2026 the amie authors
+ * Copyright 2026 the amie authors
  *
- * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
- * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
- * later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
- * details. You should have received a copy of the GNU General Public License along with this program. If not, see
- * <https://www.gnu.org/licenses/>.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at <https://www.apache.org/licenses/LICENSE-2.0>. Unless required
+ * by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
  */
 package org.amie.cli
 
@@ -23,7 +20,7 @@ object Banner {
         " ▀█▀  ██▄▄▄ ██ ██   ██  ▀███▀ ██ ██",
     )
 
-    const val LICENSE_LINE = "License GPL-3.0-or-later: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>. This is free software: you are free to change and redistribute it. There is no warranty."
+    const val LICENSE_LINE = "License Apache-2.0: Apache License, Version 2.0 <https://www.apache.org/licenses/LICENSE-2.0>. There is no warranty."
 
     /** The script compiler's version, the Kotlin a script is written in; the standard library's when it can't be read */
     val kotlinVersion: String =

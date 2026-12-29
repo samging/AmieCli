@@ -18,6 +18,7 @@ import org.example.project.components.terminal.window.controller.runtime.ModelSe
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
 import org.example.project.components.terminal.window.controller.runtime.SessionLog
 import org.example.project.components.terminal.window.controller.runtime.TextsWithheld
+import org.example.project.components.terminal.window.controller.runtime.notKept
 import org.example.project.components.terminal.window.controller.runtime.textForLog
 import java.io.File
 import java.nio.file.Files
@@ -305,8 +306,11 @@ class ModelSwarm internal constructor(
      */
     val keepTexts: Boolean = members.all { it.first.keepTexts }
 
+    /** False when one of its models writes text: its answer is the group's too */
+    private val keepAnswers: Boolean = members.all { it.first.keepAnswers }
+
     /** What the swarm was asked and answered; also appended to AMP/env/<env>/<group>.sessions.log */
-    val log = SessionLog("group ${group.name}", id, File(ModelGroups.dirOf(group.env), "${group.name.replace(' ', '_')}.sessions.log"), keepTexts = keepTexts)
+    val log = SessionLog("group ${group.name}", id, File(ModelGroups.dirOf(group.env), "${group.name.replace(' ', '_')}.sessions.log"), keepTexts = keepTexts, keepAnswers = keepAnswers)
 
     val running: Int get() = runningCount.get()
     val runs: Int get() = runCount.get()
@@ -366,7 +370,7 @@ class ModelSwarm internal constructor(
             log.run(text, merged.map { it.toString() }, (System.nanoTime() - begun) / 1_000_000)
             val shown = if (ask == Ask.PREDICT) merged.take(1) else merged
             logInternal(
-                "$name ${quote(text)} -> " + shown.joinToString(" · ") { p ->
+                "$name ${quote(text)} -> " + if (!keepAnswers) notKept(shown.sumOf { it.label.length }) else shown.joinToString(" · ") { p ->
                     val by = answers.filter { (_, ps) -> ps.firstOrNull()?.label == p.label }.keys
                     (if (p.score == null) p.label else "${p.label} ${"%.3f".format(java.util.Locale.US, p.score)}") + (if (by.isEmpty()) "" else " (${by.joinToString()})")
                 },

@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.envBuilder
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.EncodeDefault
 import org.example.project.components.terminal.window.controller.script.ScriptEngineCache
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -96,6 +98,8 @@ data class EnvLock(
     val activeProfile: String,
     val declared: List<String> = emptyList(),
     val packages: List<EnvPackage> = emptyList(),
+    // Always written: a default equal to the time of writing, on a clock as coarse as Windows', would be left out
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
     val updatedAt: String = Instant.now().toString(),
 )
 

@@ -66,8 +66,11 @@ object InitModOptim {
         // A text model's ONNX is an ONNX Runtime GenAI build: its program comes from the weights it was built from
         if (TextModels.has(what.trim())) return TextOptim.open(what.trim(), from, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
         GgufPrograms.find(what)?.let { gguf ->
-            require(options == OptimOptions()) { "initModOptim(\"$what\"): a GGUF takes no inputShape, backend, dtype or sequenceLength: its program reads any text up to ${GgufPrograms.TOKENS} tokens" }
-            return TextOptim.open(gguf, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
+            require(options.copy(sequenceLength = OptimOptions().sequenceLength) == OptimOptions()) {
+                "initModOptim(\"$what\"): a GGUF takes no inputShape, backend, dtype or dims: its program reads any text up to sequenceLength tokens, the answer included" }
+            // Its own default is another model's 128 tokens, which nobody means for a text model
+            val tokens = options.sequenceLength.toInt().takeIf { it != OptimOptions().sequenceLength.toInt() }
+            return TextOptim.open(gguf, say, tokens).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
         }
         val source = ModelConversions.source(what, "initModOptim")
         if (source.format == ModelFile.COREML || source.format == ModelFile.AOTI) throw IllegalArgumentException(

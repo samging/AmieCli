@@ -581,6 +581,8 @@ class TextModel internal constructor(
         "runtime" to steps.runtime,
         "tokens answered" to answered.get(),
         "runs" to steps.runs,
+        // The question and the answer together; null when nothing fixes it
+        "tokens kept" to steps.capacity,
     )
 
     override fun close() {

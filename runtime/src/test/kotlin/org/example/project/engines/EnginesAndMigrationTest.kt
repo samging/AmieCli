@@ -50,9 +50,10 @@ class EnginesAndMigrationTest {
         assertIs<ModelSort.Sorted.Unknown>(ModelSort.sort(folders, File(folders.imported, "odd")))
         File(folders.imported, "locked").put("model.onnx", dense)
         val type = folders.typeDir(ModelFolders.ModelType.ofWord("onnx")!!)
-        assertTrue(type.setWritable(false))
-        try { assertIs<ModelSort.Sorted.Failed>(ModelSort.sort(folders, File(folders.imported, "locked"))) } finally { type.setWritable(true) }
-        assertTrue(File(folders.imported, "locked/model.onnx").isFile)
+        // Windows has no folder that takes no files, and root may write in any
+        type.setWritable(false)
+        if (!java.nio.file.Files.isWritable(type.toPath())) try { assertIs<ModelSort.Sorted.Failed>(ModelSort.sort(folders, File(folders.imported, "locked"))); assertTrue(File(folders.imported, "locked/model.onnx").isFile) } finally { type.setWritable(true) }
+        else type.setWritable(true)
     }
 
     @Test
@@ -62,7 +63,7 @@ class EnginesAndMigrationTest {
         assertFalse(ModelsMigration.settleSpeechSetting(folders))
         val file = File(amp, "pluginDir/config/speech").put("speech.properties", "voice=a\nmodels = /gone\n")
         assertTrue(ModelsMigration.settleSpeechSetting(folders))
-        assertEquals(listOf("voice=a", "models=${File(amp, "models/speech").absolutePath}"), file.readLines())
+        assertEquals(listOf("voice=a", "models=${File(amp, "models/speech").absoluteFile.invariantSeparatorsPath}"), file.readLines())
         assertFalse(ModelsMigration.settleSpeechSetting(folders))
         file.writeText("voice=b\n")
         assertTrue(ModelsMigration.settleSpeechSetting(folders))

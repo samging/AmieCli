@@ -1,22 +1,27 @@
 package org.example.project.components.terminal.window.controller.huggingFace
 
-import org.example.project.util.deleteTree
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.example.project.amp.ModelFolders
 import org.example.project.amp.ModelSeal
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.util.bytes
+import org.example.project.util.deleteTree
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -33,6 +38,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 /** Where a download stands: the file coming in, its place in the list, and the bytes in so far of it and of all */
 data class HfProgress(val path: String, val index: Int, val count: Int, val fileDone: Long, val fileSize: Long?, val done: Long, val total: Long) {
@@ -66,7 +72,8 @@ interface HuggingFaceHub {
  * against the Hub's before it takes its own name, and only once every file is there and `source.json` is written does the
  * folder move to `imported/<name>` in one rename. So a model folder is whole or not there, and a closed app, a lost
  * connection or a full disk leaves at most `.incoming`, which the next download of the same commit goes on from: a
- * file already in is kept, and a `.part` is resumed with a `Range` request.
+ * file already in is kept, and a `.part` is resumed with a `Range` request. A big file comes in pieces over several
+ * connections ([Pieces]), written in their order, so its `.part` is always the file's beginning and is resumed the same way.
  *
  * Every file is checked before it takes its name, as `hf cache verify` checks a cache: by the SHA-256 the Hub lists for
  * an LFS file, by the git blob id for any other ([HfVerify]). A file whose bytes are not those (a connection that broke
@@ -74,7 +81,14 @@ interface HuggingFaceHub {
  * refused as [HfProblem.CORRUPT]. The finished folder records each file's SHA-256 in `source.json`, and its files are
  * made read-only ([ModelSeal]), so a change to them later is noticed by `vektor hf verify`.
  */
-class HfHub(private val http: HttpClient, val base: String = BASE, private val token: String? = null) : HuggingFaceHub {
+class HfHub(private val http: HttpClient, val base: String = BASE, private val token: String? = null, private val pieces: Pieces = Pieces()) : HuggingFaceHub {
+    /**
+     * How a big file is asked for: the storage sends each connection a few MB a second at most, so one with [from] bytes or more
+     * to come is asked in pieces of [size] over [connections] at once. At most twice as many pieces are held in memory
+     */
+    data class Pieces(val from: Long = 32L shl 20, val size: Int = 4 shl 20, val connections: Int = 8)
+
+
     private val host = URI(base).host
 
     override suspend fun fetchRepo(address: HfModelAddress): HfRepo {
@@ -283,6 +297,10 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         disk(name) { part.parentFile.mkdirs() }
         if (f.size != null && part.isFile && part.length() > f.size) disk(name) { part.delete() }
         val url = "$base/${repo.id}/resolve/${segment(repo.sha)}/${f.path.split('/').joinToString("/") { segment(it) }}"
+        if (f.size != null && f.size - (if (part.isFile) part.length() else 0L) >= pieces.from) {
+            fetchPieces(f, f.size, url, part, name, onBytes)
+            if (part.length() == f.size) return
+        }
         var restarted = false
         while (true) {
             val from = if (part.isFile) part.length() else 0L
@@ -317,6 +335,57 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         )
     }
 
+    /**
+     * The rest of [f] into [part] by [pieces]. It may stop short, where a server sends no ranges or a piece fails for good: what
+     * came is kept, and the one connection of [fetchBytes] goes on from there, whose failure is the one that is said
+     */
+    private suspend fun fetchPieces(f: HfFile, size: Long, url: String, part: File, name: String, onBytes: (Long) -> Unit) {
+        // Where the Hub sends a download on to, asked once: an address signed for a while, asked for again when it is refused
+        val storage = AtomicReference<String>(null)
+        suspend fun piece(from: Long, to: Long): ByteArray? {
+            repeat(PIECE_TRIES) { attempt ->
+                val known = storage.get()
+                try {
+                    val (status, bytes) = get(known ?: url, from, to - 1, offline = { brokeOff(f.path, it) }) { response ->
+                        if (response.status == 206) storage.compareAndSet(null, response.address)
+                        response.status to if (response.status == 206) response.bytes((to - from).toInt()) else null
+                    }
+                    if (bytes?.size?.toLong() == to - from) return bytes
+                    // The whole file from its start: this server sends no ranges
+                    if (status == 200) return null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (attempt == PIECE_TRIES - 1) return null
+                }
+                storage.compareAndSet(known, null)
+                delay(PIECE_PAUSE_MS * (attempt + 1))
+            }
+            return null
+        }
+        coroutineScope {
+            val room = Semaphore(pieces.connections)
+            val coming = ArrayDeque<Deferred<ByteArray?>>()
+            var written = if (part.isFile) part.length() else 0L
+            var next = written
+            disk(name) { FileOutputStream(part, true) }.use { out ->
+                while (written < size) {
+                    while (next < size && coming.size < pieces.connections * 2) {
+                        val from = next
+                        val to = minOf(from + pieces.size, size)
+                        coming += async { room.withPermit { piece(from, to) } }
+                        next = to
+                    }
+                    val bytes = coming.removeFirst().await() ?: break
+                    disk(name) { out.write(bytes) }
+                    written += bytes.size
+                    onBytes(written)
+                }
+            }
+            coroutineContext.cancelChildren()
+        }
+    }
+
     private suspend fun stream(response: Answer, part: File, append: Boolean, name: String, onBytes: (Long) -> Unit) {
         var written = if (append && part.isFile) part.length() else 0L
         val out = disk(name) { FileOutputStream(part, append) }
@@ -341,16 +410,17 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
 
     /**
      * A GET of [start] that follows redirects itself, so the token goes only to the Hub's own host (a relative
-     * redirect stays there; the storage a file is sent on to gets no token). [from] > 0 asks for the bytes from there.
+     * redirect stays there; the storage a file is sent on to gets no token). [from] > 0 asks for the bytes from there, and
+     * [to] for those up to it, itself included.
      * A connection that can't be made or breaks off is [offline]'s message.
      */
-    private suspend fun <T> get(start: String, from: Long = 0, offline: (IOException) -> HfException, block: suspend (Answer) -> T): T {
+    private suspend fun <T> get(start: String, from: Long = 0, to: Long? = null, offline: (IOException) -> HfException, block: suspend (Answer) -> T): T {
         var url = start
         for (hop in 0 until MAX_REDIRECTS) {
             val asked = url
             val step: Hop<T> = try {
-                if ("/api/" in asked) withTimeoutOrNull(API_TIMEOUT_MS) { hop(asked, from, block) } ?: throw HttpTimeoutException("no whole answer in ${API_TIMEOUT_MS / 1000} s")
-                else hop(asked, from, block)
+                if ("/api/" in asked) withTimeoutOrNull(API_TIMEOUT_MS) { hop(asked, from, to, block) } ?: throw HttpTimeoutException("no whole answer in ${API_TIMEOUT_MS / 1000} s")
+                else hop(asked, from, to, block)
             } catch (e: HfException) {
                 throw e
             } catch (e: CancellationException) {
@@ -369,15 +439,15 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
     }
 
     /** One request of [get], its connection given back however [block] ends */
-    private suspend fun <T> hop(asked: String, from: Long, block: suspend (Answer) -> T): Hop<T> {
+    private suspend fun <T> hop(asked: String, from: Long, to: Long?, block: suspend (Answer) -> T): Hop<T> {
         val uri = URI(asked)
         val request = HttpRequest.newBuilder(uri).header("User-Agent", USER_AGENT).apply {
             if (token != null && uri.host == host) header("Authorization", "Bearer $token")
-            if (from > 0) header("Range", "bytes=$from-")
+            if (from > 0 || to != null) header("Range", "bytes=$from-${to ?: ""}")
         }.GET().build()
         val response = http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).await()
         return response.body().use { body ->
-            val answer = Answer(response.statusCode(), response.headers(), body)
+            val answer = Answer(response.statusCode(), response.headers(), body, asked)
             if (answer.status in 300..399 && answer.status != 304) {
                 val location = answer.header("Location") ?: throw HfException(HfProblem.SERVER, "Hugging Face sent a redirect with nowhere to go")
                 Hop.Next(uri.resolve(location).toString())
@@ -385,13 +455,16 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         }
     }
 
-    /** What the Hub answered: the status, the headers, and the body read off the caller's thread, where a cancel ends the read */
-    private class Answer(val status: Int, val headers: HttpHeaders, private val body: InputStream) {
+    /** What the Hub answered at [address]: the status, the headers, and the body read off the caller's thread, where a cancel ends the read */
+    private class Answer(val status: Int, val headers: HttpHeaders, private val body: InputStream, val address: String) {
         val ok: Boolean get() = status in 200..299
 
         fun header(name: String): String? = headers.firstValue(name).orElse(null)
 
         suspend fun text(): String = runInterruptible(Dispatchers.IO) { body.readAllBytes() }.toString(Charsets.UTF_8)
+
+        /** The body, of [most] bytes at the most */
+        suspend fun bytes(most: Int): ByteArray = runInterruptible(Dispatchers.IO) { body.readNBytes(most) }
 
         /** Fills [buffer] with what has come in, waiting only for the first of it; how many bytes, -1 at the end */
         suspend fun read(buffer: ByteArray): Int = runInterruptible(Dispatchers.IO) {
@@ -475,6 +548,9 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         private const val REPORT_NANOS = 100_000_000L
         /** How many times a file whose bytes are not the Hub's is downloaded before the import gives up */
         private const val VERIFY_TRIES = 2
+        /** How many times a piece of a file is asked for, and the pause before the second, longer each time */
+        private const val PIECE_TRIES = 4
+        private const val PIECE_PAUSE_MS = 500L
         const val SEARCH_LIMIT = 20
         /** A `config.json` bigger than this is not read for its labels */
         private const val CONFIG_MOST = 1L shl 20

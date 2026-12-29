@@ -61,6 +61,7 @@ class AotiStubTest {
 
     @Test
     fun `a package that can't be read says why`() {
+        library
         assertTrue("model_meta.json missing" in assertFailsWith<AotiException> { library.load(pt2("a.pt2", null)) }.message!!)
         assertTrue("no output_shape" in assertFailsWith<AotiException> { library.load(pt2("b.pt2", """{"input_shape":[]}""")) }.message!!)
         assertTrue("won't load" in assertFailsWith<AotiException> { library.load(pt2("refused.pt2")) }.message!!)
@@ -121,6 +122,7 @@ class AotiStubTest {
     @Test
     fun `a graph is compiled once for its content, however many ask, and again when it changes`() {
         assumeTrue(Files.isExecutable(sh))
+        library
         val cache = File(dir, "cache").toPath()
         val script = compiler(works)
         val onnx = pt2("model.onnx")
@@ -147,6 +149,7 @@ class AotiStubTest {
     @Test
     fun `a compiler that fails, writes nothing or isn't there leaves nothing behind`() {
         assumeTrue(Files.isExecutable(sh))
+        library
         val cache = File(dir, "cache").toPath()
         val onnx = pt2("model.onnx")
         fun fails(python: Path, script: Path) = assertFails { library.loadOnnx(onnx, cacheDir = cache, pythonBin = python, compilerScript = script) }.message!!

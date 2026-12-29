@@ -34,6 +34,8 @@ class ModelSession internal constructor(
     val keepTexts: Boolean = true,
     /** On the GPU: a session of its own, beside one on the CPU */
     val gpu: Boolean = false,
+    /** False for a model that writes text: the log keeps each answer's length, not the answer */
+    val keepAnswers: Boolean = true,
 ) : InteractionModel {
     val openedAt: Instant = Instant.now()
     private val runningCount = AtomicInteger()
@@ -47,7 +49,7 @@ class ModelSession internal constructor(
     val headSwaps: Int get() = live.swaps
 
     /** What this session was asked and answered; also appended to AMP/models/intents/<name>/sessions.log */
-    val log = SessionLog(name, id, logFile, keepTexts = keepTexts)
+    val log = SessionLog(name, id, logFile, keepTexts = keepTexts, keepAnswers = keepAnswers)
 
     /** Calls of inference in flight right now */
     val running: Int get() = runningCount.get()
@@ -191,8 +193,8 @@ object ModelSessions {
             logInternal("initMod: '$name' is already open as session #${existing.id}, that one is used")
             return existing to false
         }
-        // What is said to a text model stays out of its log. It is no module, so it isn't looked for among them
-        val session = if (TextModels.has(name)) ModelSession(ids.incrementAndGet(), name, opener(name), "text model", File(TextModels.folder(name), "sessions.log"), keepTexts = false, gpu = gpu)
+        // What is said to a text model, and what it says, stay out of its log ([LogTexts]). It is no module, so it isn't looked for among them
+        val session = if (TextModels.has(name)) ModelSession(ids.incrementAndGet(), name, opener(name), "text model", File(TextModels.folder(name), "sessions.log"), keepTexts = LogTexts.on, gpu = gpu, keepAnswers = LogTexts.on)
             else ModelSession(ids.incrementAndGet(), name, opener(name), keepTexts = readModule(name)?.second?.keepTexts ?: true)
         session.log.add("open", "opened as session #${session.id}")
         sessions[session.id] = session
@@ -209,7 +211,7 @@ object ModelSessions {
             logInternal("initModOptim: '$key' is already open as session #${existing.id}, that one is used")
             return existing to false
         }
-        val session = ModelSession(ids.incrementAndGet(), key, open(), kind, logFile, keepTexts = false)
+        val session = ModelSession(ids.incrementAndGet(), key, open(), kind, logFile, keepTexts = LogTexts.on, keepAnswers = LogTexts.on)
         session.log.add("open", "opened as session #${session.id}")
         synchronized(this) { sessions[session.id] = session }
         return session to true

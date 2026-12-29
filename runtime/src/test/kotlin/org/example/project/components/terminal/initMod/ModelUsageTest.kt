@@ -50,6 +50,7 @@ class ModelUsageTest {
         assertNull(outer, "the load the other one fell into")
 
         assertFailsWith<IllegalStateException> { ModelMemory.measuring { error("no model") } }
+        if (System.getProperty("os.name").startsWith("Windows")) return // MemoryNow reads nothing there
         val direct = ModelMemory.measuring { java.nio.ByteBuffer.allocateDirect(64 shl 20).also { b -> for (i in 0 until b.capacity() step 4096) b.put(i, 1) } }
         assertTrue((direct.second ?: 0) > 50 * ModelFixtures.MB, "measured again after a failure: ${direct.second}")
     }

@@ -9,7 +9,7 @@ Add your own functionality (backend service) Vektor can use jars (they’re defi
 
 #### Build 
 
-Runs on JDK 21.
+Runs on JDK 25.
 `install.sh` searches variables (`AMIE_JAVA_HOME`, `JAVA_HOME`, the
 Mac's `java_home`, Homebrew, sdkman, `/usr/lib/jvm`).
 
@@ -50,4 +50,4 @@ The commands: `run`, `new`, `example`, `model`, `group`, `package`, `env`, `temp
 `AMIE_AMP_DIR`, else the user's data folder (`~/Library/Application Support/amie pilot/AMP` on a Mac).
 
 
-Under [gnu-license](LICENSE).
+Under the [Apache License 2.0](LICENSE).

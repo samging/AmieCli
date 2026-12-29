@@ -8,11 +8,36 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
+ * Whether the logs may hold what people write and what is written back, said by `VEKTOR_LOG_TEXTS` (or
+ * `-Dvektor.logTexts`), read each time:
+ *
+ * ```
+ * unset   an intent model logs its texts as its manifest says (its queue and metrics are made of them); a text model,
+ *         a package and an imported model log neither the text nor the answer, which can hold anything
+ * on      those log both, for looking into one
+ * off     nothing logs a text, intent models too
+ * ```
+ */
+object LogTexts {
+    private val said: String? get() = (System.getProperty("vektor.logTexts") ?: System.getenv("VEKTOR_LOG_TEXTS"))?.trim()?.lowercase()
+
+    /** Asked for: a text model's, a package's and an imported model's logs hold what was said */
+    val on: Boolean get() = said in setOf("on", "true", "1", "yes")
+
+    /** Ruled out everywhere */
+    val off: Boolean get() = said in setOf("off", "false", "0", "no")
+}
+
+/** What stands in a log line for [length] characters that are not kept */
+fun notKept(length: Int): String = "($length characters, not kept)"
+
+/**
  * How a text someone asked shows in a log line: on one line, quoted and cut at [max] characters; only its length when
- * it is not kept, because [keep] is off (a model that answers other people) or [TextsWithheld] is on for this thread
+ * it is not kept, because [keep] is off (a model that answers other people), [TextsWithheld] is on for this thread or
+ * [LogTexts] is off
  */
 fun textForLog(text: String, keep: Boolean, max: Int = 60): String {
-    if (!keep || TextsWithheld.now) return "(${text.length} characters, not kept)"
+    if (!keep || TextsWithheld.now || LogTexts.off) return notKept(text.length)
     val one = text.replace('\n', ' ').trim()
     return "\"" + (if (one.length > max) one.take(max - 3) + "..." else one) + "\""
 }
@@ -80,6 +105,8 @@ class SessionLog(
     private val capacity: Int = 300,
     /** Off for models that answer other people: a run is logged with the length of its text instead of the text */
     private val keepTexts: Boolean = true,
+    /** Off where an answer is free text, which repeats what it was asked: a run is logged with the length of its answer */
+    private val keepAnswers: Boolean = true,
 ) {
     private val entries = ArrayDeque<SessionLogEntry>()
 
@@ -103,9 +130,16 @@ class SessionLog(
 
     /** A run: the text in, the first answers out and how long it took */
     fun run(input: String, output: List<String>, millis: Long) =
-        add("run", "${quote(input)} -> ${output.take(3).joinToString(", ").ifEmpty { "(nothing)" }}${if (output.size > 3) " +${output.size - 3}" else ""} (${millis} ms)")
+        add("run", "${quote(input)} -> ${answered(output)} (${millis} ms)")
 
-    fun error(input: String, error: Throwable) = add("error", "${quote(input)} -> ${error::class.simpleName}: ${error.message}")
+    /** A failure's message can quote the text, so it goes with the answers; whoever asked is thrown it whole */
+    fun error(input: String, error: Throwable) = add("error", "${quote(input)} -> ${error::class.simpleName}${if (keepAnswers) ": ${error.message}" else ""}")
+
+    private fun answered(output: List<String>): String = when {
+        output.isEmpty() -> "(nothing)"
+        !keepAnswers -> notKept(output.sumOf { it.length })
+        else -> output.take(3).joinToString(", ") + if (output.size > 3) " +${output.size - 3}" else ""
+    }
 
     private fun quote(text: String): String = textForLog(text, keepTexts, max = 80)
 }
