@@ -126,7 +126,7 @@ class PackageJarsTest {
         assertTrue("# a secret one" in file.readText() && !declared.template)
         assertEquals(emptyList(), PackageConfigFiles.set(file, mapOf("api_key" to "k", "more" to "1"), add = true))
         assertEquals("k" to "1", PackageConfigFiles.entries(file).let { e -> e.first { it.key == "api_key" }.value to e.first { it.key == "more" }.value })
-        assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(java.nio.file.Files.getPosixFilePermissions(file.toPath())))
+        if ("posix" in file.toPath().fileSystem.supportedFileAttributeViews()) assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(java.nio.file.Files.getPosixFilePermissions(file.toPath())))
         assertFailsWith<IllegalArgumentException> { PackageConfigFiles.set(File(temp, "a.json"), mapOf("a" to "b")) }
         assertFailsWith<IllegalArgumentException> { PackageConfigFiles.copyIn(File(temp, "none"), file) }
         PackageConfigFiles.copyIn(File(temp, "in").apply { writeText("x=1\n") }, file)

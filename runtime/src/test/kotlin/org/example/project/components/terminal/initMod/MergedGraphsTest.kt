@@ -35,7 +35,7 @@ class MergedGraphsTest {
         assertTrue(MergedGraphs.remember(both) && MergedGraphs.remember(both))
         val m = MergedGraphs.all().single()
         assertEquals("both" to "parallel", m.name to m.how)
-        assertEquals(listOf("a" to "/m/a.onnx", "b" to "/m/b.onnx"), m.parts.map { it.key to it.file.path })
+        assertEquals(listOf("a" to "/m/a.onnx", "b" to "/m/b.onnx"), m.parts.map { it.key to it.file.invariantSeparatorsPath })
         assertEquals(7 to "executorch", m.nodes to m.runtime)
         assertEquals(both.absoluteFile, MergedGraphs.named("both").single().file)
         both.delete()
@@ -49,9 +49,9 @@ class MergedGraphsTest {
         File(outer.parentFile, "outer.json").writeText("""{"merged":{"file":"outer.onnx"},"models":{"left":{"file":"/m/left.onnx"},"right":{"file":"/m/right.onnx",$inner}}}""")
         merged("x/other.onnx", "right", "left")
         val parts = MergedGraphs.read(outer)!!.parts
-        assertEquals(listOf("/m/left.onnx", "/m/right.onnx"), parts.map { it.file.path })
-        assertEquals(listOf(emptyList(), listOf("/deep/left.onnx", "/deep/right.onnx")), parts.map { p -> p.parts.map { it.file.path } })
-        assertEquals(listOf("/m/right.onnx", "/m/left.onnx"), MergedGraphs.read(File(dir, "x/other.onnx"))!!.parts.map { it.file.path })
+        assertEquals(listOf("/m/left.onnx", "/m/right.onnx"), parts.map { it.file.invariantSeparatorsPath })
+        assertEquals(listOf(emptyList(), listOf("/deep/left.onnx", "/deep/right.onnx")), parts.map { p -> p.parts.map { it.file.invariantSeparatorsPath } })
+        assertEquals(listOf("/m/right.onnx", "/m/left.onnx"), MergedGraphs.read(File(dir, "x/other.onnx"))!!.parts.map { it.file.invariantSeparatorsPath })
         assertEquals(listOf("right", "right-2", "right-2-2"), OnnxMerges.keys(listOf("a/right.onnx", "b/right.onnx", "right-2.onnx").map { OnnxMerges.Part(it, File(it)) }))
     }
 

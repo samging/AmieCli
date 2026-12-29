@@ -35,8 +35,8 @@ class MergeChecksTest {
         val b = graph("b.onnx", layer(3, 2, 2))
         val ab = graph("ab.onnx", layer(4, 3, 1), layer(3, 2, second))
         File(dir, "ab.json").writeText("""{"merged":{"file":"ab.onnx","sha256":"${sha(ab)}","how":"chain","nodes":4},"models":{
-            "a":{"file":"${a.path}","sha256":"${sha(a)}","bytes":${a.length()},"inputs":{"input":{"name":"input"}},"outputs":{"output":{"name":null,"to":[{"model":"b","input":"input"}]}}},
-            "b":{"file":"${b.path}","sha256":"${sha(b)}","bytes":${b.length()},"inputs":{"input":{"name":null,"from":{"model":"a","output":"output"}}},"outputs":{"output":{"name":"output"}}}}}""")
+            "a":{"file":"${a.invariantSeparatorsPath}","sha256":"${sha(a)}","bytes":${a.length()},"inputs":{"input":{"name":"input"}},"outputs":{"output":{"name":null,"to":[{"model":"b","input":"input"}]}}},
+            "b":{"file":"${b.invariantSeparatorsPath}","sha256":"${sha(b)}","bytes":${b.length()},"inputs":{"input":{"name":null,"from":{"model":"a","output":"output"}}},"outputs":{"output":{"name":"output"}}}}}""")
         return MergedGraphs.read(ab)!!
     }
 

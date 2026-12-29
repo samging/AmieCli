@@ -122,7 +122,7 @@ class ManyCommandsTest {
         val os = System.getProperty("os.name")
         try {
             // No such opener on this system, or none that opens this: it says where the page is
-            System.setProperty("os.name", "Windows")
+            System.setProperty("os.name", if (os.startsWith("Windows")) "Linux" else "Windows")
             assertEquals(Amie.EXIT_ERROR, printed { LearnBook.openInBrowser("nowhere:$stamp") }.also { assertTrue("it is at nowhere:$stamp" in it.err) }.code)
         } finally { System.setProperty("os.name", os) }
     }
@@ -132,7 +132,7 @@ class ManyCommandsTest {
         assertTrue(LiveView.names("12#3") && LiveView.names("12:all") && !LiveView.names("lamp"))
         assertTrue("Not a session of another process" in LiveView.terminate("lamp"))
         assertTrue("No process 999999999 answers" in LiveView.terminate("999999999:all"))
-        val script = File(AmpFolder.dir, "wait-$stamp.kts").apply { writeText("log(\"up\")\nval end = java.io.File(\"${AmpFolder.dir}/stop-$stamp\")\nwhile (!end.exists()) Thread.sleep(50)\nlog(\"down\")\n") }
+        val script = File(AmpFolder.dir, "wait-$stamp.kts").apply { writeText("log(\"up\")\nval end = java.io.File(\"${AmpFolder.dir.invariantSeparatorsPath}/stop-$stamp\")\nwhile (!end.exists()) Thread.sleep(50)\nlog(\"down\")\n") }
         val log = File(AmpFolder.dir, "wait-$stamp.log")
         val agent = java.lang.management.ManagementFactory.getRuntimeMXBean().inputArguments.filter { it.startsWith("-javaagent:") && "jacoco" in it }
         val other = ProcessBuilder(listOf(File(System.getProperty("java.home"), "bin/java").path, "-Xmx512m") + agent + listOf("-cp", System.getProperty("java.class.path"), "org.amie.cli.MainKt", script.path))

@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.pluginEngine
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
@@ -62,6 +64,8 @@ data class JarOrigin(
     val version: String? = null,
     val size: Long = 0,
     val lastModified: String? = null,
+    // Always written: a default equal to the time of writing, on a clock as coarse as Windows', would be left out
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
     val fetchedAt: String = Instant.now().toString(),
     /** owner/repo, for a jar taken from GitHub */
     val repo: String? = null,

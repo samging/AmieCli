@@ -118,9 +118,11 @@ modelrt() {
     [ -d "$addon/.git" ] || bash "$here/sharedLibrariesImport.sh" || return 1
     echo "Building modelrt $version, which vektor is built with..." >&2
     commit=$(git -C "$here/.." ls-tree HEAD amie/AmieConversion 2>/dev/null | awk '{ print $3 }')
-    git -C "$addon" cat-file -e "$commit^{commit}" 2>/dev/null || commit=HEAD
+    # Converters installed for an earlier vektor don't have the commit yet
+    git -C "$addon" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$addon" fetch -q --depth 1 origin "$commit" 2>/dev/null || commit=HEAD
     made=$(mktemp -d)
-    git -C "$addon" archive "$commit" kotlin | tar -x -C "$made"
+    # shellcheck disable=SC2046
+    git -C "$addon" archive "$commit" kotlin $(git -C "$addon" ls-tree --name-only "$commit" LICENSE NOTICE) | tar -x -C "$made"
     if [ -d "$addon/runtime/dist" ]; then mkdir "$made/runtime" && cp -R "$addon/runtime/dist" "$made/runtime/dist"
     else echo "install.sh: $addon/runtime/dist isn't built, so models run on ONNX Runtime only; runtime/build.sh there builds it, then delete ~/.m2/repository/modelrt and run this again." >&2; fi
     status=0

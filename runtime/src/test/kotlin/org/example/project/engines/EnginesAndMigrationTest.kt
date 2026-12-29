@@ -63,7 +63,7 @@ class EnginesAndMigrationTest {
         assertFalse(ModelsMigration.settleSpeechSetting(folders))
         val file = File(amp, "pluginDir/config/speech").put("speech.properties", "voice=a\nmodels = /gone\n")
         assertTrue(ModelsMigration.settleSpeechSetting(folders))
-        assertEquals(listOf("voice=a", "models=${File(amp, "models/speech").absolutePath}"), file.readLines())
+        assertEquals(listOf("voice=a", "models=${File(amp, "models/speech").absoluteFile.invariantSeparatorsPath}"), file.readLines())
         assertFalse(ModelsMigration.settleSpeechSetting(folders))
         file.writeText("voice=b\n")
         assertTrue(ModelsMigration.settleSpeechSetting(folders))

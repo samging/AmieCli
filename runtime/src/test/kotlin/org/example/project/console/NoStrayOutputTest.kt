@@ -56,12 +56,16 @@ class NoStrayOutputTest {
 
     @Test
     fun `a step that takes long is said again with its time, and no more once it failed`() {
+        var failed = 0.0
         val lines = linesOf {
+            val begun = System.nanoTime()
             runCatching { TaskProgress.track("loading x", listOf("reading"), againEvery = 40) { step -> step(0); Thread.sleep(200); error("no") } }
+            failed = (System.nanoTime() - begun) / 1e9
             Thread.sleep(120)
         }.map { it.message!! }
         assertEquals("loading x: reading", lines.first())
         assertTrue(lines.drop(1).isNotEmpty() && lines.drop(1).all { it.startsWith("loading x: reading, 0.") && it.endsWith(" s so far") }, "$lines")
-        assertTrue(lines.size <= 6, "$lines")
+        val last = lines.last().substringAfter("reading, ").substringBefore(" s").toDouble()
+        assertTrue(last <= failed + 0.06, "said after it failed at $failed s: $lines")
     }
 }

@@ -99,17 +99,17 @@ class TerminalTest {
         val two = "$stem-2.jar"
         add(one); add(two)
         val cert = File(AmpFolder.dir, "$stem-cert.json").apply { writeText("{}") }
-        val (first, asked) = typing("here\rs3cret\r${cert.path}\r") { vektor("package setup $one") }
+        val (first, asked) = typing("here\rs3c\\ret!\r${cert.path}\r") { vektor("package setup $one") }
         assertEquals(Amie.EXIT_OK, first.code, first.err)
-        assertTrue("place=here" in config(one, "$stem.properties").readText() && "api_key=s3cret" in config(one, "$stem.properties").readText())
+        assertTrue("place=here" in config(one, "$stem.properties").readText() && "api_key=s3c\\\\ret!" in config(one, "$stem.properties").readText(), "typed as it is, a backslash and a ! too")
         assertEquals("{}", config(one, "cert.json").readText())
-        assertFalse("s3cret" in asked || "s3cret" in first.out, "the secret is typed unseen")
+        assertFalse("s3c" in asked || "s3c" in first.out, "the secret is typed unseen")
         assertTrue("is read from the environment" in first.out)
         // The other jar's values are offered, then each can be kept, changed or emptied
         val (second, _) = typing("y\r-\r\r\r") { vektor("package setup $two") }
         assertTrue("Took 2 values" in second.out, second.out)
         val now = config(two, "$stem.properties").readText()
-        assertTrue("place=\n" in now && "api_key=s3cret" in now, now)
+        assertTrue("place=\n" in now && "api_key=s3c\\\\ret!" in now, now)
         val (left, _) = typing("\u0003", whenShown = "Take them?") { vektor("package setup $two") }
         assertTrue("Left." in left.out, left.out)
         assertEquals(now, config(two, "$stem.properties").readText())

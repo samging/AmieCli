@@ -95,7 +95,7 @@ class ScriptExportTest {
     fun theSmallThingsOfABundle() {
         assertEquals("My-script-bundle", ScriptExporter.folderName(" My script! "))
         assertEquals("script-bundle", ScriptExporter.folderName("??"))
-        assertEquals("java -jar \"/a b/run.jar\" --template \"x\"", ScriptExporter.javaLine(File("/a b"), "x"))
+        assertEquals("java -jar \"${File("/a b", "run.jar")}\" --template \"x\"", ScriptExporter.javaLine(File("/a b"), "x"))
         for (name in listOf(".env", "id_rsa", "client_secret_1.json", "key.pem", "github.json")) assertTrue(ScriptExporter.sensitive(File(name)), name)
         assertFalse(ScriptExporter.sensitive(File("data.csv")))
         val config = File(dir, "c.properties").apply { writeText("password = abcd1234") }

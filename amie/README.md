@@ -166,7 +166,7 @@ own (`bert-portable.pte`, `bert-seq256.pte`). A `.pte` put in `ptdPte/<name>` by
 is. Every sort, conversion, change, touch and removal is a line of `AMP/models/changes.log`.
 
 AmieConversion is found at `MODELRT_ROOT`, else `~/GitHubRepository/AmieConversion`; its `setupEnvs.sh` makes the
-converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.4`, which this
+converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.5`, which this
 build depends on. AOTInductor packages also need its `runtime/build.sh`, which builds `libaoti_runtime` against
 AOTI4onnx's libtorch.
 

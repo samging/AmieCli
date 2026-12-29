@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.EncodeDefault
 import org.example.project.util.deleteTree
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -45,6 +47,8 @@ data class ModuleManifest(
     val outputDim: Long,
     // Class names in output order
     val labels: List<String> = emptyList(),
+    // Always written: a default equal to the time of writing, on a clock as coarse as Windows', would be left out
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
     val createdAt: String = Instant.now().toString(),
     // The data file the head was trained on, when known (a csv name); models trained on the same data group together
     val data: String? = null,

@@ -10,6 +10,7 @@
  */
 package org.amie.cli
 
+import org.jline.reader.LineReader
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.pluginEngine.PackageConfigFiles
 import org.example.project.components.terminal.window.controller.pluginEngine.PackageConfigFiles.Declared
@@ -279,7 +280,9 @@ internal object PackageConfigCli {
 
     /** Lines read at the terminal: the prompt's own while it is open, else one made for the question */
     private class Asker(private val terminal: Terminal, private val own: Boolean) : AutoCloseable {
-        private val reader = LineReaderBuilder.builder().terminal(terminal).build()
+        private val reader = LineReaderBuilder.builder().terminal(terminal)
+            // Else a backslash of a path or a password is dropped and a ! is history
+            .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true).build()
         fun line(prompt: String): String = reader.readLine(prompt).trim()
         fun secret(prompt: String): String = reader.readLine(prompt, '*').trim()
         override fun close() { if (own) terminal.close() }

@@ -103,7 +103,7 @@ object OnnxMerges {
     internal fun keys(parts: List<Part>): List<String> {
         val keys = ArrayList<String>()
         for (part in parts) {
-            val name = part.name.trimEnd('/').substringAfterLast('/').removeSuffix(".onnx").ifEmpty { part.file.nameWithoutExtension }
+            val name = File(part.name).name.removeSuffix(".onnx").ifEmpty { part.file.nameWithoutExtension }
             keys += generateSequence(1) { it + 1 }.map { if (it == 1) name else "$name-$it" }.first { it !in keys }
         }
         return keys

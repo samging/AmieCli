@@ -29,7 +29,9 @@ class GraphViewerTest {
         File(this, "index.js").writeText("js")
     }
     private val models = File(dir, "models").apply { mkdirs() }
-    private val model = File(models, "a \"model\" & more.onnx").apply { writeBytes(ByteArray(100_000) { it.toByte() }) }
+    // Windows has no " in a file's name
+    private val quote = if (File.separatorChar == '\\') "'" else "\""
+    private val model = File(models, "a ${quote}model$quote & more.onnx").apply { writeBytes(ByteArray(100_000) { it.toByte() }) }
     private val client = HttpClient.newHttpClient()
 
     @AfterTest
@@ -45,7 +47,7 @@ class GraphViewerTest {
             val page = get(viewer.url)
             val html = page.body().decodeToString()
             assertTrue("""name="version" content="0.0.0"""" in html && "9.4.1" !in html && "2026-12-18" !in html, html)
-            assertTrue("""name="identifier" content="a &quot;model&quot; &amp; more.onnx"""" in html, html)
+            assertTrue("""name="identifier" content="a ${if (quote == "\"") "&quot;model&quot;" else "'model'"} &amp; more.onnx"""" in html, html)
             val policy = page.headers().firstValue("Content-Security-Policy").get()
             assertTrue("default-src 'none'" in policy && "connect-src 'self'" in policy, policy)
             assertTrue("consent=1" in page.headers().firstValue("Set-Cookie").get())

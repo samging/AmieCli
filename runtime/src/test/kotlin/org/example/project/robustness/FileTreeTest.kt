@@ -48,7 +48,7 @@ class FileTreeTest {
 
     @Test
     fun aFolderThatCantBeEmptiedSaysSo() {
-        if (System.getProperty("user.name") == "root") return
+        if (System.getProperty("user.name") == "root" || "posix" !in inside.toPath().fileSystem.supportedFileAttributeViews()) return
         val kept = file("locked/kept.txt").parentFile
         file("free.txt")
         Files.setPosixFilePermissions(kept.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"))
@@ -97,7 +97,7 @@ class FileTreeTest {
         link(File(inside, "linked"), outside)
         link(File(inside, "loop"), inside)
         val removed = AmpFiles.pruneEmptyFolders(inside)
-        assertEquals(listOf("e", "e/e", "e/e/e"), removed.map { it.relativeTo(inside).path }.sorted())
+        assertEquals(listOf("e", "e/e", "e/e/e"), removed.map { it.relativeTo(inside).invariantSeparatorsPath }.sorted())
         assertTrue(theirs.isDirectory, "a folder outside is not ours to remove")
         assertTrue(there(File(inside, "linked")) && File(inside, "full/x.txt").isFile)
     }
