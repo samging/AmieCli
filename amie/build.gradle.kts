@@ -73,7 +73,7 @@ application {
     ) + (System.getenv("AMIE_JVM_ARGS")?.split(' ')?.filter { it.isNotBlank() } ?: emptyList())
 }
 
-// The start script Gradle writes takes the java JAVA_HOME or the PATH names, whatever its version; vektor needs a 21,
+// The start script Gradle writes takes the java JAVA_HOME or the PATH names, whatever its version; vektor needs a 25,
 // and jdk.sh finds one first. ./vektor at the repository root and install.sh source the same file.
 // The learn book (learn/index.html) rides in the jar: :docs copies it to AMP/learn and open it
 tasks.processResources {
@@ -111,6 +111,7 @@ distributions {
         distributionBaseName = "amie"
         contents {
             from(libraryRepo) { into("repo") }
+            from(rootProject.files("LICENSE", "NOTICE"))
         }
     }
 }

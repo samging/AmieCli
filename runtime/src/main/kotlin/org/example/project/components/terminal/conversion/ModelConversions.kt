@@ -441,10 +441,10 @@ object ModelConversions {
         if (source.format !in from || (target == ModelFile.AOTI && source.format != ModelFile.ONNX) || (target == ModelFile.PROGRAM && source.format != ModelFile.ONNX)) {
             throw refusal(source, target)
         }
+        val out = outputFile(source, target, output, options)
         // Refused before anything converts: what the digest rules out, and what can't run here (it can't be checked)
         val route = plan(source, options).route(target.target!!)
         if (route is Route.Closed) throw IllegalStateException("convertMod(\"$what\", \"$to\"): ${source.name} can't become ${target.label}: ${route.reasons.joinToString("; ")}")
-        val out = outputFile(source, target, output, options)
         val kept = kept(source, target, options, out.absoluteFile.parentFile, say, out.name)
         val files = kept.files
         val checks = ArrayList<String>()

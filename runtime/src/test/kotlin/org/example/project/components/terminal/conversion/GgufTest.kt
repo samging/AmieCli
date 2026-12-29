@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import modelrt.convert.PteBackend
 import modelrt.verify.Verification
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.initModOptim.InitModOptim
@@ -63,7 +64,7 @@ class GgufTest {
         val gguf = file("refused/m.gguf")
         assertTrue("\"pt2\" or \"pte\"" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, "mlpackage") }.message!!)
         assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(File(tmp, "gone.gguf").path) }.message!!)
-        assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(sequenceLength = 64)) }.message!!)
+        assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
     }
 
     @Test

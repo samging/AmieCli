@@ -13,8 +13,8 @@ interpreter: a prompt, script files, `-c`, and a command for every feature. The 
 `modelBuilder`, `group`, `log`, ...) are in scope with nothing to import, and everything a script makes,
 a model, a group, a package, an env, lives in one folder, the AMP, for the next script to use.
 
-Vektor is free software under the GNU General Public License, version 3 or later: [COPYING](COPYING), and the full
-text in [LICENSE](../../LICENSE) at the repository root.
+Vektor is open source under the Apache License, Version 2.0: [LICENSE](../LICENSE) at the repository root. What it carries of others
+is in [NOTICE](../NOTICE).
 
 ## Install
 
@@ -70,6 +70,13 @@ digest -> plan -> when (plan.route(PTE)) {
 An ONNX model that computes in 8-bit integers (`model_quantized.onnx`, `model_int8.onnx`) stays on ONNX Runtime and isn't
 converted: ExecuTorch took 4 to 290 times as long on the 45 measured (`model-tests/vision`). For ExecuTorch, import the
 full model (`hf import <repo> --take onnx/model.onnx`); `convertMod` still converts an 8-bit one by hand.
+
+A GGUF's program holds a text and its answer together up to 4096 tokens, fewer when the model was made for fewer or when
+their cache would take more than an eighth of the machine's memory. The cache is whole from the start (Qwen3 8B: 0.3 GB
+for 1024 tokens, 1.2 GB for 4096), so ask for what you need: `initModOptim("qwen3-8b", sequenceLength = 16384)`. A program
+kept from before is used while it holds as many tokens as are asked for, and is converted again when it holds fewer.
+Converting takes up to 5.5 bytes of disk a parameter while it runs (45 GB for an 8B model): with less free it is refused
+before anything is written, with how much to free. A program bigger than the machine's memory opens with a warning.
 
 A conversion or a check that fails also sends an ONNX model to ONNX Runtime, and is remembered, so the next open goes
 there at once. The program is kept in `AMP/models/ptdPte/<name>` (see "Where models are" below) and never converted
@@ -159,7 +166,7 @@ own (`bert-portable.pte`, `bert-seq256.pte`). A `.pte` put in `ptdPte/<name>` by
 is. Every sort, conversion, change, touch and removal is a line of `AMP/models/changes.log`.
 
 AmieConversion is found at `MODELRT_ROOT`, else `~/GitHubRepository/AmieConversion`; its `setupEnvs.sh` makes the
-converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.1`, which this
+converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.4`, which this
 build depends on. AOTInductor packages also need its `runtime/build.sh`, which builds `libaoti_runtime` against
 AOTI4onnx's libtorch.
 
@@ -395,6 +402,21 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
 | `handleBy(handler) { }`, `handleBy(e)`, `errorLog()` | Runs on after an error with the handler's value; what the local text model makes of an error |
 
+## What the logs keep
+
+Each session writes when it was asked and how long it took to a `sessions.log`. A text model, a package and an imported
+model can be asked anything and answer anything, so by default neither the text nor the answer is written, only their
+length: `(412 characters, not kept)`. An intent model keeps its texts as its manifest says (`keepTexts`), since its
+queue and its metrics are made of them. `VEKTOR_LOG_TEXTS` sets it for all of them, `-Dvektor.logTexts` in a program:
+
+| `VEKTOR_LOG_TEXTS` | What is written |
+|---|---|
+| unset | Texts and answers of intent models that keep them; lengths for everything else |
+| `on` | Texts and answers of every model, to look into one |
+| `off` | No text of any model |
+
+Lines written before stay as they are; delete a `sessions.log` to be rid of them.
+
 ## From Kotlin and Java
 
 The runtime is a library too, one dependency, and it comes with the install: `vektor lib repo` prints the Maven repository
@@ -408,7 +430,10 @@ repositories {
 dependencies { implementation("org.amie:amie-runtime:1.2.0") }
 ```
 
-It runs from the install only: a copy of its jars, in `~/.m2` too, is refused. `vektor lib` prints the folder of the jars
+A program ships it as any other library: `./gradlew installDist`, `distZip` or a fat jar take its jars along, and the
+program runs on a machine with Java 25 and no Vektor on it. The converters are not in those jars: a program that converts
+a model needs them there too (`amie/install.sh --envs`), one that opens a program already converted does not, where
+ExecuTorch is in its `modelrt` (an install built on an Apple silicon Mac has it). `vektor lib` prints the folder of the jars
 and `vektor lib classpath` all of them joined for `java -cp`, for a program built without Gradle. The jars only the command
 uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is the package `vektor`; a model is an
 `InteractionModel`, `AutoCloseable`, asked as a script asks it. In Kotlin, with no import for `vektor`:

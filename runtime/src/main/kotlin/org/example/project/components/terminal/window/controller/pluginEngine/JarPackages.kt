@@ -8,6 +8,7 @@ import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modules.ModelJobs
+import org.example.project.components.terminal.window.controller.runtime.LogTexts
 import org.example.project.components.terminal.window.controller.runtime.SessionLog
 import org.example.project.getDirectory
 import java.io.File
@@ -109,8 +110,8 @@ class JarPackageSession internal constructor(
 
     val shownName: String get() = speechModel ?: jarName
 
-    /** What this session was asked and answered; also appended to AMP/pluginDir/<jar>.sessions.log */
-    val log = SessionLog(jarName, id, JarPackages.sessionsLogFile(jarName))
+    /** When this session was asked and how long it took, with what was said when [LogTexts] is on; also appended to AMP/pluginDir/<jar>.sessions.log */
+    val log = SessionLog(jarName, id, JarPackages.sessionsLogFile(jarName), keepTexts = LogTexts.on, keepAnswers = LogTexts.on)
 
     /** Finished calls of run(text) */
     val runs: Int get() = runCount.get()

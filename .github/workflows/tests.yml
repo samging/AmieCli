@@ -1,0 +1,52 @@
+# Builds vektor and runs the tests of both modules on macOS, Linux and Windows. modelrt, which vektor is built with, is in
+# no public repository, so it is built first from AmieConversion at the commit this one goes with; without its
+# runtime/dist it holds no ExecuTorch, and the tests that need the converters are skipped
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Not its own submodules: the converters aren't run here
+      - run: git submodule update --init --depth 1 amie/AmieConversion
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: modelrt
+        working-directory: amie/AmieConversion/kotlin
+        run: ./gradlew publishToMavenLocal --console=plain
+      - name: Tests
+        run: ./gradlew test --continue --console=plain
+      - name: The install, and a program that carries the library
+        run: ./gradlew :amie:installDist --console=plain && amie/bundledProgram.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: "*/build/reports/tests"

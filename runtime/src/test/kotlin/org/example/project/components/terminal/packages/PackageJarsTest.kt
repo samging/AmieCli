@@ -74,7 +74,9 @@ class PackageJarsTest {
         assertEquals(before + 1, UpperPackage.closed)
         assertFailsWith<IllegalStateException> { session.inference("late") }
         assertFalse(JarPackages.close(session.id))
-        assertTrue(JarPackages.sessionsLogFile(name).readText().contains("HI"))
+        val logged = JarPackages.sessionsLogFile(name).readText()
+        assertTrue("(2 characters, not kept) -> (2 characters, not kept)" in logged, logged)
+        assertFalse("HI" in logged || "\"hi\"" in logged || "it went boom" in logged, "what it was asked and said stays out of its log")
     }
 
     @Test

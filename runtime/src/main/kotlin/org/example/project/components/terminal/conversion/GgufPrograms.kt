@@ -20,8 +20,8 @@ import java.nio.file.Path
 /** A GGUF file and the name its programs are kept under */
 data class Gguf(val name: String, val file: File)
 
-/** An ExecuTorch program and the weights beside it */
-data class ProgramFiles(val pte: File, val data: List<File>)
+/** An ExecuTorch program and the weights beside it; [tokens]: how many it keeps, the question and the answer together */
+data class ProgramFiles(val pte: File, val data: List<File>, val tokens: Int = ProgramLength.LEAST)
 
 /**
  * A language model in a GGUF, llama.cpp's file, on ExecuTorch, by AmieConversion's llm2pte:
@@ -34,8 +34,6 @@ data class ProgramFiles(val pte: File, val data: List<File>)
  * GGUF changes; it is checked once against the GGUF's own weights in float32, which are deleted after.
  */
 object GgufPrograms {
-    const val TOKENS = 1024
-
     /**
      * Up to so many parameters the linear layers are kept in 8 bits: 4 cost a small model its answers (Gemma 3 270M: cosine
      * 0.75 to its own logits, 0.99 in 8), and it is no faster for them. A bigger one takes 4, for the memory
@@ -67,8 +65,11 @@ object GgufPrograms {
         return scan.candidates.firstOrNull { it.format == ModelFormat.GGUF }?.let { Gguf(own.name, it.file.absoluteFile) }
     }
 
-    /** The program of [gguf], made when there is none of it as it is now, with its tokenizer beside it; [say] hears what was done */
-    fun pteOf(gguf: Gguf, caller: String, say: (String) -> Unit): ProgramFiles {
+    /**
+     * The program of [gguf], made when there is none of it as it is now, with its tokenizer beside it; [say] hears what was
+     * done. One that keeps fewer tokens than [asked] is made again; one that keeps more, or any when none are asked, is taken
+     */
+    fun pteOf(gguf: Gguf, caller: String, say: (String) -> Unit, asked: Int? = null): ProgramFiles {
         require(gguf.file.isFile) { "$caller: no GGUF at ${gguf.file.path}" }
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
         val pte = File(dir, "${gguf.name}.pte")
@@ -81,21 +82,27 @@ object GgufPrograms {
                 }
             }
             val route = if (projector == null) ROUTE else PICTURES
+            if (projector != null) require(asked == null || asked <= PicturePrograms.TOKENS) { "$caller(\"${gguf.name}\"): a model that reads pictures keeps ${PicturePrograms.TOKENS} tokens; sequenceLength = $asked is more" }
             current(gguf, pte, projector)?.let { record ->
+                val kept = record.options.sequenceLength.toInt()
+                if (asked != null && kept < asked) {
+                    say("$caller: ${gguf.name}: its program keeps $kept tokens and $asked are asked for: converted again")
+                    return@let
+                }
                 say("$caller: ${gguf.name}: AMP/models/ptdPte/${gguf.name}/${pte.name}, converted ${record.convertedAt.take(10)} from ${gguf.file.name}: not converted again")
                 record.warning?.let { say("$caller: warning: ${gguf.name}: $it") }
-                return@locked ProgramFiles(pte, record.files.drop(1).map { File(dir, it) })
+                return@locked ProgramFiles(pte, record.files.drop(1).map { File(dir, it) }, kept)
             }
             // A program that failed its check isn't made again of the same file
             val note = ModelChecks.Target("${gguf.name} (pte)", "pte-failed:gguf:${gguf.file.path}|$route", gguf.file)
             ModelChecks.refuseIfFailed(note)
             if (pte.isFile && ConvertedHome.read(pte)?.route?.startsWith("gguf") == false) throw IllegalStateException(
                 "$caller: AMP/models/ptdPte/${gguf.name} holds a program of another model; give the GGUF another name")
-            if (projector != null) makePictures(gguf, projector, dir, pte, note, say, caller) else make(gguf, dir, pte, note, say, caller)
+            if (projector != null) makePictures(gguf, projector, dir, pte, note, say, caller) else make(gguf, dir, pte, note, say, caller, asked)
         }
     }
 
-    private fun make(gguf: Gguf, dir: File, pte: File, note: ModelChecks.Target, say: (String) -> Unit, caller: String): ProgramFiles {
+    private fun make(gguf: Gguf, dir: File, pte: File, note: ModelChecks.Target, say: (String) -> Unit, caller: String, asked: Int?): ProgramFiles {
         val work = File(dir.parentFile, ".gguf-${gguf.name}")
         work.deleteTree()
         val began = System.nanoTime()
@@ -105,7 +112,8 @@ object GgufPrograms {
                 step(0)
                 var read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
                 var bits = bitsOf(read.parameters)
-                var tried = attempt(gguf, read, bits, work, pte, step)
+                val tokens = ProgramLength.of(gguf.name, asked, ProgramLength.configIn(File(work, "source")))
+                var tried = attempt(gguf, read, bits, tokens, work, pte, step)
                 val instead = instead(bits, read.parameters, tried.check)
                 if (instead != null) {
                     say("$caller: ${gguf.name}: in ${plainBits(bits)} ${tried.check.reason}; made again in ${plainBits(instead)}, which takes about twice the memory")
@@ -113,7 +121,7 @@ object GgufPrograms {
                     bits = instead
                     step(0)
                     read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
-                    tried = attempt(gguf, read, bits, work, pte, step)
+                    tried = attempt(gguf, read, bits, tokens, work, pte, step)
                 }
                 val (made, works, check) = tried
                 if (!works.passed) {
@@ -124,10 +132,10 @@ object GgufPrograms {
                 carry(File(work, "source"), dir)
                 val files = ConvertedHome.moveInto(work, dir, made.map { it.fileName.toString() })
                 val seconds = (System.nanoTime() - began) / 1_000_000 / 1000.0
-                record(gguf, "pte", files, bits, seconds, warning)
-                say("$caller: ${gguf.name}: ${read.architecture}, ${read.parameters / 1_000_000}M parameters, ${read.quantization}: converted in $seconds s and checked: ${check.steps.joinToString("; ")}")
+                record(gguf, "pte", files, bits, tokens, seconds, warning)
+                say("$caller: ${gguf.name}: ${read.architecture}, ${read.parameters / 1_000_000}M parameters, ${read.quantization}: converted in $seconds s, for texts of up to $tokens tokens with the answer, and checked: ${check.steps.joinToString("; ")}")
                 warning?.let { say("$caller: warning: ${gguf.name}: $it") }
-                ProgramFiles(files.first(), files.drop(1))
+                ProgramFiles(files.first(), files.drop(1), tokens)
             }
         } catch (e: ConversionException) {
             throw IllegalStateException("$caller(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
@@ -147,10 +155,10 @@ object GgufPrograms {
                 carry(File(work, "source"), dir)
                 val files = ConvertedHome.moveInto(work, dir, made.map { it.fileName.toString() })
                 val seconds = (System.nanoTime() - began) / 1_000_000 / 1000.0
-                record(gguf, "pte", files, "8da8w", seconds, warning, projector)
+                record(gguf, "pte", files, "8da8w", PicturePrograms.TOKENS, seconds, warning, projector)
                 say("$caller: ${gguf.name}: ${read.architecture} that reads pictures, ${read.parameters / 1_000_000}M parameters, ${read.quantization}: converted in $seconds s and checked: ${check.steps.joinToString("; ")}")
                 warning?.let { say("$caller: warning: ${gguf.name}: $it") }
-                ProgramFiles(files.first(), files.drop(1))
+                ProgramFiles(files.first(), files.drop(1), PicturePrograms.TOKENS)
             }
         } catch (e: ConversionException) {
             throw IllegalStateException("$caller(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
@@ -162,7 +170,7 @@ object GgufPrograms {
     private data class Attempt(val made: List<Path>, val works: Verification, val check: Verification)
 
     /** [read] as a program in [bits], and how it did against the weights it is of, which are deleted */
-    private fun attempt(gguf: Gguf, read: GgufSource, bits: String, work: File, pte: File, step: (Int) -> Unit): Attempt {
+    private fun attempt(gguf: Gguf, read: GgufSource, bits: String, tokens: Int, work: File, pte: File, step: (Int) -> Unit): Attempt {
         val llm = ModelConversions.pipeline.languageModels
         step(1)
         if (read.architecture in PairPrograms.ARCHITECTURES) {
@@ -175,7 +183,7 @@ object GgufPrograms {
             return Attempt(listOf(program.pte) + program.ptd, LanguageModels.works(logits, said), LanguageModels.check(logits, said))
         }
         val pt2 = File(work, "${gguf.name}.pt2")
-        llm.exportProgram(read.source, pt2.toPath(), TOKENS, bits)
+        llm.exportProgram(read.source, pt2.toPath(), tokens, bits)
         // What the check compares with, now: the weights are twice the GGUF, and gone before the .pte is written
         val reference = llm.reference(read.source)
         File(work, "source").listFiles { f -> f.name.endsWith(".safetensors") }?.forEach { it.delete() }
@@ -228,10 +236,11 @@ object GgufPrograms {
                     val read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
                     require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertMod: ${gguf.name} is a ${read.architecture}, of two programs in one: \"pte\" makes them, there is no .pt2 of it" }
                     step(1)
-                    val seconds = llm.exportProgram(read.source, File(work, out.name).toPath(), TOKENS, bitsOf(read.parameters))
+                    val tokens = ProgramLength.of(gguf.name, null, ProgramLength.configIn(File(work, "source")))
+                    val seconds = llm.exportProgram(read.source, File(work, out.name).toPath(), tokens, bitsOf(read.parameters))
                     carry(File(work, "source"), out.parentFile)
                     ConvertedHome.moveInto(work, out.parentFile, listOf(out.name))
-                    record(gguf, "pt2", listOf(out), bitsOf(read.parameters), seconds, null)
+                    record(gguf, "pt2", listOf(out), bitsOf(read.parameters), tokens, seconds, null)
                 }
             } catch (e: ConversionException) {
                 throw IllegalStateException("convertMod(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
@@ -255,8 +264,7 @@ object GgufPrograms {
         }
     }
 
-    private fun record(gguf: Gguf, target: String, files: List<File>, bits: String, seconds: Double, warning: String?, projector: File? = null) {
-        val tokens = if (projector == null) TOKENS else PicturePrograms.TOKENS
+    private fun record(gguf: Gguf, target: String, files: List<File>, bits: String, tokens: Int, seconds: Double, warning: String?, projector: File? = null) {
         ConvertedHome.write(files.first(), ConvertedHome.Record(
             target, files.map { it.name }, gguf.file.path, ConvertedHome.stamps(gguf.file.parentFile, listOfNotNull(gguf.file, projector).map { it.name }),
             ConvertedHome.Options(null, "xnnpack", bits, tokens.toLong()), if (projector == null) ROUTE else PICTURES, ConvertedHome.now(), seconds, warning))
