@@ -133,7 +133,7 @@ internal object TextOptim {
 
     /** A text model's steps on its ExecuTorch program: the KV cache is the program's own, kept between runs */
     private class PteDecoder(name: String, files: ProgramFiles, override val capacity: Int) : Decoder {
-        private val model: Model = ModelConversions.pipeline.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+        private val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
         private val count = AtomicInteger()
         override val runtime = "executorch"
         override val runs: Int get() = count.get()

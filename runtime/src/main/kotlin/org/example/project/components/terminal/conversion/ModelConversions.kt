@@ -101,6 +101,17 @@ object ModelConversions {
             made ?: ModelPipeline(layout(), ConversionCache.default()).also { made = it }
         }
 
+    /**
+     * What runs a model that is converted already. Its libraries come with modelrt, so it needs no converters: without them it
+     * is a pipeline that finds none where the add-on would be, and isn't kept, for they may be fetched while this runs
+     */
+    val runners: ModelPipeline
+        get() = try {
+            pipeline
+        } catch (_: ConversionException) {
+            ModelPipeline(ConverterLayout.of(addOn.toPath()), ConversionCache.default())
+        }
+
     /** Forgets the pipeline, so the next use finds the converters again */
     internal fun reset() = synchronized(this) { made = null }
 
@@ -110,15 +121,19 @@ object ModelConversions {
         val found = listOf(addOn, checkout).filter { File(it, ConverterLayout.ONNX).isDirectory && File(it, ConverterLayout.PTE).isDirectory }
         // A fresh clone has no Python environments yet (setupEnvs.sh makes them): one that has them goes first
         val home = found.firstOrNull { File(it, "${ConverterLayout.PTE}/.venv/bin/python").canExecute() } ?: found.firstOrNull()
-            ?: throw ConversionException("${e.message}; nor are they at ${addOn.path} (install.sh puts them there) or ${checkout.path}")
+            ?: throw ConversionException("${e.message}; nor are they at ${addOn.path} (${fetching()} puts them there) or ${checkout.path}")
         ConverterLayout.of(home.toPath())
     }
+
+    /** What fetches the converters: the script an install of vektor holds, a release zip too */
+    private fun fetching(): String = vektor.home()?.let { File(it, "sharedLibrariesImport.sh") }?.takeIf(File::isFile)
+        ?.let { "bash \"${it.path}\" --envs" } ?: "install.sh"
 
     // ---- Which runtimes run here ----
 
     /** Why a model of [format] can't run on this machine, null when it can: AmieConversion's answer */
     fun runtimeMissing(format: ModelFile): String? = try {
-        pipeline.unavailable(format.kind)
+        runners.unavailable(format.kind)
     } catch (e: ConversionException) {
         "AmieConversion isn't here: ${e.message}"
     }
@@ -130,7 +145,7 @@ object ModelConversions {
     fun load(file: File): RuntimeModel {
         val format = ModelFile.of(file) ?: throw IllegalArgumentException("${file.name} is no model a native runtime runs")
         runtimeMissing(format)?.let { throw IllegalStateException("${file.name} is ${format.label}, which can't run here: $it") }
-        return pipeline.load(file.toPath())
+        return runners.load(file.toPath())
     }
 
     /**
@@ -144,7 +159,7 @@ object ModelConversions {
     private fun load(name: String, file: File, homes: List<File>, files: List<File>, source: ModelSource?, options: OptimOptions?): NativeModel {
         val (native, grew) = try {
             // A .pte with the .ptd files it was given; anything else on the runtime of its format
-            ModelMemory.measuring { if (files.first().extension.equals("pte", true)) pipeline.loadPte(files.first().toPath(), ptdOf(files)) else load(file) }
+            ModelMemory.measuring { if (files.first().extension.equals("pte", true)) runners.loadPte(files.first().toPath(), ptdOf(files)) else load(file) }
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
@@ -531,7 +546,9 @@ object ModelConversions {
      */
     fun verify(source: ModelSource, model: RuntimeModel, options: OptimOptions?, steps: MutableList<String>): String? {
         val o = options ?: OptimOptions()
-        val check = pipeline.verify(source.file.toPath(), model, o.shapes, o.dtype)
+        // A compiled model only has to run; a source is read by the converters
+        val from = if (source.format in listOf(ModelFile.PTE, ModelFile.COREML, ModelFile.AOTI)) runners else pipeline
+        val check = from.verify(source.file.toPath(), model, o.shapes, o.dtype)
         steps += check.steps
         return check.reason
     }

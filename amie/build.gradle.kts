@@ -112,6 +112,8 @@ distributions {
         contents {
             from(libraryRepo) { into("repo") }
             from(rootProject.files("LICENSE", "NOTICE"))
+            // Fetches the converters, which a release zip has no install.sh for
+            from("sharedLibrariesImport.sh")
         }
     }
 }

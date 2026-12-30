@@ -13,5 +13,6 @@ local.properties
 *.pt
 *.pt2
 *.pte
+!runtime/src/test/resources/small.pte
 
 __pycache__/

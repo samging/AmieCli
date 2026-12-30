@@ -1,23 +1,57 @@
-# A tag v1.2.0 becomes a release of that version: the tests on every system, then the install as a zip, and the library as a
-# Maven repository in a zip. The version in runtime/build.gradle.kts must be the tag's
+# A tag v1.2.0 becomes a release of that version: the tests on every system, ExecuTorch built for the systems it runs on,
+# then the install as a zip that holds all of them, and the library as a Maven repository in a zip. The version in
+# runtime/build.gradle.kts must be the tag's. Started by hand, or by a pull request that changes this file, it does the
+# same without the tests and publishes nothing: the zips are the run's artifact
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml, amie/zipCheck.sh, amie/AmieConversion]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   tests:
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/tests.yml
 
-  release:
-    needs: tests
+  # libpte_runtime, which runs .pte programs: GGUF models among them. There is none for Windows. The Linux ones are built on
+  # the oldest Ubuntu there is, since a library runs on a glibc as new as its own or newer
+  executorch:
+    name: ExecuTorch, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-22.04, ubuntu-22.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 amie/AmieConversion
+      - run: git submodule update --init --depth 1 pt2Topte
+        working-directory: amie/AmieConversion
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+      - name: The Python ExecuTorch's build needs
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/python"
+          uv pip install --python "$RUNNER_TEMP/python/bin/python" --torch-backend cpu -r amie/AmieConversion/pt2Topte/requirements.txt
+      - run: PTE_BUILD_PYTHON="$RUNNER_TEMP/python/bin/python" amie/AmieConversion/runtime/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executorch-${{ matrix.os }}
+          path: amie/AmieConversion/runtime/dist
+          if-no-files-found: error
+
+  zips:
+    needs: [tests, executorch]
+    # Every ExecuTorch, or no zip: a machine that never came is no failure to GitHub. The tests are skipped when nothing is published
+    if: ${{ !cancelled() && needs.executorch.result == 'success' && (needs.tests.result == 'success' || github.ref_type != 'tag') }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 amie/AmieConversion
@@ -27,16 +61,70 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
       - name: The tag is the version
+        if: github.ref_type == 'tag'
         run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)" = "$GITHUB_REF_NAME"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: executorch-*
+          merge-multiple: true
+          path: amie/AmieConversion/runtime/dist
       - working-directory: amie/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
       - run: ./gradlew :amie:installDist --console=plain
       - name: Zips
         run: |
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)"
           mkdir out
-          (cd amie/build/install && zip -qr "$OLDPWD/out/vektor-$GITHUB_REF_NAME.zip" amie)
-          (cd amie/build/install/amie/repo && zip -qr "$OLDPWD/out/vektor-library-$GITHUB_REF_NAME.zip" .)
+          (cd amie/build/install && zip -qr "$OLDPWD/out/vektor-$version.zip" amie)
+          (cd amie/build/install/amie/repo && zip -qr "$OLDPWD/out/vektor-library-$version.zip" .)
           (cd out && sha256sum *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zips
+          path: out
+          if-no-files-found: error
+
+  # The zip as someone downloads it: it starts, and runs a .pte program where there is an ExecuTorch
+  check:
+    name: The zip, ${{ matrix.os }}
+    needs: zips
+    if: ${{ !cancelled() && needs.zips.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, ubuntu-22.04-arm, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 amie/AmieConversion
+      - run: git submodule update --init --depth 1 pt2Topte
+        working-directory: amie/AmieConversion
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/download-artifact@v4
+        with:
+          name: zips
+          path: out
+      - run: amie/zipCheck.sh out/vektor-v*.zip
+
+  release:
+    needs: check
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zips
+          path: out
       - run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
