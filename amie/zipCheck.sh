@@ -8,14 +8,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 [ -f "${1:-}" ] || { echo "usage: zipCheck.sh <vektor zip>" >&2; exit 2; }
 work=$(mktemp -d)
 trap 'rm -rf "$work" || true' EXIT
-unzip -q "$1" -d "$work"
+zip="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+# Git's shell on Windows has no unzip; the JDK's jar keeps no permissions, which only matter elsewhere
+if command -v unzip >/dev/null; then unzip -q "$zip" -d "$work"; else (cd "$work" && "$JAVA_HOME/bin/jar" xf "$(cygpath -m "$zip")"); fi
 home="$work/amie"
 failed() { echo "zipCheck: $1" >&2; exit 1; }
 
 for file in LICENSE NOTICE sharedLibrariesImport.sh; do [ -f "$home/$file" ] || failed "no $file in the zip"; done
 jar=$(ls "$home"/lib/modelrt-*.jar)
 # The whole list first: grep -q would close the pipe on unzip, which pipefail takes for a failure
-held=$(unzip -Z1 "$jar")
+if command -v unzip >/dev/null; then held=$(unzip -Z1 "$jar"); else held=$("$JAVA_HOME/bin/jar" tf "$(cygpath -m "$jar")" | tr -d '\r'); fi
 for system in macos-aarch64 linux-x86_64 linux-aarch64; do
     grep -q "^native/$system/libpte_runtime\." <<<"$held" || failed "no ExecuTorch for $system in $(basename "$jar")"
 done
