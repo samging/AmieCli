@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
+import org.example.project.FormerName
 import java.io.File
 import org.example.project.amp.ModelFolders
 
@@ -7,9 +8,9 @@ import org.example.project.amp.ModelFolders
  * Where the BERT models are. A packaged app ships them under its resources folder as `models/bert/` (the NER
  * model) and `models/bert/bge/` (the encoder every intent model is trained on); Compose points at that folder with
  * the `compose.application.resources.dir` system property. A development run finds them in `AMP/models/bert`, where
- * AMP/setup/setup.sh of the repository downloads them, or in the checkout's usual place, and `AMIE_MODELS_DIR` overrides all of these for a
+ * AMP/setup/setup.sh of the repository downloads them, or in the checkout's usual place, and `VEKTOR_MODELS_DIR` overrides all of these for a
  * machine that keeps them elsewhere. An exported bundle's runner
- * names its own `models/bert/` with the `amie.models.dir` system property, whatever that folder holds.
+ * names its own `models/bert/` with the `vektor.models.dir` system property, whatever that folder holds.
  */
 object BundledModels {
     private const val DEV_ROOT = "/Users/samuel/Documents/onnx/bert"
@@ -17,11 +18,11 @@ object BundledModels {
 
     /** The folder holding model.onnx and tokenizer.json of the NER model, with the encoder in its `bge/` subfolder */
     val root: File by lazy {
-        val bundle = System.getProperty("amie.models.dir")?.let(::File)
-        if (bundle != null && System.getenv("AMIE_MODELS_DIR").isNullOrBlank()) return@lazy bundle
+        val bundle = System.getProperty("vektor.models.dir")?.let(::File)
+        if (bundle != null && FormerName.env("MODELS_DIR") == null) return@lazy bundle
         val amp = runCatching { ModelFolders.amp.bert }.getOrNull()
         val candidates = listOfNotNull(
-            System.getenv("AMIE_MODELS_DIR")?.let(::File),
+            FormerName.env("MODELS_DIR")?.let(::File),
             System.getProperty("compose.application.resources.dir")?.let { File(it, "models/bert") },
             amp,
             File(DEV_ROOT),

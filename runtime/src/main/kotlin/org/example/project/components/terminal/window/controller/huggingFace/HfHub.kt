@@ -181,7 +181,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         free: (File) -> Long,
     ): File {
         val target = targetOf(folders, pick, name)
-        // Any model of the name in AMP, not only one of this kind: initMod finds names across kinds, so a second one would be hidden
+        // Any model of the name in AMP, not only one of this kind: initModel finds names across kinds, so a second one would be hidden
         folders.modelDir(name)?.let { taken ->
             throw HfException(HfProblem.TAKEN, "AMP/models/${taken.parentFile.name}/$name is there already: give this one another name")
         }
@@ -540,7 +540,7 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         const val PART = ".part"
         /** In the staging folder while a download is under way: the repo and commit it is of */
         const val PENDING = ".pending"
-        private const val USER_AGENT = "amie-pilot"
+        private const val USER_AGENT = "Vektor"
         private const val BUFFER = 64 * 1024
         private const val MAX_REDIRECTS = 10
         private const val MAX_PAGES = 100

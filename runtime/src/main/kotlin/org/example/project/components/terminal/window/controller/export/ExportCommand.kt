@@ -11,7 +11,7 @@ import kotlin.system.exitProcess
 object ExportCommand {
     const val FLAG = "--export-script"
 
-    private const val USAGE = """Exports a script of amie pilot as a bundle that runs without the app.
+    private const val USAGE = """Exports a script of Vektor as a bundle that runs without the app.
 
   $FLAG <script> --out <folder> [--script] [--template <name>]... [--platform <names>] [--mlpackage] [--pte] [--allow-missing] [--no-jars] [--plan]
 

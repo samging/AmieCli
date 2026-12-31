@@ -81,8 +81,8 @@ private data class ReleaseAsset(val id: Long, val name: String, val size: Long =
 private data class Release(val tag_name: String, val html_url: String = "", val assets: List<ReleaseAsset> = emptyList())
 
 /**
- * Package jars from GitHub repositories. `initMod("github:owner/repo/x.jar")` takes the jar from that repository;
- * a plain `initMod("x.jar")` that is nowhere local and not on the Amie server is looked for in the repositories of
+ * Package jars from GitHub repositories. `initModel("github:owner/repo/x.jar")` takes the jar from that repository;
+ * a plain `initModel("x.jar")` that is nowhere local and not on the Vektor server is looked for in the repositories of
  * `AMP/github.json`. A downloaded jar is kept in `AMP/pluginDir` only when [JarPackages.check] finds a package class
  * in it; its origin (repository, version, page) is written beside it, and the next open of the same version is local.
  */
@@ -215,7 +215,7 @@ object GitHubJars {
         repeat(5) {
             val toApi = URI.create(address).authority == URI.create(api).authority
             val request = HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(60))
-                .header("Accept", accept).header("User-Agent", "amie-desktop").header("X-GitHub-Api-Version", "2022-11-28")
+                .header("Accept", accept).header("User-Agent", "vektor-desktop").header("X-GitHub-Api-Version", "2022-11-28")
                 .apply { if (toApi) token()?.let { header("Authorization", "Bearer $it") } }
                 .GET().build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofByteArray())

@@ -46,7 +46,7 @@ internal class CompiledScript(val className: String, val classes: Map<String, By
 
 /**
  * Compiles a script into classes, as the app's Run compiles it, for a bundle that carries no compiler. The script is
- * assembled as a Run assembles it (the imports first, then the API prelude), with `amie` a provided property of the
+ * assembled as a Run assembles it (the imports first, then the API prelude), with `vektor` a provided property of the
  * script class instead of a line reading it from the engine's bindings, so the class's one constructor takes the
  * ScriptLogger and the script's body is the constructor; ScriptRunner.runCompiled runs it so.
  */
@@ -59,11 +59,11 @@ internal object CompiledScripts {
      * errors, with their places in the script's own lines, come as an [ExportFailed]
      */
     fun compile(code: String, fileName: String, classPath: List<File>): CompiledScript {
-        val assembled = assembleScript(code, providedAmie = true)
+        val assembled = assembleScript(code, providedVektor = true)
         val header = ScriptErrors.headerLines(code, assembled)
         val imports = movedImports(code)
         val configuration = ScriptCompilationConfiguration {
-            providedProperties("amie" to KotlinType(ScriptLogger::class))
+            providedProperties("vektor" to KotlinType(ScriptLogger::class))
             jvm {
                 updateClasspath(classPath.filter { it.exists() })
                 jvmTarget("21")
@@ -133,11 +133,11 @@ internal object CompiledRuntime {
     private val version = Regex("""-\d.*$""")
 
     // Always: the Kotlin runtime, coroutines, serialization and okio (the AMP folder is an okio path), the two
-    // loggers, ONNX Runtime, the tokenizers with the DJL API they are part of, and the app's own jars (amie.jar and runtime.jar of the CLI)
-    private val always = Regex("^(kotlin-stdlib(-jdk[78])?|kotlinx-coroutines-core(-jvm)?|kotlinx-serialization-(core|json)(-jvm)?|annotations|slf4j-api|slf4j-simple|okio(-jvm)?|onnxruntime|tokenizers|api|gson|jna|desktopApp.*|shared.*|amie|runtime)$")
+    // loggers, ONNX Runtime, the tokenizers with the DJL API they are part of, and the app's own jars (vektor.jar and runtime.jar of the CLI)
+    private val always = Regex("^(kotlin-stdlib(-jdk[78])?|kotlinx-coroutines-core(-jvm)?|kotlinx-serialization-(core|json)(-jvm)?|annotations|slf4j-api|slf4j-simple|okio(-jvm)?|onnxruntime|tokenizers|api|gson|jna|desktopApp.*|shared.*|vektor|runtime)$")
 
     /** The app's own classes: a class folder of a Gradle run, or the app's jars in a packaged one */
-    private val appJar = Regex("^(desktopApp|shared|amie|runtime)(-.*)?$")
+    private val appJar = Regex("^(desktopApp|shared|vektor|runtime)(-.*)?$")
 
     fun baseName(jar: File): String = ScriptExporter.jarName(jar).removeSuffix(".jar").replace(version, "")
 

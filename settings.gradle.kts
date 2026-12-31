@@ -1,4 +1,4 @@
-rootProject.name = "amieCli"
+rootProject.name = "vektor-cli"
 
 pluginManagement {
     repositories {
@@ -26,4 +26,4 @@ plugins {
 
 // The engine, and the interpreter on top of it
 include(":runtime")
-include(":amie")
+include(":vektor")

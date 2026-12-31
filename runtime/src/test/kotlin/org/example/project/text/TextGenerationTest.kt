@@ -9,7 +9,7 @@ import org.example.project.components.terminal.window.controller.runtime.*
 import org.example.project.components.terminal.window.controller.sandbox.*
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
 import vektor.*
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.text.TinyOnnx.Companion.put
 import java.io.File
 import java.nio.file.Files
@@ -137,9 +137,9 @@ class TextGenerationTest {
     fun `a text model in AMP is listed, opened by name, and explains an error`() {
         genai(TextModels.folder(name))
         assertTrue(name in TextModels.names())
-        val amie = ModelFixtures.script()
-        assertTrue(amie.hasModel(name))
-        amie.initMod(name).use { assertEquals(listOf("three four"), it.inference(ask("two"))) }
+        val vektor = ModelFixtures.script()
+        assertTrue(vektor.hasModel(name))
+        vektor.initModel(name).use { assertEquals(listOf("three four"), it.inference(ask("two"))) }
         TextModels.open(name).close()
         try {
             LocalTextModel.open(name)

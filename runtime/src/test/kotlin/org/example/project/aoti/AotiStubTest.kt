@@ -4,7 +4,7 @@ import vektor.floats
 import org.junit.Assume.assumeTrue
 import org.example.project.text.TinyOnnx
 import org.example.project.text.TinyOnnx.Companion.put
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.window.controller.modelLoaders.aoti.*
 import java.io.File
 import java.lang.foreign.*

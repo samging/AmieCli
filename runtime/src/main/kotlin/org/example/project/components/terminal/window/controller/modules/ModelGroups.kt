@@ -282,7 +282,7 @@ private fun voteOf(answers: Map<String, List<Prediction>>): String? {
  * A group open as one model: `ask(text)` is every model's raw answer by name, `each(text)` each model's label,
  * `vote(text)` the label most models give, and the `InteractionModel` calls merge them: `scores` is each label's
  * best score across the models, `predict` the label with the best score, `inference` the merged `label:score`
- * lines. `combined(text)` is each model's answer with the merge and the vote, from one asking (the page's Try line). Closing the swarm closes the sessions it opened; one a script opened itself with `initMod` stays.
+ * lines. `combined(text)` is each model's answer with the merge and the vote, from one asking (the page's Try line). Closing the swarm closes the sessions it opened; one a script opened itself with `initModel` stays.
  */
 class ModelSwarm internal constructor(
     val id: Int,

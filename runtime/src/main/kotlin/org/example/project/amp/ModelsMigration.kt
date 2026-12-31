@@ -63,7 +63,7 @@ object ModelsMigration {
 
     /**
      * The models of `AMP/models/imported` (brought in before they were sorted, or copied in by hand) and of
-     * `AMP/models/converted` (convertMod's before) renamed into `AMP/models/<type>/<name>` ([ModelSort]); each move is
+     * `AMP/models/converted` (convertModel's before) renamed into `AMP/models/<type>/<name>` ([ModelSort]); each move is
      * in `AMP/models/changes.log`. A folder of no type the app knows, or whose place is taken, stays, and is said
      */
     private fun sortByType(folders: ModelFolders, tell: (String, LogLevel) -> Unit) {

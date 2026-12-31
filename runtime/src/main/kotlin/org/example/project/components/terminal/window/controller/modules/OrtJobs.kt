@@ -95,7 +95,7 @@ class OrtJob<T> internal constructor(
 
     /** Starts [block] on its thread, which [carry] ties to the run and the blocks of whoever started it */
     internal fun start(carry: (() -> T) -> T, block: () -> T) {
-        val started = Thread({ work(carry, block) }, "amie-ort-async-$id").apply { isDaemon = true }
+        val started = Thread({ work(carry, block) }, "vektor-ort-async-$id").apply { isDaemon = true }
         synchronized(this) {
             thread = started
             worker = started

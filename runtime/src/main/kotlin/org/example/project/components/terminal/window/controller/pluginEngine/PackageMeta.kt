@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.pluginEngine
 
+import org.example.project.FormerName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -55,7 +56,7 @@ data class PackageTest(
 }
 
 /**
- * What a package jar says about itself: `META-INF/amie/package.json` (or `amie-package.json` at the root) inside
+ * What a package jar says about itself: `META-INF/vektor/package.json` (or `vektor-package.json` at the root) inside
  * the jar, which `AMP/pluginDir/<jar>.package.json` beside it overrides field by field, for a jar that ships none.
  * The runtime reads it before the jar is opened: the config files go in the jar's config folder (templates are
  * written for the missing ones), the Java it needs is checked, the entry class is the one it names, and its
@@ -115,9 +116,12 @@ data class PackageTestReport(
 
 /** Reads and writes what a package says about itself, and where its configuration lives */
 object PackageMetadata {
-    const val IN_JAR = "META-INF/amie/package.json"
-    const val IN_JAR_ROOT = "amie-package.json"
+    const val IN_JAR = "META-INF/vektor/package.json"
+    const val IN_JAR_ROOT = "vektor-package.json"
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = false }
+
+    /** Tells a package [value] by the system property [name], and by the name a package made for an earlier version reads */
+    internal fun say(name: String, value: String) = listOf(name, FormerName.property(name)).forEach { System.setProperty(it, value) }
 
     internal fun pluginDir(): File = File(getDirectory().toString(), "pluginDir").apply { mkdirs() }
 
@@ -129,15 +133,17 @@ object PackageMetadata {
 
     /**
      * AMP/pluginDir/config/<jar without .jar>/: the folder the package's configuration files live in. The jar's
-     * class loader resolves resources there first, `System.getProperty("amie.package.config")` names it while
+     * class loader resolves resources there first, `System.getProperty("vektor.package.config")` names it while
      * the package is opened, and a `configure(File | Path | String | Map)` method of the package class gets it.
      */
     fun configDir(jarName: String): File = File(pluginDir(), "config/${File(jarName).name.removeSuffix(".jar")}")
 
+    private fun entryIn(jar: JarFile) = (listOf(IN_JAR, IN_JAR_ROOT) + FormerName.PACKAGE_FILES).firstNotNullOfOrNull(jar::getJarEntry)
+
     /** The metadata inside the jar, null when it ships none or it does not parse */
     fun inJar(file: File): PackageMeta? = runCatching {
         JarFile(file).use { jar ->
-            val entry = jar.getJarEntry(IN_JAR) ?: jar.getJarEntry(IN_JAR_ROOT) ?: return null
+            val entry = entryIn(jar) ?: return null
             json.decodeFromString<PackageMeta>(jar.getInputStream(entry).bufferedReader().readText())
         }
     }.onFailure { logInternal("package ${file.name}: its metadata does not parse: ${it.message}", LogLevel.ERROR) }.getOrNull()
@@ -159,7 +165,7 @@ object PackageMetadata {
 
     /** Where the metadata came from, for the page */
     fun source(file: File): String? {
-        val inside = runCatching { JarFile(file).use { it.getJarEntry(IN_JAR) != null || it.getJarEntry(IN_JAR_ROOT) != null } }.getOrDefault(false)
+        val inside = runCatching { JarFile(file).use { entryIn(it) != null } }.getOrDefault(false)
         val beside = sidecarFile(file.name).isFile
         return when {
             inside && beside -> "$IN_JAR in the jar, with ${sidecarFile(file.name).name} over it"
@@ -260,11 +266,11 @@ object PackageMetadata {
         }
     }
 
-    /** What keeps the jar from running at all: the lines of [needs] that are not met. `initMod` refuses on any */
+    /** What keeps the jar from running at all: the lines of [needs] that are not met. `initModel` refuses on any */
     fun blockers(jarName: String, meta: PackageMeta?): List<Requirement> = needs(jarName, meta).filter { it.ok == false }
 
     /**
-     * What the jar needs before `initMod` can answer, checked on this machine: the Java it asks for, its entry
+     * What the jar needs before `initModel` can answer, checked on this machine: the Java it asks for, its entry
      * class, every config file and environment variable it declares ([needs]), and what its last test run came to.
      */
     fun requirements(file: File, contents: JarContents?, meta: PackageMeta?, entryClass: String?, metaSource: String? = source(file)): List<Requirement> {

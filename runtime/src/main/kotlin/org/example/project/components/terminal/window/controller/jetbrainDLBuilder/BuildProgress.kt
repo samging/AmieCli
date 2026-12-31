@@ -64,7 +64,7 @@ data class ModelBuild(
 }
 
 /**
- * Progress of the model being built by amie.modelBuilder, observable from the UI.
+ * Progress of the model being built by vektor.modelBuilder, observable from the UI.
  * buildClassifier reports every phase and step here; the sandbox status bar, the Run button and the
  * components panel read [current]. Finished builds are kept in [history], latest first.
  */

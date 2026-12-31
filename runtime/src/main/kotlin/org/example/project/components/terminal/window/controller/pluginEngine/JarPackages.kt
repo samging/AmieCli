@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.pluginEngine
 
+import org.example.project.FormerName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
@@ -75,18 +76,18 @@ data class JarOrigin(
 
 /**
  * Whether a jar can be opened as a package, found without running any of its code (classes are loaded, never
- * initialized): the class a session would open on, whether it implements AmiePackage, else what is wrong.
+ * initialized): the class a session would open on, whether it implements VektorPackage, else what is wrong.
  */
-data class JarCheck(val entryClass: String? = null, val amiePackage: Boolean = false, val problem: String? = null) {
+data class JarCheck(val entryClass: String? = null, val vektorPackage: Boolean = false, val problem: String? = null) {
     val ok: Boolean get() = problem == null
-    val describe: String get() = problem ?: "package class $entryClass (${if (amiePackage) "implements AmiePackage" else "run(String) and close() by shape"})"
+    val describe: String get() = problem ?: "package class $entryClass (${if (vektorPackage) "implements VektorPackage" else "run(String) and close() by shape"})"
 }
 
 /**
  * One open package: a jar loaded into its own class loader with one instance of its package class, the
  * class that has `run(String): List` and `close()` (the contract [JarPackages.check] checks).
  *
- * Every `initMod("x.jar")` makes a new one, like `initMod("model")` opens a new ONNX session: packages are
+ * Every `initModel("x.jar")` makes a new one, like `initModel("model")` opens a new ONNX session: packages are
  * self-contained bottles, each session owns its instance and its loader, and `close()` releases both.
  */
 class JarPackageSession internal constructor(
@@ -238,11 +239,11 @@ class JarPackageSession internal constructor(
 }
 
 /**
- * Opens package jars as sessions: `initMod("x.jar")` resolves the jar (the active env, then `AMP/pluginDir`,
+ * Opens package jars as sessions: `initModel("x.jar")` resolves the jar (the active env, then `AMP/pluginDir`,
  * then a path, then the GitHub repositories of AMP/github.json, stored in `AMP/pluginDir`), finds the class that satisfies
  * the package contract, instantiates it and returns it behind the `inference / getStatus / close` interface.
  *
- * Scripts also reach this as `amie.packages`: `packages.available()` lists what those repositories offer,
+ * Scripts also reach this as `vektor.packages`: `packages.available()` lists what those repositories offer,
  * `packages.fetch("x.jar")` downloads one, `packages.print()` shows the open sessions, `packages.closeAll()`.
  */
 object JarPackages {
@@ -259,8 +260,8 @@ object JarPackages {
      * Opens a new session on the jar; see the class comment for where the jar is looked up. Before the class is
      * made, the jar's metadata is read and its configuration is put where the package finds it: the config
      * folder (`AMP/pluginDir/config/<jar>/`, templates written for the files that are missing) is the first
-     * root of the class loader, so `getResource("x.properties")` resolves there; `amie.package.config` and
-     * `amie.package.name` are system properties while the package is opened; and a `configure(File)`,
+     * root of the class loader, so `getResource("x.properties")` resolves there; `vektor.package.config` and
+     * `vektor.package.name` are system properties while the package is opened; and a `configure(File)`,
      * `configure(Path)`, `configure(String)` or `configure(Map)` method of the package class, if it has one,
      * is called with the folder (the map holds `dir` and each file by name). A jar that lacks something it says it
      * needs ([PackageMetadata.blockers]) is refused before any instance is made, naming all of it and the folder.
@@ -284,16 +285,16 @@ object JarPackages {
         val env = ScriptEnvironments.current
         val parent = env?.classLoader(JarPackages::class.java.classLoader) ?: JarPackages::class.java.classLoader
         val id = ids.incrementAndGet()
-        val loader = URLClassLoader("amie-package-${file.name}-$id", arrayOf(configDir.toURI().toURL(), file.toURI().toURL()), parent)
+        val loader = URLClassLoader("vektor-package-${file.name}-$id", arrayOf(configDir.toURI().toURL(), file.toURI().toURL()), parent)
         try {
             val entry = findEntryClass(file, loader, meta?.entry)
                 ?: throw IllegalArgumentException("${file.name} has no package class: a public class with run(String): List and close(), and a no-arg constructor")
             val previous = Thread.currentThread().contextClassLoader
             Thread.currentThread().contextClassLoader = loader
             val instance = try {
-                System.setProperty("amie.package.config", configDir.absolutePath)
-                System.setProperty("amie.package.name", file.name)
-                System.setProperty("amie.package.config.${file.name.removeSuffix(".jar")}", configDir.absolutePath)
+                PackageMetadata.say("vektor.package.config", configDir.absolutePath)
+                PackageMetadata.say("vektor.package.name", file.name)
+                PackageMetadata.say("vektor.package.config.${file.name.removeSuffix(".jar")}", configDir.absolutePath)
                 entry.clazz.getConstructor().newInstance().also { configure(it, entry.clazz, configDir, file.name) }
             } catch (e: InvocationTargetException) {
                 throw IllegalStateException("${file.name}: ${entry.clazz.name} could not be created: ${e.cause}", e.cause)
@@ -374,7 +375,7 @@ object JarPackages {
     }
 
     /**
-     * Runs the tests the jar declares on a fresh session (opened as initMod would, configuration and all) and
+     * Runs the tests the jar declares on a fresh session (opened as initModel would, configuration and all) and
      * closes it: every test's input through run, the answer checked against expect, contains and lines. With no
      * tests declared, one call with "hello" that must not throw. The report is printed, kept beside the jar as
      * <jar>.tests.json and returned.
@@ -482,9 +483,9 @@ object JarPackages {
         meta?.java?.let { if (it > host) return JarCheck(problem = "its metadata asks for Java $it and this app runs Java $host") }
         val env = ScriptEnvironments.current
         val parent = env?.classLoader(JarPackages::class.java.classLoader) ?: JarPackages::class.java.classLoader
-        val entry = URLClassLoader("amie-check-${file.name}", arrayOf(file.toURI().toURL()), parent).use { loader ->
-            findEntryClass(file, loader, meta?.entry)?.let { e -> e.clazz.name to e.clazz.interfaces.any { it.simpleName == "AmiePackage" } }
-        } ?: return JarCheck(problem = "no package class: no public class with a no-arg constructor, run(String) returning its answer, and close() (implementing AmiePackage is the easiest way)")
+        val entry = URLClassLoader("vektor-check-${file.name}", arrayOf(file.toURI().toURL()), parent).use { loader ->
+            findEntryClass(file, loader, meta?.entry)?.let { e -> e.clazz.name to e.clazz.interfaces.any { it.simpleName in PACKAGE_INTERFACES } }
+        } ?: return JarCheck(problem = "no package class: no public class with a no-arg constructor, run(String) returning its answer, and close() (implementing VektorPackage is the easiest way)")
         meta?.entry?.let { named -> if (named != entry.first) return JarCheck(problem = "its metadata names $named as the package class, but $named has no run(String) / close() / no-arg constructor") }
         return JarCheck(entry.first, entry.second)
     }
@@ -519,7 +520,7 @@ object JarPackages {
     fun entryClassName(file: File): String? {
         val env = ScriptEnvironments.current
         val parent = env?.classLoader(JarPackages::class.java.classLoader) ?: JarPackages::class.java.classLoader
-        return URLClassLoader("amie-inspect-${file.name}", arrayOf(file.toURI().toURL()), parent).use { loader ->
+        return URLClassLoader("vektor-inspect-${file.name}", arrayOf(file.toURI().toURL()), parent).use { loader ->
             runCatching { findEntryClass(file, loader, PackageMetadata.read(file)?.entry)?.clazz?.name }.getOrNull()
         }
     }
@@ -534,7 +535,7 @@ object JarPackages {
     @Synchronized
     fun closeAll() = sessions.values.toList().forEach { it.close() }
 
-    /** [check] for a jar by name (found, or fetched, as initMod would), with the verdict printed */
+    /** [check] for a jar by name (found, or fetched, as initModel would), with the verdict printed */
     fun check(name: String): JarCheck {
         val result = runCatching { resolve(name)?.first?.let { check(it) } ?: JarCheck(problem = "$name not found") }
             .getOrElse { JarCheck(problem = it.message ?: it.javaClass.simpleName) }
@@ -544,7 +545,7 @@ object JarPackages {
 
     /**
      * The jars the GitHub repositories offer, one line each, also printed: those of AMP/github.json, or of [repo]
-     * ("owner/repo"). Open one with initMod("x.jar"), or initMod("github:owner/repo/x.jar") for that repository's.
+     * ("owner/repo"). Open one with initModel("x.jar"), or initModel("github:owner/repo/x.jar") for that repository's.
      */
     fun github(repo: String? = null): List<String> {
         val jars = if (repo == null) GitHubJars.available(refresh = true)
@@ -566,7 +567,7 @@ object JarPackages {
         synchronized(this) { sessions.remove(session.id) }
     }
 
-    internal val calls = Executors.newCachedThreadPool { Thread(it, "amie-package-call").apply { isDaemon = true } }
+    internal val calls = Executors.newCachedThreadPool { Thread(it, "vektor-package-call").apply { isDaemon = true } }
 
     private fun pluginDir(): File = File(getDirectory().toString(), "pluginDir").apply { mkdirs() }
 
@@ -574,7 +575,7 @@ object JarPackages {
 
     /**
      * The class to instantiate: the one the metadata names when it satisfies the contract, else the manifest's
-     * Main-Class when it does, else a class that implements an interface named AmiePackage, else the first class
+     * Main-Class when it does, else a class that implements an interface named VektorPackage, else the first class
      * in the jar that satisfies it.
      */
     private fun findEntryClass(file: File, loader: ClassLoader, preferred: String? = null): Entry? {
@@ -595,7 +596,7 @@ object JarPackages {
         if (candidates.isEmpty()) return null
         preferred?.let { p -> candidates.firstOrNull { it.clazz.name == p }?.let { return it } }
         mainClass?.let { main -> candidates.firstOrNull { it.clazz.name == main }?.let { return it } }
-        candidates.firstOrNull { c -> c.clazz.interfaces.any { it.simpleName == "AmiePackage" } }?.let { return it }
+        candidates.firstOrNull { c -> c.clazz.interfaces.any { it.simpleName in PACKAGE_INTERFACES } }?.let { return it }
         return candidates.first()
     }
 
@@ -613,3 +614,6 @@ object JarPackages {
         return Entry(clazz, run, close)
     }
 }
+
+/** What a package class implements, by the interface's simple name: each jar brings its own */
+private val PACKAGE_INTERFACES = setOf("VektorPackage", FormerName.PACKAGE_INTERFACE)

@@ -39,13 +39,13 @@ internal class SandboxLogger(
 
     override fun input(): String? = ScriptInput.next()
 
-    override fun initAmie(text: String): List<String> {
-        val result = org.example.project.components.terminal.window.controller.modelLoaders.bert.initAmie(text)
+    override fun namedEntities(text: String): List<String> {
+        val result = org.example.project.components.terminal.window.controller.modelLoaders.bert.namedEntities(text)
         logToConsole(ResponseDto(time = Instant.now(), message = result.joinToString("\n"), source = SCRIPT_SOURCE))
         return result
     }
-    override  fun initMod() : InteractionModel {
-        return org.example.project.components.terminal.initMod.InitMod(null, org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners.all).create()
+    override  fun initModel() : InteractionModel {
+        return org.example.project.components.terminal.initModel.InitModel(null, org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners.all).create()
     }
     override fun forwardContext(text: String, tokens: (matrix: LongArray) -> Unit): Array<Array<FloatArray>>? =
         org.example.project.components.terminal.window.controller.modelLoaders.bert.initContext(text, tokens)
@@ -85,7 +85,7 @@ internal class SandboxLogger(
         if (ScriptEnvironments.current?.name == it.envName) {
             logInternal("env '${it.envName}' (profile ${it.activeProfile}) is the sourced environment")
         } else {
-            logInternal("env '${it.envName}' must be selected with a literal environment(SettingsEnv(\"${it.envName}\", ...)) or amie.import(SettingsEnv(...)) to be sourced", LogLevel.ERROR)
+            logInternal("env '${it.envName}' must be selected with a literal environment(SettingsEnv(\"${it.envName}\", ...)) or vektor.import(SettingsEnv(...)) to be sourced", LogLevel.ERROR)
         }
     }
 
@@ -123,7 +123,7 @@ internal class SandboxLogger(
 
     override fun modelBuilder(modelName: String, options: org.example.project.components.terminal.window.controller.jetbrainDLBuilder.BuildOptions, it: (Any) -> Any): ModelCreationalInterface {
         // The lambda supplies labeled data: sourceFile rows of [text, label], List<Pair<text, label>> or Map<label, texts>
-        // or amie.readFile(File("train.csv")), whose related test file becomes the validation set
+        // or vektor.readFile(File("train.csv")), whose related test file becomes the validation set
         val produced = it(Pair(0, emptyList<String>()))
         val samples = org.example.project.components.terminal.window.controller.jetbrainDLBuilder.parseLabeledData(produced)
         val test = (produced as? org.example.project.components.terminal.window.controller.sourceFile.DataSource)?.related
@@ -143,7 +143,7 @@ internal class SandboxLogger(
             null
         }
         if (exported != null) {
-            logToConsole(ResponseDto(time = Instant.now(), message = "Model '$modelName' saved, load it with amie.initMod(\"$modelName\")", source = SCRIPT_SOURCE))
+            logToConsole(ResponseDto(time = Instant.now(), message = "Model '$modelName' saved, load it with vektor.initModel(\"$modelName\")", source = SCRIPT_SOURCE))
         }
         return object : ModelCreationalInterface() {
             override val modelName: String? = if (exported != null) modelName else null

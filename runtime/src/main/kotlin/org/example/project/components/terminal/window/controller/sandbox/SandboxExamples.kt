@@ -27,7 +27,7 @@ object SandboxExamples {
         Example("Ask the dummy model", "First steps", """
             |// Every AMP folder has a model called dummy (labels greeting, lights, weather),
             |// so this works before anything is trained. One session per model: run it twice, it stays open.
-            |val m = initMod("dummy")
+            |val m = initModel("dummy")
             |
             |log(m.predict("turn the lights on"))                   // the label (the argmax)
             |log(m.scores("turn the lights on").toString())         // every label with its score, best first
@@ -35,11 +35,11 @@ object SandboxExamples {
             |log(m.getStatus().toString())                          // encoder, dims, labels, description
             |
             |// Open Models > Sessions to see it; m.close() or Terminate there closes it.
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("Ask the dummy model")),
 
         Example("A confidence gate", "First steps", """
             |// Say "not sure" instead of guessing when the best score is low.
-            |val m = initMod("dummy")
+            |val m = initModel("dummy")
             |val threshold = 0.5f
             |listOf("turn the lights on", "what's the weather", "asdf qwerty").forEach { text ->
             |    val scores = m.scores(text)
@@ -47,7 +47,7 @@ object SandboxExamples {
             |    if (score < threshold) log("${'$'}text -> not sure (${'$'}label ${'$'}{"%.2f".format(score)})")
             |    else log("${'$'}text -> ${'$'}label ${'$'}{"%.2f".format(score)}")
             |}
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("A confidence gate")),
 
         Example("Train a model from a csv", "Models", """
             |// AMP/sample-intents.csv (45 rows: text,label) is written on first start; any csv with a
@@ -57,9 +57,9 @@ object SandboxExamples {
             |built.modelStatus()                             // precision, recall, F1 per label
             |built.modelChart()                              // bars, build history, confusion matrix
             |
-            |val m = initMod("intents")
+            |val m = initModel("intents")
             |log(m.predict("switch off the kitchen light"))  // lights
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("Train a model from a csv")),
 
         Example("Train with your own heads", "Models", """
             |// modelBuilder cleans the rows first (the console says what it dropped and why), then tries every head
@@ -96,9 +96,9 @@ object SandboxExamples {
             |val tuned = fineTune("intents", music)
             |tuned.modelStatus()                             // scores after, and before on the same rows (internal lines)
             |versions("intents").forEach { log(it.describe()) }
-            |log(initMod("intents").predict("play something relaxing"))   // music
+            |log(initModel("intents").predict("play something relaxing"))  // music
             |// rollback("intents", 1) makes the model before the fine-tune the model again
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("Fine-tune: teach it a new label")),
 
         Example("Search heads, cross-validated", "Models", """
             |// Every head of the search is trained once per fold and scored on the fold it didn't see; the best mean
@@ -149,16 +149,16 @@ object SandboxExamples {
 
         Example("Named entities (NER)", "Models", """
             |// The bundled BERT NER model tags people, organisations and places, one tag per token.
-            |// initAmie is a one-off (opens and closes); initMod() keeps the model open for many texts.
-            |val tags = initAmie("Angela Merkel met Tim Cook in Berlin")
+            |// namedEntities is a one-off (opens and closes); initModel() keeps the model open for many texts.
+            |val tags = namedEntities("Angela Merkel met Tim Cook in Berlin")
             |log(tags.joinToString(" "))
             |
-            |val ner = initMod()
+            |val ner = initModel()
             |listOf("Apple opened a store in Paris", "Marie Curie worked in Warsaw").forEach { text ->
             |    log("${'$'}text -> ${'$'}{ner.inference(text).joinToString(" ")}")
             |}
             |ner.close()                                     // not on the Models page, so close it here
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("Named entities (NER)")),
 
         Example("Embeddings and similarity", "Models", """
             |// forwardContext runs the encoder: [batch][token][hidden]. Mean-pool it to one vector per text.
@@ -199,7 +199,7 @@ object SandboxExamples {
             |// the script goes on. Nothing is trained or written: it tells that the model opens here, takes the
             |// input and answers on another thread, as a listener or a template would ask it.
             |val expected = listOf("greeting", "lights", "weather")
-            |val m = initMod("dummy")
+            |val m = initModel("dummy")
             |log("takes ${'$'}{m.inputs}, gives ${'$'}{m.outputs}")             // the shapes it declares
             |
             |val job = m.inBackground("turn the lights on")              // runs on its own thread
@@ -211,7 +211,7 @@ object SandboxExamples {
             |    else -> log("dry run: an answer it wasn't trained on: ${'$'}answers", LogLevel.ERROR)
             |}
             |m.close()
-            |""".trimMargin(), since = 9),
+            |""".trimMargin(), since = 10, formerly = listOf("Dry run: validate a model in the background")),
 
         Example("A model to ask, nothing more", "Models", """
             |// sessionMod gives a snapshot of the head dummy has now, kept in memory. It can't train or change the model,
@@ -244,26 +244,26 @@ object SandboxExamples {
             |log(answers.groupingBy { it }.eachCount().toString())    // what the block returned
             |""".trimMargin(), since = 5, formerly = listOf("sharedModel as a block")),
 
-        Example("Talk to amie", "Models", """
+        Example("Talk to Vektor", "Models", """
             |// A small chat model from Hugging Face, Qwen3 0.6B as an ONNX Runtime GenAI export. The first run downloads
             |// about 500 MB into AMP/models/text/qwen3-0.6b; later runs find it there and start at once.
-            |val name = importFromHub("Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4", "qwen3-0.6b")
-            |val chat = initMod(name)
+            |val name = importFromHuggingFace("Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4", "qwen3-0.6b")
+            |val chat = initModel(name)
             |log(chat.answer("Say hello in one line").orEmpty())
             |
             |// And one more
             |log(chat.answer("Name three colours of the rainbow").orEmpty())
-            |""".trimMargin(), since = 7),
+            |""".trimMargin(), since = 10, formerly = listOf("Talk to amie")),
 
         Example("Sessions: what is open", "Housekeeping", """
-            |// Models have one session each; packages get a new instance per initMod("x.jar").
+            |// Models have one session each; packages get a new instance per initModel("x.jar").
             |sessions.print()                                // every ONNX Runtime session
             |packages.print()                                // open package instances
             |
             |// packages.closeAll()                          // every package instance
             |// sessions.cancel("module:dummy")              // one session by name
             |// sessions.cancelAll()                         // everything, encoders included
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("Sessions: what is open")),
 
         Example("Scope functions: ortClosable and ortStatic", "Housekeeping", """
             |// ortClosable frees what its block opens when the block ends, so a handle is good for that one block.
@@ -271,11 +271,11 @@ object SandboxExamples {
             |// ortRequired keeps it while an open model needs it (a group over it, say); ortLimited keeps at most so many.
             |
             |// A session open before a block is left as it is, so this starts with dummy closed.
-            |initMod("dummy").close()
+            |initModel("dummy").close()
             |
             |// The block's value comes back; the session is closed by then, however the block ended.
             |val handle by ortClosable("one time") {
-            |    val m = initMod("dummy")
+            |    val m = initModel("dummy")
             |    log("the block answered ${'$'}{m.predict("turn the lights on")}")
             |    m
             |}
@@ -288,7 +288,7 @@ object SandboxExamples {
             |}
             |
             |// Kept under a name. Stop the script here and Models > Sessions says static search on its row.
-            |val search by ortStatic("search") { initMod("dummy") }
+            |val search by ortStatic("search") { initModel("dummy") }
             |log(search.predict("what's the weather"))
             |ortScopes.print().forEach { log(it) }
             |
@@ -297,22 +297,22 @@ object SandboxExamples {
             |
             |// Kept while an open model needs it, a group over dummy say; other sessions don't count. Once none does it is
             |// freed by itself, and opened again when next run; a group asked after that fails with an error that says why.
-            |val recent by ortRequired("recent") { initMod("dummy") }
+            |val recent by ortRequired("recent") { initModel("dummy") }
             |log(recent.predict("hello there"))
             |
             |// At most two under the name, the oldest closed when a third is opened. A model has one session, so this
             |// takes dummy over from recent; packages and ONNX files are new on every call, so for them it fills up.
-            |val pool by ortLimited("pool", 2) { initMod("dummy") }
+            |val pool by ortLimited("pool", 2) { initModel("dummy") }
             |ortScopes.print().forEach { log(it) }
             |
             |// Closes what every block keeps, so this script leaves nothing open.
             |log("freed ${'$'}{ortScopes.freeAll()} more")
-            |""".trimMargin(), since = 8, formerly = listOf("Scope functions: ortClosable and ortForever", "Scope functions: ortClosable and ortStatic")),
+            |""".trimMargin(), since = 10, formerly = listOf("Scope functions: ortClosable and ortForever", "Scope functions: ortClosable and ortStatic")),
 
         Example("What a script uses", "Housekeeping", """
             |// Run this, then open Models > Sessions. Scripts lists it under this template's name for the 30 seconds it runs:
             |// what it holds, its answers, its CPU and what it allocated. Edit a word and it goes by main.kts instead.
-            |val session = initMod("dummy")                           // stays open after the run, and with it the row
+            |val session = initModel("dummy")                         // stays open after the run, and with it the row
             |val snapshot = sessionMod("dummy")                      // goes when the run ends
             |
             |val ends = System.currentTimeMillis() + 30_000
@@ -326,7 +326,7 @@ object SandboxExamples {
             |    Thread.sleep(100)
             |}
             |log("Done. The row stays until the session goes: Terminate on the tab, or session.close() in a script")
-            |""".trimMargin(), since = 5, formerly = listOf("What a script uses")),
+            |""".trimMargin(), since = 10, formerly = listOf("What a script uses")),
 
         Example("Background templates: coroutineTemplate", "Housekeeping", """
             |// Starts the saved template "Background template: a reader" beside this script and talks to it: send gives it a
@@ -351,13 +351,13 @@ object SandboxExamples {
             |// The template half of a pair. The starter "Background templates: coroutineTemplate" starts this one in the
             |// background, feeds it lines with send and reads its answers with receive. Run by itself it reads the console:
             |// each line typed there is one input(), and eof ends it.
-            |val model = initMod("dummy")
+            |val model = initModel("dummy")
             |while (true) {
             |    val text = input() ?: break          // waits for the caller's next line; null once its input is closed
             |    output(model.predict(text))          // the label goes to the caller's receive(), and to the console
             |}
             |log("input is closed, the reader ends")
-            |""".trimMargin(), since = 4),
+            |""".trimMargin(), since = 10, formerly = listOf("Background template: a reader")),
 
         Example("Background templates: template by delegation", "Housekeeping", """
             |// Delegation: a saved template called like a function. The first call starts "Background template: a reader", gives
@@ -409,11 +409,11 @@ object SandboxExamples {
             |""".trimMargin()),
 
         Example("When something goes wrong", "Housekeeping", """
-            |// initMod throws, so a script does not go on without data; wrap what may be missing.
-            |val m = runCatching { initMod("intents") }.getOrElse { e ->
+            |// initModel throws, so a script does not go on without data; wrap what may be missing.
+            |val m = runCatching { initModel("intents") }.getOrElse { e ->
             |    error("no 'intents' model yet (${'$'}{e.message}); building one from the sample data")
             |    modelBuilder("intents", readFile(File("sample-intents.csv")))
-            |    initMod("intents")
+            |    initModel("intents")
             |}
             |log(m.predict("good morning"))
             |
@@ -422,7 +422,7 @@ object SandboxExamples {
             |importPlugin("not-there.jar")
             |val onnx = importModelOnnx(File("/nowhere/model.onnx"))
             |log(if (onnx == null) "no model at that path, as expected" else "opened")
-            |""".trimMargin()),
+            |""".trimMargin(), since = 10, formerly = listOf("When something goes wrong")),
 
         Example("Function: clean a text", "Functions", """
             |// A template written as a function: each line it reads is one call, and what it gives to output(...) is
@@ -449,23 +449,23 @@ object SandboxExamples {
         Example("Function: label a text", "Functions", """
             |// A model behind a function: the model opens once, on the first call, and every call after that reuses it.
             |// Called inside ortClosable the model closes with that block; see "Functions: a pipeline in ortClosable".
-            |val model = initMod("dummy")
+            |val model = initModel("dummy")
             |while (true) {
             |    val text = input() ?: break
             |    output(model.predict(text))
             |}
-            |""".trimMargin(), since = 6),
+            |""".trimMargin(), since = 10, formerly = listOf("Function: label a text")),
 
         Example("Function: label and score", "Functions", """
             |// Answers the best label with its score, as "lights 0.91". The caller splits it:
             |//     val (label, score) = labelled("turn the lights on").split(" ")
-            |val model = initMod("dummy")
+            |val model = initModel("dummy")
             |while (true) {
             |    val text = input() ?: break
             |    val (label, score) = model.scores(text).entries.first()
             |    output("${'$'}label ${'$'}{"%.2f".format(score)}")
             |}
-            |""".trimMargin(), since = 6),
+            |""".trimMargin(), since = 10, formerly = listOf("Function: label and score")),
 
         Example("Function: clean, then label", "Functions", """
             |// A function made of other functions: a template can call templates too, four deep at most.
@@ -504,12 +504,12 @@ object SandboxExamples {
         Example("Functions: keep the model between calls", "Functions", """
             |// The other way round: ortStatic inside the function keeps its model for the next run, so only the first call
             |// pays for opening it. ortStatic wins over an ortClosable around the call, since the innermost block decides.
-            |val labelled by ortStatic("kept label") { initMod("dummy") }
+            |val labelled by ortStatic("kept label") { initModel("dummy") }
             |listOf("turn the lights on", "good morning").forEach { log("${'$'}it: ${'$'}{labelled.predict(it)}") }
             |log("kept until freed:")
             |ortScopes.print()
             |ortScopes.free("kept label")
-            |""".trimMargin(), since = 6),
+            |""".trimMargin(), since = 10, formerly = listOf("Functions: keep the model between calls")),
 
         Example("Functions: a command as a function", "Functions", """
             |// shell runs a command and waits. A non-zero exit is no exception, so ask .ok.

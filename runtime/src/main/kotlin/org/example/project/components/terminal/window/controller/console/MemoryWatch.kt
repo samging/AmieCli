@@ -53,7 +53,7 @@ internal object MemoryWatch {
     @Synchronized
     fun ensureRunning() {
         if (thread?.isAlive == true) return
-        thread = Thread(::watch, "amie-memory-watch").apply { isDaemon = true; start() }
+        thread = Thread(::watch, "vektor-memory-watch").apply { isDaemon = true; start() }
     }
 
     /** Whether the thread is there now */

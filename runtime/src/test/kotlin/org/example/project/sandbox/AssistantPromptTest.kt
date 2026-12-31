@@ -42,7 +42,7 @@ class AssistantPromptTest {
     @Test
     fun `an empty script and no error are said, and a long script is cut`() {
         val empty = AssistantPrompt.system(ScriptContext("  ", "default"))
-        assertTrue("main.kts is empty." in empty && "There is no error." in empty && "initMod can open: none" in empty)
+        assertTrue("main.kts is empty." in empty && "There is no error." in empty && "initModel can open: none" in empty)
         val long = AssistantPrompt.system(ScriptContext((1..2_000).joinToString("\n") { "log($it)" }, "default"))
         assertTrue("more lines)" in long)
         assertTrue(long.length < AssistantPrompt.SCRIPT_CHARS + AssistantPrompt.API_CHARS + 4_000, "${long.length}")
@@ -133,7 +133,7 @@ class AssistantPromptTest {
     @Test
     fun `the welcome names the version, the day it was built and the system`() {
         val text = sandboxWelcome("1.2", Instant.parse("2026-01-02T03:04:05Z"), "25.0.1", "Mac OS X", ZoneId.of("UTC"))
-        assertTrue(text.startsWith("Amie pilot 1.2 (default, Jan  2 2026, 03:04:05)") && "JDK 25.0.1] on darwin" in text, text)
+        assertTrue(text.startsWith("Vektor 1.2 (default, Jan  2 2026, 03:04:05)") && "JDK 25.0.1] on darwin" in text, text)
         assertTrue("(default)" in sandboxWelcome("dev", null, "25", "Linux"))
         assertEquals(listOf("darwin", "win32", "linux", "freebsd"), listOf("Darwin", "Windows 11", "Linux", "Free BSD").map(::platform))
     }

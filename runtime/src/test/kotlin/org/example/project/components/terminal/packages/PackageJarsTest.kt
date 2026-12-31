@@ -47,7 +47,7 @@ class PackageJarsTest {
             fun entry(name: String, bytes: ByteArray) { out.putNextEntry(ZipEntry(name)); out.write(bytes); out.closeEntry() }
             val path = type.name.replace('.', '/') + ".class"
             entry(path, type.classLoader.getResourceAsStream(path)!!.readBytes())
-            meta?.let { entry("META-INF/amie/package.json", it.toByteArray()) }
+            meta?.let { entry("META-INF/vektor/package.json", it.toByteArray()) }
         }
         return file
     }
@@ -138,15 +138,15 @@ class PackageJarsTest {
 
     @Test
     fun aRequiredFileLeftAsItsTemplateStopsIt() {
-        jar(File(pluginDir, name), UpperPackage::class.java, """{"config": [{"file": "k.properties", "template": "key=\n", "description": "the key"}], "env": [{"name": "AMIE_TEST_NOT_SET", "required": true}]}""")
+        jar(File(pluginDir, name), UpperPackage::class.java, """{"config": [{"file": "k.properties", "template": "key=\n", "description": "the key"}], "env": [{"name": "VEKTOR_TEST_NOT_SET", "required": true}]}""")
         val problem = assertFailsWith<IllegalStateException> { JarPackages.open(name) }.message!!
-        for (part in listOf("k.properties: Still its template, fill it in · the key", "AMIE_TEST_NOT_SET: Not set and required")) assertTrue(part in problem, problem)
+        for (part in listOf("k.properties: Still its template, fill it in · the key", "VEKTOR_TEST_NOT_SET: Not set and required")) assertTrue(part in problem, problem)
     }
 
     @Test
     fun whatIsWrittenBesideAJarGoesOverWhatIsInIt() {
         val file = jar(File(pluginDir, name), UpperPackage::class.java, meta)
-        assertEquals("META-INF/amie/package.json in the jar", PackageMetadata.source(file))
+        assertEquals("META-INF/vektor/package.json in the jar", PackageMetadata.source(file))
         PackageMetadata.addFlag(name, PackageFlag("mine", "green"))
         PackageMetadata.writeSidecar(name, PackageMetadata.sidecar(name)!!.copy(description = "from beside"))
         val read = PackageMetadata.read(file)!!

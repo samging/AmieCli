@@ -27,7 +27,7 @@ private val logFileLogger = LoggerFactory.getLogger("TerminalWindow")
 val appLogFile: File get() = File(getDirectory().toString(), "logs.txt")
 
 // One writer thread keeps appends in order and off the UI thread
-private val logWriter = Executors.newSingleThreadExecutor { Thread(it, "amie-log-writer").apply { isDaemon = true } }
+private val logWriter = Executors.newSingleThreadExecutor { Thread(it, "vektor-log-writer").apply { isDaemon = true } }
 
 // logs.txt moves to logs.1.txt (replacing the one before) once it passes this, so a long-running app keeps two files
 private const val LOG_FILE_BYTES = 20L * 1024 * 1024

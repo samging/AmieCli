@@ -4,7 +4,7 @@ import org.example.project.components.terminal.window.controller.envBuilder.EnvP
 
 /**
  * What a script reaches, read from its text before anything of it runs: what the export has to carry. Literal names
- * are found through the calls of the script API; a name the text can't tell (`initMod(pick())`) is a [Dynamic], which
+ * are found through the calls of the script API; a name the text can't tell (`initModel(pick())`) is a [Dynamic], which
  * the export refuses until a `// export: model intents` line names what it will be. The directive lines are
  * `// export: model|group|package|file|template <name>`.
  */
@@ -66,7 +66,7 @@ data class Dynamic(val kind: String, val call: String, val line: Int)
 object ScriptScan {
     // Each takes a model's name first
     private val modelCalls = setOf(
-        "initMod", "openMod", "initModForce", "initModOptim", "openModOptim", "initModOptimForce", "convertMod", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
+        "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "convertModel", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
         "calibrationChart", "trainingCurves", "fineTune", "calibrate", "versions", "rollback", "textsToLabel", "teach", "queue",
         "planFineTune", "regradeQueue", "serve", "stopServing", "servingUrl", "accessLog",
     )
@@ -89,7 +89,7 @@ object ScriptScan {
         "org.tensorflow" to "TensorFlow", "org.gradle" to "the Gradle API", "groovy." to "Groovy",
     )
 
-    private val call = Regex("""(?<![\w.])((?:amie\.)?(?:(packages|groups|sessions|embeddingCache)\.)?)([A-Za-z_]\w*)\s*\(""")
+    private val call = Regex("""(?<![\w.])((?:vektor\.)?(?:(packages|groups|sessions|embeddingCache)\.)?)([A-Za-z_]\w*)\s*\(""")
     private val relateCall = Regex("""\.relate\s*\(""")
     private val constant = Regex("""\b(?:val|const\s+val)\s+([A-Za-z_]\w*)\s*(?::\s*(?:String|File)\s*)?=\s*(?:(?:java\.io\.)?(File)\s*\(\s*)?"""")
     private val directive = Regex("""^//\s*export:\s*(model|group|package|file|template)\s+(.+?)\s*$""")
@@ -172,8 +172,8 @@ object ScriptScan {
                 }
                 receiver.isNotEmpty() -> Unit
                 name == "group" -> if (first != null) groups += first else dynamicName("group")
-                name == "initMod" && args.isEmpty() -> usesNer = true
-                name == "initAmie" -> usesNer = true
+                name == "initModel" && args.isEmpty() -> usesNer = true
+                name == "namedEntities" -> usesNer = true
                 name == "coroutineTemplate" || name == "template" -> if (first != null) templates += first else dynamicName("template")
                 name == "shell" -> shellCommands += first ?: "a command made when it runs (line $line)"
                 name == "shellScript" -> {

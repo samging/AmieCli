@@ -1,5 +1,5 @@
-// ORT against ExecuTorch on one numeric-vector model: initMod and initModOptim, the same predict and answer.
-// Run: bin/amie examples/TMP-aoti-vector/compare.kts (AmieConversion at MODELRT_ROOT or ~/GitHubRepository/AmieConversion)
+// ORT against ExecuTorch on one numeric-vector model: initModel and initModelOptimized, the same predict and answer.
+// Run: bin/vektor examples/TMP-aoti-vector/compare.kts (AmieConversion at MODELRT_ROOT or ~/GitHubRepository/AmieConversion)
 // VEC_MODEL names the ONNX file (default: vecnet.onnx beside this script), VEC_INPUT the numbers of one text.
 
 val model = System.getenv("VEC_MODEL") ?: "examples/TMP-aoti-vector/vecnet.onnx"
@@ -18,8 +18,8 @@ fun perCallUs(block: () -> Unit): Double {
 }
 
 quietly {
-    initMod(model).use { ort ->
-        initModOptim(model).use { aoti ->
+    initModel(model).use { ort ->
+        initModelOptimized(model).use { aoti ->
             val ortAnswer = ort.answer(text)
             val aotiAnswer = aoti.answer(text)
             log("ort  predict: ${ort.predict(text)}   answer: $ortAnswer")

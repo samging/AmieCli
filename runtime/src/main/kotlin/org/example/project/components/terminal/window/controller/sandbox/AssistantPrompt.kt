@@ -22,7 +22,7 @@ internal data class ScriptContext(
     val envPackages: List<String> = emptyList(),
     /** The env's model groups, as "name: model, model" */
     val envGroups: List<String> = emptyList(),
-    /** What initMod("name") can open: the trained intent models, the text models and the speech models */
+    /** What initModel("name") can open: the trained intent models, the text models and the speech models */
     val intentModels: List<String> = emptyList(),
     val textModels: List<String> = emptyList(),
     val speechModels: List<String> = emptyList(),
@@ -57,26 +57,26 @@ internal object AssistantPrompt {
     private const val LINE_CHARS = 200
     private const val DESCRIPTION_LEAST = 40
 
-    /** What a model from initMod or sessionMod answers to, in one line: those entries have no line of their own */
-    private const val MODEL_LINE = "A model from initMod(\"name\") or sessionMod(\"name\"): predict(text) the label, scores(text) every label with its score, run(text) the raw answers, answer(text) the first one, answer(question, about = text) the words of the text that answer it, for a question answering model, answer(text) { v -> … } an embedding model's vector (FloatArray), close()"
+    /** What a model from initModel or sessionMod answers to, in one line: those entries have no line of their own */
+    private const val MODEL_LINE = "A model from initModel(\"name\") or sessionMod(\"name\"): predict(text) the label, scores(text) every label with its score, run(text) the raw answers, answer(text) the first one, answer(question, about = text) the words of the text that answer it, for a question answering model, answer(text) { v -> … } an embedding model's vector (FloatArray), close()"
 
     /**
      * The system prompt: what the model is for, the script API, the env, main.kts with its lines numbered and the last
      * error asked about. The one place the prompt is made, so a test can read what the model would be told.
      */
     fun system(context: ScriptContext, api: List<SandboxApi.Entry> = SandboxApi.entries): String = buildString {
-        appendLine("You help write main.kts, a Kotlin script that runs in the Amie pilot sandbox. Answer briefly and plainly. " +
+        appendLine("You help write main.kts, a Kotlin script that runs in the Vektor sandbox. Answer briefly and plainly. " +
             "Put code in one ```kotlin block and use only plain Kotlin and the script API below. Call a line of the script \"Line N\". " +
             "main.kts runs from top to bottom: it needs no fun main and no import for the script API.")
         appendLine()
-        appendLine("Script API, in scope without a prefix (amie.name works too):")
+        appendLine("Script API, in scope without a prefix (vektor.name works too):")
         apiLines(api, context.script).forEach(::appendLine)
         appendLine(MODEL_LINE)
         appendLine()
         appendLine("Env '${context.envName}'")
         appendLine("Packages: ${context.envPackages.ifEmpty { listOf("none") }.joinToString()}")
         appendLine("Model groups: ${context.envGroups.ifEmpty { listOf("none") }.joinToString("; ")}")
-        appendLine("Models initMod can open: " + listOf(
+        appendLine("Models initModel can open: " + listOf(
             "intent" to context.intentModels,
             "text" to context.textModels,
             "speech" to context.speechModels,
@@ -127,7 +127,7 @@ internal object AssistantPrompt {
 
     /** What a script reaches for most: a line of their own before the rest when the whole API doesn't fit */
     private val everyday = setOf(
-        "log", "info", "error", "data", "initMod", "openMod", "initModForce", "initModOptim", "openModOptim", "initModOptimForce", "convertMod", "sessionMod", "readFile", "sourceFile", "modelBuilder", "hasModel", "input", "output",
+        "log", "info", "error", "data", "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "convertModel", "sessionMod", "readFile", "sourceFile", "modelBuilder", "hasModel", "input", "output",
         "shell", "environment", "dependency", "implementation", "template", "coroutineTemplate", "group", "ortClosable", "serve",
     )
 
@@ -191,7 +191,7 @@ internal object AssistantPrompt {
         return text.substring(0, at).trimEnd(',', ' ') + "…"
     }
 
-    /** The script's lines after their numbers, "4| initMod(…)", as many as fit in [SCRIPT_CHARS] */
+    /** The script's lines after their numbers, "4| initModel(…)", as many as fit in [SCRIPT_CHARS] */
     private fun numbered(script: String): List<String> {
         val lines = script.trimEnd().lines()
         val out = ArrayList<String>()

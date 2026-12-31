@@ -108,7 +108,7 @@ object MavenCentral {
 
     private fun request(solr: String, rows: Int, core: String?): HttpRequest {
         val url = "$search?q=${URLEncoder.encode(solr, Charsets.UTF_8)}&rows=$rows&wt=json" + (core?.let { "&core=$it" } ?: "")
-        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("Accept", "application/json").header("User-Agent", "amie-pilot").GET().build()
+        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).header("Accept", "application/json").header("User-Agent", "Vektor").GET().build()
     }
 
     private fun ask(solr: String, rows: Int, core: String?): List<MavenHit> = parse(http.send(request(solr, rows, core), HttpResponse.BodyHandlers.ofString()))

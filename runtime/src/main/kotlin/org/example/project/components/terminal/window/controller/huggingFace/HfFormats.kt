@@ -18,7 +18,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
  * ```
  *
  * [key] is what `source.json` says (ModelFormat's word), [label] what the page shows. A foreign format
- * ([HfForeignFormat]) is found and imported all the same, and initMod warns of it and refuses until it has a loader.
+ * ([HfForeignFormat]) is found and imported all the same, and initModel warns of it and refuses until it has a loader.
  */
 interface HfFormat {
     val key: String
@@ -27,7 +27,7 @@ interface HfFormat {
     /** Where an import ranks it when nobody chose: the lowest is taken, so the supported formats rank below the foreign ones */
     val importRank: Int
 
-    /** Whether initMod opens it */
+    /** Whether initModel opens it */
     val supported: Boolean get() = true
 
     /** The Hub tags a search for it asks for, merged */
@@ -39,11 +39,11 @@ interface HfFormat {
     /** Other words a script or the command line may write for it, besides [key] and [label] */
     val aliases: Set<String> get() = emptySet()
 
-    /** The label, and for a format initMod does not run yet that it doesn't: "Safetensors (not supported yet)" */
+    /** The label, and for a format initModel does not run yet that it doesn't: "Safetensors (not supported yet)" */
     val shown: String get() = if (opener == null) "$label (not supported yet)" else label
 
     /** The function that opens it; null for a format nothing runs yet */
-    val opener: String? get() = if (supported) "initMod" else null
+    val opener: String? get() = if (supported) "initModel" else null
 
     /** Which of a repo's files of this format an import takes when nobody chose: the lowest */
     fun rank(candidate: HfCandidate): Int = QuantizedVersions.rank(candidate.variant)
@@ -117,7 +117,7 @@ interface HfFormat {
         override val importRank = 3
         override val searchTags = listOf("tflite")
         override val definingTag = "tflite"
-        // Imported, but refused by initMod: DJL has no TFLite engine here (ModelEngines), so a search says so
+        // Imported, but refused by initModel: DJL has no TFLite engine here (ModelEngines), so a search says so
         override val shown = "TFLite (no runtime here, convert to ONNX)"
         override fun claims(file: HfFile) = file.name.lowercase().endsWith(".tflite")
     }
@@ -133,7 +133,7 @@ interface HfFormat {
     object GGUF : HfForeignFormat("gguf", "GGUF", 9, listOf("gguf"), definingTag = "gguf") {
         // Before the weights beside it (rank 10 on), which nothing here runs
         override val shown = "GGUF"
-        override val opener = "initModOptim"
+        override val opener = "initModelOptimized"
 
         // Not a model by themselves: a vision model's projector, the statistics a quantization was made with
         private val parts = Regex("(^|[-_.])(mmproj|imatrix)([-_.]|$)")
@@ -159,10 +159,10 @@ interface HfFormat {
     }
 
     companion object {
-        /** The formats initMod opens, in the order an import prefers them */
+        /** The formats initModel opens, in the order an import prefers them */
         val supportedFormats: List<HfFormat> = listOf(ONNX, TORCHSCRIPT, TENSORFLOW, TFLITE)
 
-        /** The formats found and imported that initMod does not run yet; built on the first call */
+        /** The formats found and imported that initModel does not run yet; built on the first call */
         val foreignFormats: List<HfFormat> by lazy { listOf(SAFETENSORS, PYTORCH_WEIGHTS, GGUF, KERAS) }
 
         /** Every format, supported first */
@@ -177,7 +177,7 @@ interface HfFormat {
 }
 
 /**
- * A format initMod knows of but does not run yet: imported and listed, then warned of and refused. The shards of one
+ * A format initModel knows of but does not run yet: imported and listed, then warned of and refused. The shards of one
  * file (`model-00001-of-00004.safetensors` …) make one model, with the index that maps them.
  */
 abstract class HfForeignFormat(

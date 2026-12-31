@@ -1,6 +1,6 @@
 package org.example.project.sandbox
 
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.window.controller.console.*
 import org.example.project.components.terminal.window.controller.envBuilder.*
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
@@ -31,7 +31,7 @@ class SandboxApiRunTest {
     private val stem = "sandbox-${System.nanoTime()}"
     private val amp = File(getDirectory().toString())
     private val before = headlessConsole
-    private val amie = ModelFixtures.script()
+    private val vektor = ModelFixtures.script()
 
     @BeforeTest fun start() { headlessConsole = { said += it } }
     @AfterTest fun stop() {
@@ -53,14 +53,14 @@ class SandboxApiRunTest {
     @Test
     fun `a plugin jar is run by its main class, and says why it could not be`() {
         val good = jar("good", PluginMain::class.java.name)
-        amie.importPlugin(good.name)
-        says("-> ran in amie-jar-${good.name}")
+        vektor.importPlugin(good.name)
+        says("-> ran in vektor-jar-${good.name}")
         says("importPlugin: no ")
         File(amp, "pluginDir").put("corePlugins.json", "{")
-        amie.importPlugin("$stem-none.jar")
+        vektor.importPlugin("$stem-none.jar")
         says("core plugins not read"); says("$stem-none.jar not found")
         File(amp, "pluginDir").put("corePlugins.json", """{"name":"core set","path":"p","metadata":{"file_size_bytes":1,"encoding":"u","created_at":"c","last_modified_by":"l","tags":[],"checksum":"s"}}""")
-        amie.importPlugin(jar("bare", null).name)
+        vektor.importPlugin(jar("bare", null).name)
         says("core set"); says("returned nothing"); says("no Main-Class in its manifest")
         val runner = JarInterpreter()
         assertNull(runner.run(good.path, methodName = "fails"))
@@ -77,19 +77,19 @@ class SandboxApiRunTest {
 
     @Test
     fun `the build settings, the env and the inputs of a script`() {
-        amie.implementation(BuildSettings(mapOf("a" to "b")))
+        vektor.implementation(BuildSettings(mapOf("a" to "b")))
         says("a compiled bundle takes no build settings")
-        amie.import(SettingsEnv("other-env", "local"))
+        vektor.import(SettingsEnv("other-env", "local"))
         says("must be selected with a literal environment")
-        amie.validateMetrics(kotlin.io.path.Path("m"), kotlin.io.path.Path("a"), kotlin.io.path.Path("b"))
+        vektor.validateMetrics(kotlin.io.path.Path("m"), kotlin.io.path.Path("a"), kotlin.io.path.Path("b"))
         says("validateMetrics")
-        assertEquals(ScriptEnvironments.open(DEFAULT_ENV).print(), amie.internalEnv())
-        amie.saveState("$stem", "{\"a\":1}")
-        assertEquals("{\"a\":1}", amie.loadState(stem))
-        assertTrue(stem in amie.listStates())
-        assertNull(amie.loadState("$stem-none"))
+        assertEquals(ScriptEnvironments.open(DEFAULT_ENV).print(), vektor.internalEnv())
+        vektor.saveState("$stem", "{\"a\":1}")
+        assertEquals("{\"a\":1}", vektor.loadState(stem))
+        assertTrue(stem in vektor.listStates())
+        assertNull(vektor.loadState("$stem-none"))
         says("no state '$stem-none'")
-        amie.saveState("../../$stem", "x")
+        vektor.saveState("../../$stem", "x")
         assertFalse(File(amp.parentFile.parentFile, "$stem.json").exists())
     }
 
@@ -98,13 +98,13 @@ class SandboxApiRunTest {
         val file = ModelFixtures.onnxFile("$stem.onnx")
         val sessions = OrtSessions.all.size
         try {
-            assertNotNull(amie.importModelOnnx(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
-            assertNotNull(amie.importModel(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
-            assertNull(amie.importModelOnnx(File("/no/such.onnx")))
-            assertNull(amie.importModel(File("/no/such.onnx")))
+            assertNotNull(vektor.importModelOnnx(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
+            assertNotNull(vektor.importModel(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
+            assertNull(vektor.importModelOnnx(File("/no/such.onnx")))
+            assertNull(vektor.importModel(File("/no/such.onnx")))
             says("importModel: ")
             val bad = File(file.parentFile, "$stem-bad.onnx").apply { writeText("not a graph") }
-            assertNull(amie.importModelOnnx(bad))
+            assertNull(vektor.importModelOnnx(bad))
             bad.delete()
         } finally { file.delete() }
         assertEquals(sessions, OrtSessions.all.size)
@@ -112,7 +112,7 @@ class SandboxApiRunTest {
 
     @Test
     fun `handleBy asks the model there is about the errors`() {
-        assertEquals("", amie.handleBy(emptyList<String>()))
+        assertEquals("", vektor.handleBy(emptyList<String>()))
         says("the error terminal is empty")
         val answers = object : ScriptAnswerer {
             var names = emptyList<String>()
@@ -123,41 +123,41 @@ class SandboxApiRunTest {
             override fun close() {}
         }
         ErrorHelp.answerer = answers
-        assertEquals("", amie.handleBy("boom"))
+        assertEquals("", vektor.handleBy("boom"))
         says("no text model in AMP/models/text")
         answers.names = listOf("small")
-        assertEquals("", amie.handleBy(IllegalStateException("boom")))
+        assertEquals("", vektor.handleBy(IllegalStateException("boom")))
         says("handleBy: no room")
         answers.names = listOf("big")
-        assertEquals("use val", amie.handleBy("boom"))
-        assertEquals("kept", amie.handleBy({ "kept" }) { throw IllegalStateException() })
+        assertEquals("use val", vektor.handleBy("boom"))
+        assertEquals("kept", vektor.handleBy({ "kept" }) { throw IllegalStateException() })
     }
 
     @Test
     @Suppress("DEPRECATION")
     fun `the names before still work and say their new ones`() {
-        assertEquals(3, amie.ortForever("s-$stem") { 3 })
+        assertEquals(3, vektor.ortForever("s-$stem") { 3 })
         says("ortForever is called ortStatic now")
-        assertFails { amie.sharedModel("no-such") }
+        assertFails { vektor.sharedModel("no-such") }
         says("sharedModel is called sessionMod now")
-        assertNull(amie.importModelTensorflow(kotlin.io.path.Path("/no/such")))
+        assertNull(vektor.importModelTensorflow(kotlin.io.path.Path("/no/such")))
         says("importModelTensorflow is importModel now")
-        assertEquals(5, amie.ortClosable { amie.ortLimited("l-$stem", 1) { amie.ortRequired("r-$stem") { amie.quietly { 5 } } } })
-        assertNotNull(amie.ortScopes.print())
-        assertEquals(emptyList(), amie.queue("no-such"))
-        assertFalse(amie.rollback("no-such", 1))
-        assertEquals(emptyList(), amie.versions("no-such"))
-        assertNull(amie.textsToLabel("no-such", File("/no.csv")))
-        assertFalse(amie.checkData(emptyList<String>()))
-        assertNull(amie.relate(null, File("x")))
-        assertNull(amie.exportJvm("no such script"))
+        assertEquals(5, vektor.ortClosable { vektor.ortLimited("l-$stem", 1) { vektor.ortRequired("r-$stem") { vektor.quietly { 5 } } } })
+        assertNotNull(vektor.ortScopes.print())
+        assertEquals(emptyList(), vektor.queue("no-such"))
+        assertFalse(vektor.rollback("no-such", 1))
+        assertEquals(emptyList(), vektor.versions("no-such"))
+        assertNull(vektor.textsToLabel("no-such", File("/no.csv")))
+        assertFalse(vektor.checkData(emptyList<String>()))
+        assertNull(vektor.relate(null, File("x")))
+        assertNull(vektor.exportJvm("no such script"))
         says("exportJvm: no script")
     }
 
     @Test
     fun `every session open is listed with a way to end it`() {
         ModelFixtures.importedFolder(stem, mapOf("model.onnx" to ModelFixtures.denseOnnx()))
-        val open = amie.initMod(stem)
+        val open = vektor.initModel(stem)
         assertTrue(openSessions().any { it.kind == KIND_ONNX || it.kind == KIND_MODEL || it.kind == KIND_IMPORTED })
         terminateAllSessions()
         assertFails { open.inference(ModelFixtures.TEXT) }

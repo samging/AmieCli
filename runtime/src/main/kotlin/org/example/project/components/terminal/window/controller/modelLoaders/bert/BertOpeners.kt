@@ -1,8 +1,8 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
 import vektor.InteractionModel
-import org.example.project.components.terminal.initMod.ModelOpener
-import org.example.project.components.terminal.initMod.unsupportedWarning
+import org.example.project.components.terminal.initModel.ModelOpener
+import org.example.project.components.terminal.initModel.unsupportedWarning
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.metrics.ModelRequirements
@@ -13,19 +13,19 @@ import org.example.project.components.terminal.window.controller.modules.readMod
 import java.io.File
 
 /**
- * The models initMod opens that run on the BERT models: no name is the bundled NER model, a name the module
- * modelBuilder exported to AMP/models/intents/<name>, its head on the shared encoder. initMod takes them as [all]
+ * The models initModel opens that run on the BERT models: no name is the bundled NER model, a name the module
+ * modelBuilder exported to AMP/models/intents/<name>, its head on the shared encoder. initModel takes them as [all]
  */
 object BertOpeners {
 
-    /** initMod() with no name: the bundled BERT NER model. Only a script reaches this, so a block around the call answers for it; a bare initMod() is its own to close */
+    /** initModel() with no name: the bundled BERT NER model. Only a script reaches this, so a block around the call answers for it; a bare initModel() is its own to close */
     val bundledNer: ModelOpener = object : ModelOpener {
         override val kind = "the bundled NER model with no name"
         override fun opens(name: String?) = name == null
         override fun open(name: String?): InteractionModel = nerModel()
     }
 
-    /** initMod("name"): the module modelBuilder exported */
+    /** initModel("name"): the module modelBuilder exported */
     val intentModule: ModelOpener = object : ModelOpener {
         override val kind = "a model modelBuilder exported to AMP/models/intents by its name"
         override fun opens(name: String?) = name != null
@@ -64,7 +64,7 @@ object BertOpeners {
 
         val headPath = File(dir, manifest.model).absolutePath
         return headModel(name, manifest) { OrtSessions.open("module:$name", headPath) }.also {
-            logInternal("initMod: '$name' session ready (${manifest.input} [${manifest.inputDim}] -> ${manifest.output} [${manifest.outputDim}])")
+            logInternal("initModel: '$name' session ready (${manifest.input} [${manifest.inputDim}] -> ${manifest.output} [${manifest.outputDim}])")
         }
     }
 }

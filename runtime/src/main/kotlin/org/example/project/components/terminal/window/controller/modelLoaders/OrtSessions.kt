@@ -35,7 +35,7 @@ object OrtSessions {
 
     private val ids = AtomicInteger()
     private val threads = AtomicInteger()
-    private val executor = Executors.newCachedThreadPool { Thread(it, "amie-ort-${threads.incrementAndGet()}").apply { isDaemon = true } }
+    private val executor = Executors.newCachedThreadPool { Thread(it, "vektor-ort-${threads.incrementAndGet()}").apply { isDaemon = true } }
     private val sessions = ConcurrentHashMap<Int, ManagedSession>()
 
     // Counted over the life of the app, since [all] loses a session when it closes and what it did with it
@@ -80,7 +80,7 @@ object OrtSessions {
      * Raspberry Pi has. Spinning is off, so an idle session costs nothing (an idle encoder went from 8 ms to 2 ms of
      * CPU in two seconds on a Mac, StartupCostTest; a Pi's cores are slower and fewer). The pool keeps one thread per
      * core, since fewer made a text slower (10 to 12 ms with four threads on ten cores), unless [threads] (`--threads N`)
-     * or `-Damie.ort.threads=N` says how many, which leaves a core for the window on a Pi.
+     * or `-Dvektor.ort.threads=N` says how many, which leaves a core for the window on a Pi.
      *
      * It is native memory of its own, which the session copies: whoever asks for one closes it.
      */
@@ -92,11 +92,11 @@ object OrtSessions {
         if (threads == null) intraOpThreads()?.let { runCatching { setIntraOpNumThreads(it) } }
     }
 
-    /** Off with `-Damie.ort.default=true`, which opens every session with ORT's own defaults, to compare; the tests flip it */
-    @Volatile internal var tuned: Boolean = System.getProperty("amie.ort.default") != "true"
+    /** Off with `-Dvektor.ort.default=true`, which opens every session with ORT's own defaults, to compare; the tests flip it */
+    @Volatile internal var tuned: Boolean = System.getProperty("vektor.ort.default") != "true"
 
-    /** How many threads a session's pool gets when `-Damie.ort.threads=N` says so; null leaves ORT's one per core */
-    internal fun intraOpThreads(property: String? = System.getProperty("amie.ort.threads")): Int? =
+    /** How many threads a session's pool gets when `-Dvektor.ort.threads=N` says so; null leaves ORT's one per core */
+    internal fun intraOpThreads(property: String? = System.getProperty("vektor.ort.threads")): Int? =
         property?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
     private fun opened(name: String, path: String, gpu: Boolean = false, create: () -> OrtSession): ManagedSession {

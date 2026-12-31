@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 /*
  * The engine: the script runtime and everything a script reaches (the models and their store, groups, packages, envs,
  * templates, the Hub imports, the model server, the AMP folder), with no window. The vektor interpreter runs on it, as
- * the amie pilot desktop app does in its own repository; nothing here references Compose, Swing or Jewel.
+ * the Vektor desktop app does in its own repository; nothing here references Compose, Swing or Jewel.
  */
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -14,9 +14,9 @@ plugins {
 
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
-// A Java or Kotlin project depends on it as org.amie:amie-runtime, from the Maven repository an install carries (repo/,
-// see libraryRepo below and amie/build.gradle.kts), its entry the package vektor
-group = "org.amie"
+// A Java or Kotlin project depends on it as org.vektor:vektor-runtime, from the Maven repository an install carries (repo/,
+// see libraryRepo below and vektor/build.gradle.kts), its entry the package vektor
+group = "org.vektor"
 version = "1.2.0"
 
 java {
@@ -26,7 +26,7 @@ java {
 publishing {
     publications {
         create<MavenPublication>("runtime") {
-            artifactId = "amie-runtime"
+            artifactId = "vektor-runtime"
             from(components["java"])
             pom {
                 name = "Vektor"
@@ -46,7 +46,7 @@ publishing {
     }
 }
 
-// The library as a Maven repository: amie-runtime with its POM, and modelrt, which no public repository has. Its other
+// The library as a Maven repository: vektor-runtime with its POM, and modelrt, which no public repository has. Its other
 // dependencies are Maven Central's, so a program's build settles their versions with its own
 // install.sh reads the version off this line
 val modelrt = "modelrt:modelrt:0.3.7"
@@ -88,7 +88,7 @@ kotlin {
 // One build. modelBuilder trains on ONNX Runtime alone: the BERT encoder runs there and the heads are the engine's own
 // Kotlin dense layers, exported as ONNX. TensorFlow 1.15, KotlinDL and JavaCPP are gone (~700 MB of jars, mostly
 // natives for other systems). DJL's PyTorch and TensorFlow 2 engines stay as the compatibility loaders: they open and
-// run the TorchScript and SavedModel files initMod and importModel are given, and train nothing.
+// run the TorchScript and SavedModel files initModel and importModel are given, and train nothing.
 
 // Only the library itself is offered to who depends on it: api is what its own signatures name, and everything else is
 // implementation, there at run time and never on a program's compile classpath. No web framework belongs here
@@ -108,7 +108,7 @@ dependencies {
     implementation("org.slf4j:slf4j-api:${libs.versions.slf4j.get()}")
     // The Hugging Face Hub, GitHub (package jars) and Maven Central are asked with the JDK's own java.net.http
     // The model engines: intent models on ONNX Runtime with the Hub's tokenizers; models from outside (importModel,
-    // initMod of AMP/models/imported) as TorchScript on DJL's PyTorch engine, whose natives (40 to 110 MB) are
+    // initModel of AMP/models/imported) as TorchScript on DJL's PyTorch engine, whose natives (40 to 110 MB) are
     // downloaded into ~/.djl.ai on the first use on a machine
     // A program that uses the library sees ONNX Runtime's OnnxTensor, which run() takes and gives
     api("com.microsoft.onnxruntime:onnxruntime:1.31.1")
@@ -118,7 +118,7 @@ dependencies {
     // TensorFlow SavedModels on DJL's TensorFlow 2 engine, natives downloaded on first use (130 to 150 MB)
     implementation("ai.djl.tensorflow:tensorflow-engine:0.31.0")
 
-    // initModOptim and convertMod: AmieConversion's converters (ONNX -> .pt2 -> .pte + .ptd, CoreML, AOTInductor) and
+    // initModelOptimized and convertModel: AmieConversion's converters (ONNX -> .pt2 -> .pte + .ptd, CoreML, AOTInductor) and
     // its ExecuTorch runtime, whose native library is bundled in the jar. From mavenLocal (see settings.gradle.kts)
     implementation(modelrt)
 
@@ -140,12 +140,12 @@ tasks.withType<Test>().configureEach {
     environment("MODELRT_CACHE_DIR", layout.buildDirectory.dir("test-modelrt-cache").get().asFile.path)
     // A folder of its own, never the user's AMP: a new one for each JVM (AmpDirectory.kt puts its worker's number in)
     val amp = layout.buildDirectory.dir("test-amp").get().asFile
-    environment("AMIE_AMP_DIR", "${amp.path}/{worker}")
+    environment("VEKTOR_AMP_DIR", "${amp.path}/{worker}")
     doFirst { amp.deleteRecursively() }
-    // The opt-in tests read these when they are set: AMIE_MODELS_DIR a folder with the bge encoder in bge/ (an intent
-    // model is built and opened on it), AMIE_TEST_TORCHSCRIPT a .pt file, AMIE_TEST_SAVEDMODEL a SavedModel folder and
-    // AMIE_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
-    listOf("AMIE_MODELS_DIR", "AMIE_TEST_TORCHSCRIPT", "AMIE_TEST_SAVEDMODEL", "AMIE_TEST_HF_REPO", "AMIE_TEST_GGUF", "AMIE_TEST_PICTURE_GGUF", "AMIE_TEST_PICTURE", "AMIE_TEST_PICTURE_SAYS", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
+    // The opt-in tests read these when they are set: VEKTOR_MODELS_DIR a folder with the bge encoder in bge/ (an intent
+    // model is built and opened on it), VEKTOR_TEST_TORCHSCRIPT a .pt file, VEKTOR_TEST_SAVEDMODEL a SavedModel folder and
+    // VEKTOR_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
+    listOf("VEKTOR_MODELS_DIR", "VEKTOR_TEST_TORCHSCRIPT", "VEKTOR_TEST_SAVEDMODEL", "VEKTOR_TEST_HF_REPO", "VEKTOR_TEST_GGUF", "VEKTOR_TEST_PICTURE_GGUF", "VEKTOR_TEST_PICTURE", "VEKTOR_TEST_PICTURE_SAYS", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
         System.getenv(name)?.let { environment(name, it) }
     }
 }

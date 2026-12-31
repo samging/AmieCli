@@ -133,12 +133,12 @@ fun defaultGuide(m: ModuleManifest): String = buildString {
     appendLine("## From a script")
     appendLine()
     appendLine("```")
-    appendLine("val model = initMod(\"${m.name}\")")
+    appendLine("val model = initModel(\"${m.name}\")")
     appendLine("model.inference(\"your sentence\")   // [\"label:score\", ...], best first")
     appendLine("model.close()")
     appendLine("```")
     appendLine()
-    appendLine("A model has one session: initMod gives the open one when there is one. Terminate it on the Models page or close() it.")
+    appendLine("A model has one session: initModel gives the open one when there is one. Terminate it on the Models page or close() it.")
     appendLine()
     appendLine("## Over HTTP")
     appendLine()
@@ -261,7 +261,7 @@ fun writeModule(manifest: ModuleManifest, onnxBytes: ByteArray): File {
  * and its listener ([ModelServer.reload]) each open a model on the new head, put it in the old one's place and
  * close the old one once its answers in flight are done. So the model keeps answering through a fine-tune, a
  * build or a rollback, and a script, a swarm or a client holding it is never cut off; the old head answered up
- * to the swap, the new one answers from it. Nothing runs: nothing to do, the next initMod or Listen opens the new head.
+ * to the swap, the new one answers from it. Nothing runs: nothing to do, the next initModel or Listen opens the new head.
  */
 private fun swapRunning(name: String, previous: ModuleManifest, now: ModuleManifest) {
     val note = "head v${ModelVersions.numberOf(previous)} → v${ModelVersions.numberOf(now)} (${now.kind ?: "build"}) swapped in; the head before was closed once its answers were done"
@@ -379,7 +379,7 @@ fun readModule(name: String): Pair<File, ModuleManifest>? {
     val dir = registeredDir(name)
     val manifestFile = File(dir, "module.json")
     if (!manifestFile.exists()) {
-        // A text or imported model of that name, or a model file by its path, is not a module and not an error: initMod opens it on its own path
+        // A text or imported model of that name, or a model file by its path, is not a module and not an error: initModel opens it on its own path
         val file = ImportedModels.looksLikePath(name) && ImportedModels.expand(name).exists()
         if (!file && !TextModels.has(name) && !ImportedModels.has(name)) logInternal("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text or imported model; vektor model list shows what is there, vektor hf import <repo> brings one from Hugging Face", LogLevel.ERROR)
         return null
@@ -400,8 +400,8 @@ fun ensureSampleData(): File {
     if (file.isFile) return file
     val rows = mapOf(
         "greeting" to listOf(
-            "hello there", "hi, how are you", "good morning", "hey amie", "good evening to you", "hi there, nice to see you",
-            "hello, anyone home", "greetings", "hey, what's up", "morning", "hello again", "hi amie, you awake",
+            "hello there", "hi, how are you", "good morning", "hey vektor", "good evening to you", "hi there, nice to see you",
+            "hello, anyone home", "greetings", "hey, what's up", "morning", "hello again", "hi vektor, you awake",
             "good afternoon", "howdy", "nice to meet you",
         ),
         "lights" to listOf(
@@ -428,7 +428,7 @@ fun ensureSampleData(): File {
 /**
  * Writes a small fixed intent model named "dummy" (three labels, deterministic weights, one dense layer over the
  * encoder's embedding) unless it already exists, so the Models page always has a component to configure and a
- * script can try `initMod("dummy")` before training anything. Returns the module folder, or null when it could
+ * script can try `initModel("dummy")` before training anything. Returns the module folder, or null when it could
  * not be written.
  */
 fun ensureDummyModule(encoder: String = DEFAULT_ENCODER): File? {
@@ -460,7 +460,7 @@ fun ensureDummyModule(encoder: String = DEFAULT_ENCODER): File? {
 
 private fun dummyDescription(encoder: String) =
     "A fixed three-label head with made-up weights over the ${File(encoder).name} encoder, so the page has a model to configure, " +
-        "serve and validate and a script can try initMod(\"dummy\") before training anything. Its scores are not meaningful; " +
+        "serve and validate and a script can try initModel(\"dummy\") before training anything. Its scores are not meaningful; " +
         "build a model from sample-intents.csv to see real ones."
 
 // The encoder's hidden size from its config.json, which is the width of the embedding a head is trained on
@@ -514,7 +514,7 @@ fun denseStackToOnnx(layers: List<DenseExport>, inputName: String, outputName: S
 
     return Proto().apply {
         varint(1, 8) // ir_version
-        string(2, "amie")
+        string(2, "vektor")
         bytes(7, graph)
         bytes(8, Proto().apply { string(1, ""); varint(2, 13) }.toByteArray()) // opset_import
     }.toByteArray()

@@ -12,9 +12,9 @@ class ScriptScanTest {
     fun theNamesOfTheScriptsCalls() {
         val needs = scan("""
             val name = "intents"
-            val m = initMod(name)
-            amie.initMod("tools.jar")
-            val s = initModOptim("vision")
+            val m = initModel(name)
+            vektor.initModel("tools.jar")
+            val s = initModelOptimized("vision")
             group("weather").vote("x")
             groups.create("fresh", listOf("a", "b"))
             packages.fetch("remote.jar")
@@ -43,22 +43,22 @@ class ScriptScanTest {
     @Test
     fun stringsAndCommentsAreNoCalls() {
         val needs = scan("""
-            // initMod("commented")
-            /* initMod("blocked") /* nested */ initMod("still") */
-            log("initMod(\"quoted\")")
-            val raw = ${q}initMod("raw")${q}
-            val c = '"'; my.initMod("not the api"); val initModel = 1
+            // initModel("commented")
+            /* initModel("blocked") /* nested */ initModel("still") */
+            log("initModel(\"quoted\")")
+            val raw = ${q}initModel("raw")${q}
+            val c = '"'; my.initModel("not the api"); val initModels = 1
         """)
         assertEquals(emptySet(), needs.models)
         assertFalse(needs.usesEncoder)
-        assertTrue(scan("initMod()").usesNer)
+        assertTrue(scan("initModel()").usesNer)
     }
 
     @Test
     fun aNameTheTextCantTellNeedsALineThatSaysIt() {
-        val code = "\n\ninitMod(pick())\ngroup(\"web-\$x\")\nval n = \"web-\" + id\ninitMod(n)"
+        val code = "\n\ninitModel(pick())\ngroup(\"web-\$x\")\nval n = \"web-\" + id\ninitModel(n)"
         val needs = scan(code)
-        assertEquals(listOf(Dynamic("model", "initMod(…)", 3), Dynamic("group", "group(…)", 4), Dynamic("model", "initMod(…)", 6)), needs.dynamic)
+        assertEquals(listOf(Dynamic("model", "initModel(…)", 3), Dynamic("group", "group(…)", 4), Dynamic("model", "initModel(…)", 6)), needs.dynamic)
         val told = scan("// export: model intents\n// export: group web\n// export: file a.csv\n// export: package p.jar\n// export: template t\n$code")
         assertEquals(emptyList(), told.dynamic)
         assertEquals(setOf("intents"), told.models)
@@ -78,9 +78,9 @@ class ScriptScanTest {
 
     @Test
     fun whatATemplateReachesIsAdded() {
-        val both = scan("initMod(\"a\")").plus(scan("initMod(\"b\"); initMod(pick()); packages.available()"), "nightly")
+        val both = scan("initModel(\"a\")").plus(scan("initModel(\"b\"); initModel(pick()); packages.available()"), "nightly")
         assertEquals(setOf("a", "b"), both.models)
-        assertEquals("initMod(…) in template 'nightly'", both.dynamic.single().call)
+        assertEquals("initModel(…) in template 'nightly'", both.dynamic.single().call)
         assertTrue(both.usesNetwork)
     }
 }

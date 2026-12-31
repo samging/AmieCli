@@ -10,35 +10,35 @@ Add your own functionality (backend service) Vektor can use jars (they’re defi
 #### Build 
 
 Runs on JDK 25.
-`install.sh` searches variables (`AMIE_JAVA_HOME`, `JAVA_HOME`, the
+`install.sh` searches variables (`VEKTOR_JAVA_HOME`, `JAVA_HOME`, the
 Mac's `java_home`, Homebrew, sdkman, `/usr/lib/jvm`).
 
 ```bash
-./gradlew :amie:installDist      # the distribution under amie/build/install/amie
+./gradlew :vektor:installDist      # the distribution under vektor/build/install/vektor
 ./gradlew test                   # the tests of the engine and the command line; no model or network needed
-./gradlew coverage               # the same, then the coverage report in amie/build/reports/jacoco and its least allowed
-amie/install.sh                  # builds and installs it: ~/.local/lib/amie, ~/.local/bin/vektor
+./gradlew coverage               # the same, then the coverage report in vektor/build/reports/jacoco and its least allowed
+vektor/install.sh                  # builds and installs it: ~/.local/lib/vektor, ~/.local/bin/vektor
 bin/vektor --version               # from the checkout: builds when the sources change, then runs
 ```
 
-`amie/install.sh --prefix /usr/local, --no-build and --uninstall are the other forms.
+`vektor/install.sh --prefix /usr/local, --no-build and --uninstall are the other forms.
 ```bash
 vektor # after successful installation should prompt something like
 ```
 <img width="1756" height="662" alt="gitImg" src="https://github.com/user-attachments/assets/eba3d2c0-9d15-42f0-9058-6af7adf9d311" />
 
 #### If implementing pipelining: 
-The intent models need the encoder models: `scripts/setup.sh` downloads them, and `AMIE_MODELS_DIR` points
+The intent models need the encoder models: `scripts/setup.sh` downloads them, and `VEKTOR_MODELS_DIR` points
 at another copy.
 
 #### Convert a model
 
 ```kotlin
-val gemma = initModOptim(importFromHub("unsloth/gemma-3-270m-it-GGUF"))    // GGUF to ExecuTorch, once, then opened
+val gemma = initModelOptimized(importFromHuggingFace("unsloth/gemma-3-270m-it-GGUF"))  // GGUF to ExecuTorch, once, then opened
 gemma.answer("What is the capital of France?")
 
-val coreml = convertMod(File("model.onnx"), vektor.convert.MLPACKAGE, output = File("out"))
-initMod(coreml.file)
+val coreml = convertModel(File("model.onnx"), vektor.convert.MLPACKAGE, output = File("out"))
+initModel(coreml.file)
 ```
 
 From ONNX, `.pt2`, TorchScript `.pt` and GGUF to `PTE`, `PT2`, `MLPACKAGE` and `AOTI`, each checked against its source.
@@ -52,7 +52,7 @@ with sizes and answer times.
 ```bash
 vektor :docs # OR:
 ```
-[amie/README.md](amie/README.md) guide: every command line, the prompt, the scripting functions, the
+[vektor/README.md](vektor/README.md) guide: every command line, the prompt, the scripting functions, the
 exit codes. `vektor docs` opens the learn book, chapter by chapter from the first line to a model served.
 
 
@@ -63,7 +63,7 @@ Whole projects in [examples/](examples), each with a README and a `setup.sh` tha
 
 The commands: `run`, `new`, `example`, `model`, `group`, `package`, `env`, `template`, `project`, `session`, `hf`
 (Hugging Face) and `docs`, the learn book. Everything Vektor reads or writes is in the AMP folder: `--amp`, else.
-`AMIE_AMP_DIR`, else the user's data folder (`~/Library/Application Support/amie pilot/AMP` on a Mac).
+`VEKTOR_AMP_DIR`, else the user's data folder (`~/Library/Application Support/Vektor/AMP` on a Mac).
 
 
 Under the [Apache License 2.0](LICENSE).

@@ -10,7 +10,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The models a program needs, described in a JSON file, which `importFromHub(File)` brings in:
+ * The models a program needs, described in a JSON file, which `importFromHuggingFace(File)` brings in:
  *
  * ```json
  * {"models": [
@@ -19,7 +19,7 @@ import java.io.IOException
  *     "owner/other"
  * ]}
  * ```
- * The list alone, without `models` around it, is read too. `repo` is what importFromHub takes, an address when one file or
+ * The list alone, without `models` around it, is read too. `repo` is what importFromHuggingFace takes, an address when one file or
  * revision is meant; `name` is the folder's name, the repo's own without it. Anything else in there is refused, so that a
  * key written wrong is not passed over.
  */

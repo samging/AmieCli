@@ -11,7 +11,7 @@ import kotlin.test.*
 /** The env of a script: what it declares, read before it runs, and which packages that makes. Every package is one written into the cache here, so nothing is downloaded */
 class EnvironmentTest {
     private val stamp = System.nanoTime()
-    private val group = "amie.test$stamp"
+    private val group = "vektor.test$stamp"
     private val name = "env $stamp"
     private val cache = File(envRoot, "caches/modules-2/files-2.1/$group")
     private val said = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -43,11 +43,11 @@ class EnvironmentTest {
 
     @Test
     fun whatAScriptDeclares() {
-        assertEquals(EnvPlan("prod", "ci", listOf("a:b:1", "x.jar")), EnvPlan.scan("amie.import(SettingsEnv(\"prod\", \"ci\"))\nimport(\"a:b:1\"); amie.implementation(\"x.jar\")\ndependency(\"a:b:1\")\nmy.import(\"c:d:1\")"))
+        assertEquals(EnvPlan("prod", "ci", listOf("a:b:1", "x.jar")), EnvPlan.scan("vektor.import(SettingsEnv(\"prod\", \"ci\"))\nimport(\"a:b:1\"); vektor.implementation(\"x.jar\")\ndependency(\"a:b:1\")\nmy.import(\"c:d:1\")"))
         assertEquals(EnvPlan("e", "p", emptyList()), EnvPlan.scan("environment(SettingsEnv(activeProfile = \"p\", envName = \"e\"))"))
         assertEquals(EnvPlan(DEFAULT_ENV, DEFAULT_PROFILE, emptyList()), EnvPlan.scan("log(1)"))
         assertEquals("environment(SettingsEnv(\"new\", \"ci\"))\nlog(1)", EnvPlan.withEnv("environment(SettingsEnv(\"old\", \"ci\"))\nlog(1)", "new"))
-        assertEquals("environment(SettingsEnv(\"new\"))\nlog(1)", EnvPlan.withEnv("amie.import(SettingsEnv(\"old\"))\nlog(1)", "new"))
+        assertEquals("environment(SettingsEnv(\"new\"))\nlog(1)", EnvPlan.withEnv("vektor.import(SettingsEnv(\"old\"))\nlog(1)", "new"))
         assertEquals("// a script\n\nenvironment(SettingsEnv(\"new\"))\nlog(1)", EnvPlan.withEnv("// a script\n\nlog(1)", "new"))
         assertTrue(EnvPlan.namesEnv("environment(SettingsEnv(\"a\"))") && !EnvPlan.namesEnv("log(1)"))
         assertFailsWith<IllegalArgumentException> { Coordinate.parse("a:b") }

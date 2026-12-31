@@ -1,7 +1,7 @@
 package org.example.project.components.terminal.window.controller.modules
 
 /**
- * An ort block without its block yet, what `ortStatic("sentiment")` alone gives: `val model by ortStatic("sentiment").lazy { initMod("sst2") }`
+ * An ort block without its block yet, what `ortStatic("sentiment")` alone gives: `val model by ortStatic("sentiment").lazy { initModel("sst2") }`
  */
 class OrtLater internal constructor(private val scope: Scope) {
     internal interface Scope {

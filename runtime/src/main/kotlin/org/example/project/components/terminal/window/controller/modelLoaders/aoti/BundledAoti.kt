@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * The models a bundle carries on the aoti runtime, by name: each one's compiled package and its labels, as the bundle's
- * `AMP/aoti.json` names them, relative to AMP. A bundle's runner installs them before its script runs, and `initMod` then
+ * `AMP/aoti.json` names them, relative to AMP. A bundle's runner installs them before its script runs, and `initModel` then
  * opens the package as it is, instead of finding it by hashing the ONNX file it was compiled from, which the bundle doesn't carry.
  */
 object BundledAoti {

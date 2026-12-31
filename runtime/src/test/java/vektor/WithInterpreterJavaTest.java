@@ -1,8 +1,8 @@
 package vektor;
 
-import org.example.project.components.terminal.initMod.JavaFixtures;
+import org.example.project.components.terminal.initModel.JavaFixtures;
 import ai.onnxruntime.OnnxTensor;
-import org.amie.api.VInterp;
+import org.vektor.api.VInterp;
 import vektor.InteractionModel;
 import org.junit.Test;
 
@@ -22,16 +22,16 @@ public class WithInterpreterJavaTest {
     @Test
     public void theOptionsComeAfterTheBlock() throws Exception {
         JavaFixtures.model("wi-java");
-        String plain = withInterpreter(amie -> amie.initMod("wi-java").predict("0.1 0.2 0.3 0.4"));
+        String plain = withInterpreter(vektor -> vektor.initModel("wi-java").predict("0.1 0.2 0.3 0.4"));
         String[] args = {"--threads", "2"};
-        String given = withInterpreter(amie -> amie.initMod("wi-java").predict("0.1 0.2 0.3 0.4"), args);
+        String given = withInterpreter(vektor -> vektor.initModel("wi-java").predict("0.1 0.2 0.3 0.4"), args);
         assertTrue(plain + " and " + given, JavaFixtures.getLabels().contains(plain) && plain.equals(given));
     }
 
     @Test
     public void theOtherCallsAreStaticMethods() throws Exception {
         JavaFixtures.model("wi-java-open");
-        try (InteractionModel model = vektor.initMod("wi-java-open", "--threads", "2")) {
+        try (InteractionModel model = vektor.initModel("wi-java-open", "--threads", "2")) {
             assertTrue(JavaFixtures.getLabels().contains(model.predict("0.1 0.2 0.3 0.4")));
             assertFalse(vektor.sessions().isEmpty());
         }
@@ -42,7 +42,7 @@ public class WithInterpreterJavaTest {
     public void tensorsAreOnnxRuntimesOwn() throws Exception {
         JavaFixtures.model("wi-java-tensor");
         Map<String, OnnxTensor> out;
-        try (InteractionModel model = vektor.initMod("wi-java-tensor"); OnnxTensor in = tensorOf(new float[]{0.1f, 0.2f, 0.3f, 0.4f}, 1, 4)) {
+        try (InteractionModel model = vektor.initModel("wi-java-tensor"); OnnxTensor in = tensorOf(new float[]{0.1f, 0.2f, 0.3f, 0.4f}, 1, 4)) {
             out = model.run(Map.of("input", in));
             assertEquals("the input stays the caller's", 0.1f, floats(in)[0], 0f);
         }
@@ -52,9 +52,9 @@ public class WithInterpreterJavaTest {
     }
 
     @Test
-    public void convertModTakesTheEnum() {
-        var refused = org.junit.Assert.assertThrows(IllegalArgumentException.class, () -> withInterpreter(amie ->
-                amie.convertMod("nothing-of-that-name", convert.PTE, null, null, "xnnpack", "float32", 128)));
+    public void convertModelTakesTheEnum() {
+        var refused = org.junit.Assert.assertThrows(IllegalArgumentException.class, () -> withInterpreter(vektor ->
+                vektor.convertModel("nothing-of-that-name", convert.PTE, null, null, "xnnpack", "float32", 128)));
         assertTrue(refused.getMessage(), refused.getMessage().contains("no model of that name"));
     }
 }

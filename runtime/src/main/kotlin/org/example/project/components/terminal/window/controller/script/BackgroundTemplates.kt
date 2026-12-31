@@ -409,7 +409,7 @@ class TemplateDelegate internal constructor(private val start: () -> TemplateRun
 }
 
 /**
- * What a background run gets as `amie`: the script API of [parent], with the console lines carrying the template's
+ * What a background run gets as `vektor`: the script API of [parent], with the console lines carrying the template's
  * name, input and output on the run's channels, and every line a place where a cancelled run stops. Members `by parent`
  * reach the parent's own log, so info, error and data are sent back through this one. The console's interpreter keeps
  * one for all its lines and points [run] at the line running now (ConsoleSession).
@@ -681,7 +681,7 @@ object TemplateRuns {
         val compiled = compiledTemplates
         // A typed line goes to the console's interpreter as it was typed, after the header it was given once
         val typedLine = run.typed && compiled == null
-        val assembled = if (typedLine) code else assembleScript(code, providedAmie = compiled != null)
+        val assembled = if (typedLine) code else assembleScript(code, providedVektor = compiled != null)
         val outcome = try {
             val loader = run.env.classLoader(ScriptEngineCache.classLoader)
             if (typedLine) {

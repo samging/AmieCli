@@ -86,7 +86,7 @@ internal object FeedTranslator : NoBatchifyTranslator<Feeds, Outputs> {
 }
 
 /**
- * A TorchScript or TensorFlow model run by its DJL engine, with initMod's interface: [inference] takes text when a
+ * A TorchScript or TensorFlow model run by its DJL engine, with initModel's interface: [inference] takes text when a
  * `tokenizer.json` is next to it (or in a folder of [homes]) and answers `label:score` lines with the labels of its
  * `config.json`, else numbers separated by commas; [run] takes tensors. It holds the engine's model, one predictor and
  * the tokenizer, all native, which [close] gives back once the runs in flight are done. Listed on the Sessions tab

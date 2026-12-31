@@ -33,16 +33,26 @@ class ExamplesCompileTest {
         val block = Regex("""\bort(?:Closable|Static|Required|Limited|Async)\b *(?:\([^()\n]*\))?(?:\.lazy)? *\{""")
         val delegated = Regex("""\bfun (?:<\w+> )?\w+\(.*\)(?:: [\w<>?, ]+)? = $|\bval \w+(?:: [\w<>?, ]+)? by (?:[\w.]+(?:\(\))?\.)?$""")
         val texts = SandboxExamples.all.associate { it.title to it.code } +
-            listOf("README.md", "amie/README.md", "amie/learn/index.html").associateWith { File("../$it").readText().replace("&quot;", "\"") }
+            listOf("README.md", "vektor/README.md", "vektor/learn/index.html").associateWith { File("../$it").readText().replace("&quot;", "\"") }
         val others = texts.flatMap { (name, text) ->
             text.lines().withIndex().flatMap { (i, line) -> block.findAll(line).filterNot { delegated.containsMatchIn(line.take(it.range.first)) }.map { "$name:${i + 1}: ${line.trim()}" } }
         }
         assertEquals("", others.joinToString("\n"))
     }
 
+    /** The name the program had before is only in its repositories' addresses */
+    @Test
+    fun `the docs call the program Vektor`() {
+        val texts = SandboxExamples.all.associate { it.title to it.code } + listOf("README.md", "vektor/README.md", "vektor/learn/index.html").associateWith { File("../$it").readText() }
+        val others = texts.flatMap { (name, text) ->
+            text.lines().withIndex().filter { (_, line) -> line.replace(Regex("Amie(?:Cli|Conversion)\\b|samging/amie-packages"), "").contains("amie", ignoreCase = true) }.map { "$name:${it.index + 1}: ${it.value.trim()}" }
+        }
+        assertEquals("", others.joinToString("\n"))
+    }
+
     @Test
     fun `the scripts of the learn book compile`() {
-        val book = File("../amie/learn/index.html").readText()
+        val book = File("../vektor/learn/index.html").readText()
         val scripts = Regex("""<h4 id="style-script-\d+">(.*?)</h4>\s*<pre>(.*?)</pre>""", RegexOption.DOT_MATCHES_ALL).findAll(book)
             .associate { it.groupValues[1] to it.groupValues[2].replace("&quot;", "\"").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&") }
         assertTrue(scripts.size >= 8, "${scripts.keys}")

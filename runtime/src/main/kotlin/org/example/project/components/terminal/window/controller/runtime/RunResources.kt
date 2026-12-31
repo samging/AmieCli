@@ -155,7 +155,7 @@ internal class RunMeter(
     // The newest reading, whatever it was taken for: what the strip and the Sessions tab show while the run goes
     @Volatile private var latest: RunSample? = null
     @Volatile private var open: List<String>? = null
-    private val thread = Thread(::measure, "amie-run-meter").apply { isDaemon = true }
+    private val thread = Thread(::measure, "vektor-run-meter").apply { isDaemon = true }
 
     fun start(): RunMeter = apply {
         live += this

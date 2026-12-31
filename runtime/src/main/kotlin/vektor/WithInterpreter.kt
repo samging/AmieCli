@@ -2,9 +2,9 @@
 
 package vektor
 
-import org.amie.api.AmieBlock
-import org.amie.api.InterpreterArguments
-import org.amie.api.VInterp
+import org.vektor.api.VektorBlock
+import org.vektor.api.InterpreterArguments
+import org.vektor.api.VInterp
 import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.script.ScriptLogger
 import java.io.File
@@ -18,7 +18,7 @@ import java.util.function.Consumer
  * import vektor.withInterpreter
  *
  * fun main() = withInterpreter {
- *     println(initMod("sst2").predict("I love it"))
+ *     println(initModel("sst2").predict("I love it"))
  * }
  * ```
  *
@@ -40,83 +40,83 @@ import java.util.function.Consumer
 fun <T> withInterpreter(vararg arguments: String, block: ScriptLogger.() -> T): T =
     VInterp.within(InterpreterArguments.parse(arguments.asList())) { it.block() }
 
-/** The same for Java, the options after the block: `withInterpreter(amie -> amie.initMod("sst2").predict(text), "--gpu")` */
+/** The same for Java, the options after the block: `withInterpreter(vektor -> vektor.initModel("sst2").predict(text), "--gpu")` */
 @Throws(Exception::class)
-fun <T> withInterpreter(block: AmieBlock<T>, vararg arguments: String): T =
+fun <T> withInterpreter(block: VektorBlock<T>, vararg arguments: String): T =
     VInterp.within(InterpreterArguments.parse(arguments.asList())) { block.run(it) }
 
-// The rest of the interpreter for a program that needs no block, called by the library's name: `vektor.initMod("sst2")`, in
+// The rest of the interpreter for a program that needs no block, called by the library's name: `vektor.initModel("sst2")`, in
 // Kotlin with no import, in Java with `import vektor.vektor`
 
 /**
- * The model [name] names (in AMP/models), opened as a script's initMod opens
- * it: tested the first time and marked as checked in AMP/models/checks.json, and from then on opened as [openMod] does. It
- * stays open until it is closed: `vektor.initMod("sst2").use { println(it.predict("I love it")) }`.
+ * The model [name] names (in AMP/models), opened as a script's initModel opens
+ * it: tested the first time and marked as checked in AMP/models/checks.json, and from then on opened as [openModel] does. It
+ * stays open until it is closed: `vektor.initModel("sst2").use { println(it.predict("I love it")) }`.
  *
  * [arguments] are the options of [withInterpreter] that say how a model runs: `--gpu`, `--threads N` and `--amp DIR`
  */
-fun initMod(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initMod(name) }
+fun initModel(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModel(name) }
 
-/** The same for a model file or folder: `vektor.initMod(File("model.onnx"))` */
-fun initMod(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initMod(model) }
+/** The same for a model file or folder: `vektor.initModel(File("model.onnx"))` */
+fun initModel(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModel(model) }
 
 /**
  * The model [name] names, opened without a test: only one marked as checked, whose files are still the ones that were. Any
- * other is refused; [initMod] checks it. The [arguments] are [initMod]'s
+ * other is refused; [initModel] checks it. The [arguments] are [initModel]'s
  */
-fun openMod(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openMod(name) }
+fun openModel(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModel(name) }
 
-/** The same for a model file or folder: `vektor.openMod(File("model.onnx"))` */
-fun openMod(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openMod(model) }
+/** The same for a model file or folder: `vektor.openModel(File("model.onnx"))` */
+fun openModel(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModel(model) }
 
-/** [initMod] on ExecuTorch when the model converts (kept converted), else on ONNX Runtime: a script's initModOptim */
-fun initModOptim(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptim(name) }
+/** [initModel] on ExecuTorch when the model converts (kept converted), else on ONNX Runtime: a script's initModelOptimized */
+fun initModelOptimized(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(name) }
 
-/** The same for a model file or folder: `vektor.initModOptim(File("model.onnx"))` */
-fun initModOptim(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptim(model) }
+/** The same for a model file or folder: `vektor.initModelOptimized(File("model.onnx"))` */
+fun initModelOptimized(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(model) }
 
-/** What [initModOptim] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
-fun openModOptim(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModOptim(name) }
+/** What [initModelOptimized] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
+fun openModelOptimized(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(name) }
 
-/** The same for a model file or folder: `vektor.openModOptim(File("model.onnx"))` */
-fun openModOptim(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModOptim(model) }
+/** The same for a model file or folder: `vektor.openModelOptimized(File("model.onnx"))` */
+fun openModelOptimized(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(model) }
 
 /**
  * The model [name] names, opened with no check at all: no test, and no look at the mark, so also one that failed or whose test
  * crashed. For a model you know is fine; it asks nothing and marks nothing
  */
-fun initModForce(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModForce(name) }
+fun initModelForce(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelForce(name) }
 
-/** The same for a model file or folder: `vektor.initModForce(File("model.onnx"))` */
-fun initModForce(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModForce(model) }
+/** The same for a model file or folder: `vektor.initModelForce(File("model.onnx"))` */
+fun initModelForce(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelForce(model) }
 
-/** [initModOptim] with no check at all: its program is neither compared with its source nor tested */
-fun initModOptimForce(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptimForce(name) }
+/** [initModelOptimized] with no check at all: its program is neither compared with its source nor tested */
+fun initModelOptimizedForce(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(name) }
 
-/** The same for a model file or folder: `vektor.initModOptimForce(File("model.onnx"))` */
-fun initModOptimForce(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptimForce(model) }
+/** The same for a model file or folder: `vektor.initModelOptimizedForce(File("model.onnx"))` */
+fun initModelOptimizedForce(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(model) }
 
 /**
  * The Hugging Face [repo] (owner/name or its address) imported into AMP/models as [name], the repo's own when blank;
  * nothing downloaded when it is there already. Answers the name to open it by
  */
 @JvmOverloads
-fun importFromHub(repo: String, name: String = ""): String = VInterp.importFromHub(repo, name)
+fun importFromHuggingFace(repo: String, name: String = ""): String = VInterp.importFromHuggingFace(repo, name)
 
 /**
- * The models the JSON file [models] describes, each imported as above, `vektor.importFromHub(File("models.json"))`; the names to
+ * The models the JSON file [models] describes, each imported as above, `vektor.importFromHuggingFace(File("models.json"))`; the names to
  * open them by, in the file's order:
  *
  * ```json
@@ -124,7 +124,7 @@ fun importFromHub(repo: String, name: String = ""): String = VInterp.importFromH
  * ```
  * One that can't be had doesn't keep the rest from coming in: the exception at the end names every one that is missing
  */
-fun importFromHub(models: File): List<String> = VInterp.importFromHub(models)
+fun importFromHuggingFace(models: File): List<String> = VInterp.importFromHuggingFace(models)
 
 /** Uses [folder] as the AMP folder: only before anything else used Vektor, one per process */
 fun useAmp(folder: File) = VInterp.useAmp(folder)

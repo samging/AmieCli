@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
  * one timer the timed and required scopes share.
  *
  * The block in force belongs to the thread: blocks nest, the innermost decides, and work another thread does inside
- * a block is not tracked, so it stays open like a bare initMod, which is the safe direction. A template started in
+ * a block is not tracked, so it stays open like a bare initModel, which is the safe direction. A template started in
  * a block is the exception, since it is the script's own work carried on elsewhere: its thread starts inside that
  * block ([carrying]), what it opens is the block's, and when an ortClosable block ends the templates started in it
  * end first ([startedIn]), then what they and the block opened is closed. An ortAsync block is the same on a thread
@@ -138,7 +138,7 @@ object OrtScopes {
         }
     }
 
-    /** A model's session from initMod; [new] is whether this call opened it */
+    /** A model's session from initModel; [new] is whether this call opened it */
     internal fun opened(session: ModelSession, new: Boolean): ModelSession = session.also {
         admit(new, it, "model ${it.name} #${it.id}", SessionControls(it::close, { it.closed }, runCount = { it.runs }, isBusy = { it.running > 0 }))
     }
@@ -148,7 +148,7 @@ object OrtScopes {
         admit(new, it, "group ${it.name} #${it.id}", SessionControls(it::close, { it.closed }, runCount = { it.runs }, isBusy = { it.running > 0 }))
     }
 
-    /** A package session, which is new on every initMod, or a speech model's, which [new] says */
+    /** A package session, which is new on every initModel, or a speech model's, which [new] says */
     internal fun opened(session: JarPackageSession, new: Boolean = true): JarPackageSession = session.also {
         admit(new, it, "${if (it.speechModel == null) "package" else "speech model"} ${it.shownName} #${it.id}",
             SessionControls(it::close, { it.closed }, runCount = { it.runs }, isBusy = { it.running > 0 }))
@@ -165,7 +165,7 @@ object OrtScopes {
     }
 
     /**
-     * A model on a native runtime (ExecuTorch from initModOptim, CoreML or AOTI from initMod); [new] is whether this
+     * A model on a native runtime (ExecuTorch from initModelOptimized, CoreML or AOTI from initModel); [new] is whether this
      * call opened it, since a program is open once, as a model's session is. It holds no ORT session
      */
     internal fun opened(model: NativeModel, new: Boolean): NativeModel = model.also {
@@ -254,7 +254,7 @@ object OrtScopes {
             .mapNotNull { (owner, owned) -> (owner as? OrtScope)?.takeIf { it.keeps }?.let { it to owned } }
             .map { (scope, owned) -> "${scope.name}: ${owned.joinToString { it.label }}${scope.printNote}" }
         logInternal(
-            if (lines.isEmpty()) "ortScopes: nothing is kept; val m by ortStatic(\"name\") { initMod(\"x\") } keeps what it opens"
+            if (lines.isEmpty()) "ortScopes: nothing is kept; val m by ortStatic(\"name\") { initModel(\"x\") } keeps what it opens"
             else "ortScopes (${lines.size}):\n" + lines.joinToString("\n") { "  $it" }
         )
         return lines

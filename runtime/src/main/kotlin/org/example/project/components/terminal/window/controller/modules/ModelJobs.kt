@@ -135,17 +135,17 @@ object ModelJobs {
 
     private val ids = AtomicInteger()
     private val threads = AtomicInteger()
-    private val pool = Executors.newCachedThreadPool { Thread(it, "amie-model-job-${threads.incrementAndGet()}").apply { isDaemon = true } }
+    private val pool = Executors.newCachedThreadPool { Thread(it, "vektor-model-job-${threads.incrementAndGet()}").apply { isDaemon = true } }
     private val working = LinkedHashSet<ModelJob>()
 
     // Oldest first, and a cancel takes one out of the middle without going through the rest
     private val waiting = LinkedHashSet<ModelJob>()
 
-    /** `-Damie.model.jobs=N`, else half the cores, one at least */
+    /** `-Dvektor.model.jobs=N`, else half the cores, one at least */
     internal fun limitFor(property: String?, cores: Int): Int = property?.trim()?.toIntOrNull()?.takeIf { it > 0 } ?: (cores / 2).coerceAtLeast(1)
 
     /** How many answers run at once; the tests set it */
-    @Volatile internal var limit: Int = limitFor(System.getProperty("amie.model.jobs"), Runtime.getRuntime().availableProcessors())
+    @Volatile internal var limit: Int = limitFor(System.getProperty("vektor.model.jobs"), Runtime.getRuntime().availableProcessors())
 
     /** What runs and what waits, the first to go first */
     val active: List<ModelJob> @Synchronized get() = working.toList() + waiting

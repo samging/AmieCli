@@ -42,7 +42,7 @@ class AotiVectorModel internal constructor(
     val busy: Boolean get() = running > 0
 
     private fun <T> locked(block: () -> T): T = synchronized(lock) {
-        check(!closed) { "'$name' is closed; initMod it again" }
+        check(!closed) { "'$name' is closed; initModel it again" }
         running++
         try {
             runs++

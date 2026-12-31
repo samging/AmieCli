@@ -4,8 +4,8 @@ import vektor.floats
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.initModOptim.InitModOptim
-import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.window.controller.huggingFace.HfFile
 import org.example.project.components.terminal.window.controller.huggingFace.HfListing
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.Photo
@@ -132,19 +132,19 @@ class PictureTest {
         assertEquals(listOf("gemma-Q8_0.gguf"), files("gemma-Q8_0.gguf", "mmproj-gemma-f16.gguf"), "one that isn't read is no download")
     }
 
-    /** The whole way: AMIE_TEST_PICTURE_GGUF, a GGUF with its projector beside it, reads AMIE_TEST_PICTURE (several between ;) and says of the first AMIE_TEST_PICTURE_SAYS */
+    /** The whole way: VEKTOR_TEST_PICTURE_GGUF, a GGUF with its projector beside it, reads VEKTOR_TEST_PICTURE (several between ;) and says of the first VEKTOR_TEST_PICTURE_SAYS */
     @Test
     fun aPictureIsReadOptIn() {
-        val path = System.getenv("AMIE_TEST_PICTURE_GGUF")?.takeIf { File(it).isFile }
-        assumeTrue("AMIE_TEST_PICTURE_GGUF names no .gguf; set it to run this", path != null)
-        val opened = InitModOptim.open(path!!, say = ::println) as Optimized.TextOnExecuTorch
+        val path = System.getenv("VEKTOR_TEST_PICTURE_GGUF")?.takeIf { File(it).isFile }
+        assumeTrue("VEKTOR_TEST_PICTURE_GGUF names no .gguf; set it to run this", path != null)
+        val opened = InitModelOptimized.open(path!!, say = ::println) as Optimized.TextOnExecuTorch
         opened.session.use { model ->
-            val pictures = System.getenv("AMIE_TEST_PICTURE").split(";")
+            val pictures = System.getenv("VEKTOR_TEST_PICTURE").split(";")
             for (ask in pictures + "Say hello.") {
                 val began = System.nanoTime()
                 val answer = model.inference(ask).single()
                 println("ANSWER in ${(System.nanoTime() - began) / 1_000_000} ms:\n$answer")
-                if (ask == pictures.first()) System.getenv("AMIE_TEST_PICTURE_SAYS")?.split("|")?.forEach { assertTrue(it in answer, "\"$it\" isn't in the answer") }
+                if (ask == pictures.first()) System.getenv("VEKTOR_TEST_PICTURE_SAYS")?.split("|")?.forEach { assertTrue(it in answer, "\"$it\" isn't in the answer") }
             }
         }
         assertTrue(ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, File(path).nameWithoutExtension).resolve(PictureRules.FILE).isFile)

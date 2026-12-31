@@ -10,8 +10,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import modelrt.convert.MergedOnnx
-import org.example.project.components.terminal.initModOptim.InitModOptim
-import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import java.io.File
@@ -22,13 +22,13 @@ import java.security.MessageDigest
 import java.time.Instant
 
 /**
- * ONNX models merged into one, only when initModOptim runs them (an 8-bit one on ONNX Runtime, where it keeps it): each model first, then the merged one, which is made
+ * ONNX models merged into one, only when initModelOptimized runs them (an 8-bit one on ONNX Runtime, where it keeps it): each model first, then the merged one, which is made
  * in a folder of its own and put in place once it passed. `<output>.json` beside it records the merge, each model
  * under a key of its own:
  *
  * ```
- * { "merged": { "file", "sha256", "createdAt", "how", "nodes", "inputs", "outputs", "initModOptim" },
- *   "models": { "<key>": { "file", "sha256", "bytes", "initModOptim", "order", "prefix", "nodes": { "first", "count" },
+ * { "merged": { "file", "sha256", "createdAt", "how", "nodes", "inputs", "outputs", "initModelOptimized" },
+ *   "models": { "<key>": { "file", "sha256", "bytes", "initModelOptimized", "order", "prefix", "nodes": { "first", "count" },
  *                          "inputs": { "<name>": { "name", "type", "from": { "model", "output" } } }, "outputs": ..., "models",
  *                          "debugParams": { "one": [] }, "checkRules": {} } } }
  * ```
@@ -37,7 +37,7 @@ import java.time.Instant
  * was merged itself brings its own record's `models`.
  */
 object OnnxMerges {
-    /** How initModOptim ran a model: on [runtime], or not at all for [problem] */
+    /** How initModelOptimized ran a model: on [runtime], or not at all for [problem] */
     class Ran(val runtime: String, val problem: String? = null)
 
     /** A model to merge: [file], and the [name] it was asked for by */
@@ -58,7 +58,7 @@ object OnnxMerges {
      */
     fun merge(
         parts: List<Part>, output: File, how: How = How(), say: (String) -> Unit = {},
-        optim: (File) -> Ran = { file -> initModOptim(file, say) },
+        optim: (File) -> Ran = { file -> initModelOptimized(file, say) },
         join: (List<Path>, Path, How, List<String>) -> MergedOnnx = { models, out, h, keys ->
             ModelConversions.pipeline.converters.mergeOnnx(models, out, h.connect, h.parallel, h.shareInputs, false, keys)
         },
@@ -74,10 +74,10 @@ object OnnxMerges {
         // The same file twice (two branches of one model) is tried once
         val ran = LinkedHashMap<File, Ran>()
         val failed = parts.distinctBy { it.file.canonicalFile }.mapNotNull { part ->
-            say("trying ${part.name} with initModOptim")
+            say("trying ${part.name} with initModelOptimized")
             optim(part.file).also { ran[part.file.canonicalFile] = it }.problem?.let { "${part.name}: $it" }
         }
-        if (failed.isNotEmpty()) throw Refused("Not merged, initModOptim can't run\n" + failed.joinToString("\n") { "  $it" })
+        if (failed.isNotEmpty()) throw Refused("Not merged, initModelOptimized can't run\n" + failed.joinToString("\n") { "  $it" })
 
         val keys = keys(parts)
         model.parentFile.mkdirs()
@@ -85,9 +85,9 @@ object OnnxMerges {
         try {
             val made = File(staging, model.name)
             val merged = join(parts.map { it.file.toPath() }, made.toPath(), how, keys)
-            say("trying the merged model with initModOptim")
+            say("trying the merged model with initModelOptimized")
             val whole = optim(made)
-            whole.problem?.let { throw Refused("Merged but not kept, initModOptim can't run the merged model: $it") }
+            whole.problem?.let { throw Refused("Merged but not kept, initModelOptimized can't run the merged model: $it") }
             File(staging, record.name).writeText(json.encodeToString(JsonElement.serializer(), recordFor(parts, keys, made, model, how, merged, whole.runtime) { ran.getValue(it.canonicalFile).runtime }))
             if (record.isFile) carryOver(record, File(staging, record.name))
             if (how.overwrite) data.delete()
@@ -114,7 +114,7 @@ object OnnxMerges {
 
     private fun recordFor(parts: List<Part>, keys: List<String>, made: File, model: File, how: How, merged: MergedOnnx, runtime: String, runtimeOf: (File) -> String): JsonObject {
         val models = keys.zip(parts).associate { (key, part) ->
-            val own = linkedMapOf<String, Any?>("file" to part.file.absoluteFile.normalize().path, "sha256" to sha256(part.file), "bytes" to part.file.length(), "initModOptim" to runtimeOf(part.file))
+            val own = linkedMapOf<String, Any?>("file" to part.file.absoluteFile.normalize().path, "sha256" to sha256(part.file), "bytes" to part.file.length(), "initModelOptimized" to runtimeOf(part.file))
             own += merged.models.getValue(key)
             // What it was merged from itself, when its record is still its own
             earlier(part.file, own["sha256"] as String)?.let { own["models"] = it }
@@ -126,7 +126,7 @@ object OnnxMerges {
             linkedMapOf(
                 "merged" to linkedMapOf(
                     "file" to model.name, "sha256" to sha256(made), "createdAt" to Instant.now().toString(), "how" to if (how.parallel) "parallel" else "chain",
-                    "nodes" to merged.nodes, "inputs" to merged.inputs, "outputs" to merged.outputs, "initModOptim" to runtime,
+                    "nodes" to merged.nodes, "inputs" to merged.inputs, "outputs" to merged.outputs, "initModelOptimized" to runtime,
                 ),
                 "models" to models,
             ),
@@ -171,11 +171,11 @@ object OnnxMerges {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** How initModOptim runs [file]; the model it opened is closed again */
-    private fun initModOptim(file: File, say: (String) -> Unit): Ran = try {
-        when (val answer = InitModOptim.open(file.path, say = say)) {
+    /** How initModelOptimized runs [file]; the model it opened is closed again */
+    private fun initModelOptimized(file: File, say: (String) -> Unit): Ran = try {
+        when (val answer = InitModelOptimized.open(file.path, say = say)) {
             is Optimized.OnExecuTorch -> { answer.model.close(); Ran("executorch") }
-            // One it keeps there never ran yet: it is opened and checked as initMod does
+            // One it keeps there never ran yet: it is opened and checked as initModel does
             is Optimized.OnOnnxRuntime -> if (!answer.kept) Ran(ORT, answer.reasons.joinToString("; ")) else {
                 val target = ModelChecks.targetOf(file.path)!!
                 ModelChecks.refuseIfFailed(target)
