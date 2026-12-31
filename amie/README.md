@@ -87,8 +87,8 @@ takes text through its `tokenizer.json`, padded or cut to that length. `backend`
 as its source does (ONNX on ONNX Runtime, a `.pt2` in PyTorch; relative to the output's scale when the source computes
 in float16), then pass the checks below; the record is kept in `AMP/models/checks.json` under the program.
 
-A text model of `AMP/models/text` (qwen3-0.6b, llama3.2-3b) is an ONNX Runtime GenAI build: 4-bit weights and ONNX
-Runtime's own operators, which no converter reads. `initModOptim("qwen3-0.6b")` exports its program from the Hugging
+A text model of `AMP/models/text` (qwen3-0.6b, llama3.2-3b) is an ONNX Runtime GenAI build: its 4-bit weights are
+in an operator of ONNX Runtime's own (`MatMulNBits`) that no converter reads. `initModOptim("qwen3-0.6b")` exports its program from the Hugging
 Face weights it was built from instead (AmieConversion's `llm2pte`): the KV cache inside the program (1024 tokens,
 prompt and answer), int4 linear layers on XNNPACK. It is kept in `AMP/models/ptdPte/<name>`, checked once against the
 original weights in float32, and answers as `initMod`'s text model does: same tokenizer, chat format and sampling. A
@@ -152,6 +152,21 @@ package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs,
 its runtime and must answer as its source does (ONNX on ONNX Runtime, a `.pt2` or `.pt` in PyTorch, a GGUF by its own weights) before it is returned
 (CoreML within its float16); one that doesn't is deleted and refused. An ExportedProgram runs nowhere, so it is only
 checked to be written.
+
+A text generator converts from its full-precision ONNX file too, the one with `past_key_values` inputs, ONNX Runtime's attention operators
+in it. The converted model has fixed sizes, so it goes without that cache: it reads the whole text again for each token, 512 of them unless
+`sequenceLength` says otherwise (128 for a traced `.pt`). What comes out chats, opened by its path as well. `initModOptim` leaves
+such an ONNX model on ONNX Runtime, which is faster with its cache. With a GGUF at hand convert that: only its `.pte` keeps a cache and
+8-bit weights. One sentence written on a Mac with 16 GB, as measured on 2026-12-31:
+
+| Model | From | `PTE` | `MLPACKAGE` | `AOTI` |
+|---|---|---|---|---|
+| SmolLM2 135M | GGUF | 138 MB, 0.3 s | 270 MB, 0.7 s | 543 MB, 4.1 s |
+| SmolLM2 135M | ONNX | 541 MB, 9.7 s | 271 MB, 0.9 s | 545 MB, 4.8 s |
+| Gemma 3 270M | GGUF | 270 MB, 0.3 s | 538 MB, 0.5 s | 1.1 GB, 2.7 s |
+| Gemma 3 270M | ONNX | 1.1 GB, 7.2 s | 541 MB, 0.5 s | 1.1 GB, 2.7 s |
+| Qwen3 0.6B | GGUF | 617 MB, 0.3 s | 1.2 GB, 2.2 s | 2.4 GB, 10.1 s |
+| Qwen3 0.6B | ONNX | 2.4 GB, 19.4 s | 1.2 GB, 2.2 s | 2.4 GB, 9.4 s |
 
 **Where models are.** Every model that is no intent, text or speech model has a folder of its type, `AMP/models/<type>/<name>`,
 looked in this order: `onnx`, `pt` (TorchScript), `pt2` (ExportedProgram), `ptdPte` (ExecuTorch `.pte` + `.ptd`),
@@ -343,7 +358,7 @@ are red; a piped output or `NO_COLOR` in the environment leaves everything plain
 | `:help` | The commands |
 | `:ui` | [The interface](#the-interface) |
 | `:api [word]` | The script's functions, with the word in their name or description: `:api group` |
-| `:docs` | The learn book, [learn/index.html](learn/index.html), in the browser (`./vektor docs`, `./vektor docs path` from the shell); online it is [Learn Vektor](https://samging.github.io/amieCli/learn/) |
+| `:docs` | The learn book, [learn/index.html](learn/index.html), in the browser (`./vektor docs`, `./vektor docs path` from the shell); online there is [the documentation](https://samging.github.io/Websites/vektor/index.html) |
 | `:env [name]` | The env the lines run in; with a name, that env from now on |
 | `:load file.kts` | Runs the file's lines here, so what it defines stays |
 | `:session` | Every open session: models, groups, packages, templates in the background |
