@@ -128,27 +128,6 @@ class ManyCommandsTest {
     }
 
     @Test
-    fun `scripts run at the same time each run their own`() {
-        val agent = java.lang.management.ManagementFactory.getRuntimeMXBean().inputArguments.filter { it.startsWith("-javaagent:") && "jacoco" in it }
-        val java = listOf(File(System.getProperty("java.home"), "bin/java").path, "-Xmx512m") + agent + listOf("-cp", System.getProperty("java.class.path"), "org.amie.cli.MainKt")
-        val runs = (1..4).map { n ->
-            val script = File(AmpFolder.dir, "side-$stamp-$n.kts").apply { writeText("log(\"script $n of $stamp\")\n") }
-            val log = File(AmpFolder.dir, "side-$stamp-$n.log")
-            val run = ProcessBuilder(java + script.path).redirectErrorStream(true).redirectOutput(log).apply { environment()["AMIE_AMP_DIR"] = AmpFolder.dir.toString() }.start()
-            Triple(run, script, log)
-        }
-        try {
-            runs.forEachIndexed { i, (run, _, log) ->
-                assertTrue(run.waitFor(90, TimeUnit.SECONDS), log.readText())
-                assertEquals(0, run.exitValue(), log.readText())
-                assertEquals(listOf("script ${i + 1} of $stamp"), log.readLines().filter { "of $stamp" in it }, log.readText())
-            }
-        } finally {
-            runs.forEach { (run, script, log) -> run.destroyForcibly(); script.delete(); log.delete() }
-        }
-    }
-
-    @Test
     fun `the sessions of another process are listed and closed from here`() {
         assertTrue(LiveView.names("12#3") && LiveView.names("12:all") && !LiveView.names("lamp"))
         assertTrue("Not a session of another process" in LiveView.terminate("lamp"))

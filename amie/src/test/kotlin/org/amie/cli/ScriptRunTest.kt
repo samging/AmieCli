@@ -97,6 +97,17 @@ class ScriptRunTest {
         assertTrue("a label 26 3.0" in out.toString().lines(), out.toString())
     }
 
+    /** Its text in a file there is another run's too: started together, one of them ran the other's script */
+    @Test
+    fun `a running script is in no file that other runs share`() {
+        val script = """
+            val shared = File("${getDirectory().toString().replace('\\', '/')}/pluginDir").walk().filter { it.isFile && "only in this script" in it.readText() }
+            log("shared: ${'$'}{shared.map { it.name }.toList()}")
+        """.trimIndent()
+        assertEquals(Amie.EXIT_OK, captured { ScriptRun.runCode(script, env = null, name = "-c") }, err.toString())
+        assertTrue("shared: []" in out.toString().lines(), out.toString())
+    }
+
     @Test
     fun `a file that is not there is said and nothing runs`() {
         val code = captured { ScriptRun.readScript("no-such-file.kts")?.let { 0 } ?: Amie.EXIT_ERROR }
