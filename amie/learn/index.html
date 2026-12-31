@@ -617,7 +617,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 &gt;&gt;&gt; :terminate all</pre>
 <p>From the command line, <code>vektor session list</code> shows the sessions of that process, and <code>vektor session runs</code> the recorded runs of <code>main.kts</code>.</p>
 <h3>Scope functions</h3>
-<p>A block decides how long what it opens lives:</p>
+<p>A block decides how long what it opens lives. A function that is one scope is written <code>fun label(text: String) = ortClosable { initMod("x").predict(text) }</code>. Everywhere else, also inside a function with its own <code>if</code> and <code>return</code>, take what the block gives with <code>val … by</code>:</p>
 <table>
   <tr><th>Block</th><th>What it opens is</th></tr>
   <tr><td><code>val label by ortClosable { }</code></td><td>Closed with the block: <code>val label by ortClosable { initMod("x").predict(text) }</code></td></tr>
