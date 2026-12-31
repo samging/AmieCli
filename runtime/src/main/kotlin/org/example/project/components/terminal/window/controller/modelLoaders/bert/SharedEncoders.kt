@@ -1,4 +1,4 @@
-package org.example.project.components.terminal.integrations.amiePilot
+package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal

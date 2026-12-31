@@ -1,7 +1,7 @@
 package org.amie.api;
 
 import org.example.project.components.terminal.initMod.JavaFixtures;
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
+import vektor.InteractionModel;
 import org.junit.Test;
 
 import java.io.File;
@@ -16,7 +16,7 @@ public class VInterpJavaTest {
         File amp = VInterp.amp();
         assertEquals("the tests' own AMP folder (AMIE_AMP_DIR)", new File(System.getenv("AMIE_AMP_DIR").replace("{worker}", System.getProperty("org.gradle.test.worker"))).getAbsoluteFile(), amp.getAbsoluteFile());
         JavaFixtures.model("java-api");
-        try (InteractionModel m = VInterp.open("java-api")) {
+        try (InteractionModel m = VInterp.initMod("java-api")) {
             String label = m.predict("0.1 0.2 0.3 0.4");
             assertTrue(label + " is one of its labels", JavaFixtures.getLabels().contains(label));
             assertEquals(4L, (long) m.getInputs().get(0).getShape().get(1));

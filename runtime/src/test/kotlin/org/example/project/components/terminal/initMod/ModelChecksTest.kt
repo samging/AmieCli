@@ -4,6 +4,7 @@ import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.modules.readModule
 import java.io.File
@@ -64,6 +65,37 @@ class ModelChecksTest {
     }
 
     @Test
+    fun openModOpensOnlyWhatIsMarkedAndTestsNothing() {
+        val dir = ModelFixtures.importedFolder("check-open", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
+        assertTrue("never checked" in assertFailsWith<ModelNotCheckedException> { amie.openMod("check-open") }.message!!)
+        assertNull(ModelChecks.recordOf(target("check-open")), "openMod checked nothing")
+        amie.initMod("check-open").use { }
+        amie.openMod("check-open").use { m -> assertTrue(m.predict(TEXT) in LABELS) }
+        val file = File(dir, "model.onnx")
+        file.writeBytes(ModelFixtures.denseOnnx(nan = true))
+        assertTrue("have changed" in assertFailsWith<ModelNotCheckedException> { amie.openMod("check-open") }.message!!)
+        assertFailsWith<ModelCheckFailedException> { amie.initMod("check-open") }
+        assertTrue("it failed its check" in assertFailsWith<ModelNotCheckedException> { amie.openMod("check-open") }.message!!)
+        // The mark is believed: a model that no test would pass opens once it has it, in both
+        ModelChecks.optimized(target("check-open"), emptyList())
+        amie.openMod("check-open").use { }
+        amie.initMod("check-open").use { }
+        assertFailsWith<IllegalArgumentException> { amie.openMod("some.jar") }
+    }
+
+    @Test
+    fun initModForceOpensWhatFailedAndLeavesTheRecord() {
+        ModelFixtures.importedFolder("check-force", mapOf("model.onnx" to ModelFixtures.denseOnnx(nan = true)))
+        amie.initModForce("check-force").use { m -> assertTrue(m.run(FloatArray(ModelFixtures.IN)).isNotEmpty()) }
+        assertNull(ModelChecks.recordOf(target("check-force")), "nothing was checked or marked")
+        assertFailsWith<ModelCheckFailedException> { amie.initMod("check-force") }
+        val record = ModelChecks.recordOf(target("check-force"))
+        amie.initModForce(" check-force ").use { }
+        assertEquals(record, ModelChecks.recordOf(target("check-force")))
+        assertFailsWith<ModelCheckFailedException> { amie.initMod("check-force") }
+    }
+
+    @Test
     fun aModelWhoseFilesChangedIsCheckedAgain() {
         val dir = ModelFixtures.importedFolder("check-fixed", mapOf("model.onnx" to ModelFixtures.denseOnnx(nan = true)))
         assertFailsWith<ModelCheckFailedException> { amie.initMod("check-fixed") }
@@ -100,13 +132,13 @@ class ModelChecksTest {
     @Test
     fun aModelByPathIsCheckedByItsFile() {
         val file = ModelFixtures.onnxFile("checked-by-path.onnx")
-        amie.initMod(file.path).use { }
+        amie.initMod(file).use { }
         val t = target(file.path)
         assertEquals(file.canonicalPath, t.key)
         assertEquals(ModelChecks.CHECKED, ModelChecks.currentRecord(t)!!.state)
     }
 
-    /** initMod("left.onnx") beside the script: a file name with no folder in front */
+    /** initMod(File("left.onnx")) beside the script: a file name with no folder in front */
     @Test
     fun aBareFileNameIsCheckedAsItsPathIs() {
         val file = File("bare-${System.nanoTime()}.onnx").absoluteFile
@@ -141,6 +173,8 @@ class ModelChecksTest {
 
     @Test
     fun openSizesAreFilledAsTheInputsKindNeeds() {
+        // As many places as there are tokens
+        assertEquals(listOf(1L, 16L) to listOf(16L), ModelChecks.openSizes("input_ids", listOf(1, -1)).toList() to ModelChecks.openSizes("cache_position", listOf(-1)).toList())
         // An image, channels first or last; a mask beside an image; a sound; tokens
         assertEquals(listOf(1L, 3L, 224L, 224L), ModelChecks.openSizes("pixel_values", listOf(-1, 3, -1, -1)).toList())
         assertEquals(listOf(1L, 3L, 224L, 224L), ModelChecks.openSizes("x", listOf(-1, -1, -1, -1)).toList())

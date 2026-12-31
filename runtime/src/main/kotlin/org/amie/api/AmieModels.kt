@@ -1,6 +1,6 @@
 package org.amie.api
 
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.script.ScriptLogger
 import java.io.File
 import java.util.function.Consumer
@@ -11,8 +11,8 @@ object AmieModels {
     @JvmStatic fun useAmp(folder: File) = VInterp.useAmp(folder)
     @JvmStatic fun amp(): File = VInterp.amp()
     @JvmStatic fun home(): File? = VInterp.home()
-    @JvmStatic fun open(name: String): InteractionModel = VInterp.open(name)
-    @JvmStatic fun openOptim(name: String): InteractionModel = VInterp.openOptim(name)
+    @JvmStatic fun open(name: String): InteractionModel = VInterp.initMod(name)
+    @JvmStatic fun openOptim(name: String): InteractionModel = VInterp.initModOptim(name)
     @JvmStatic fun importFromHub(repo: String, name: String): String = VInterp.importFromHub(repo, name)
     @JvmStatic fun script(): ScriptLogger = VInterp.script()
     @JvmStatic @Throws(Exception::class) fun <T> run(name: String, block: AmieBlock<T>): T = VInterp.run(name, block)

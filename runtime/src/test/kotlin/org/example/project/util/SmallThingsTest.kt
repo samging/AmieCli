@@ -1,9 +1,13 @@
 package org.example.project.util
 
+import org.example.project.components.terminal.window.controller.script.consoleText
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import ai.onnxruntime.OnnxJavaType
 import org.example.project.AmieBuild
 import org.example.project.getDirectory
 import org.example.project.settings.*
-import org.example.project.components.terminal.integrations.amiePilot.*
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
+import vektor.*
 import org.example.project.components.terminal.window.controller.modelLoaders.aoti.FloatTensor
 import org.example.project.components.terminal.window.controller.runtime.SessionRuns
 import org.example.project.components.terminal.window.controller.util.*
@@ -19,33 +23,51 @@ class SmallThingsTest {
 
     @Test
     fun `every kind of tensor reads as floats and as longs`() {
-        val same = listOf(floatArrayOf(1f, 0f), longArrayOf(1, 0), intArrayOf(1, 0), doubleArrayOf(1.0, 0.0), byteArrayOf(1, 0), booleanArrayOf(true, false))
-        same.forEach { data ->
-            val t = Tensor("t", listOf(2), "x", data)
-            assertEquals(2, t.size)
-            assertEquals(listOf(1f, 0f), t.floats().toList())
-            assertEquals(listOf(1L, 0L), t.longs().toList())
+        val shape = longArrayOf(2)
+        val same = listOf(floatArrayOf(1f, 0f) to OnnxJavaType.FLOAT, floatArrayOf(1f, 0f) to OnnxJavaType.FLOAT16, floatArrayOf(1f, 0f) to OnnxJavaType.BFLOAT16, longArrayOf(1, 0) to OnnxJavaType.INT64,
+            intArrayOf(1, 0) to OnnxJavaType.INT32, doubleArrayOf(1.0, 0.0) to OnnxJavaType.DOUBLE, byteArrayOf(1, 0) to OnnxJavaType.INT8, byteArrayOf(1, 0) to OnnxJavaType.UINT8, booleanArrayOf(true, false) to OnnxJavaType.BOOL)
+        same.forEach { (data, type) ->
+            val t = OrtFeeds.tensor(data, shape, type)
+            // The copy a run's answer is handed over as outlives what it was copied from
+            val copy = t.use { it.copy() }
+            assertFailsWith<IllegalStateException> { t.floats() }
+            assertEquals(type, copy.info.type)
+            assertEquals(listOf(2L), copy.shape)
+            assertEquals(2, copy.count)
+            assertEquals(listOf(1f, 0f), copy.floats().toList(), "$type")
+            assertEquals(listOf(1L, 0L), copy.longs().toList(), "$type")
         }
-        val words = Tensor("w", listOf(1, 2), "string", arrayOf("a", "b"))
-        assertEquals("w string [1, 2]: a, b", words.toString())
-        assertEquals(2, words.size)
+        val words = textTensor(listOf("a", "b"), longArrayOf(1, 2)).use { it.copy() }
+        assertEquals("string [1, 2]: a, b", words.line())
         assertFailsWith<IllegalStateException> { words.floats() }
         assertEquals("x int64 [?]", TensorSpec("x", null, "int64").toString())
-        val odd = Tensor("o", listOf(), "map", mapOf<String, Int>())
-        assertEquals("o map []: ", odd.toString())
-        assertTrue(Tensor.of(FloatArray(12)).toString().endsWith(" …"))
-        assertEquals(listOf("int64", "int32", "float64"), listOf(Tensor.of(longArrayOf(1)), Tensor.of(intArrayOf(1)), Tensor.of(doubleArrayOf(1.0))).map { it.type })
+        assertEquals("one", (textTensor(listOf("one"), longArrayOf()).array() as Array<*>).single())
+        assertTrue(tensorOf(FloatArray(12)).line().endsWith(" …"))
+        assertEquals(listOf(listOf(1L, 3L), listOf(3L, 1L), listOf(1L, 0L, 4L)), listOf(tensorOf(FloatArray(3)), tensorOf(FloatArray(3), 3, 1), tensorOf(FloatArray(0), 1, 0, 4)).map { it.shape })
+        assertEquals(listOf("int64", "int32", "float64"), listOf(tensorOf(longArrayOf(1)), tensorOf(intArrayOf(1)), tensorOf(doubleArrayOf(1.0))).map { it.typeName })
+    }
+
+    @Test
+    fun `what is read of a tensor is a copy, and the console shows its values`() {
+        val values = floatArrayOf(1f, 2f)
+        val t = tensorOf(values, 2)
+        values[0] = 9f
+        t.floats()[1] = 9f
+        assertEquals(listOf(1f, 2f), t.floats().toList())
+        assertEquals("scores: float32 [2]: 1.0, 2.0", consoleText(mapOf("scores" to t)))
+        t.close()
+        assertTrue(consoleText(t).endsWith(", closed"))
     }
 
     @Test
     fun `the open sizes of a shape are filled by the count of values`() {
-        assertEquals(listOf(1L, 5L), Tensor.shapeFor(null, 5))
-        assertEquals(listOf(1L, 3L, 4L), Tensor.shapeFor(listOf(-1, 3, -1), 12))
-        assertEquals(listOf(2L, 3L), Tensor.shapeFor(listOf(2, 3), 6))
-        assertEquals(emptyList(), Tensor.shapeFor(emptyList(), 1))
-        assertFailsWith<IllegalArgumentException> { Tensor.shapeFor(emptyList(), 2) }
-        assertFailsWith<IllegalArgumentException> { Tensor.shapeFor(listOf(2, 3), 5) }
-        assertFailsWith<IllegalArgumentException> { Tensor.shapeFor(listOf(-1, 3), 5) }
+        assertEquals(listOf(1L, 5L), OrtFeeds.shapeFor(null, 5))
+        assertEquals(listOf(1L, 3L, 4L), OrtFeeds.shapeFor(listOf(-1, 3, -1), 12))
+        assertEquals(listOf(2L, 3L), OrtFeeds.shapeFor(listOf(2, 3), 6))
+        assertEquals(emptyList(), OrtFeeds.shapeFor(emptyList(), 1))
+        assertFailsWith<IllegalArgumentException> { OrtFeeds.shapeFor(emptyList(), 2) }
+        assertFailsWith<IllegalArgumentException> { OrtFeeds.shapeFor(listOf(2, 3), 5) }
+        assertFailsWith<IllegalArgumentException> { OrtFeeds.shapeFor(listOf(-1, 3), 5) }
     }
 
     @Test

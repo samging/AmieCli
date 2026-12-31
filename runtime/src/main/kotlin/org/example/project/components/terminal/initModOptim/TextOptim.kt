@@ -48,23 +48,23 @@ internal object TextOptim {
     private const val QLINEAR = "8da4w"
 
     /** How a program is exported now: one exported another way (an older llm2pte) is exported again */
-    private const val EXPORT = "llm2pte: custom sdpa and kv cache, 8da4w linear, 8w embeddings"
+    const val EXPORT = "llm2pte: custom sdpa and kv cache, 8da4w linear, 8w embeddings"
 
-    fun open(name: String, origin: String?, say: (String) -> Unit): Pair<ModelSession, Boolean> =
+    fun open(name: String, origin: String?, say: (String) -> Unit, force: Boolean = false): Pair<ModelSession, Boolean> =
         ModelSessions.acquire("$name (executorch)", "text model on ExecuTorch", File(TextModels.folder(name), "sessions.log")) {
-            val pte = kept(name, origin, say)
-            TextModel(name, TextModels.folder(name)) { PteDecoder(name, pte, MAX_SEQ_LEN) }
+            val pte = kept(name, origin, say, force)
+            TextModel(name, TextModels.folder(name)) { decoderOf(pte, MAX_SEQ_LEN) }
         }
 
     /** [gguf] on ExecuTorch ([GgufPrograms]), its program for [tokens] at least: a chat as its own template writes it, or text it goes on with */
-    fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null): Pair<ModelSession, Boolean> {
+    fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null, force: Boolean = false): Pair<ModelSession, Boolean> {
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
         return ModelSessions.acquire("${gguf.name} (executorch)", "GGUF on ExecuTorch", File(dir, "sessions.log")) {
-            val files = GgufPrograms.pteOf(gguf, "initModOptim", say, tokens)
+            val files = GgufPrograms.pteOf(gguf, "initModOptim", say, tokens, force)
             ProgramLength.tooBig(files, ProgramLength.configIn(dir))?.let { say("initModOptim: warning: ${gguf.name}: $it") }
             val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("initModOptim(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
             val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir))
-                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else PteDecoder(gguf.name, files, files.tokens)
+                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else decoderOf(files, files.tokens)
             TextModel(gguf.name, setup, decoder)
         }.also { (session, new) ->
             val kept = if (new || tokens == null) null else (session.getStatus() as? Map<*, *>)?.get("tokens kept") as? Int
@@ -79,19 +79,19 @@ internal object TextOptim {
             "initModOptim(\"$name\"): it is an ONNX Runtime GenAI build, exported to ExecuTorch from the Hugging Face weights it was built from, " +
                 "and which those are isn't known; name them: initModOptim(\"$name\", from = \"owner/repo\")")
 
-    private fun kept(name: String, origin: String?, say: (String) -> Unit): ProgramFiles {
+    private fun kept(name: String, origin: String?, say: (String) -> Unit, force: Boolean): ProgramFiles {
         val repo = originOf(name, origin)
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name)
         val pte = File(dir, "$name.pte")
         val target = ModelChecks.Target("$name (pte)", "pte:" + runCatching { pte.canonicalPath }.getOrDefault(pte.absolutePath) + "|" + repo, pte)
         val record = ConvertedHome.read(pte)
-        if (pte.isFile && record != null && record.source == "hf:$repo" && record.route.endsWith("($EXPORT)")) {
+        if (pte.isFile && record != null && record.source == "hf:$repo" && (record.route.endsWith("($EXPORT)") || force && record.route.endsWith("($EXPORT)${GgufPrograms.UNTESTED}"))) {
             say("initModOptim: $name: AMP/models/ptdPte/$name/${pte.name}, exported ${record.convertedAt.take(10)} from $repo: not exported again")
             record.warning?.let { say("initModOptim: warning: $name: $it") }
             return ProgramFiles(pte, record.files.drop(1).map { File(dir, it) })
         }
         val note = ModelChecks.Target("$name (pte)", "pte-failed:$repo|works at cosine ${LanguageModels.MIN_WORKING_COSINE}", null)
-        ModelChecks.recordOf(note)?.takeIf { !it.passed }?.let { throw ModelCheckFailedException(
+        ModelChecks.recordOf(note)?.takeIf { !it.passed && !force }?.let { throw ModelCheckFailedException(
             name, "its ExecuTorch program from $repo failed its check on ${it.at.take(10)} (${it.reason}) and was removed; initMod(\"$name\") runs it on ONNX Runtime", recorded = true) }
 
         val llm = ModelConversions.pipeline.languageModels
@@ -105,10 +105,11 @@ internal object TextOptim {
             val program = llm.export(source, pte.toPath(), MAX_SEQ_LEN, QLINEAR)
             val files = ProgramFiles(pte, program.ptd.map { it.toFile() })
             step(2)
-            val reference = llm.reference(source)
-            val logits = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model -> GgufPrograms.lastLogits(model, reference.ids) }
-            val works = LanguageModels.works(logits, reference)
-            val check = LanguageModels.check(logits, reference)
+            val (works, check) = if (force) GgufPrograms.NOT_TESTED to GgufPrograms.NOT_TESTED else {
+                val reference = llm.reference(source)
+                val logits = ModelConversions.pipeline.loadPte(pte.toPath(), program.ptd).use { model -> GgufPrograms.lastLogits(model, reference.ids) }
+                LanguageModels.works(logits, reference) to LanguageModels.check(logits, reference)
+            }
             val all = listOf(pte) + files.data
             if (!works.passed) {
                 ModelChecks.failed(note, works.reason ?: "it failed", works.steps)
@@ -120,7 +121,7 @@ internal object TextOptim {
             ConvertedHome.write(pte, ConvertedHome.Record(
                 "pte", all.map { it.name }, "hf:$repo", emptyList(),
                 ConvertedHome.Options(null, "xnnpack", QLINEAR, MAX_SEQ_LEN.toLong()),
-                "hf weights @ ${source.revision.take(12)} -> pte ($EXPORT)", ConvertedHome.now(), program.seconds, warning,
+                "hf weights @ ${source.revision.take(12)} -> pte ($EXPORT)" + (if (force) GgufPrograms.UNTESTED else ""), ConvertedHome.now(), program.seconds, warning,
             ))
             ModelChecks.forget(target)
             ModelFolders.amp.logChange("converted hf:$repo@${source.revision.take(12)} -> AMP/models/ptdPte/$name/${pte.name} ($EXPORT; xnnpack, $MAX_SEQ_LEN tokens) in ${program.seconds} s" +
@@ -131,31 +132,36 @@ internal object TextOptim {
         }
     }
 
-    /** A text model's steps on its ExecuTorch program: the KV cache is the program's own, kept between runs */
-    private class PteDecoder(name: String, files: ProgramFiles, override val capacity: Int) : Decoder {
-        private val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
-        private val count = AtomicInteger()
-        override val runtime = "executorch"
-        override val runs: Int get() = count.get()
-
-        override fun step(tokens: LongArray, position: Int): FloatArray {
-            count.incrementAndGet()
-            val out = model.run("forward", listOf(
-                Tensor.of(tokens, 1, tokens.size.toLong()),
-                Tensor.of(LongArray(tokens.size) { position + it.toLong() }, tokens.size.toLong()),
-            ))
-            return try {
-                val all = out.first().toFloatArray()
-                val vocab = out.first().shape.last().toInt()
-                all.copyOfRange(all.size - vocab, all.size)
-            } finally {
-                out.forEach { it.close() }
-            }
-        }
-
-        // A static cache: what is past the position a new text starts at is masked by the positions it is given
-        override fun reset() {}
-
-        override fun close() = model.close()
+    /** The [ProgramDecoder] of the program in [files], closed with it */
+    private fun decoderOf(files: ProgramFiles, capacity: Int): Decoder {
+        val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+        return ProgramDecoder(capacity, model::close) { model.run("forward", it.toList()) }
     }
+}
+
+/** A text model's steps on its ExecuTorch program, which [run] runs: the KV cache is the program's own, kept between runs */
+internal class ProgramDecoder(override val capacity: Int, private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>) : Decoder {
+    private val count = AtomicInteger()
+    override val runtime = "executorch"
+    override val runs: Int get() = count.get()
+
+    override fun step(tokens: LongArray, position: Int): FloatArray {
+        count.incrementAndGet()
+        val out = run(arrayOf(
+            Tensor.of(tokens, 1, tokens.size.toLong()),
+            Tensor.of(LongArray(tokens.size) { position + it.toLong() }, tokens.size.toLong()),
+        ))
+        return try {
+            val all = out.first().toFloatArray()
+            val vocab = out.first().shape.last().toInt()
+            all.copyOfRange(all.size - vocab, all.size)
+        } finally {
+            out.forEach { it.close() }
+        }
+    }
+
+    // A static cache: what is past the position a new text starts at is masked by the positions it is given
+    override fun reset() {}
+
+    override fun close() = closes()
 }

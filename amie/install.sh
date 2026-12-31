@@ -117,7 +117,7 @@ modelrt() {
     addon="$data/addOn/amieConvertor"
     [ -d "$addon/.git" ] || bash "$here/sharedLibrariesImport.sh" || return 1
     echo "Building modelrt $version, which vektor is built with..." >&2
-    commit=$(git -C "$here/.." ls-tree HEAD amie/AmieConversion 2>/dev/null | awk '{ print $3 }')
+    commit=$(tr -d '[:space:]' < "$here/AmieConversion.commit")
     # Converters installed for an earlier vektor don't have the commit yet
     git -C "$addon" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$addon" fetch -q --depth 1 origin "$commit" 2>/dev/null || commit=HEAD
     made=$(mktemp -d)

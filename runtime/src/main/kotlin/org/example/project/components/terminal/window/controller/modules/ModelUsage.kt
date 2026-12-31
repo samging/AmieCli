@@ -1,8 +1,8 @@
 package org.example.project.components.terminal.window.controller.modules
 
 import org.example.project.components.terminal.conversion.NativeSessions
-import org.example.project.components.terminal.integrations.amiePilot.BertOnnxModel
-import org.example.project.components.terminal.integrations.amiePilot.SharedEncoders
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOnnxModel
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.SharedEncoders
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.aoti.AotiVectorModel

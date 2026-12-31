@@ -3,10 +3,10 @@ package org.example.project.components.terminal.window.controller.runtime
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.PoolKey
-import org.example.project.components.terminal.integrations.amiePilot.Ask
+import vektor.Ask
 import org.example.project.components.terminal.initMod.InitMod
-import org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modules.ModelGroups
@@ -143,7 +143,7 @@ object ModelSessions {
     val all: List<ModelSession> @Synchronized get() = sessions.values.toList()
 
     /** Opens the model a session answers with, from the module as it is on disk; the tests hand in their own */
-    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitMod(it, AmiePilotOpeners.all).create() }
+    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitMod(it, BertOpeners.all).create() }
 
     /**
      * The open sessions of [name] answer with the model as it is on disk now: for each, a new model is opened on

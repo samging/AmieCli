@@ -1,11 +1,11 @@
 package org.example.project.components.terminal.initMod
 
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 
 /**
  * One kind of model initMod opens by name: [opens] says whether a name is its own (null is a bare initMod(), the
  * default model), [open] opens it. initMod knows no model itself; each kind comes in as one of these, so it depends on
- * no encoder, tokenizer or BERT code (the app's kinds are AmiePilotOpeners').
+ * no encoder, tokenizer or BERT code (the app's kinds are BertOpeners').
  */
 interface ModelOpener {
     /** What it opens, as a refusal names it: "the bundled NER model", "a model modelBuilder exported" */

@@ -346,7 +346,7 @@ fun textsToLabel(modelName: String, from: File? = null, limit: Int = 50, embedde
     val raw = if (from != null) LabelQueue.textsOf(from) else LabelQueue.served(dir)
     if (raw.isEmpty()) return no(if (from != null) "${from.name} has no texts" else "'$modelName' hasn't been asked anything over HTTP yet; give a file of texts")
     val stored = readStoredManifest(dir)
-    // Read quietly: no source: lines for files only looked in, and one that can't be read is passed over
+    // Read quietly: no readFile: lines for files only looked in, and one that can't be read is passed over
     val trainedOn = (listOfNotNull(stored.data) + stored.fineTunedOn).mapNotNull { DataSource.locate(it) }
         .flatMap { f -> DataSource.quietSamples(f)?.map { it.text.trim().lowercase() } ?: emptyList() }.toSet()
     val target = LabelQueue.fileFor(modelName)

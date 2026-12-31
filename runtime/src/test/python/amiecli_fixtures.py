@@ -78,3 +78,25 @@ def eight_bit(path: str) -> str:
     graph = helper.make_graph(nodes, "eight_bit", [value("x")], [value("y")], [numpy_helper.from_array(np.eye(4, dtype=np.int8), "w")])
     onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8), path)
     return path
+
+
+def decoder(path: str, vocab: int = len(WORDS)) -> str:
+    """A text generator of one layer with ONNX Runtime's own attention, its keys and values in and out"""
+    rng = np.random.default_rng(1)
+    weights = [numpy_helper.from_array(rng.normal(size=s).astype(np.float32) * np.float32(0.3), n) for n, s in (("words", (vocab, 32)), ("dense", (32, 32)), ("head", (32, vocab)))]
+    weights += [numpy_helper.from_array(np.array(v, np.int64), n) for n, v in (("one", 1), ("ones", [1]))]
+    cache = ["past_key_values.0.key", "past_key_values.0.value"]
+    nodes = [
+        helper.make_node("Gather", ["words", "input_ids"], ["x"]), helper.make_node("MatMul", ["x", "dense"], ["q"]),
+        helper.make_node("ReduceSum", ["attention_mask", "ones"], ["count"], keepdims=0), helper.make_node("Sub", ["count", "one"], ["ends"]), helper.make_node("Cast", ["ends"], ["ends32"], to=TensorProto.INT32),
+        helper.make_node("Shape", ["attention_mask"], ["ms"]), helper.make_node("Gather", ["ms", "one"], ["total"], axis=0), helper.make_node("Cast", ["total"], ["total32"], to=TensorProto.INT32),
+        helper.make_node("GroupQueryAttention", ["q", "x", "x", *cache, "ends32", "total32"], ["seen", "present.0.key", "present.0.value"], domain="com.microsoft", num_heads=2, kv_num_heads=2),
+        helper.make_node("Add", ["x", "seen"], ["h"]), helper.make_node("MatMul", ["h", "head"], ["logits"]),
+    ]
+    ids = [helper.make_tensor_value_info(n, TensorProto.INT64, ["batch", d]) for n, d in (("input_ids", "sequence"), ("attention_mask", "total"))]
+    kept = [helper.make_tensor_value_info(n, TensorProto.FLOAT, ["batch", 2, d, 16]) for n, d in ((cache[0], "past"), (cache[1], "past"), ("present.0.key", "total"), ("present.0.value", "total"))]
+    graph = helper.make_graph(nodes, "decoder", ids + kept[:2], [helper.make_tensor_value_info("logits", TensorProto.FLOAT, ["batch", "sequence", vocab]), *kept[2:]], weights)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18), helper.make_opsetid("com.microsoft", 1)])
+    model.ir_version = 10
+    onnx.save(model, path)
+    return path

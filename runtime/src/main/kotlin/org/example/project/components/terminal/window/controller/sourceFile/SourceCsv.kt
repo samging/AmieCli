@@ -7,11 +7,11 @@ import java.io.File
 
 /**
  * Reads a source file by its extension into (row count, rows by index), the shape context/model builders consume. The
- * file is looked for as source() looks: as given, in AMP/, then in AMP/pluginDir/
+ * file is looked for as readFile() looks: as given, in AMP/, then in AMP/pluginDir/
  */
 fun readSourceFile(path: String, column: String = ""): Pair<Int, Map<Int, List<String>>> {
     val file = DataSource.locate(path) ?: run {
-        logInternal(DataSource.notFound(path).replaceFirst("source:", "sourceFile:"), LogLevel.ERROR)
+        logInternal(DataSource.notFound(path).replaceFirst("readFile:", "sourceFile:"), LogLevel.ERROR)
         return Pair(0, emptyMap())
     }
     return try {
@@ -41,7 +41,7 @@ class SourceCsv(
     }
 
     /**
-     * read["column name"]; empty column returns whole rows. Read as source() reads a csv: a quoted field keeps its
+     * read["column name"]; empty column returns whole rows. Read as readFile() reads a csv: a quoted field keeps its
      * commas, quotes and line breaks, and a file whose every line is quoted whole is read as the rows inside
      */
     operator fun get(column: String = ""): Pair<Int, Map<Int, List<String>>> {

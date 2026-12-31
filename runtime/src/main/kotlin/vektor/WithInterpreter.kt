@@ -1,11 +1,11 @@
-@file:JvmName("Vektor")
+@file:JvmName("vektor")
 
 package vektor
 
 import org.amie.api.AmieBlock
 import org.amie.api.InterpreterArguments
 import org.amie.api.VInterp
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.script.ScriptLogger
 import java.io.File
 import java.util.function.Consumer
@@ -45,21 +45,68 @@ fun <T> withInterpreter(vararg arguments: String, block: ScriptLogger.() -> T): 
 fun <T> withInterpreter(block: AmieBlock<T>, vararg arguments: String): T =
     VInterp.within(InterpreterArguments.parse(arguments.asList())) { block.run(it) }
 
-// The rest of the interpreter for a program that needs no block, called by the library's name: `vektor.open("sst2")` in
-// Kotlin with no import, `Vektor.open("sst2")` in Java with `import vektor.Vektor`
+// The rest of the interpreter for a program that needs no block, called by the library's name: `vektor.initMod("sst2")`, in
+// Kotlin with no import, in Java with `import vektor.vektor`
 
 /**
- * The model [name] names (in AMP/models, or an ONNX, .pt2 or .pte file by its path), opened as a script's initMod opens
- * it. It stays open until it is closed: `vektor.open("sst2").use { println(it.predict("I love it")) }`.
+ * The model [name] names (in AMP/models), opened as a script's initMod opens
+ * it: tested the first time and marked as checked in AMP/models/checks.json, and from then on opened as [openMod] does. It
+ * stays open until it is closed: `vektor.initMod("sst2").use { println(it.predict("I love it")) }`.
  *
  * [arguments] are the options of [withInterpreter] that say how a model runs: `--gpu`, `--threads N` and `--amp DIR`
  */
-fun open(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.open(name) }
+fun initMod(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initMod(name) }
 
-/** The same on ExecuTorch when the model converts (kept converted), else on ONNX Runtime: a script's initModOptim */
-fun openOptim(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openOptim(name) }
+/** The same for a model file or folder: `vektor.initMod(File("model.onnx"))` */
+fun initMod(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initMod(model) }
+
+/**
+ * The model [name] names, opened without a test: only one marked as checked, whose files are still the ones that were. Any
+ * other is refused; [initMod] checks it. The [arguments] are [initMod]'s
+ */
+fun openMod(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openMod(name) }
+
+/** The same for a model file or folder: `vektor.openMod(File("model.onnx"))` */
+fun openMod(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openMod(model) }
+
+/** [initMod] on ExecuTorch when the model converts (kept converted), else on ONNX Runtime: a script's initModOptim */
+fun initModOptim(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptim(name) }
+
+/** The same for a model file or folder: `vektor.initModOptim(File("model.onnx"))` */
+fun initModOptim(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptim(model) }
+
+/** What [initModOptim] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
+fun openModOptim(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModOptim(name) }
+
+/** The same for a model file or folder: `vektor.openModOptim(File("model.onnx"))` */
+fun openModOptim(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModOptim(model) }
+
+/**
+ * The model [name] names, opened with no check at all: no test, and no look at the mark, so also one that failed or whose test
+ * crashed. For a model you know is fine; it asks nothing and marks nothing
+ */
+fun initModForce(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModForce(name) }
+
+/** The same for a model file or folder: `vektor.initModForce(File("model.onnx"))` */
+fun initModForce(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModForce(model) }
+
+/** [initModOptim] with no check at all: its program is neither compared with its source nor tested */
+fun initModOptimForce(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptimForce(name) }
+
+/** The same for a model file or folder: `vektor.initModOptimForce(File("model.onnx"))` */
+fun initModOptimForce(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModOptimForce(model) }
 
 /**
  * The Hugging Face [repo] (owner/name or its address) imported into AMP/models as [name], the repo's own when blank;
@@ -67,6 +114,17 @@ fun openOptim(name: String, vararg arguments: String): InteractionModel =
  */
 @JvmOverloads
 fun importFromHub(repo: String, name: String = ""): String = VInterp.importFromHub(repo, name)
+
+/**
+ * The models the JSON file [models] describes, each imported as above, `vektor.importFromHub(File("models.json"))`; the names to
+ * open them by, in the file's order:
+ *
+ * ```json
+ * {"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}
+ * ```
+ * One that can't be had doesn't keep the rest from coming in: the exception at the end names every one that is missing
+ */
+fun importFromHub(models: File): List<String> = VInterp.importFromHub(models)
 
 /** Uses [folder] as the AMP folder: only before anything else used Vektor, one per process */
 fun useAmp(folder: File) = VInterp.useAmp(folder)
@@ -86,38 +144,5 @@ fun onLog(lines: Consumer<String>?) = VInterp.onLog(lines)
 /** The sessions open in this process, one line each, as `vektor session list` shows them */
 fun sessions(): List<String> = VInterp.sessions()
 
-/** Closes the session of [what] (its name or #id), or every one for `all`; how many closed */
+/** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed */
 fun terminate(what: String): Int = VInterp.terminate(what)
-
-// The names the functions above had first, for the programs that call them
-
-/** [open] under its first name */
-fun withInterpreterOpen(name: String, vararg arguments: String): InteractionModel = open(name, *arguments)
-
-/** [openOptim] under its first name */
-fun withInterpreterOpenOptim(name: String, vararg arguments: String): InteractionModel = openOptim(name, *arguments)
-
-/** [importFromHub] under its first name */
-@JvmOverloads
-fun withInterpreterImportFromHub(repo: String, name: String = ""): String = importFromHub(repo, name)
-
-/** [useAmp] under its first name */
-fun withInterpreterUseAmp(folder: File) = useAmp(folder)
-
-/** [amp] under its first name */
-fun withInterpreterAmp(): File = amp()
-
-/** [home] under its first name */
-fun withInterpreterHome(): File? = home()
-
-/** [script] under its first name */
-fun withInterpreterScript(): ScriptLogger = script()
-
-/** [onLog] under its first name */
-fun withInterpreterOnLog(lines: Consumer<String>?) = onLog(lines)
-
-/** [sessions] under its first name */
-fun withInterpreterSessions(): List<String> = sessions()
-
-/** [terminate] under its first name */
-fun withInterpreterTerminate(what: String): Int = terminate(what)

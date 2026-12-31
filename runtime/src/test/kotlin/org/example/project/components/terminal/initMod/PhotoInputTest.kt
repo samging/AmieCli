@@ -1,5 +1,9 @@
 package org.example.project.components.terminal.initMod
 
+import vektor.shape
+import vektor.longs
+import vektor.floats
+import vektor.tensorOf
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -10,8 +14,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.Photo
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 
@@ -28,7 +32,7 @@ class PhotoInputTest {
 
     private val file by lazy { File(dir, "a photo.png").also { ImageIO.write(image(), "png", it) } }
 
-    private fun channel(t: Tensor, c: Int): List<Int> = (t.data as FloatArray).let { v -> val n = v.size / t.shape[1].toInt(); v.slice(c * n until (c + 1) * n).map { it.toInt() } }
+    private fun channel(t: OnnxTensor, c: Int): List<Int> = t.floats().let { v -> val n = v.size / t.shape[1].toInt(); v.slice(c * n until (c + 1) * n).map { it.toInt() } }
 
     private fun values(p: Photo) = p.tensor(3, 1) { v, _ -> v.toFloat() }
 
@@ -51,7 +55,7 @@ class PhotoInputTest {
         for (filter in Photo.Filter.entries) {
             assertEquals(smaller[filter], channel(values(photo.resized(3, 4, filter)), 0), "$filter")
             val t = values(photo.resized(10, 12, filter))
-            val sum = (t.data as FloatArray).sum().toInt()
+            val sum = t.floats().sum().toInt()
             assertTrue(kotlin.math.abs(sum - larger.getValue(filter).first) <= 20, "$filter $sum")
             assertEquals(larger.getValue(filter).second, (0 until 3).map { channel(t, it)[5 * 12 + 7] }, "$filter")
         }
@@ -63,37 +67,37 @@ class PhotoInputTest {
         assertEquals(listOf(65, 87, 119, 162, 215, 129, 174, 32, 128), channel(t, 0).subList(18, 27))
         // A gray file keeps its values: getRGB would brighten them
         val gray = BufferedImage(2, 1, BufferedImage.TYPE_BYTE_GRAY).also { it.raster.setSample(0, 0, 0, 100); it.raster.setSample(1, 0, 0, 7) }
-        assertContentEquals(floatArrayOf(100f, 7f), Photo.of(gray).tensor(1, 1) { v, _ -> v.toFloat() }.data as FloatArray)
+        assertContentEquals(floatArrayOf(100f, 7f), Photo.of(gray).tensor(1, 1) { v, _ -> v.toFloat() }.floats())
     }
 
     @Test
     fun anInputIsMadeInTheShapeItsModelDeclares() {
-        fun shape(vararg n: Long) = PhotoInput.feeds("m", file, listOf(TensorSpec("x", n.toList(), "float32")), null, listOf(dir)).getValue("x") as Tensor
+        fun shape(vararg n: Long) = PhotoInput.feeds("m", file, listOf(TensorSpec("x", n.toList(), "float32")), null, listOf(dir)).getValue("x") as OnnxTensor
         assertEquals(listOf(1L, 3L, 32L, 48L), shape(1, 3, 32, 48).shape)
         assertEquals(listOf(1L, 1L, 28L, 28L), shape(-1, 1, 28, 28).shape)
         assertEquals(listOf(1L, 20L, 24L, 3L), shape(1, 20, 24, 3).shape)
         // 0 to 1 without a config, normalized and cropped with one
-        assertTrue((shape(1, 3, 32, 48).data as FloatArray).all { it in 0f..1f })
+        assertTrue((shape(1, 3, 32, 48).floats()).all { it in 0f..1f })
         File(dir, "preprocessor_config.json").writeText("""{"do_center_crop": true, "crop_size": 4, "size": {"shortest_edge": 7}, "image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5], "resample": 2}""")
         val cropped = shape(1, 3, 4, 4)
         // The photo is 7 by 9 already: its middle, from row 1 and column 2
-        assertEquals(listOf(85, 122, 159, 196), (cropped.data as FloatArray).take(4).map { Math.round((it * 0.5f + 0.5f) * 255) })
+        assertEquals(listOf(85, 122, 159, 196), cropped.floats().take(4).map { Math.round((it * 0.5f + 0.5f) * 255) })
     }
 
     @Test
     fun aModelOfBlueGreenRedGetsThemAsTheyAre() {
         // MobileViT's config: the channels turned, and nothing normalized as no mean is given
         File(dir, "preprocessor_config.json").writeText("""{"do_flip_channel_order": true, "do_rescale": true, "size": {"height": 7, "width": 9}}""")
-        val t = PhotoInput.feeds("m", file, listOf(TensorSpec("x", listOf(1, 3, 7, 9), "float32")), null, listOf(dir)).getValue("x") as Tensor
-        val rgb = Photo.read(file).tensor(3, 1) { v, _ -> (v / 255).toFloat() }.data as FloatArray
-        assertContentEquals(rgb.copyOfRange(126, 189) + rgb.copyOfRange(63, 126) + rgb.copyOfRange(0, 63), t.data as FloatArray)
+        val t = PhotoInput.feeds("m", file, listOf(TensorSpec("x", listOf(1, 3, 7, 9), "float32")), null, listOf(dir)).getValue("x") as OnnxTensor
+        val rgb = Photo.read(file).tensor(3, 1) { v, _ -> (v / 255).toFloat() }.floats()
+        assertContentEquals(rgb.copyOfRange(126, 189) + rgb.copyOfRange(63, 126) + rgb.copyOfRange(0, 63), t.floats())
     }
 
     @Test
     fun aDetectorsOtherInputsAreFilled() {
         val feeds = PhotoInput.feeds("m", file, listOf(TensorSpec("images", listOf(-1, 3, 16, 16), "float32"), TensorSpec("orig_target_sizes", listOf(-1, 2), "int64")), null, listOf(dir))
-        assertContentEquals(longArrayOf(7, 9), (feeds.getValue("orig_target_sizes") as Tensor).data as LongArray)
-        val mask = PhotoInput.feeds("m", file, listOf(TensorSpec("pixel_values", listOf(-1, 3, 16, 16), "float32"), TensorSpec("pixel_mask", listOf(-1, 64, 64), "int64")), null, listOf(dir)).getValue("pixel_mask") as Tensor
+        assertContentEquals(longArrayOf(7, 9), (feeds.getValue("orig_target_sizes") as OnnxTensor).longs())
+        val mask = PhotoInput.feeds("m", file, listOf(TensorSpec("pixel_values", listOf(-1, 3, 16, 16), "float32"), TensorSpec("pixel_mask", listOf(-1, 64, 64), "int64")), null, listOf(dir)).getValue("pixel_mask") as OnnxTensor
         assertEquals(listOf(1L, 64L, 64L), mask.shape)
     }
 
@@ -117,12 +121,12 @@ class PhotoInputTest {
 
     @Test
     fun aClassifierAnswersItsLabels() {
-        val scores = mapOf("logits" to Tensor.of(floatArrayOf(0f, 3f), 1, 2))
+        val scores = mapOf("logits" to tensorOf(floatArrayOf(0f, 3f), 1, 2))
         assertTrue(PhotoInput.answer(scores, mapOf(0 to "cat", 1 to "dog")).first().startsWith("dog:0.95"))
         // TensorFlow's list of labels, given to a model without its background
         assertTrue(PhotoInput.answer(scores, mapOf(0 to "background", 1 to "cat", 2 to "dog")).first().startsWith("dog:0.95"))
         // A list that is another model's names nothing
         assertTrue(PhotoInput.answer(scores, (0 until 9).associateWith { "x$it" }).first().startsWith("1:0.95"))
-        assertEquals(listOf("masks float32 [1, 1, 2, 1]"), PhotoInput.answer(mapOf("masks" to Tensor.of(floatArrayOf(0f, 3f), 1, 1, 2, 1)), emptyMap()))
+        assertEquals(listOf("masks float32 [1, 1, 2, 1]"), PhotoInput.answer(mapOf("masks" to tensorOf(floatArrayOf(0f, 3f), 1, 1, 2, 1)), emptyMap()))
     }
 }

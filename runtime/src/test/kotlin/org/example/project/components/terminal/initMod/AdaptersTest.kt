@@ -1,5 +1,9 @@
 package org.example.project.components.terminal.initMod
 
+import vektor.shape
+import vektor.longs
+import vektor.floats
+import vektor.tensorOf
 import java.io.File
 import java.net.Socket
 import java.net.URI
@@ -25,10 +29,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Seen
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import vektor.Seen
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.runtime.Adapter
 import org.example.project.components.terminal.window.controller.runtime.AdapterSettings
 import org.example.project.components.terminal.window.controller.runtime.Adapters
@@ -72,7 +76,7 @@ class AdaptersTest {
     private fun vision() = object : Model(setOf("run", "image")) {
         override val inputs = listOf(TensorSpec("pixels", listOf(-1, 3, 2, 2), "float32"))
         override fun see(file: File): Seen { check(file.readBytes().contentEquals(png)); return Seen(emptyMap(), listOf("cat:0.8", "dog:0.2")) }
-        override fun run(feeds: Map<String, Any>) = mapOf("sum" to Tensor.of(floatArrayOf((feeds.getValue("pixels") as Tensor).floats().sum()), 1, 1))
+        override fun run(feeds: Map<String, Any>) = mapOf("sum" to tensorOf(floatArrayOf((feeds.getValue("pixels") as OnnxTensor).floats().sum()), 1, 1))
     }
 
     @Test
@@ -259,7 +263,7 @@ class AdaptersTest {
         assertEquals(listOf(1L, 4L), tensor("[1,2,3,4]", -1, 4).shape)
         assertEquals(listOf(1L, 2L, 2L), tensor("[[1,2],[3,4]]", -1, 2, 2).shape)
         assertEquals(listOf(2L, 2L), tensor("""{"shape": [2,2], "data": [1,2,3,4]}""", -1, 2).shape)
-        assertContentEquals(longArrayOf(1, 0), tensor("[true, 0]", 1, 2, type = "int64").data as LongArray)
+        assertContentEquals(longArrayOf(1, 0), tensor("[true, 0]", 1, 2, type = "int64").longs())
         assertFailsWith<IllegalArgumentException> { tensor("[[1,2],[3]]", -1, 2) }
         assertFailsWith<IllegalArgumentException> { tensor("[1.5]", 1, 1, type = "int64") }
         assertFailsWith<IllegalArgumentException> { tensor("""{"shape": [3], "data": [1]}""", 3) }

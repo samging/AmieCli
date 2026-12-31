@@ -66,7 +66,7 @@ data class Dynamic(val kind: String, val call: String, val line: Int)
 object ScriptScan {
     // Each takes a model's name first
     private val modelCalls = setOf(
-        "initMod", "initModOptim", "convertMod", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
+        "initMod", "openMod", "initModForce", "initModOptim", "openModOptim", "initModOptimForce", "convertMod", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
         "calibrationChart", "trainingCurves", "fineTune", "calibrate", "versions", "rollback", "textsToLabel", "teach", "queue",
         "planFineTune", "regradeQueue", "serve", "stopServing", "servingUrl", "accessLog",
     )
@@ -80,8 +80,8 @@ object ScriptScan {
     private val queueCalls = setOf("teach", "queue", "regradeQueue", "planFineTune", "fineTune")
     private val trainingDataCalls = setOf("fineTune", "planFineTune", "calibrate")
 
-    // Path first; relate(train, "test.csv") and data.relate("test.csv") take it second and first, sorted out below
-    private val fileCalls = setOf("source", "sourceFile", "importModelOnnx")
+    // The file first; relate(train, File("test.csv")) and data.relate(File("test.csv")) take it second and first, sorted out below
+    private val fileCalls = setOf("readFile", "sourceFile", "importModelOnnx")
 
     // Classes a bundle doesn't carry, since nothing in a script's run needs them unless the script imports them itself
     private val leftOutPackages = listOf(
@@ -91,7 +91,7 @@ object ScriptScan {
 
     private val call = Regex("""(?<![\w.])((?:amie\.)?(?:(packages|groups|sessions|embeddingCache)\.)?)([A-Za-z_]\w*)\s*\(""")
     private val relateCall = Regex("""\.relate\s*\(""")
-    private val constant = Regex("""\b(?:val|const\s+val)\s+([A-Za-z_]\w*)\s*(?::\s*String\s*)?=\s*"""")
+    private val constant = Regex("""\b(?:val|const\s+val)\s+([A-Za-z_]\w*)\s*(?::\s*(?:String|File)\s*)?=\s*(?:(?:java\.io\.)?(File)\s*\(\s*)?"""")
     private val directive = Regex("""^//\s*export:\s*(model|group|package|file|template)\s+(.+?)\s*$""")
     private val importLine = Regex("""^\s*import\s+([\w.]+)""", RegexOption.MULTILINE)
     private val getenv = Regex("""System\s*\.\s*getenv\s*\(""")
@@ -106,7 +106,7 @@ object ScriptScan {
         val constants = constant.findAll(masked).mapNotNull { found ->
             val literal = text.literalAt(found.range.last) ?: return@mapNotNull null
             // `val x = "web-" + id` says nothing of what x is
-            val rest = masked.substring(literal.end.coerceAtMost(masked.length)).substringBefore('\n').trim().removePrefix("\"").trim().removeSuffix(";")
+            val rest = masked.substring(literal.end.coerceAtMost(masked.length)).substringBefore('\n').trim().removePrefix("\"").trim().removeSuffix(";").let { if (found.groupValues[2].isEmpty()) it else it.removePrefix(")").trim() }
             if (literal.templated || rest.isNotEmpty()) null else found.groupValues[1] to literal.value
         }.toMap()
 
@@ -320,11 +320,11 @@ internal class Lexed private constructor(private val code: String, val masked: S
     fun literalsIn(range: IntRange): List<Literal> = literals.filter { it.start in range }
 
     /**
-     * The string an argument comes to when the text can tell: a literal, `name = "x"`, or a `val` of the script holding one.
+     * The string an argument comes to when the text can tell: a literal, `name = "x"`, `File("x")`, or a `val` of the script holding one.
      */
     fun argumentName(range: IntRange, constants: Map<String, String>): String? {
         val raw = masked.substring(range.first.coerceAtMost(masked.length), (range.last + 1).coerceAtMost(masked.length)).trim()
-        val value = raw.replace(Regex("""^\w+\s*=\s*"""), "")
+        val value = raw.replace(Regex("""^\w+\s*=\s*"""), "").let { fileOf.matchEntire(it)?.groupValues?.get(1)?.trim() ?: it }
         if (value.startsWith("\"")) {
             val literal = literalsIn(range).firstOrNull() ?: return null
             if (literal.templated) return null
@@ -335,6 +335,9 @@ internal class Lexed private constructor(private val code: String, val masked: S
     }
 
     companion object {
+        // File("x"), and nothing called on it
+        private val fileOf = Regex("""(?:java\.io\.)?File\s*\(([^()]*)\)""")
+
         fun of(code: String): Lexed {
             val out = StringBuilder(code)
             val literals = mutableListOf<Literal>()

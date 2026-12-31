@@ -1,7 +1,7 @@
 import java.io.File
 import java.nio.*
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import ai.onnxruntime.OnnxTensor
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.Preprocessor
 val argv = System.getProperty("amie.args").orEmpty().split("\n")
 val name = argv[0]; val dir = File(argv[1]); val photos = argv[2].split(","); val mode = argv[3]
@@ -11,12 +11,12 @@ class Row(val kind: String, val photo: Int, val name: String, val type: String, 
 val rows = File(dir, "manifest.tsv").readLines().filter { it.isNotBlank() }.map { l -> l.split("\t").let { Row(it[0], it[1].toInt(), it[2], it[3], it[4].split(",").filter { s -> s.isNotEmpty() }.map { s -> s.toLong() }.toLongArray(), File(dir, it[5]), it[6] == "1") } }
 fun floats(f: File) = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().let { b -> FloatArray(b.remaining()).also { b.get(it) } }
 fun longs(f: File) = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asLongBuffer().let { b -> LongArray(b.remaining()).also { b.get(it) } }
-fun feeds(k: Int): Map<String, Any> = rows.filter { it.kind == "IN" && it.photo == k }.associate { r -> r.name to (if (r.type == "f") Tensor.of(floats(r.file), *r.shape) else Tensor.of(longs(r.file), *r.shape)) as Any }
-fun numbers(t: Tensor): FloatArray? = when (val d = t.data) { is FloatArray -> d; is DoubleArray -> FloatArray(d.size) { d[it].toFloat() }; is LongArray -> FloatArray(d.size) { d[it].toFloat() }; is IntArray -> FloatArray(d.size) { d[it].toFloat() }; else -> null }
+fun feeds(k: Int): Map<String, Any> = rows.filter { it.kind == "IN" && it.photo == k }.associate { r -> r.name to (if (r.type == "f") tensorOf(floats(r.file), *r.shape) else tensorOf(longs(r.file), *r.shape)) as Any }
+fun numbers(t: OnnxTensor): FloatArray? = runCatching { t.floats() }.getOrNull()
 fun cosine(a: FloatArray, b: FloatArray): Double { var x = 0.0; var y = 0.0; var z = 0.0; for (i in a.indices) { x += a[i].toDouble() * b[i]; y += a[i].toDouble() * a[i]; z += b[i].toDouble() * b[i] }; return if (y == 0.0 && z == 0.0) 1.0 else x / Math.sqrt(y * z) }
 fun best(a: FloatArray): Int { var b = 0; for (i in a.indices) if (a[i] > a[b]) b = i; return b }
 // Every output against Python's: the lowest cosine; the top class when the first output is [1, classes]
-fun compare(out: Map<String, Tensor>, k: Int): String {
+fun compare(out: Map<String, OnnxTensor>, k: Int): String {
     val want = rows.filter { it.kind == "OUT" && it.photo == k }; val got = out.values.toList(); var low = 1.0; var note = ""
     want.forEachIndexed { i, r -> val g = out[r.name] ?: got.getOrNull(i); val a = g?.let(::numbers); val b = floats(r.file)
         if (a == null || a.size != b.size) note += " ${r.name}:size ${a?.size}/${b.size}" else low = minOf(low, cosine(a, b)) }

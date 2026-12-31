@@ -12,11 +12,18 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Prediction
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import vektor.Prediction
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
+import vektor.typeName
+import vektor.tensorOf
+import vektor.shape
+import vektor.reading
+import vektor.floats
+import vektor.array
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
 
 /** What a model behind an adapter can be given */
 enum class Takes(val word: String) { TEXT("text"), IMAGE("image"), AUDIO("audio"), TENSORS("inputs") }
@@ -96,7 +103,7 @@ internal class AdapterRequest(val text: String? = null, val image: ByteArray? = 
 }
 
 /** A model's answer in the one form every model's takes: [answer] is always there when there is one thing to say */
-internal class AdapterReply(val answer: String?, val predictions: List<Prediction> = emptyList(), val outputs: Map<String, Tensor> = emptyMap(), val audio: ByteArray? = null)
+internal class AdapterReply(val answer: String?, val predictions: List<Prediction> = emptyList(), val outputs: Map<String, OnnxTensor> = emptyMap(), val audio: ByteArray? = null)
 
 /** Between an application's request and a model: which of what was sent the model takes, in its own encoding, and its answer back */
 internal object ModelAdapter {
@@ -127,7 +134,7 @@ internal object ModelAdapter {
                     }
                 }
                 Takes.AUDIO -> file(request.audio!!, "wav") { sound -> AdapterReply(if (paired(model)) written(model) { model.encode(sound) } else model.inference(sound.path).joinToString("\n").trim()) }
-                Takes.TENSORS -> AdapterReply(null, outputs = model.run(feeds(request.tensors!!, model.inputs)))
+                Takes.TENSORS -> AdapterReply(null, outputs = feeds(request.tensors!!, model.inputs).let { fed -> try { model.run(fed) } finally { fed.values.forEach { it.close() } } })
             }
         } catch (e: IllegalArgumentException) {
             throw BadRequest(422, e.message ?: "$name can't take that")
@@ -154,13 +161,18 @@ internal object ModelAdapter {
     private fun scores(lines: List<String>): List<Prediction>? = lines.map(Prediction::parse).takeIf { all -> all.isNotEmpty() && all.all { it.score != null } }
 
     /** The words of an encoder and decoder pair: the likeliest token a step, until the one that ends it */
-    private fun written(model: InteractionModel, encode: () -> org.example.project.components.terminal.integrations.amiePilot.Encoded): String {
-        val encoded = encode()
+    private fun written(model: InteractionModel, encode: () -> vektor.Encoded): String {
+        encode().use { encoded -> return written(model, encoded) }
+    }
+
+    private fun written(model: InteractionModel, encoded: vektor.Encoded): String {
         val start = model.startTokens(encoded).takeIf { it.isNotEmpty() } ?: throw IllegalStateException("its config names no token the decoder starts from")
         val ids = start.toMutableList()
         while (ids.size < start.size + MOST_TOKENS) {
-            val logits = model.decoder.run(model.decoderFeeds(encoded, ids.toLongArray())).let { it["logits"] ?: it.values.first() }
-            val row = (logits.data as FloatArray).let { all -> all.copyOfRange(all.size - logits.shape.last().toInt(), all.size) }
+            val row = model.decoder.run(model.decoderFeeds(encoded, ids.toLongArray())).reading { out ->
+                val logits = out["logits"] ?: out.values.first()
+                logits.floats().let { all -> all.copyOfRange(all.size - logits.shape.last().toInt(), all.size) }
+            }
             val next = row.indices.maxBy { row[it] }.toLong()
             if (next == model.endToken) break
             ids += next
@@ -179,7 +191,7 @@ internal object ModelAdapter {
     }
 
     /** `{"name": values}` for [specs]; values alone are the one input a model has */
-    fun feeds(sent: JsonElement, specs: List<TensorSpec>): Map<String, Any> {
+    fun feeds(sent: JsonElement, specs: List<TensorSpec>): Map<String, OnnxTensor> {
         val named = (sent as? JsonObject)?.takeUnless { "data" in it }
         if (named == null) {
             val only = specs.singleOrNull() ?: throw IllegalArgumentException("the model has ${specs.size} inputs, each needs its name: ${specs.joinToString()}")
@@ -193,7 +205,7 @@ internal object ModelAdapter {
     }
 
     /** Nested lists of numbers, a flat list in the shape [spec] declares, or `{"shape", "data"}` */
-    fun tensor(sent: JsonElement, spec: TensorSpec): Tensor {
+    fun tensor(sent: JsonElement, spec: TensorSpec): OnnxTensor {
         val flat = ArrayList<JsonPrimitive>()
         fun shapeOf(e: JsonElement, depth: Int = 0): List<Long> = when (e) {
             is JsonArray -> {
@@ -214,22 +226,23 @@ internal object ModelAdapter {
             nested.size == rank -> nested
             // One of a batch
             rank != null && nested.size > 1 && nested.size == rank - 1 -> listOf(1L) + nested
-            else -> Tensor.shapeFor(spec.shape, flat.size, spec.name)
+            else -> OrtFeeds.shapeFor(spec.shape, flat.size, spec.name)
         }
         require(shape.fold(1L) { a, b -> Math.multiplyExact(a, b) } == flat.size.toLong()) { "${spec.name}: ${flat.size} numbers don't fill $shape" }
         fun bad(p: JsonPrimitive): Nothing = throw IllegalArgumentException("${spec.name}: ${p.content.take(20)} is no ${spec.type ?: "number"}")
         val whole = spec.type in setOf("int64", "int32", "bool", "int8", "uint8", "int16")
-        return if (whole) Tensor("", shape, "int64", LongArray(flat.size) { i -> flat[i].let { it.longOrNull ?: it.booleanOrNull?.let { b -> if (b) 1L else 0L } ?: bad(it) } })
-        else Tensor("", shape, "float32", FloatArray(flat.size) { i -> flat[i].takeUnless { it.isString }?.doubleOrNull?.toFloat() ?: bad(flat[i]) })
+        val dims = shape.toLongArray()
+        return if (whole) tensorOf(LongArray(flat.size) { i -> flat[i].let { it.longOrNull ?: it.booleanOrNull?.let { b -> if (b) 1L else 0L } ?: bad(it) } }, *dims)
+        else tensorOf(FloatArray(flat.size) { i -> flat[i].takeUnless { it.isString }?.doubleOrNull?.toFloat() ?: bad(flat[i]) }, *dims)
     }
 
     /** A tensor in a reply; the numbers of one too large to be read as text are left out, and that is said */
-    fun json(tensor: Tensor): JsonObject = buildJsonObject {
-        put("type", JsonPrimitive(tensor.type))
+    fun json(tensor: OnnxTensor): JsonObject = buildJsonObject {
+        put("type", JsonPrimitive(tensor.typeName))
         put("shape", JsonArray(tensor.shape.map { JsonPrimitive(it) }))
         val count = tensor.shape.fold(1L) { a, b -> a * b }
         if (count > MOST_NUMBERS) put("omitted", JsonPrimitive("$count numbers, over $MOST_NUMBERS"))
-        else put("data", JsonArray(when (val d = tensor.data) {
+        else put("data", JsonArray(when (val d = tensor.array()) {
             is FloatArray -> d.map { if (it.isFinite()) JsonPrimitive(it) else JsonNull }
             is DoubleArray -> d.map { if (it.isFinite()) JsonPrimitive(it) else JsonNull }
             is LongArray -> d.map { JsonPrimitive(it) }

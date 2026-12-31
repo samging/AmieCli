@@ -283,7 +283,7 @@ class HfSearchRunner(
 }
 
 /**
- * `huggingFace` in a script, beside `huggingFace("owner/repo")`, which brings one in: huggingFace.search("bert") finds
+ * `huggingFace` in a script, beside `importFromHub("owner/repo")`, which brings one in: huggingFace.search("bert") finds
  * models of the Hub of every type, foreign formats too, huggingFace.search("bert", format = "onnx") those of one format,
  * format = "supported" those initMod runs, and huggingFace.search("", task = "text-to-speech") the ones of a task. [say] prints at
  * the script's info level.
@@ -295,7 +295,7 @@ class HuggingFaceScript(private val say: (String) -> Unit) {
      * tflite, gguf (which initModOptim runs), or safetensors, pytorch-weights, keras, which nothing runs yet and of [task] (the Hub's pipeline tag, such as text-to-speech or
      * text-classification, a word for it such as tts or ner, or any, the default); each found one is printed with its
      * task, downloads and formats. Blank [text] lists the most downloaded of the format and task. Pass an id to
-     * huggingFace("…") to bring it in
+     * importFromHub("…") to bring it in
      */
     fun search(text: String = "", format: String = "all", limit: Int = 20, task: String = "any", size: String? = null): List<String> {
         val s = size?.let { HfSize.parse(it) ?: throw HfException(HfProblem.BAD_INPUT, "huggingFace.search: size is ${HfSize.FORMS}, not \"$it\"") }

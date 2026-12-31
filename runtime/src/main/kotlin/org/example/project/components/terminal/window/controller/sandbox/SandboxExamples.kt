@@ -52,7 +52,7 @@ object SandboxExamples {
         Example("Train a model from a csv", "Models", """
             |// AMP/sample-intents.csv (45 rows: text,label) is written on first start; any csv with a
             |// text column and a label column works. The build's progress shows on the console strip.
-            |val train = source("sample-intents.csv")
+            |val train = readFile(File("sample-intents.csv"))
             |val built = modelBuilder("intents", train)     // embeds with BERT, trains a small head, exports ONNX
             |built.modelStatus()                             // precision, recall, F1 per label
             |built.modelChart()                              // bars, build history, confusion matrix
@@ -65,7 +65,7 @@ object SandboxExamples {
             |// modelBuilder cleans the rows first (the console says what it dropped and why), then tries every head
             |// in the options on the same rows and keeps the best. Without options it tries linear, dense[16],
             |// dense[32] and dense[64, 16]; here are three of your own, picked by accuracy.
-            |val train = source("sample-intents.csv")
+            |val train = readFile(File("sample-intents.csv"))
             |val options = buildOptions(
             |    candidates = listOf(
             |        architecture(hidden = listOf(32, 16), epochs = 200, learningRate = 0.005),
@@ -82,7 +82,7 @@ object SandboxExamples {
             |// A trained model learns more without starting over: a label it doesn't know yet ("music") is added to
             |// its head, rows of labels it knows correct it. Its training rows are replayed so it keeps what it knew,
             |// and the model before stays a version: versions() lists them, rollback() brings one back.
-            |modelBuilder("intents", source("sample-intents.csv"))   // drop this line once "intents" is built
+            |modelBuilder("intents", readFile(File("sample-intents.csv")))   // drop this line once "intents" is built
             |val music = listOf(
             |    "play some jazz" to "music",
             |    "put on my running playlist" to "music",
@@ -104,7 +104,7 @@ object SandboxExamples {
             |// Every head of the search is trained once per fold and scored on the fold it didn't see; the best mean
             |// wins, steadier than one split on a small file. Rows the heads doubt are kept as suspects, and
             |// calibrate makes a score of 0.8 right about 80% of the time. The tables are internal lines.
-            |val train = source("sample-intents.csv")
+            |val train = readFile(File("sample-intents.csv"))
             |val options = buildOptions(
             |    candidates = searchSpace(
             |        hidden = listOf(emptyList(), listOf(32)),
@@ -125,15 +125,15 @@ object SandboxExamples {
             |// The texts a model is least sure about are the ones worth labeling. textsToLabel writes them with its
             |// guess to AMP/<name>-to-label.csv, closest calls first; fill in the label column and fine-tune on it.
             |// Without a file it takes what the model was asked over HTTP. Needs "intents" (Train a model from a csv).
-            |val asked = java.io.File.createTempFile("asked", ".txt").apply {
+            |val asked = File.createTempFile("asked", ".txt").apply {
             |    writeText(listOf(
             |        "is it bright out", "dim it a little", "hey", "will I need sunglasses",
             |        "make it cosy in here", "good evening", "is it stormy", "lights or no lights",
             |    ).joinToString("\n"))
             |}
-            |val file = textsToLabel("intents", asked.path, limit = 5)
-            |if (file != null) java.io.File(file).readLines().forEach { log(it) }
-            |// once the labels are filled in: fineTune("intents", source("intents-to-label.csv"))
+            |val file = textsToLabel("intents", asked, limit = 5)
+            |if (file != null) file.readLines().forEach { log(it) }
+            |// once the labels are filled in: fineTune("intents", readFile(File("intents-to-label.csv")))
             |mistakes("intents")                             // what the last run got wrong (internal lines)
             |""".trimMargin()),
 
@@ -247,7 +247,7 @@ object SandboxExamples {
         Example("Talk to amie", "Models", """
             |// A small chat model from Hugging Face, Qwen3 0.6B as an ONNX Runtime GenAI export. The first run downloads
             |// about 500 MB into AMP/models/text/qwen3-0.6b; later runs find it there and start at once.
-            |val name = huggingFace("Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4", "qwen3-0.6b")
+            |val name = importFromHub("Arm/qwen3-0-6b-onnx-genai-int4-kquantlast-emb-int4", "qwen3-0.6b")
             |val chat = initMod(name)
             |log(chat.answer("Say hello in one line").orEmpty())
             |
@@ -412,7 +412,7 @@ object SandboxExamples {
             |// initMod throws, so a script does not go on without data; wrap what may be missing.
             |val m = runCatching { initMod("intents") }.getOrElse { e ->
             |    error("no 'intents' model yet (${'$'}{e.message}); building one from the sample data")
-            |    modelBuilder("intents", source("sample-intents.csv"))
+            |    modelBuilder("intents", readFile(File("sample-intents.csv")))
             |    initMod("intents")
             |}
             |log(m.predict("good morning"))
@@ -420,7 +420,7 @@ object SandboxExamples {
             |// importPlugin, packages.fetch, importModelOnnx, saveState/loadState never throw:
             |// they log one ERROR line and return nothing.
             |importPlugin("not-there.jar")
-            |val onnx = importModelOnnx("/nowhere/model.onnx")
+            |val onnx = importModelOnnx(File("/nowhere/model.onnx"))
             |log(if (onnx == null) "no model at that path, as expected" else "opened")
             |""".trimMargin()),
 

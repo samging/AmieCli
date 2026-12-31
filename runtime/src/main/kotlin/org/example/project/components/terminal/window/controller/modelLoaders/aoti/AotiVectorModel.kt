@@ -3,9 +3,9 @@ package org.example.project.components.terminal.window.controller.modelLoaders.a
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelFormat
@@ -16,6 +16,7 @@ import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import vektor.tensorOf
 
 /**
  * A numeric-vector ONNX model on the AOTInductor runtime: one float32 input, one float32 output, compiled once by
@@ -64,8 +65,8 @@ class AotiVectorModel internal constructor(
         return locked { ModelText.classScores(scoresOf(values), labels) }
     }
 
-    override fun run(values: FloatArray): Map<String, Tensor> = locked {
-        mapOf("output" to Tensor("output", model.outputShape.toList(), "float32", scoresOf(values)))
+    override fun run(values: FloatArray): Map<String, OnnxTensor> = locked {
+        mapOf("output" to tensorOf(scoresOf(values), *model.outputShape))
     }
 
     override val inputs: List<TensorSpec> get() = listOf(TensorSpec("input", model.inputShape.toList(), "float32"))

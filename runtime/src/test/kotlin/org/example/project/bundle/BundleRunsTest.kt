@@ -54,13 +54,13 @@ class BundleRunsTest {
         File(getDirectory().toString(), "$stem.csv").writeText("text,label\na,b\nc,d\n")
         val out = File(dir, "out")
         val file = script("""
-            val rows = source("$stem.csv")
+            val rows = readFile(File("$stem.csv"))
             log("read ${'$'}{rows!!.samples().size} rows and '${'$'}{input()}', then ${'$'}{input()}")
             if (System.getenv("BUNDLE_API_KEY") == "fail") error("told to fail").also { throw IllegalStateException("told to fail") }
             fun later() = template("$stem Second")
         """.trimIndent())
-        assertEquals(out.path, assertNotNull(ModelFixtures.script().exportJvm(file.path, out.path), said.joinToString("\n")))
-        assertNull(ModelFixtures.script().exportJvm(file.path, out.path), "a folder that isn't empty is left alone")
+        assertEquals(out, assertNotNull(ModelFixtures.script().exportJvm(file, out), said.joinToString("\n")))
+        assertNull(ModelFixtures.script().exportJvm(file, out), "a folder that isn't empty is left alone")
         // What it carries is cut down to what the script reaches: no compiler
         assertTrue(File(out, "lib").list()!!.none { "compiler" in it }, File(out, "lib").list()!!.toList().toString())
         assertNotNull(JarFile(File(out, "lib/${ScriptExporter.SCRIPTS_JAR}")).use { j -> j.entries().toList().firstOrNull { it.name.endsWith(".class") } })

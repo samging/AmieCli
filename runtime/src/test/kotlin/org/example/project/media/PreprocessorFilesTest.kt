@@ -1,5 +1,7 @@
 package org.example.project.media
 
+import vektor.floats
+import vektor.shape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.*

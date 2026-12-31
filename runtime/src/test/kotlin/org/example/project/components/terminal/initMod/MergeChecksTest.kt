@@ -1,9 +1,14 @@
 package org.example.project.components.terminal.initMod
 
+import vektor.tensorOf
+import vektor.floats
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.MergeChecks
+import org.example.project.components.terminal.conversion.MergeDebug
+import org.example.project.components.terminal.conversion.MergeRules
 import org.example.project.components.terminal.conversion.MergedGraphs
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import org.example.project.components.terminal.conversion.OnnxMerges
+import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.huggingFace.HfVerify
 import org.example.project.components.terminal.window.controller.modules.DenseExport
 import org.example.project.components.terminal.window.controller.modules.denseStackToOnnx
@@ -39,6 +44,15 @@ class MergeChecksTest {
             "b":{"file":"${b.invariantSeparatorsPath}","sha256":"${sha(b)}","bytes":${b.length()},"inputs":{"input":{"name":null,"from":{"model":"a","output":"output"}}},"outputs":{"output":{"name":"output"}}}}}""")
         return MergedGraphs.read(ab)!!
     }
+
+    /** The chain a -> b with [keys] written into the record of the model [of], as a person does */
+    private fun edited(of: String, keys: String): MergedGraphs.Merged {
+        val m = chain()
+        File(dir, "ab.json").let { r -> r.writeText(r.readText().replace("\"$of\":{\"file\"", "\"$of\":{$keys,\"file\"")) }
+        return MergedGraphs.read(m.file)!!
+    }
+
+    private fun files(m: MergedGraphs.Merged) = m.parts.associate { it.key to it.file }
 
     private fun compare(m: MergedGraphs.Merged) = MergeChecks.compare(m, m.parts.associate { it.key to it.file })
 
@@ -85,11 +99,73 @@ class MergeChecksTest {
 
     @Test
     fun `last digits may differ, shapes, whole numbers and NaN may not`() {
-        fun same(a: Tensor, b: Tensor) = MergeChecks.difference("m", "o", a, b).same
-        assertTrue(same(Tensor.of(floatArrayOf(100f, 1f)), Tensor.of(floatArrayOf(100.01f, 1f))))
-        assertFalse(same(Tensor.of(floatArrayOf(100f, 1f)), Tensor.of(floatArrayOf(101f, 1f))))
-        assertFalse(same(Tensor.of(floatArrayOf(Float.NaN)), Tensor.of(floatArrayOf(Float.NaN))))
-        assertFalse(same(Tensor.of(floatArrayOf(1f, 2f), 2, 1), Tensor.of(floatArrayOf(1f, 2f), 1, 2)))
-        assertFalse(same(Tensor.of(longArrayOf(1, 2)), Tensor.of(longArrayOf(1, 3))))
+        fun same(a: OnnxTensor, b: OnnxTensor) = MergeChecks.difference("m", "o", a, b).same
+        assertTrue(same(tensorOf(floatArrayOf(100f, 1f)), tensorOf(floatArrayOf(100.01f, 1f))))
+        assertFalse(same(tensorOf(floatArrayOf(100f, 1f)), tensorOf(floatArrayOf(101f, 1f))))
+        assertFalse(same(tensorOf(floatArrayOf(Float.NaN)), tensorOf(floatArrayOf(Float.NaN))))
+        assertFalse(same(tensorOf(floatArrayOf(1f, 2f), 2, 1), tensorOf(floatArrayOf(1f, 2f), 1, 2)))
+        assertFalse(same(tensorOf(longArrayOf(1, 2)), tensorOf(longArrayOf(1, 3))))
+    }
+
+    @Test
+    fun `debugParams go in where they were written, the rest comes over its wire`() {
+        val m = edited("a", """"debugParams":{"one":[1,2,3,4],"named":{"input":[[1,2,3,4]]},"none":[]}""")
+        assertEquals(mapOf("one" to listOf("a"), "named" to listOf("a"), "none" to listOf("a")), MergeDebug.sets(m))
+        val one = MergeDebug.run(m, "one", files(m))
+        assertNull(one.walk.problem)
+        val (a, b) = one.walk.steps
+        assertEquals("debugParams one" to listOf(1f, 2f, 3f, 4f), a.given.single().let { it.from to it.tensor.floats().toList() })
+        assertEquals("output of a", b.given.single().from)
+        assertContentEquals(a.gave.getValue("output").floats(), b.given.single().tensor.floats())
+        assertTrue(one.compared.outputs.single().same, one.compared.toString())
+        assertContentEquals(b.gave.getValue("output").floats(), MergeDebug.run(m, "named", files(m)).walk.steps[1].gave.getValue("output").floats())
+        assertEquals("made up", MergeDebug.run(m, "none", files(m)).walk.steps[0].given.single().from)
+        assertTrue("only \"one\"" in assertFailsWith<IllegalArgumentException> { MergeDebug.run(m, "two", files(m)) }.message!!)
+    }
+
+    @Test
+    fun `a value in place of a wire's runs that model on it, and the merged graph is left out`() {
+        val m = edited("b", """"debugParams":{"one":[[3,0,2.5]]}""")
+        val run = MergeDebug.run(m, "one", files(m))
+        assertEquals(listOf(3f, 0f, 2.5f), run.walk.steps[1].given.single().tensor.floats().toList())
+        assertTrue("in place of what 'a' gives" in run.compared.problem!!, run.compared.problem)
+    }
+
+    @Test
+    fun `debugParams that don't fit are answered with what does`() {
+        fun problem(params: String) = edited("a", """"debugParams":{"one":$params}""").let { MergeDebug.run(it, "one", files(it)).walk.problem }.orEmpty()
+        assertTrue("not 3 values" in problem("[1,2,3]"), problem("[1,2,3]"))
+        assertTrue("no input x; it takes input" in problem("""{"x":[1]}"""))
+        assertTrue("not all of one length" in problem("[[1,2],[3]]"))
+        assertTrue("no list of values" in problem("3"))
+        assertTrue("no file" in problem("""{"input":"cat.png"}"""))
+    }
+
+    @Test
+    fun `rules of the record are held against what its models give`() {
+        val m = edited("b", """"debugParams":{"one":[[3,0,2.5]]},"checkRules":{
+            "a probability":{"min":0,"max":1,"sum":1,"shape":[null,2]}, "on one":{"params":"one","output":"output","sum":1},
+            "too small":{"max":0.1}, "misspelled":{"summ":1}, "of nothing":{"output":"output"}, "no params":{"params":"two","sum":1}, "no output":{"output":"x","sum":1},
+            "no such place":{"argmax":7}, "other values":{"equals":[5,5]}}""")
+        val results = MergeRules.check(m, files(m), MergeChecks.walk(m, files(m))).associate { it.name to it.problem }
+        assertEquals(listOf(null, null), listOf(results["a probability"], results["on one"]))
+        for ((name, said) in mapOf("too small" to "over 0.1", "misspelled" to "nothing a rule has", "of nothing" to "nothing that must hold", "no params" to "no debugParams \"two\"",
+            "no output" to "it gives output", "no such place" to "not 7", "other values" to "not 5.0"))
+            assertTrue(said in results.getValue(name).orEmpty(), "$name: ${results[name]}")
+        // The wired output of the first model can have a rule too, which the merged graph doesn't show
+        val wired = edited("a", """"checkRules":{"adds up":{"sum":1}}""")
+        assertNull(MergeRules.check(wired, files(wired), MergeChecks.walk(wired, files(wired))).single().problem)
+    }
+
+    @Test
+    fun `an edit that broke the record is said, and what was written stays when it is merged again`() {
+        val m = edited("a", """"debugParams":{"one":[1,2,3,4]},"checkRules":{"r":{"sum":1}}""")
+        assertNull(MergedGraphs.problem(m.file.path))
+        assertEquals(m, MergedGraphs.at(File(dir, "ab.json").path).single())
+        val again = File(dir, "again.json").apply { writeText("""{"merged":{},"models":{"a":{"file":"x","debugParams":{"one":[]}},"c":{"file":"y"}}}""") }
+        OnnxMerges.carryOver(File(dir, "ab.json"), again)
+        assertTrue(Regex("""\s""").replace(again.readText(), "").let { """"debugParams":{"one":[1,2,3,4]},"checkRules":{"r":{"sum":1}}""" in it && """"c":{"file":"y"}""" in it }, again.readText())
+        File(dir, "ab.json").appendText(",")
+        assertTrue("can't be read" in MergedGraphs.problem(m.file.path)!!)
     }
 }

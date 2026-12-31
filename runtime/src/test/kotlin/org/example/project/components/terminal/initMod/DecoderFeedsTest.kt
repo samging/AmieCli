@@ -173,4 +173,33 @@ class DecoderFeedsTest {
         assertFalse(TextModel.isDecoder(listOf("input_ids", "attention_mask", "token_type_ids")))
         assertFalse(TextModel.isDecoder(listOf("input_ids", "decoder_input_ids", "position_ids")))
     }
+
+    @Test
+    fun aDecoderWithNoPositionsIsToldByItsConfigAndItsWords() {
+        val ids = listOf("input_ids", "attention_mask")
+        fun gives(vararg shape: Long) = listOf(vektor.TensorSpec("out", shape.toList(), "float32"))
+        val writer = listOf(folder("config.json" to """{"architectures":["Gemma3ForCausalLM"],"vocab_size":900}"""))
+        assertTrue(TextModel.isDecoder(ids, gives(1, 1, 900), writer))
+        assertTrue(TextModel.isDecoder(ids, gives(-1, -1, 900), writer))
+        // The same weights made to give vectors, a model that fills in words, and one nothing is known of
+        assertFalse(TextModel.isDecoder(ids, gives(1, 128, 64), writer))
+        assertFalse(TextModel.isDecoder(ids, gives(1, 900), writer))
+        assertFalse(TextModel.isDecoder(ids, gives(1, 128, 900), listOf(folder("config.json" to """{"architectures":["BertForMaskedLM"],"vocab_size":900}"""))))
+        assertFalse(TextModel.isDecoder(ids, gives(1, 128, 900), listOf(folder("tokenizer.json" to "{}"))))
+        assertFalse(TextModel.isDecoder(ids + "token_type_ids", gives(1, 128, 900), writer))
+    }
+
+    @Test
+    fun aProgramIsGivenItsTokensAndWhereTheyStand() {
+        val given = ArrayList<Pair<List<Long>, List<Long>>>()
+        val decoder = org.example.project.components.terminal.initModOptim.ProgramDecoder(4096) { (tokens, places) ->
+            assertEquals(listOf(1L, tokens.numel) to listOf(tokens.numel), tokens.shape.toList() to places.shape.toList())
+            given += tokens.toLongArray().toList() to places.toLongArray().toList()
+            listOf(modelrt.runtime.Tensor.of(FloatArray(6) { it.toFloat() }, 1, 2, 3))
+        }
+        assertEquals(listOf(3f, 4f, 5f), decoder.step(longArrayOf(7, 8), 0).toList(), "the last row")
+        decoder.step(longArrayOf(9), 2)
+        assertEquals(listOf(listOf(7L, 8L) to listOf(0L, 1L), listOf(9L) to listOf(2L)), given)
+        assertEquals(2, decoder.runs)
+    }
 }

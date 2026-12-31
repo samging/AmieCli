@@ -3,7 +3,7 @@ package org.example.project.components.terminal.window.controller.script
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.envBuilder.BuildSettings
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironment
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments
@@ -40,15 +40,15 @@ internal class SandboxLogger(
     override fun input(): String? = ScriptInput.next()
 
     override fun initAmie(text: String): List<String> {
-        val result = org.example.project.components.terminal.integrations.amiePilot.initAmie(text)
+        val result = org.example.project.components.terminal.window.controller.modelLoaders.bert.initAmie(text)
         logToConsole(ResponseDto(time = Instant.now(), message = result.joinToString("\n"), source = SCRIPT_SOURCE))
         return result
     }
     override  fun initMod() : InteractionModel {
-        return org.example.project.components.terminal.initMod.InitMod(null, org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners.all).create()
+        return org.example.project.components.terminal.initMod.InitMod(null, org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners.all).create()
     }
     override fun forwardContext(text: String, tokens: (matrix: LongArray) -> Unit): Array<Array<FloatArray>>? =
-        org.example.project.components.terminal.integrations.amiePilot.initContext(text, tokens)
+        org.example.project.components.terminal.window.controller.modelLoaders.bert.initContext(text, tokens)
 
     override fun validateMetrics(
         modelPath: Path,
@@ -123,7 +123,7 @@ internal class SandboxLogger(
 
     override fun modelBuilder(modelName: String, options: org.example.project.components.terminal.window.controller.jetbrainDLBuilder.BuildOptions, it: (Any) -> Any): ModelCreationalInterface {
         // The lambda supplies labeled data: sourceFile rows of [text, label], List<Pair<text, label>> or Map<label, texts>
-        // or amie.source("train.csv"), whose related test file becomes the validation set
+        // or amie.readFile(File("train.csv")), whose related test file becomes the validation set
         val produced = it(Pair(0, emptyList<String>()))
         val samples = org.example.project.components.terminal.window.controller.jetbrainDLBuilder.parseLabeledData(produced)
         val test = (produced as? org.example.project.components.terminal.window.controller.sourceFile.DataSource)?.related

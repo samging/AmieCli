@@ -1,10 +1,11 @@
 package org.example.project.robustness
 
+import vektor.shape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
 import org.example.project.components.terminal.window.controller.envBuilder.ScriptEnvironments

@@ -5,9 +5,9 @@ import kotlinx.serialization.Serializable
 import modelrt.digest.ImageHints
 import kotlinx.serialization.json.Json
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modules.hasModule
 import org.example.project.components.terminal.window.controller.modules.registeredDir
@@ -21,12 +21,22 @@ import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import vektor.tensorOf
+import vektor.shape
+import vektor.count
+import vektor.array
+import ai.onnxruntime.OnnxJavaType
 
 /** initMod refused a model because it failed its check: [reason] says how */
 class ModelCheckFailedException(val model: String, val reason: String, recorded: Boolean) : IllegalStateException(
     "initMod(\"$model\") won't run it: it failed its check, $reason. " +
         (if (recorded) "It failed when it was checked before and its files have not changed since; " else "") +
         "AMP/models/${ModelChecks.FILE} records it. It is checked again once its files change, or with vektor model check $model",
+)
+
+/** openMod was given a model that isn't marked as checked, for the reason [why]: it runs no tests, so it doesn't open it */
+class ModelNotCheckedException(val model: String, why: String, caller: String = "openMod", checks: String = "initMod") : IllegalStateException(
+    "$caller(\"$model\") opens only what is marked as checked in AMP/models/${ModelChecks.FILE}, and $why. $checks(\"$model\") checks it and marks it",
 )
 
 /**
@@ -36,6 +46,8 @@ class ModelCheckFailedException(val model: String, val reason: String, recorded:
  * recorded as checked in `AMP/models/checks.json` and opens at once from then on; one that fails is closed, recorded
  * as failed with the reason, and every initMod of it is refused without opening it until its files change (a new
  * build, a new import, its quantized version) or `vektor model check <name>` checks it again.
+ *
+ * openMod reads that mark and tests nothing: a model that hasn't it is refused ([requireChecked]).
  *
  * What is checked is the model's own files ([Target]): the folder of an intent, text, speech or imported model, or
  * the file a path names. Logs and dot files are left out of its stamp, so asking a model never makes it look changed.
@@ -67,6 +79,10 @@ object ModelChecks {
         val millis: Long = 0,
         /** The [RULES] it was checked by; a record of before they were counted is 1 */
         val rules: Int = 1,
+        /** What initModOptim runs of it: the .pte, null for ONNX Runtime; only in a record of its own ([OPTIM]) */
+        val program: String? = null,
+        /** What the program's files were then */
+        val programStamp: String? = null,
     ) {
         val passed: Boolean get() = state == CHECKED
     }
@@ -103,6 +119,19 @@ object ModelChecks {
         return Target(n, if (Engine.current.gpu && !hasModule(n)) "gpu:$key" else key, files)
     }
 
+    /**
+     * [name] for [call], which takes the name of a model: a path is refused, with the File to give in its place, unless a
+     * model is really called that. A package jar is a name too, looked for where packages are
+     */
+    fun nameOnly(name: String, call: String): String {
+        val n = name.trim()
+        val path = ImportedModels.looksLikePath(n) && !hasModule(n) && !TextModels.has(n) && !ImportedModels.has(n)
+        require(!path || n.endsWith(".jar", ignoreCase = true)) { "$call(\"$n\") takes a model's name; a file is given as a File: ${call.fileCall(n)}" }
+        return n
+    }
+
+    private fun String.fileCall(path: String) = if (this == "adapter") "adapter(name, File(\"$path\"))" else if (this == "convertMod") "convertMod(File(\"$path\"), …)" else "$this(File(\"$path\"))"
+
     /** What [target]'s files are now: their paths, sizes and times, hashed. Logs, dot files and this file are left out */
     fun stampOf(target: Target): String {
         val files = target.files ?: return "-"
@@ -130,6 +159,32 @@ object ModelChecks {
         val record = currentRecord(target) ?: return
         if (!record.passed) throw ModelCheckFailedException(target.name, record.reason ?: "for a reason not recorded", recorded = true)
     }
+
+    /** Whether [target] is marked as checked and its files are still the ones that were */
+    fun isChecked(target: Target): Boolean = currentRecord(target)?.passed == true
+
+    /** Throws when [target] isn't marked as checked, or its files aren't the ones that were: openMod doesn't open it */
+    fun requireChecked(target: Target) {
+        if (!isChecked(target)) throw ModelNotCheckedException(target.name, whyNot(target))
+    }
+
+    internal fun whyNot(target: Target): String = recordOf(target).let { record ->
+        when {
+            record == null -> "it was never checked here"
+            record.stamp != stampOf(target) -> "its files have changed since it was"
+            else -> "it failed its check: ${record.reason ?: "for a reason not recorded"}"
+        }
+    }
+
+    /** The key prefix of what initModOptim made of a model: its [Record.program], in place of digesting and planning it again */
+    internal const val OPTIM = "optim:"
+
+    /** Marks [target] as what initModOptim opened, running [program], its .pte and the .ptd files; none is ONNX Runtime, for [reason] */
+    internal fun optimized(target: Target, program: List<File>, reason: String? = null) = record(target, Record(
+        target.name, CHECKED, stampOf(target), Instant.now().toString(), reason, rules = RULES,
+        program = program.firstOrNull()?.absolutePath, programStamp = stampOf(program).takeIf { program.isNotEmpty() }))
+
+    internal fun stampOf(files: List<File>): String = files.joinToString("-") { stampOf(Target(it.name, "", it)) }
 
     /**
      * [model], opened for [target], once it is known to pass: at once when it passed for these files, else after the
@@ -187,7 +242,7 @@ object ModelChecks {
                 val other = if (images.sized || inputs.none { opensImageSize(it) }) null else OTHER_SIDES.firstNotNullOfOrNull { side ->
                     zeroFeeds(inputs, images, side)?.let { f -> runCatching { f to model.run(f) }.getOrNull() }
                 }
-                other?.let { (taken, gave) -> feeds = taken; gave } ?: return "it refused zeros in the shapes it declares (${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, open sizes filled): ${e.message}"
+                other?.let { (taken, gave) -> feeds = taken; gave } ?: return "it refused zeros in the shapes it declares (${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as OnnxTensor).shape}" }}, open sizes filled): ${e.message}"
             }
             if (out.isEmpty()) return "it gave nothing for the inputs it declares"
             out.entries.firstOrNull { !finite(it.value) }?.let { (name, _) ->
@@ -198,7 +253,7 @@ object ModelChecks {
                 feeds = words
                 steps += "zeros are padding to it, token ids of words are fine"
             }
-            steps += "takes ${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as Tensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
+            steps += "takes ${feeds.orEmpty().entries.joinToString { (n, t) -> "$n ${(t as OnnxTensor).shape}" }}, gives ${out.entries.joinToString { "${it.key} ${it.value.shape}" }}"
         }
 
         val text = probeText(model, inputs)
@@ -301,10 +356,10 @@ object ModelChecks {
             val n = count.toInt()
             spec.name to when (spec.type) {
                 // float16 and bfloat16 too: zeros as floats, which the model converts to the type it declares
-                "float32", "float16", "bfloat16" -> Tensor.of(FloatArray(n) { if (one) 1f else 0f }, *dims)
-                "int64" -> Tensor.of(LongArray(n) { if (one) 1L else 0L }, *dims)
-                "int32" -> Tensor.of(IntArray(n) { if (one) 1 else 0 }, *dims)
-                "uint8", "int8" -> Tensor(spec.name, dims.toList(), spec.type, ByteArray(n) { if (one) 1 else 0 })
+                "float32", "float16", "bfloat16" -> tensorOf(FloatArray(n) { if (one) 1f else 0f }, *dims)
+                "int64" -> tensorOf(LongArray(n) { if (one) 1L else 0L }, *dims)
+                "int32" -> tensorOf(IntArray(n) { if (one) 1 else 0 }, *dims)
+                "uint8", "int8" -> OrtFeeds.tensor(ByteArray(n) { if (one) 1 else 0 }, dims, if (spec.type == "uint8") OnnxJavaType.UINT8 else OnnxJavaType.INT8)
                 else -> return null
             }
         }
@@ -312,8 +367,8 @@ object ModelChecks {
 
     /** [feeds] with the token ids 1 to 5 over and over in place of zeros; null when none of them are token ids */
     private fun wordFeeds(feeds: Map<String, Any>): Map<String, Any>? = feeds.entries.firstOrNull { it.key.substringBefore(':') == "input_ids" }?.let { (name, zeros) ->
-        val ids = zeros as Tensor
-        feeds + (name to Tensor(ids.name, ids.shape, "int64", LongArray(ids.size) { 1L + it % 5 }))
+        val ids = zeros as OnnxTensor
+        feeds + (name to tensorOf(LongArray(ids.count) { 1L + it % 5 }, *ids.info.shape))
     }
 
     /**
@@ -335,6 +390,8 @@ object ModelChecks {
             val d = shape[i]
             when {
                 d > 0 -> d
+                // Where each token stands, in a list of its own: as many as there are tokens
+                shape.size == 1 && "position" in lower -> 16L
                 i == 0 -> 1L
                 past -> 0L
                 shape.size == 3 && image && "mask" in lower -> images.sizeOf(name)?.let { if (i == 1) it.first else it.second } ?: side
@@ -352,7 +409,7 @@ object ModelChecks {
 
     private fun opensImageSize(spec: TensorSpec): Boolean = spec.shape?.let { it.size == 4 && it.drop(1).any { d -> d <= 0 } } == true && !spec.name.lowercase().startsWith("past")
 
-    private fun finite(tensor: Tensor): Boolean = when (val data = tensor.data) {
+    private fun finite(tensor: OnnxTensor): Boolean = when (val data = tensor.array()) {
         is FloatArray -> data.all { it.isFinite() }
         is DoubleArray -> data.all { it.isFinite() }
         else -> true

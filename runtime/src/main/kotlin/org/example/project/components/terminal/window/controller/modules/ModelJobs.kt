@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
-import org.example.project.components.terminal.integrations.amiePilot.ModelAnswers
+import vektor.ModelAnswers
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.script.StartedRuns
 import org.example.project.components.terminal.window.controller.script.TemplateRun

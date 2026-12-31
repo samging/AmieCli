@@ -11,12 +11,12 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.Photo
 import java.io.File
 import java.util.Base64
 import kotlin.math.ceil
 import kotlin.math.max
+import vektor.floats
 
 /** A [Decoder] that also reads pictures: [look] turns one tile into tokens, [show] gives those the next text's picture tokens stand for */
 internal interface PictureReader : Decoder {
@@ -74,7 +74,7 @@ internal class PictureRules(val side: Int, val longest: Int, val tokens: Int, va
         return up(h) to up(w)
     }
 
-    private fun numbers(tile: Photo): FloatArray = tile.tensor(3, 1) { v, c -> ((v / 255 - mean[c]) / std[c]).toFloat() }.data as FloatArray
+    private fun numbers(tile: Photo): FloatArray = tile.tensor(3, 1) { v, c -> ((v / 255 - mean[c]) / std[c]).toFloat() }.use { it.floats() }
 
     companion object {
         const val FILE = "pictures.json"

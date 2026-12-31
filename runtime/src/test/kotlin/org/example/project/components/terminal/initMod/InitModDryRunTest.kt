@@ -2,9 +2,9 @@ package org.example.project.components.terminal.initMod
 
 import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.SharedEncoders
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
+import vektor.InteractionModel
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.SharedEncoders
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.junit.Assume.assumeTrue
@@ -40,7 +40,7 @@ class InitModDryRunTest {
 
     @Test
     fun aModelByPath() {
-        amie.initMod(ModelFixtures.onnxFile("dry.onnx").path).use { m ->
+        amie.initMod(ModelFixtures.onnxFile("dry.onnx")).use { m ->
             val answers = m.inBackground(TEXT).await(30_000)
             assertNotNull(answers)
             assertEquals(ModelFixtures.OUT, answers.size)

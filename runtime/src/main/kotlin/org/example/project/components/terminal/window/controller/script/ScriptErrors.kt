@@ -47,7 +47,7 @@ internal object ScriptErrors {
     /**
      * What [e], thrown evaluating a script assembled with [header] lines before the script's [lines], says went
      * wrong: each of the compiler's reports with its place (a script that didn't compile), or else the exception of
-     * the run with the innermost line of the script it went through (a frame in the prelude, such as a source() that
+     * the run with the innermost line of the script it went through (a frame in the prelude, such as an initMod() that
      * threw, gives way to the line that called it). [imports] are where the header's first lines came from in the
      * script, as movedImports gives them, so an import that doesn't resolve is told at its own line. A place outside
      * the script's own lines is left out, and with no lines (the run failed before its script was assembled) there
@@ -67,7 +67,7 @@ internal object ScriptErrors {
                     val moved = row.toIntOrNull()?.takeIf { lines > 0 }?.let { imports.getOrNull(it - 1) }
                     val at = moved?.line ?: row.toIntOrNull()?.let { inScript(it) }
                     val col = column.toIntOrNull()?.takeIf { at != null }?.let { it + (moved?.indent ?: 0) }
-                    val said = text + exception
+                    val said = text + exception + hint(text)
                     reported += ScriptProblem(at, col, if (severity == "ERROR" || severity == "FATAL") said else "${severity.lowercase()}: $said")
                 } else if (line.isNotBlank()) {
                     // A report that runs over more than one line; nothing before the first is lost either
@@ -88,6 +88,15 @@ internal object ScriptErrors {
         val thrown = causes.firstOrNull { it !is ScriptException && it !is InvocationTargetException }
         val message = if (thrown == null || thrown === e) e.message ?: e.javaClass.simpleName else thrown.toString()
         return listOf(ScriptProblem(at, null, message))
+    }
+
+    private val textForFile = Regex("""\bString\b.*\bFile\b""")
+
+    /** What to write instead, for the calls that changed: a file is a File now, and source() is readFile() */
+    private fun hint(report: String): String = when {
+        "nresolved reference" in report && Regex("""\bsource\b""").containsMatchIn(report) -> "; source is readFile now: readFile(File(\"train.csv\"))"
+        "mismatch" in report && textForFile.containsMatchIn(report) -> "; a file is given as File(\"…\")"
+        else -> ""
     }
 
     /**

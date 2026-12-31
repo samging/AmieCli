@@ -1,5 +1,6 @@
-package org.example.project.components.terminal.integrations.amiePilot
+package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
+import vektor.InteractionModel
 import org.example.project.components.terminal.initMod.ModelOpener
 import org.example.project.components.terminal.initMod.unsupportedWarning
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -15,7 +16,7 @@ import java.io.File
  * The models initMod opens that run on the BERT models: no name is the bundled NER model, a name the module
  * modelBuilder exported to AMP/models/intents/<name>, its head on the shared encoder. initMod takes them as [all]
  */
-object AmiePilotOpeners {
+object BertOpeners {
 
     /** initMod() with no name: the bundled BERT NER model. Only a script reaches this, so a block around the call answers for it; a bare initMod() is its own to close */
     val bundledNer: ModelOpener = object : ModelOpener {

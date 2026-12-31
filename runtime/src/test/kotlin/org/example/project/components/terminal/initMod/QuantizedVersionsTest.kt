@@ -67,7 +67,7 @@ class QuantizedVersionsTest {
     fun aModelOutsideAmpIsOnlyRead() {
         val full = ModelFixtures.onnxFile("outside.onnx")
         val quantized = File(full.parentFile, "outside_quantized.onnx").apply { writeBytes(ModelFixtures.denseOnnx(seed = 3)) }
-        amie.initMod(full.path).use { m -> assertEquals("outside", (m as onnxModel).name, "a path is opened as given") }
+        amie.initMod(full).use { m -> assertEquals("outside", (m as onnxModel).name, "a path is opened as given") }
         assertTrue(full.exists() && quantized.exists(), "nothing outside AMP is deleted")
     }
 

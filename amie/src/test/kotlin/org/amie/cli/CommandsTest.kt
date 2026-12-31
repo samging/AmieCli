@@ -42,7 +42,7 @@ class CommandsTest {
     /** What a help names is taken, and what the code reads is named: a new option is refused until its command has it */
     @Test
     fun `the options of the help are the ones taken`() {
-        val option = Regex("--[a-z][a-z-]+")
+        val option = Regex("--[a-z][A-Za-z-]+")
         for (command in Commands.all) {
             val told = command.actions.flatMap { (usage, what) -> option.findAll("$usage $what").map { it.value } }.toSet() - "--help"
             assertEquals(emptySet(), told - command.valued - command.switches, command.name)
@@ -122,6 +122,8 @@ class CommandsTest {
             vektor("model list").ok("both-$stamp", "merged from a, b")
             vektor("group info both-$stamp").ok("2 models merged side by side", "a: ${File("/m/a.onnx")} (gone)", "input x: x")
             vektor("group check both-$stamp --offline").fails("things wrong")
+            vektor("group debug --on both-$stamp").fails("has no debugParams; give a model of")
+            vektor("group debug both-$stamp").fails("with --on both-$stamp", Amie.EXIT_USAGE)
             vektor("group rename both-$stamp pair-$stamp").ok("'pair-$stamp' now")
             vektor("group info both-$stamp").fails("No merged graph")
             vektor("group remove pair-$stamp a").fails("can't be taken out")

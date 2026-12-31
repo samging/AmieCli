@@ -1,12 +1,14 @@
 package org.example.project.components.terminal.initMod
 
+import vektor.floats
+import vektor.tensorOf
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtProvider
 import org.example.project.components.terminal.initMod.ModelFixtures.IN
 import org.example.project.components.terminal.initMod.ModelFixtures.MB
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
-import org.example.project.components.terminal.integrations.amiePilot.SharedEncoders
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.SharedEncoders
+import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.util.SystemStats
@@ -100,9 +102,9 @@ class InitModResourcesTest {
         ModelFixtures.importedFolder("res-contention", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
         amie.initMod("res-contention").use { m ->
             val input = FloatArray(IN) { it * 0.25f }
-            val expected = m.run(input).values.single().data as FloatArray
+            val expected = m.run(input).values.single().floats()
             val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors() * 2)
-            val results = (1..400).map { pool.submit<FloatArray> { m.run(input).values.single().data as FloatArray } }
+            val results = (1..400).map { pool.submit<FloatArray> { m.run(input).values.single().floats() } }
             results.forEach { assertContentEquals(expected, it.get(30, TimeUnit.SECONDS)) }
             pool.shutdown()
             assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS))
@@ -114,7 +116,7 @@ class InitModResourcesTest {
         ModelFixtures.importedFolder("res-huge", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
         amie.initMod("res-huge").use { m ->
             // A shape of 4 billion floats (16 GB) given 4 values: refused, never allocated
-            assertFailsWith<Exception> { m.run(mapOf("input" to Tensor.of(FloatArray(IN), 1_000_000_000L, IN.toLong()))) }
+            assertFailsWith<Exception> { m.run(mapOf("input" to tensorOf(FloatArray(IN), 1_000_000_000L, IN.toLong()))) }
             assertEquals(ModelFixtures.OUT, m.inference(TEXT).size, "the model still answers")
         }
     }

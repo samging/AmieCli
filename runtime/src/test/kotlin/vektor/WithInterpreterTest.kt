@@ -1,5 +1,6 @@
 package vektor
 
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.amie.api.InterpreterArguments
 import org.amie.api.VInterp
 import org.example.project.components.terminal.initMod.JavaFixtures
@@ -68,7 +69,7 @@ class WithInterpreterTest {
     @Test
     fun aModelOpenedByItselfStaysOpenUntilItIsClosed() {
         JavaFixtures.model("wi-open")
-        vektor.open("wi-open", "--threads", "2").use { model ->
+        vektor.initMod("wi-open", "--threads", "2").use { model ->
             assertTrue(model.predict(text) in JavaFixtures.labels)
             assertTrue(vektor.sessions().toString(), vektor.sessions().any { "onnx:" in it })
             assertEquals(listOf(false), gpuSessions("wi-open"))
@@ -77,7 +78,7 @@ class WithInterpreterTest {
         assertEquals(VInterp.amp(), vektor.amp())
         assertEquals(VInterp.script(), vektor.script())
         for (wrong in listOf("--env=ml", "--name=job", "--cuda")) {
-            assertTrue(wrong, runCatching { vektor.open("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(wrong, runCatching { vektor.initMod("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
         }
     }
 
@@ -85,7 +86,7 @@ class WithInterpreterTest {
     fun aModelOpenedByItselfCanBeOnTheGpu() {
         assumeGpu()
         JavaFixtures.model("wi-open-gpu")
-        vektor.open("wi-open-gpu", "--gpu").use {
+        vektor.initMod("wi-open-gpu", "--gpu").use {
             it.predict(text)
             assertEquals(listOf(true), gpuSessions("wi-open-gpu"))
             assertEquals("the choice was the model's", Engine(), Engine.current)
@@ -103,24 +104,66 @@ class WithInterpreterTest {
             vektor.onLog(null)
         }
         assertTrue(lines.toString(), "hello" in lines)
-        vektor.open("wi-end")
+        vektor.initMod("wi-end")
         assertTrue(vektor.terminate("all") >= 1)
         assertEquals(emptyList<Boolean>(), gpuSessions("wi-end"))
     }
 
     @Test
-    fun theirFirstNamesStillWork() {
-        JavaFixtures.model("wi-first")
-        withInterpreterOpen("wi-first", "--threads", "2").use {
-            assertTrue(it.predict(text) in JavaFixtures.labels)
-            assertEquals(vektor.sessions(), withInterpreterSessions())
+    fun aSessionIsTerminatedByItsModelsName() {
+        listOf("wi-name", "wi-name-2").forEach { JavaFixtures.model(it) }
+        val one = vektor.initMod("wi-name")
+        vektor.initMod("wi-name-2").use { other ->
+            assertTrue(vektor.sessions().toString(), vektor.sessions().any { "onnx:wi-name " in it })
+            assertEquals("the whole name, not its beginning", 0, vektor.terminate("wi-nam"))
+            assertEquals(1, vektor.terminate("WI-name"))
+            assertTrue("closed", runCatching { one.predict(text) }.isFailure)
+            assertTrue(other.predict(text) in JavaFixtures.labels)
+            assertEquals("nothing of it is open any more", 0, vektor.terminate("wi-name"))
+            val id = vektor.sessions().single { "wi-name-2" in it }.substringBefore(' ')
+            assertEquals("its #id as before", 1, vektor.terminate(id))
         }
-        assertEquals(vektor.amp(), withInterpreterAmp())
-        assertEquals(vektor.home(), withInterpreterHome())
-        assertEquals(vektor.script(), withInterpreterScript())
-        withInterpreterOpen("wi-first")
-        assertTrue(withInterpreterTerminate("all") >= 1)
-        assertEquals(emptyList<Boolean>(), gpuSessions("wi-first"))
+    }
+
+    /** `val x by` an ort block: a model at once, `.lazy` anything at its first use, a job's value once it is there */
+    @Test
+    fun ortBlocksAreDelegates() {
+        JavaFixtures.model("wi-by")
+        withInterpreter {
+            val model by ortStatic("wi-by") { initMod("wi-by") }
+            assertEquals("open at its line", 1, gpuSessions("wi-by").size)
+            assertTrue(model.predict(text) in JavaFixtures.labels)
+            assertEquals(1, ortScopes.free("wi-by"))
+
+            var ran = 0
+            val later by ortStatic("wi-by").lazy { ran++; initMod("wi-by") }
+            assertEquals(emptyList<Boolean>(), gpuSessions("wi-by"))
+            assertTrue(later.predict(text) in JavaFixtures.labels && later.predict(text) in JavaFixtures.labels)
+            assertEquals(1, ran)
+            assertEquals("the static block has it", 1, ortScopes.free("wi-by"))
+
+            val label by ortClosable("one").lazy { initMod("wi-by").predict(text) }
+            assertTrue(label in JavaFixtures.labels)
+            assertEquals("closed with its block", emptyList<Boolean>(), gpuSessions("wi-by"))
+            val answer by ortAsync("bg") { initMod("wi-by").predict(text) }
+            assertEquals(label, answer)
+            val held by ortRequired().lazy { 1 }
+            val some by ortLimited("wi-by-some", 2).lazy { 2 }
+            val plain by lazy { 3 }
+            assertEquals(6, held + some + plain)
+        }
+    }
+
+    /** initMod tests a model and marks it; openMod opens only what is marked, initModForce whatever there is */
+    @Test
+    fun openModTakesOnlyWhatInitModMarked() {
+        JavaFixtures.model("wi-mark")
+        val refused = runCatching { vektor.openMod("wi-mark") }.exceptionOrNull()
+        assertTrue("$refused", refused is ModelNotCheckedException && "initMod(\"wi-mark\")" in refused.message!!)
+        vektor.initModForce("wi-mark").use { assertTrue(it.predict(text) in JavaFixtures.labels) }
+        assertTrue("force marks nothing", runCatching { vektor.openMod("wi-mark") }.isFailure)
+        vektor.initMod("wi-mark").use { }
+        vektor.openMod("wi-mark", "--threads", "2").use { assertTrue(it.predict(text) in JavaFixtures.labels) }
     }
 
     @Test

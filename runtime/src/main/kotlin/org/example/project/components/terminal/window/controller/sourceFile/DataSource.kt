@@ -12,9 +12,9 @@ import java.io.File
 data class DataStructure(val textColumn: String, val labelColumn: String)
 
 /**
- * A labeled data file: val train = amie.source("train.csv"); amie.relate(train, "test.csv").
+ * A labeled data file: val train = amie.readFile(File("train.csv")); amie.relate(train, File("test.csv")).
  * The related test file is what modelBuilder validates on instead of splitting the training data.
- * Relations are kept in AMP/relations.json, so sourcing train.csv again brings its test file back.
+ * Relations are kept in AMP/relations.json, so reading train.csv again brings its test file back.
  */
 class DataSource internal constructor(
     val file: File,
@@ -39,8 +39,8 @@ class DataSource internal constructor(
     }
 
     /** Relates a test file read with this source's structure; it validates the model trained on this one */
-    fun relate(test: String): DataSource {
-        val testSource = read(test, structure) ?: return this
+    fun relate(test: File): DataSource {
+        val testSource = read(test.path, structure) ?: return this
         related = testSource
         saveRelation(file, testSource.file)
         val unseen = testSource.labels - labels.toSet()
@@ -54,7 +54,7 @@ class DataSource internal constructor(
     /**
      * The file as pandas' `df.info()` lays a DataFrame out: the entries, each column with its non-null count and dtype
      * (int64, float64, bool or object, read off its values) and the role amie gave it, the dtypes, the size, and the
-     * labels with their rows. What `log(source("x.csv"))` prints
+     * labels with their rows. What `log(readFile(File("x.csv")))` prints
      */
     fun info(): String {
         val textAt = headers.indexOf(structure.textColumn)
@@ -103,28 +103,28 @@ class DataSource internal constructor(
                 return null
             }
             if (file.extension.lowercase() != "csv") {
-                logInternal("source: unsupported type .${file.extension}", LogLevel.ERROR)
+                logInternal("readFile: unsupported type .${file.extension}", LogLevel.ERROR)
                 return null
             }
             val lines = unwrapQuotedLines(parseCsv(file.readText()).filter { row -> row.any { it.isNotBlank() } })
             if (lines.size < 2) {
-                logInternal("source: ${file.name} needs a header and at least one row", LogLevel.ERROR)
+                logInternal("readFile: ${file.name} needs a header and at least one row", LogLevel.ERROR)
                 return null
             }
             val headers = lines[0].map { it.trim() }
             val rows = lines.drop(1)
             val chosen = structure?.takeIf { it.textColumn in headers && it.labelColumn in headers }
                 ?: inferStructure(headers, rows) ?: run {
-                    logInternal("source: couldn't find a text and a label column in ${file.name} $headers", LogLevel.ERROR)
+                    logInternal("readFile: couldn't find a text and a label column in ${file.name} $headers", LogLevel.ERROR)
                     return null
                 }
-            if (structure != null && chosen != structure) logInternal("source: ${file.name} doesn't have columns $structure, inferred $chosen")
+            if (structure != null && chosen != structure) logInternal("readFile: ${file.name} doesn't have columns $structure, inferred $chosen")
             val source = DataSource(file, headers, rows, chosen)
-            logInternal("source: $source")
+            logInternal("readFile: $source")
 
             // Bring back the test file this one was related to earlier
             if (structure == null) loadRelations()[file.canonicalPath]?.let { test ->
-                if (File(test).isFile) source.relate(test)
+                if (File(test).isFile) source.relate(File(test))
             }
             return source
         }
@@ -154,7 +154,7 @@ class DataSource internal constructor(
                 .filter { it.isFile && it.extension.equals("csv", ignoreCase = true) }.map { it.name }.distinct().sorted()
             val close = csvs.filter { n -> val s = n.substringBeforeLast('.').lowercase(); stem.isNotEmpty() && (stem in s || s in stem) }
             val shown = close.ifEmpty { csvs }.take(6)
-            return "source: $path not found in $where" + if (shown.isEmpty()) "" else
+            return "readFile: $path not found in $where" + if (shown.isEmpty()) "" else
                 "; AMP has ${shown.joinToString(", ")}" + (if (close.isEmpty() && csvs.size > shown.size) " and ${csvs.size - shown.size} more" else "")
         }
 
@@ -192,7 +192,7 @@ class DataSource internal constructor(
 private const val NOT_READ = "No data: the file wasn't read (the line above says why)"
 
 /**
- * The file as pandas' df.info() lays it out, with no !! needed: `source("x.csv").info()`. A file that wasn't read (not
+ * The file as pandas' df.info() lays it out, with no !! needed: `readFile(File("x.csv")).info()`. A file that wasn't read (not
  * found, no text or label column) says so instead. Every script imports it
  */
 fun DataSource?.info(): String = this?.info() ?: NOT_READ

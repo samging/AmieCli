@@ -1,9 +1,9 @@
 package org.example.project.components.terminal.window.controller.modules
 
-import org.example.project.components.terminal.integrations.amiePilot.Ask
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.ModelAnswers
-import org.example.project.components.terminal.integrations.amiePilot.headModel
+import vektor.Ask
+import vektor.InteractionModel
+import vektor.ModelAnswers
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.headModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions

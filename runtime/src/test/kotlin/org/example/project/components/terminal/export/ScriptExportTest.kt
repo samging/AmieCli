@@ -34,7 +34,7 @@ class ScriptExportTest {
     fun aBundleHoldsTheScriptItsDataAndHowToRunIt() {
         val data = File(amp, "$name.csv").apply { writeText("text,label\na,b\n") }
         try {
-            val plan = plan("val d = source(\"${data.name}\")\nval k = System.getenv(\"MY_API_KEY\")\nSystem.getenv(\"LANG\")\nshell(\"ls\")")
+            val plan = plan("val d = readFile(File(\"${data.name}\"))\nval k = System.getenv(\"MY_API_KEY\")\nSystem.getenv(\"LANG\")\nshell(\"ls\")")
             assertEquals(emptyList(), plan.problems)
             assertTrue(plan.bytes > 0)
             val steps = ArrayList<String>()
@@ -101,8 +101,8 @@ class ScriptExportTest {
         val config = File(dir, "c.properties").apply { writeText("password = abcd1234") }
         assertTrue(ScriptExporter.holdsSecret(config)); config.writeText("password =\n"); assertFalse(ScriptExporter.holdsSecret(config))
         val manifest = BundleManifest(name = "n", source = "s", scriptSha256 = "", exportedAt = "", env = BundleEnv("e", "p"), paths = mapOf("/home/me/a \"b\".csv" to "a.csv"))
-        assertEquals("source(\"a.csv\")", ScriptExporter.pointInsideAmp("source(\"/home/me/a \\\"b\\\".csv\")", manifest))
-        assertEquals("source(\"${File("/x/a.csv").path.replace("\\", "\\\\")}\")", BundleRunner.pointAtBundle("source(\"/home/me/a \\\"b\\\".csv\")", manifest, File("/x")))
+        assertEquals("readFile(File(\"a.csv\"))", ScriptExporter.pointInsideAmp("readFile(File(\"/home/me/a \\\"b\\\".csv\"))", manifest))
+        assertEquals("readFile(File(\"${File("/x/a.csv").path.replace("\\", "\\\\")}\"))", BundleRunner.pointAtBundle("readFile(File(\"/home/me/a \\\"b\\\".csv\"))", manifest, File("/x")))
         assertEquals(BundleManifest.PLATFORMS, ExportCommand.platforms(listOf("--platform", "all")))
         assertEquals(listOf("linux-x64", "macos-arm64"), ExportCommand.platforms(listOf("a", "--platform", "linux-x64, macos-arm64,linux-x64")))
         assertEquals(emptyList(), ExportCommand.platforms(listOf("a")))

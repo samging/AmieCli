@@ -13,7 +13,10 @@ package org.amie.cli
 import org.example.project.util.deleteTree
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.MergeChecks
+import org.example.project.components.terminal.conversion.MergeDebug
+import org.example.project.components.terminal.conversion.MergeRules
 import org.example.project.components.terminal.conversion.MergedGraphs
+import org.example.project.components.terminal.conversion.OnnxMerges
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.huggingFace.HfSize
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedModel
@@ -90,7 +93,8 @@ object ModelsCommand : Command("model", "Your models") {
                 val target = ModelChecks.targetOf(name) ?: return fail("$name is a package jar: packages are code, not models, and are not checked")
                 if (target.files == null) return fail("No model '$name' in ${ModelFolders.amp.root.shown}; model list names them")
                 ModelChecks.forget(target)
-                val code = "initMod(${name.quoted()}).close()\n"
+                val given = if (runCatching { ModelChecks.nameOnly(name, "initMod") }.isSuccess) name.quoted() else "File(${name.quoted()})"
+                val code = "initMod($given).close()\n"
                 Output.withInternalShown { ScriptRun.runCode(code, options.env, "check") }
                 val record = ModelChecks.recordOf(target)
                 when {
@@ -128,8 +132,8 @@ object ModelsCommand : Command("model", "Your models") {
                 val name = flags.valueOf("--name") ?: file.nameWithoutExtension
                 val test = flags.valueOf("--test")
                 val code = buildString {
-                    append("val data = source(${file.absolutePath.quoted()})\n")
-                    if (test != null) append("relate(data, ${File(test).absolutePath.quoted()})\n")
+                    append("val data = readFile(File(${file.absolutePath.quoted()}))\n")
+                    if (test != null) append("relate(data, File(${File(test).absolutePath.quoted()}))\n")
                     append("modelBuilder(${name.quoted()}, data)\n")
                 }
                 Output.withInternalShown { ScriptRun.runCode(code, options.env, "build") }
@@ -276,7 +280,8 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
     override val actions = listOf(
         "group list" to "every group and merged graph",
         "group info <merged>" to "what was merged into it",
-        "group check <merged> [--offline] [--allow-finetuned]" to "checks it against the models it was made of",
+        "group check <merged> [--offline] [--allow-finetuned]" to "checks it against the models it was made of, and by the checkRules of its record",
+        "group debug --on <merged> [--paramsFrom <set>]" to "runs it model by model on the debugParams of its record",
         "group import <merged.onnx> [--name <name>]" to "adds a graph merged elsewhere",
         "group rename <merged> <name>" to "renames a merged graph",
         "group graph <name> [--port 8080] [--no-open]" to "its graph, in the browser",
@@ -284,14 +289,14 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
         "group remove <group> [<model>]" to "removes a model, or the whole group",
         "group open <group> [text...]" to "each model's answer, then the vote",
     )
-    override val valued = setOf("--env", "--port", "--name")
+    override val valued = setOf("--env", "--port", "--name", "--on", "--paramsFrom")
     override val switches = setOf("--no-open", "--offline", "--allow-finetuned")
 
     /** The one merged graph called [name]; null after saying why not */
     private fun merged(name: String): MergedGraphs.Merged? {
-        val found = MergedGraphs.named(name)
+        val found = MergedGraphs.at(name)
         if (found.size > 1) fail("Several merged graphs are called '$name': ${found.joinToString { it.file.path }}. group import <file> --name <name> gives one a name of its own")
-        else if (found.isEmpty()) fail("No merged graph '$name'; group list names them")
+        else if (found.isEmpty()) fail(MergedGraphs.problem(name) ?: "No merged graph '$name'; group list names them")
         return found.singleOrNull()
     }
 
@@ -305,6 +310,8 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
                 println("$indent${p.key}: ${p.file.shown}${if (p.file.isFile) "" else " (gone)"}, SHA-256 ${p.sha256.take(12)}")
                 p.inputs.forEach { (name, port) -> println("$indent  input $name: " + (port.name ?: "from ${port.fromOutput} of ${port.fromModel}")) }
                 p.outputs.forEach { (name, port) -> println("$indent  output $name: " + (port.name ?: "into the next")) }
+                if (p.debugParams.isNotEmpty()) println("$indent  debugParams: ${p.debugParams.keys.joinToString(", ")}")
+                if (p.checkRules.isNotEmpty()) println("$indent  checkRules: ${p.checkRules.keys.joinToString(", ")}")
                 parts(p.parts, "$indent  ")
             }
         }
@@ -335,17 +342,48 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
             }
             if (o.fineTunedFrom != null) o.note?.let { line(null, "${s.key}: $it") }
         }
-        val compared = MergeChecks.compare(m, sources.mapNotNull { s -> s.file?.let { s.key to it } }.toMap())
+        val files = files(sources)
+        val walk = MergeChecks.walk(m, files)
+        val compared = MergeChecks.compare(m, walk)
         compared.problem?.let { line(false, "not compared with its models: $it") }
-        compared.outputs.forEach { o ->
-            line(o.same, "${o.model}: ${o.name} " + when {
-                o.difference == 0.0 -> "is the same from the merged graph"
-                o.difference.isInfinite() -> "is not comparable: another shape, other whole numbers, or NaN"
-                else -> "is ${"%.1e".format(o.difference)} off at most from the merged graph, its largest value ${"%.1e".format(o.largest)}"
-            })
-        }
+        compared.outputs.forEach { o -> line(o.same, said(o)) }
+        MergeRules.check(m, files, walk).forEach { r -> line(r.problem == null, "${r.model}: your rule \"${r.name}\"" + (r.problem?.let { ": $it" } ?: "")) }
         if (wrong.isEmpty()) { println("'${m.name}' holds up"); return Amie.EXIT_OK }
         return fail("'${m.name}' has ${wrong.size} thing${if (wrong.size == 1) "" else "s"} wrong, above")
+    }
+
+    private fun files(sources: List<MergeChecks.Source>): Map<String, File> = sources.mapNotNull { s -> s.file?.let { s.key to it } }.toMap()
+
+    private fun said(o: MergeChecks.Output) = "${o.model}: ${o.name} " + when {
+        o.difference == 0.0 -> "is the same from the merged graph"
+        o.difference.isInfinite() -> "is not comparable: another shape, other whole numbers, or NaN"
+        else -> "is ${"%.1e".format(o.difference)} off at most from the merged graph, its largest value ${"%.1e".format(o.largest)}"
+    }
+
+    /** What goes into and out of each model of [m], for the set [asked] of its debugParams, or each of them */
+    private fun debug(m: MergedGraphs.Merged, asked: String?): Int {
+        val sets = MergeDebug.sets(m)
+        if (sets.isEmpty()) return fail("'${m.name}' has no debugParams; give a model of ${OnnxMerges.recordOf(m.file).shown} some: \"debugParams\": { \"one\": [] }")
+        if (asked != null && asked !in sets) return fail("'${m.name}' has no debugParams \"$asked\", only ${sets.keys.joinToString { "\"$it\"" }}")
+        val sources = MergeChecks.sources(m.parts.map { it.copy(parts = emptyList()) })
+        sources.firstOrNull { it.file == null }?.let { return fail("${it.key}: ${it.problem}") }
+        var wrong = false
+        for (set in asked?.let(::listOf) ?: sets.keys) {
+            val run = MergeDebug.run(m, set, files(sources))
+            println("${m.name} on debugParams \"$set\"")
+            for (step in run.walk.steps) {
+                println("  ${step.model}")
+                step.given.forEach { println("    in   ${it.name} ${MergeDebug.said(it.tensor)}" + Style.dim("  (${it.from})")) }
+                step.gave.forEach { (name, tensor) -> println("    out  $name ${MergeDebug.said(tensor)}"); if (MergeDebug.broken(tensor) != null) wrong = true }
+                step.problem?.let { println("    failed: $it"); wrong = true }
+            }
+            if (run.walk.problem != null) continue
+            println("  merged graph")
+            if (run.walk.apart != null) println("    not run: ${run.walk.apart}")
+            else run.compared.problem?.let { println("    failed: $it"); wrong = true }
+            run.compared.outputs.forEach { println("    ${if (it.same) "ok    " else "wrong "} ${said(it)}"); if (!it.same) wrong = true }
+        }
+        return if (wrong) Amie.EXIT_ERROR else Amie.EXIT_OK
     }
 
     /** The merged graph called [name], else one of the models of the group of that name */
@@ -379,6 +417,10 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
                     Amie.EXIT_OK
                 }
                 "check" -> check(merged(flags.requireWord(0, "the merged graph's name") ?: return Amie.EXIT_USAGE) ?: return Amie.EXIT_ERROR, flags.has("--offline"), flags.has("--allow-finetuned"))
+                "debug" -> {
+                    if (flags.words.isNotEmpty()) return failUsage("debug takes the merged graph with --on ${flags.words.first()}")
+                    debug(merged(flags.valueOf("--on") ?: return failUsage("debug needs --on, the merged graph's name")) ?: return Amie.EXIT_ERROR, flags.valueOf("--paramsFrom"))
+                }
                 "import" -> {
                     val file = File(flags.requireWord(0, "the merged .onnx file") ?: return Amie.EXIT_USAGE)
                     if (!file.isFile) return fail("No file ${file.path}")

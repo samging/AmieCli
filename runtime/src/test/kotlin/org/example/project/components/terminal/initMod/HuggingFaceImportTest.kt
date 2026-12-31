@@ -3,6 +3,7 @@ package org.example.project.components.terminal.initMod
 import org.example.project.amp.AmpModelName
 import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
+import org.example.project.components.terminal.window.controller.huggingFace.HfException
 import org.example.project.components.terminal.window.controller.huggingFace.HfHub
 import org.example.project.components.terminal.window.controller.huggingFace.HfImports
 import org.example.project.components.terminal.window.controller.huggingFace.ImportedList
@@ -22,7 +23,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Models imported from Hugging Face, the whole way a script takes them: `huggingFace("owner/repo", "name")` downloads
+ * Models imported from Hugging Face, the whole way a script takes them: `importFromHub("owner/repo", "name")` downloads
  * the repo's files into AMP/models/imported (checked against the Hub's hashes and sealed), and `initMod("name")`
  * opens the model and checks it before handing it over. The Hub is [FakeHub], on this machine, so the app's own
  * download runs as it runs against huggingface.co; AMIE_TEST_HF_REPO names a small repo of the real Hub to import too.
@@ -100,6 +101,52 @@ class HuggingFaceImportTest {
         assertTrue(said.any { it.contains("Safetensors") }, "the import warned: $said")
         assertFailsWith<NotImplementedError> { amie.initMod("hf-weights") }
         assertNull(ModelChecks.recordOf(ModelChecks.targetOf("hf-weights")!!), "it never opened, so nothing was checked")
+    }
+
+    private fun list(json: String): File = File.createTempFile("models", ".json").apply { deleteOnExit(); writeText(json) }
+
+    @Test
+    fun aJsonFileDescribesTheModelsToImport() {
+        hub.repo("test-org/first", mapOf("onnx/model.onnx" to ModelFixtures.denseOnnx(seed = 1), "onnx/model_quantized.onnx" to ModelFixtures.denseOnnx(seed = 3), "config.json" to config))
+        hub.repo("test-org/hf-second", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 2), "config.json" to config))
+        listOf("hf-first", "hf-second").forEach(::fresh)
+        val file = list("""{"models": [{"repo": "https://huggingface.co/test-org/first/blob/main/onnx/model.onnx", "name": "hf-first"}, "test-org/hf-second"]}""")
+        assertEquals(listOf("hf-first", "hf-second"), amie.importFromHub(file))
+        assertTrue("onnx/model.onnx" in hub.downloaded && "onnx/model_quantized.onnx" !in hub.downloaded, "the file its address names: ${hub.downloaded}")
+        amie.initMod("hf-second").use { m -> assertTrue(m.predict(TEXT) in LABELS) }
+        val before = hub.downloaded.size
+        assertEquals(listOf("hf-first", "hf-second"), amie.importFromHub(file))
+        assertEquals(before, hub.downloaded.size, "they are there: nothing is downloaded again")
+    }
+
+    @Test
+    fun aModelOfTheListThatIsNotThereDoesNotKeepTheRestOut() {
+        hub.repo("test-org/hf-there", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 2), "config.json" to config))
+        listOf("hf-gone", "hf-there").forEach(::fresh)
+        val e = assertFailsWith<HfException> { HfImports.ensureAll(list("""["test-org/hf-gone", "test-org/hf-there"]""")) }
+        assertTrue("1 of the 2 models" in e.message!! && "test-org/hf-gone: " in e.message!!, e.message)
+        assertNotNull(ModelFixtures.folders.modelDir("hf-there"), "the one that is there came in")
+    }
+
+    @Test
+    fun aListThatIsWrongIsRefusedBeforeAnyDownload() {
+        for ((json, says) in listOf(
+            "{" to "not JSON",
+            """{"repo": "a/b"}""" to "\"repo\", which means nothing here",
+            """{"models": "a/b"}""" to "no list of models",
+            """[{"name": "x"}]""" to "model 1 has no \"repo\"",
+            """["a/b", {"repo": "a/c", "nmae": "x"}]""" to "model 2 has \"nmae\"",
+            """["a/b", 3]""" to "model 2: it is no text",
+            """["a/b/c"]""" to "model 1: ",
+            """["a/same", "b/same"]""" to "a/same and b/same would both be same",
+        )) {
+            val e = assertFailsWith<HfException>(json) { HfImports.ensureAll(list(json)) }
+            assertTrue(says in e.message!!, "$json: ${e.message}")
+        }
+        assertEquals(emptyList(), hub.downloaded.toList())
+        assertTrue("can't be read" in assertFailsWith<HfException> { HfImports.ensureAll(File("/none/models.json")) }.message!!)
+        val file = list("[]")
+        assertTrue("importFromHub(File(" in assertFailsWith<HfException> { HfImports.ensure(file.path) }.message!!, "its path as a text says what to write")
     }
 
     /** A real repo of huggingface.co (AMIE_TEST_HF_REPO, a small ONNX one): imported, opened and checked */

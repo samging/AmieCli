@@ -69,6 +69,15 @@ if ! git -C "$ADDON_DIR" submodule update --init --recursive --quiet; then
 fi
 restore
 
+# installerGlobal.json, by which vektor finds the converters, says what is there now; the one fetched is right unless something
+# was moved, so a machine without Python loses nothing
+for python in "$ADDON_DIR"/*/.venv/bin/python "$ADDON_DIR"/*/venv/bin/python "$(command -v python3)"; do
+    if [ -x "$python" ]; then
+        "$python" -E -s "$ADDON_DIR/updateGlobalPaths.py" --sync >&2 || echo "sharedLibrariesImport: $ADDON_DIR/installerGlobal.json wasn't updated (above)" >&2
+        break
+    fi
+done
+
 if [ "$envs" = yes ]; then
     # CoreML is the Mac's
     converters="AOTI4onnx pt2Topte"

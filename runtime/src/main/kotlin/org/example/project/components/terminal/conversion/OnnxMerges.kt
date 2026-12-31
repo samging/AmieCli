@@ -29,8 +29,10 @@ import java.time.Instant
  * ```
  * { "merged": { "file", "sha256", "createdAt", "how", "nodes", "inputs", "outputs", "initModOptim" },
  *   "models": { "<key>": { "file", "sha256", "bytes", "initModOptim", "order", "prefix", "nodes": { "first", "count" },
- *                          "inputs": { "<name>": { "name", "type", "from": { "model", "output" } } }, "outputs": ..., "models" } } }
+ *                          "inputs": { "<name>": { "name", "type", "from": { "model", "output" } } }, "outputs": ..., "models",
+ *                          "debugParams": { "one": [] }, "checkRules": {} } } }
  * ```
+ * The last two are for a person to fill in: [MergeDebug] and [MergeRules] say with what. They stay when it is merged again.
  * `name` is what an input or output is called in the merged model, null for one that joins two models. A model that
  * was merged itself brings its own record's `models`.
  */
@@ -87,6 +89,7 @@ object OnnxMerges {
             val whole = optim(made)
             whole.problem?.let { throw Refused("Merged but not kept, initModOptim can't run the merged model: $it") }
             File(staging, record.name).writeText(json.encodeToString(JsonElement.serializer(), recordFor(parts, keys, made, model, how, merged, whole.runtime) { ran.getValue(it.canonicalFile).runtime }))
+            if (record.isFile) carryOver(record, File(staging, record.name))
             if (how.overwrite) data.delete()
             // The record last: with it there, the model is whole
             for (file in listOf(data, model, record)) File(staging, file.name).takeIf { it.isFile }?.let { Files.move(it.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
@@ -115,6 +118,8 @@ object OnnxMerges {
             own += merged.models.getValue(key)
             // What it was merged from itself, when its record is still its own
             earlier(part.file, own["sha256"] as String)?.let { own["models"] = it }
+            own[DEBUG_PARAMS] = mapOf("one" to emptyList<Any>())
+            own[CHECK_RULES] = emptyMap<String, Any>()
             key to own
         }
         return element(
@@ -127,6 +132,20 @@ object OnnxMerges {
             ),
         ).jsonObject
     }
+
+    /** What a person wrote into the record [old] of a merge goes on in [new], the record of the one that takes its place, for each model that is still in it */
+    internal fun carryOver(old: File, new: File) {
+        val was = runCatching { json.parseToJsonElement(old.readText()).jsonObject["models"]!!.jsonObject }.getOrNull() ?: return
+        val record = json.parseToJsonElement(new.readText()).jsonObject
+        val models = record.getValue("models").jsonObject.mapValues { (key, model) ->
+            val own = (was[key] as? JsonObject).orEmpty().filterKeys { it == DEBUG_PARAMS || it == CHECK_RULES }
+            JsonObject(model.jsonObject + own)
+        }
+        new.writeText(json.encodeToString(JsonElement.serializer(), JsonObject(record + ("models" to JsonObject(models)))))
+    }
+
+    internal const val DEBUG_PARAMS = "debugParams"
+    internal const val CHECK_RULES = "checkRules"
 
     private fun earlier(file: File, sha256: String): JsonElement? = runCatching {
         val record = json.parseToJsonElement(recordOf(file).readText()).jsonObject

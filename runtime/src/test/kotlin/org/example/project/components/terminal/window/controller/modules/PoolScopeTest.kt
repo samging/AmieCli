@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.runtime.ModelSession
 import java.io.File
 import kotlin.test.Test

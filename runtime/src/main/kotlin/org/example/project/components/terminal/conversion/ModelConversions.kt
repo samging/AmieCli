@@ -67,7 +67,6 @@ data class ModelSource(val name: String, val file: File, val format: ModelFile, 
 
 /** What convertMod wrote: [file] is the model, [files] every file of it (a `.pte` and its `.ptd`), [checks] how it was checked */
 data class ConvertedModel(val file: File, val format: ModelFile, val files: List<File>, val checks: List<String>) {
-    val path: String get() = file.path
     override fun toString(): String = files.joinToString(", ") { it.path }
 }
 
@@ -81,7 +80,8 @@ data class ConvertedModel(val file: File, val format: ModelFile, val files: List
  * The converters are found at `-Dmodelrt.root`, `MODELRT_ROOT`, a parent of the working directory or
  * `~/.local/share/modelrt/addOn` (modelrt's own search), else in amie's add-on folder, where install.sh clones them
  * (`~/.local/share/amie/addOn/amieConvertor`), or at `~/GitHubRepository/AmieConversion`: the one whose Python
- * environments are made, the add-on first.
+ * environments are made, the add-on first. Where each converter and its environment are in there is what its
+ * `installerGlobal.json` says, read again when it changes.
  */
 object ModelConversions {
     /** The checkout looked at when modelrt's own search finds none */
@@ -95,11 +95,16 @@ object ModelConversions {
 
     @Volatile private var made: ModelPipeline? = null
 
-    /** The pipeline, made on first use: finding the converters fails only when a conversion or a runtime is asked for */
+    /**
+     * The pipeline, made on first use: finding the converters fails only when a conversion or a runtime is asked for. It is
+     * made anew once installerGlobal.json has changed; what runs on the one before goes on
+     */
     val pipeline: ModelPipeline
-        get() = made ?: synchronized(this) {
-            made ?: ModelPipeline(layout(), ConversionCache.default()).also { made = it }
+        get() = current() ?: synchronized(this) {
+            current() ?: ModelPipeline(layout(), ConversionCache.default()).also { made = it }
         }
+
+    private fun current(): ModelPipeline? = made?.takeIf { it.layout.isCurrent }
 
     /**
      * What runs a model that is converted already. Its libraries come with modelrt, so it needs no converters: without them it
@@ -109,7 +114,9 @@ object ModelConversions {
         get() = try {
             pipeline
         } catch (_: ConversionException) {
-            ModelPipeline(ConverterLayout.of(addOn.toPath()), ConversionCache.default())
+            // Not ConverterLayout.of: an installerGlobal.json that can't be read is no reason not to run a converted model
+            val none = addOn.toPath()
+            ModelPipeline(ConverterLayout(none.resolve(ConverterLayout.ONNX), none.resolve(ConverterLayout.PTE), none.resolve(ConverterLayout.COREML), none), ConversionCache.default())
         }
 
     /** Forgets the pipeline, so the next use finds the converters again */
@@ -118,11 +125,10 @@ object ModelConversions {
     fun discoverLayout(): ConverterLayout = try {
         ConverterLayout.discover()
     } catch (e: ConversionException) {
-        val found = listOf(addOn, checkout).filter { File(it, ConverterLayout.ONNX).isDirectory && File(it, ConverterLayout.PTE).isDirectory }
+        val found = listOf(addOn, checkout).map(File::toPath).filter(ConverterLayout::isRoot).map(ConverterLayout::of)
         // A fresh clone has no Python environments yet (setupEnvs.sh makes them): one that has them goes first
-        val home = found.firstOrNull { File(it, "${ConverterLayout.PTE}/.venv/bin/python").canExecute() } ?: found.firstOrNull()
+        found.firstOrNull { it.pteEnv.python.toFile().canExecute() } ?: found.firstOrNull()
             ?: throw ConversionException("${e.message}; nor are they at ${addOn.path} (${fetching()} puts them there) or ${checkout.path}")
-        ConverterLayout.of(home.toPath())
     }
 
     /** What fetches the converters: the script an install of vektor holds, a release zip too */
@@ -180,8 +186,8 @@ object ModelConversions {
      */
     /**
      * Why a text model (AMP/models/text) isn't converted, from its own digest: they are ONNX Runtime GenAI builds, a
-     * decoder with its KV cache as inputs, 4-bit weights and com.microsoft operators (GroupQueryAttention, MatMulNBits)
-     * that the ONNX-to-PyTorch converter has no handlers for
+     * decoder with its KV cache as inputs and 4-bit weights (com.microsoft's MatMulNBits), which the ONNX-to-PyTorch
+     * converter has no handler for
      */
     private fun textModelRefusal(name: String, caller: String): String {
         val folder = TextModels.folder(name)
@@ -209,9 +215,9 @@ object ModelConversions {
         }
         require(location.exists()) { "$caller(\"$name\"): no model at ${location.path}" }
         val file = if (location.isDirectory && ModelFile.of(location) == null) modelIn(location) ?: throw IllegalArgumentException(
-            "$caller(\"$name\"): ${location.path} has no ONNX, ExportedProgram (.pt2) or compiled (.pte, .mlpackage, AOTInductor .pt2) model") else location
+            "$caller(\"$name\"): ${location.path} has no ONNX, ExportedProgram (.pt2), TorchScript (.pt) or compiled (.pte, .mlpackage, AOTInductor .pt2) model") else location
         val format = ModelFile.of(file) ?: throw IllegalArgumentException(
-            "$caller(\"$name\"): ${file.name} is no model it converts; it takes ONNX, an ExportedProgram (.pt2) or a .pte")
+            "$caller(\"$name\"): ${file.name} is no model it converts; it takes ONNX, an ExportedProgram (.pt2), TorchScript (.pt), a GGUF or a .pte")
         val shown = if (imported != null) name else typedNameOf(file) ?: file.nameWithoutExtension
         return ModelSource(shown, file, format, ImportedModels.homesOf(file, top))
     }
@@ -224,12 +230,14 @@ object ModelConversions {
         }
     }
 
-    /** The model of a folder: its ONNX first (what the others are converted from), then a compiled model, then an ExportedProgram */
+    /** The model of a folder: its ONNX first (what the others are converted from), then a compiled model, then an ExportedProgram, then TorchScript */
     private fun modelIn(dir: File): File? {
         ModelFormats.scan(dir).candidatesInFormat(ModelFormat.ONNX).firstOrNull()?.let { return it.file }
         val found = dir.walkTopDown().maxDepth(3).onEnter { it == dir || ModelFile.of(it) == null }
             .filter { it != dir && ModelFile.of(it) != null }.toList().sortedBy { it.path }
         return listOf(ModelFile.PTE, ModelFile.COREML, ModelFile.AOTI, ModelFile.PROGRAM).firstNotNullOfOrNull { f -> found.firstOrNull { ModelFile.of(it) == f } }
+            // A .pt may be weights alone, which the scan tells apart
+            ?: ModelFormats.scan(dir).candidatesInFormat(ModelFormat.TORCHSCRIPT).firstOrNull()?.file
     }
 
     // ---- Where a model can go ----
@@ -250,6 +258,7 @@ object ModelConversions {
     fun typeOf(format: ModelFile): ModelFolders.ModelType = when (format) {
         ModelFile.ONNX -> ModelFolders.ModelType.ONNX
         ModelFile.PROGRAM -> ModelFolders.ModelType.PT2
+        ModelFile.TORCHSCRIPT -> ModelFolders.ModelType.PT
         ModelFile.PTE -> ModelFolders.ModelType.PTD_PTE
         ModelFile.COREML -> ModelFolders.ModelType.MLPACKAGE
         ModelFile.AOTI -> ModelFolders.ModelType.AOTI
@@ -286,12 +295,12 @@ object ModelConversions {
      * it is with the .ptd beside it. [say] hears what was done
      */
     fun pteOf(source: ModelSource, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): PteFiles = when (source.format) {
-        ModelFile.ONNX, ModelFile.PROGRAM -> kept(source, ModelFile.PTE, options, homeOf(source, ModelFile.PTE), say, fileNameOf(source, ModelFile.PTE, options)).files.let { files ->
+        ModelFile.ONNX, ModelFile.PROGRAM, ModelFile.TORCHSCRIPT -> kept(source, ModelFile.PTE, options, homeOf(source, ModelFile.PTE), say, fileNameOf(source, ModelFile.PTE, options)).files.let { files ->
             PteFiles(files.first().toPath(), files.filter { it.extension.equals("ptd", true) }.map(File::toPath))
         }
         ModelFile.PTE -> PteFiles(source.file.toPath(), ExecuTorchRuntime.weightsOf(source.file.toPath()))
         ModelFile.COREML, ModelFile.AOTI -> throw IllegalArgumentException(
-            "${source.name} is ${source.format.label}, which is compiled: nothing converts out of it, and initMod(\"${source.file.path}\") runs it as it is")
+            "${source.name} is ${source.format.label}, which is compiled: nothing converts out of it, and initMod(File(\"${source.file.path}\")) runs it as it is")
     }
 
     /**
@@ -341,27 +350,23 @@ object ModelConversions {
             staging.deleteTree()
             staging.mkdirs()
             val started = System.nanoTime()
-            val route = when (target) {
-                ModelFile.PTE -> if (source.format == ModelFile.ONNX) "onnx -> pt2 -> pte + ptd" else "pt2 -> pte + ptd"
-                ModelFile.COREML -> if (source.format == ModelFile.ONNX) "onnx -> pt2 -> mlpackage" else "pt2 -> mlpackage"
-                ModelFile.AOTI -> "onnx -> aoti"
-                ModelFile.PROGRAM -> "onnx -> pt2"
-                ModelFile.ONNX -> throw refusal(source, target)
+            val made = when (target) {
+                ModelFile.PTE -> "pte + ptd"
+                ModelFile.COREML, ModelFile.AOTI -> target.word
+                ModelFile.PROGRAM -> null
+                ModelFile.ONNX, ModelFile.TORCHSCRIPT -> throw refusal(source, target)
             }
+            // Through an ExportedProgram, but for AOTI4onnx, which compiles an ONNX in one step
+            val through = source.format != ModelFile.PROGRAM && !(source.format == ModelFile.ONNX && target == ModelFile.AOTI)
+            val route = listOfNotNull(source.format.word, "pt2".takeIf { through }, made).joinToString(" -> ")
             val produced: List<File> = try {
                 val out = File(staging, fileName).toPath()
-                val onnx = source.format == ModelFile.ONNX
-                val steps = when (target) {
-                    ModelFile.PTE -> listOfNotNull("export onnx -> pt2".takeIf { onnx }, "lower pt2 -> pte + ptd")
-                    ModelFile.COREML -> listOfNotNull("export onnx -> pt2".takeIf { onnx }, "compile pt2 -> mlpackage")
-                    ModelFile.AOTI -> listOf("compile onnx -> aoti")
-                    else -> listOf("export onnx -> pt2")
-                }
+                val steps = listOfNotNull("export ${source.format.word} -> pt2".takeIf { through }, made?.let { (if (target == ModelFile.PTE) "lower " else "compile ") + (if (through) "pt2" else source.format.word) + " -> $it" })
                 converting(source, route, say) { p -> TaskProgress.track("converting ${source.name}", steps) { step ->
                     // The export first on its own, so it is said as a step; the step after finds it in modelrt's cache
-                    if (onnx && steps.size == 2) {
+                    if (steps.size == 2) {
                         step(0)
-                        p.programFromOnnx(source.file.toPath(), options.shapes, options.dtype)
+                        p.programFrom(source.file.toPath(), options.shapes, options.dtype)
                     }
                     step(steps.size - 1)
                     when (target) {
@@ -373,7 +378,7 @@ object ModelConversions {
                         ModelFile.COREML -> listOf(p.writeMlpackage(source.file.toPath(), out, options.shapes).toFile())
                         ModelFile.AOTI -> listOf(p.writeAoti(source.file.toPath(), out, options.shapes, options.dtype).toFile())
                         ModelFile.PROGRAM -> listOf(p.writeProgram(source.file.toPath(), out, options.shapes, options.dtype).toFile())
-                        ModelFile.ONNX -> throw refusal(source, target)
+                        ModelFile.ONNX, ModelFile.TORCHSCRIPT -> throw refusal(source, target)
                     }
                 } }
             } catch (e: Throwable) {
@@ -418,7 +423,7 @@ object ModelConversions {
         if (target == ModelFile.PTE) ExecuTorchRuntime.weightsOf(model.toPath()).map(Path::toFile) + listOf(model.resolveSibling(model.nameWithoutExtension + ".meta.json")).filter { it.isFile } else emptyList()
 
     /** [file] as the log says it: `AMP/models/ptdPte/x/x.pte` inside AMP, its path outside */
-    private fun shown(file: File): String {
+    internal fun shown(file: File): String {
         val amp = ModelFolders.amp.amp.absoluteFile
         return if (file.absoluteFile.startsWith(amp)) "AMP/" + file.absoluteFile.relativeTo(amp).invariantSeparatorsPath else file.path
     }
@@ -439,27 +444,27 @@ object ModelConversions {
     }
 
     /**
-     * [what] converted [to] one of [ModelFile.targets], kept in `AMP/models/<type>/<name>` ([kept]: converted only when
+     * [what] converted [to] a [vektor.convert], kept in `AMP/models/<type>/<name>` ([kept]: converted only when
      * its source changed), or written to [output] (a file, or a folder to write `<name>.<ext>` in), with the model's
      * config and tokenizer beside it. It is checked before it is returned: a .pte, an .mlpackage and an AOTInductor
      * package are loaded on their runtime and must answer as their source does; an ExportedProgram, which no runtime
      * runs, must be there and not empty. What fails its check is deleted, with its record, and refused
      */
-    fun convert(what: String, to: String, output: String? = null, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): ConvertedModel {
-        val target = ModelFile.target(to)
+    fun convert(what: String, to: vektor.convert, output: File? = null, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): ConvertedModel {
+        val target = to.file
         GgufPrograms.find(what)?.let { gguf ->
-            require(options == OptimOptions()) { "convertMod(\"$what\", \"$to\"): a GGUF takes no inputShape, backend, dtype or sequenceLength" }
-            return GgufPrograms.convert(gguf, target, output, say)
+            require(options.copy(sequenceLength = OptimOptions().sequenceLength) == OptimOptions()) { "convertMod(\"$what\", vektor.convert.$to): a GGUF takes no inputShape, backend or dtype" }
+            // Its own default is another model's 128 tokens, which nobody means for a text model
+            val tokens = options.sequenceLength.toInt().takeIf { it != OptimOptions().sequenceLength.toInt() }
+            return GgufPrograms.convert(gguf, target, output, tokens, say)
         }
         val source = source(what, "convertMod")
-        val from = setOf(ModelFile.ONNX, ModelFile.PROGRAM)
-        if (source.format !in from || (target == ModelFile.AOTI && source.format != ModelFile.ONNX) || (target == ModelFile.PROGRAM && source.format != ModelFile.ONNX)) {
-            throw refusal(source, target)
-        }
+        @Suppress("NAME_SHADOWING") val options = ofText(source, options)
+        if (source.format !in setOf(ModelFile.ONNX, ModelFile.PROGRAM, ModelFile.TORCHSCRIPT) || source.format == target) throw refusal(source, target)
         val out = outputFile(source, target, output, options)
         // Refused before anything converts: what the digest rules out, and what can't run here (it can't be checked)
         val route = plan(source, options).route(target.target!!)
-        if (route is Route.Closed) throw IllegalStateException("convertMod(\"$what\", \"$to\"): ${source.name} can't become ${target.label}: ${route.reasons.joinToString("; ")}")
+        if (route is Route.Closed) throw IllegalStateException("convertMod(\"$what\", vektor.convert.$to): ${source.name} can't become ${target.label}: ${route.reasons.joinToString("; ")}")
         val kept = kept(source, target, options, out.absoluteFile.parentFile, say, out.name)
         val files = kept.files
         val checks = ArrayList<String>()
@@ -474,10 +479,10 @@ object ModelConversions {
             }
             if (reason != null) {
                 discard(files, "it failed its check, $reason")
-                throw IllegalStateException("convertMod(\"$what\", \"$to\"): the converted model is wrong, $reason; nothing was kept")
+                throw IllegalStateException("convertMod(\"$what\", vektor.convert.$to): the converted model is wrong, $reason; nothing was kept")
             }
         } else {
-            checks += "an ExportedProgram runs on no runtime here; initModOptim(\"${out.path}\") converts it on to a .pte and checks that"
+            checks += "an ExportedProgram runs on no runtime here; initModOptim(File(\"${out.path}\")) converts it on to a .pte and checks that"
         }
         val beside = carrySideFiles(source, out.absoluteFile.parentFile)
         if (beside.isNotEmpty()) checks += "with its ${beside.joinToString { it.name }} beside it"
@@ -485,11 +490,17 @@ object ModelConversions {
         return ConvertedModel(files.first(), target, files, checks)
     }
 
+    /** [options] for a decoder nobody gave a length: 512 tokens, as for a GGUF, not the 128 of a model that reads one text */
+    private fun ofText(source: ModelSource, options: OptimOptions): OptimOptions =
+        if (source.format != ModelFile.ONNX || options.sequenceLength != OptimOptions().sequenceLength ||
+            runCatching { pipeline.digest(source.file.toPath()).cache }.getOrDefault(emptyList()).isEmpty()) options
+        else options.copy(sequenceLength = GgufPrograms.PLAIN_TOKENS.toLong())
+
     private fun refusal(source: ModelSource, target: ModelFile) = IllegalArgumentException(
         "convertMod: ${source.name} is ${source.format.label}, which can't become ${target.label}; " + when (source.format) {
-            ModelFile.PTE, ModelFile.COREML, ModelFile.AOTI -> "it is compiled, nothing converts out of it: convert from its ONNX or ExportedProgram"
-            ModelFile.PROGRAM -> if (target == ModelFile.PROGRAM) "it is one already" else "an AOTInductor package is compiled from ONNX"
-            ModelFile.ONNX -> "convertMod writes ${ModelFile.targets.joinToString { it.word }}"
+            ModelFile.PTE, ModelFile.COREML, ModelFile.AOTI -> "it is compiled, nothing converts out of it: convert from what it was made of"
+            ModelFile.PROGRAM -> "it is one already"
+            ModelFile.ONNX, ModelFile.TORCHSCRIPT -> "convertMod writes ${ModelFile.targets.joinToString { it.word }}"
         })
 
     /** What a model reads beside its file: its labels, tokenizer and preprocessor; a converted model opened by its path needs them too */
@@ -507,10 +518,10 @@ object ModelConversions {
     }
 
     /** Where convertMod writes: [output] as a file with the target's extension, or a folder for `<name>.<ext>` */
-    private fun outputFile(source: ModelSource, target: ModelFile, output: String?, options: OptimOptions): File {
+    private fun outputFile(source: ModelSource, target: ModelFile, output: File?, options: OptimOptions): File {
         val fileName = fileNameOf(source, target, options)
-        if (output.isNullOrBlank()) return File(homeOf(source, target), fileName)
-        val given = ImportedModels.expand(output)
+        if (output == null) return File(homeOf(source, target), fileName)
+        val given = ImportedModels.expand(output.path)
         val isFile = given.extension.equals(target.extension, ignoreCase = true)
         if (!isFile && given.extension.isNotEmpty() && !given.isDirectory) throw IllegalArgumentException(
             "convertMod: ${given.name} is no .${target.extension} file; give one, or a folder to write $fileName in")
