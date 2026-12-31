@@ -125,7 +125,7 @@ class WithInterpreterTest {
         }
     }
 
-    /** `val x by` an ort block: a model at once, `.lazy` anything at its first use, a job's value once it is there */
+    /** `val x by` an ort block: a model or an answer at once, `.lazy` anything at its first use, a job's value once it is there */
     @Test
     fun ortBlocksAreDelegates() {
         JavaFixtures.model("wi-by")
@@ -151,6 +151,22 @@ class WithInterpreterTest {
             val some by ortLimited("wi-by-some", 2).lazy { 2 }
             val plain by lazy { 3 }
             assertEquals(6, held + some + plain)
+
+            val once by ortClosable("one") { initMod("wi-by").predict(text) }
+            assertEquals(label, once)
+            assertEquals("closed by its line", emptyList<Boolean>(), gpuSessions("wi-by"))
+            val said: String? by ortStatic("wi-by") { initMod("wi-by").answer(text) }
+            assertTrue(said.orEmpty(), label in said.orEmpty())
+            assertEquals(1, ortScopes.free("wi-by"))
+            val several by ortRequired { listOf(1, 2) }
+            val number by ortLimited("wi-by-some", 2) { 4 }
+            val yes by ortClosable { true }
+            val vector by ortClosable { floatArrayOf(1f, 2f) }
+            assertEquals(9f, several.sum() + number + vector[1], 0f)
+            assertTrue(yes)
+            // Kotlin's own delegate over a map's entries is still that one
+            val port: Int by mapOf("port" to 8770)
+            assertEquals(8770, port)
         }
     }
 

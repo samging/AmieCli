@@ -620,8 +620,8 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 <p>A block decides how long what it opens lives:</p>
 <table>
   <tr><th>Block</th><th>What it opens is</th></tr>
-  <tr><td><code>ortClosable { }</code></td><td>Closed with the block</td></tr>
-  <tr><td><code>ortStatic("name") { }</code></td><td>Kept across runs under that name; <code>val m by ortStatic("name") { initMod("x") }</code> too, or <code>val m by ortStatic("name").lazy { initMod("x") }</code> to open it at its first use</td></tr>
+  <tr><td><code>ortClosable { }</code></td><td>Closed with the block; <code>val label by ortClosable { initMod("x").predict(text) }</code> has its value</td></tr>
+  <tr><td><code>ortStatic("name") { }</code></td><td>Kept across runs under that name: <code>val m by ortStatic("name") { initMod("x") }</code>, or <code>val m by ortStatic("name").lazy { initMod("x") }</code> to open it at its first use</td></tr>
   <tr><td><code>ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
   <tr><td><code>ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
   <tr><td><code>ortAsync { }</code></td><td>Run in the background</td></tr>
@@ -791,7 +791,7 @@ outside.close()</pre>
 // the block, and the model it opened is closed with it.
 // &quot;Function: label a text&quot; is a saved template: it reads a line with input(), answers with output(model.predict(...)).
 
-val answers = ortClosable(&quot;lazy label&quot;) {
+val answers by ortClosable(&quot;lazy label&quot;) {
     val label by template(&quot;Function: label a text&quot;)      // nothing runs and nothing is open yet
     log(&quot;before the first call: ${templateRuns.active.size} template(s) running&quot;)
     val first = label(&quot;turn the lights on&quot;)              // starts the template, which opens dummy
@@ -833,7 +833,7 @@ log(&quot;still kept: ${search.predict(&quot;lights on&quot;)}&quot;)
 
 // At most two under &quot;pool&quot;. A model has one session, so this takes dummy over from &quot;search&quot;;
 // packages and ONNX files are new on every call, so for them the pool fills up and the oldest goes.
-val pooled = ortLimited(&quot;pool&quot;, 2) { initMod(&quot;dummy&quot;) }
+val pooled by ortLimited(&quot;pool&quot;, 2) { initMod(&quot;dummy&quot;) }
 ortScopes.print().forEach { log(it) }
 
 // Freeing: one name, or all of them; each returns how many sessions it closed.
@@ -843,7 +843,7 @@ log(&quot;freed ${ortScopes.freeAll()} more; nothing is kept now&quot;)</pre>
 <pre>// ortRequired(&quot;name&quot;): kept like ortStatic only while an open model outside the required scopes needs what it holds
 // (a group over the model, say). Once none needs it, it is freed by itself, and its block opens it again when next run.
 
-val recent = ortRequired(&quot;recent&quot;) { initMod(&quot;dummy&quot;) }
+val recent by ortRequired(&quot;recent&quot;) { initMod(&quot;dummy&quot;) }
 log(recent.predict(&quot;hello there&quot;))
 ortScopes.print().forEach { log(it) }
 log(&quot;freed ${ortScopes.free(&quot;recent&quot;)}&quot;)</pre>
@@ -853,6 +853,7 @@ log(&quot;freed ${ortScopes.free(&quot;recent&quot;)}&quot;)</pre>
 //   job.await()        the block&#x27;s value (rethrows its failure)
 //   job.await(millis)  null if it hasn&#x27;t ended by then
 //   job.done, job.state, job.cancel()
+// To have the value alone, val labels by ortAsync { ... }: reading labels waits for it.
 
 val job = ortAsync {
     val m = initMod(&quot;dummy&quot;)
@@ -865,14 +866,14 @@ log(&quot;the job answered ${job.await()}; its model is closed&quot;)</pre>
 // A program is open once: asking again gives the open one. In ortClosable it is closed when the block ends,
 // unless it was open before the block.
 
-val embedding = ortClosable(&quot;executorch&quot;) {
+val embedding by ortClosable(&quot;executorch&quot;) {
     val m = initModOptim(&quot;mmbert-embed-32k-2d-matryoshka&quot;)    // kept in AMP/models/ptdPte, not converted again
     m.inference(&quot;hello world&quot;)
 }
 log(&quot;answered $embedding; the program is closed&quot;)
 
 // Kept across runs instead, then freed:
-val kept = ortStatic(&quot;embeddings&quot;) { initModOptim(&quot;mmbert-embed-32k-2d-matryoshka&quot;) }
+val kept by ortStatic(&quot;embeddings&quot;) { initModOptim(&quot;mmbert-embed-32k-2d-matryoshka&quot;) }
 log(kept.inference(&quot;good morning&quot;).toString())
 log(&quot;freed ${ortScopes.free(&quot;embeddings&quot;)}&quot;)</pre>
 <h4 id="style-script-8">ort 8: models behind interfaces, a swarm</h4>
@@ -922,14 +923,15 @@ val texts = listOf(&quot;turn the lights on&quot;, &quot;open the browser&quot;,
 
 // 1. In ortClosable: the members open on their first label() inside the block, so the block owns them and closes
 //    them when it ends; its report says when each went and what memory it gave back.
-val lines = ortClosable(&quot;swarm&quot;) {
+val lines by ortClosable(&quot;swarm&quot;) {
     val swarm: Classifier = Swarm(listOf(Intents(), Actions(), Router()))
     report(swarm, texts)
 }
 lines.forEach { log(it) }
 
 // 2. Kept across runs: the swarm is made and first asked inside ortStatic, so its models are the scope&#x27;s until freed.
-val kept: Classifier = ortStatic(&quot;classifiers&quot;) { Swarm(listOf(Intents(), Router())).also { it.label(&quot;warm up&quot;) } }
+//    A type of your own goes by .lazy: the block runs at the first use of kept.
+val kept: Classifier by ortStatic(&quot;classifiers&quot;).lazy { Swarm(listOf(Intents(), Router())).also { it.label(&quot;warm up&quot;) } }
 report(kept, texts.take(1)).forEach { log(it) }
 log(&quot;freed ${ortScopes.free(&quot;classifiers&quot;)}&quot;)
 

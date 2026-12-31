@@ -88,7 +88,7 @@ import ai.onnxruntime.OnnxTensor
  * A stable interface for logging from scripts.
  * Defined in a separate file to ensure it's a top-level class with stable visibility.
  */
-interface ScriptLogger {
+interface ScriptLogger : vektor.ByValue {
     fun log(message: String, level: LogLevel = LogLevel.INFO)
     fun info(message: String) = log(message, LogLevel.INFO)
     fun error(message: String) = log(message, LogLevel.ERROR)
@@ -402,7 +402,8 @@ interface ScriptLogger {
     fun ortSessions(): List<String> = OrtSessions.print()
     /**
      * What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a
-     * handle kept past it fails as closed. A session open before the block is used and left open. Returns the block's value
+     * handle kept past it fails as closed. A session open before the block is used and left open. Returns the block's value,
+     * by delegation too: val label by ortClosable("one") { initMod("sst2").predict(text) }
      */
     fun <T> ortClosable(name: String = "closable", block: () -> T): T = OrtScopes.closable(name, block)
     /** val label by ortClosable("one").lazy { initMod("sst2").predict(text) }: the block runs at the first use of label */
@@ -421,7 +422,7 @@ interface ScriptLogger {
     fun <T> ortAsync(name: String = OrtJobs.DEFAULT_NAME, block: () -> T): OrtJob<T> = OrtJobs.start(name, block)
     /**
      * What the block opens stays open across runs until it is terminated or freed, and a session open before the block
-     * is kept too, also from a closable around it. Returns the block's value; a model also by delegation, open at that line:
+     * is kept too, also from a closable around it. Returns the block's value, by delegation too, open at that line:
      * val model by ortStatic("sentiment") { initMod("sst2") }
      */
     fun <T> ortStatic(name: String = "static", block: () -> T): T = OrtScopes.static(name, block)
