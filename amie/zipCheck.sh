@@ -31,7 +31,7 @@ esac
 "$home/bin/vektor" --version
 # Its own cache, so that the library is the one in the zip and not one unpacked before
 said=$(MODELRT_CACHE_DIR="$work/cache" "$home/bin/vektor" --amp "$work/amp" -c \
-    "log(initModOptim(\"$program\").run(FloatArray(10) { 1f }))" 2>&1) || { echo "$said"; failed "the program didn't run"; }
+    "log(initModOptim(File(\"$program\")).run(FloatArray(10) { 1f }))" 2>&1) || { echo "$said"; failed "the program didn't run"; }
 echo "$said"
 grep -q "\[1, 5\]" <<<"$said" || failed "the program gave no answer"
 ls "$work"/cache/native/*/libpte_runtime.* >/dev/null || failed "the library didn't come from the zip"
