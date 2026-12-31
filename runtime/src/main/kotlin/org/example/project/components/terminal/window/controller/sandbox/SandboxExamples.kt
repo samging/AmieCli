@@ -274,11 +274,11 @@ object SandboxExamples {
             |initMod("dummy").close()
             |
             |// The block's value comes back; the session is closed by then, however the block ended.
-            |val (label, handle) = ortClosable("one time") {
+            |val handle by ortClosable("one time") {
             |    val m = initMod("dummy")
-            |    m.predict("turn the lights on") to m
+            |    log("the block answered ${'$'}{m.predict("turn the lights on")}")
+            |    m
             |}
-            |log("the block answered ${'$'}label")
             |
             |// One-time use: the handle the block gave back is closed.
             |try {
@@ -470,13 +470,16 @@ object SandboxExamples {
         Example("Function: clean, then label", "Functions", """
             |// A function made of other functions: a template can call templates too, four deep at most.
             |// The block ends when this template's input ends, and the two it called end with the block.
-            |ortClosable("clean then label") {
+            |val answered by ortClosable("clean then label") {
             |    val clean by template("Function: clean a text")
             |    val label by template("Function: label and score")
+            |    var lines = 0
             |    while (true) {
             |        val text = input() ?: break
             |        output(label(clean(text)))
+            |        lines++
             |    }
+            |    lines
             |}
             |""".trimMargin(), since = 6),
 

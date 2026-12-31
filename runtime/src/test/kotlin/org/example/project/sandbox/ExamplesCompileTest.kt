@@ -27,6 +27,19 @@ class ExamplesCompileTest {
     @Test
     fun `the starters compile`() = compiles(SandboxExamples.all.associate { it.title to it.code })
 
+    /** The style of the docs: a function that is one scope, fun ask(…) = ortClosable { … }, and val label by ortClosable { … } everywhere else */
+    @Test
+    fun `an ort block is a function or is taken by delegation`() {
+        val block = Regex("""\bort(?:Closable|Static|Required|Limited|Async)\b *(?:\([^()\n]*\))?(?:\.lazy)? *\{""")
+        val delegated = Regex("""\bfun (?:<\w+> )?\w+\(.*\)(?:: [\w<>?, ]+)? = $|\bval \w+(?:: [\w<>?, ]+)? by (?:[\w.]+(?:\(\))?\.)?$""")
+        val texts = SandboxExamples.all.associate { it.title to it.code } +
+            listOf("README.md", "amie/README.md", "amie/learn/index.html").associateWith { File("../$it").readText().replace("&quot;", "\"") }
+        val others = texts.flatMap { (name, text) ->
+            text.lines().withIndex().flatMap { (i, line) -> block.findAll(line).filterNot { delegated.containsMatchIn(line.take(it.range.first)) }.map { "$name:${i + 1}: ${line.trim()}" } }
+        }
+        assertEquals("", others.joinToString("\n"))
+    }
+
     @Test
     fun `the scripts of the learn book compile`() {
         val book = File("../amie/learn/index.html").readText()

@@ -617,20 +617,20 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 &gt;&gt;&gt; :terminate all</pre>
 <p>From the command line, <code>vektor session list</code> shows the sessions of that process, and <code>vektor session runs</code> the recorded runs of <code>main.kts</code>.</p>
 <h3>Scope functions</h3>
-<p>A block decides how long what it opens lives:</p>
+<p>A block decides how long what it opens lives. A function that is one scope is written <code>fun label(text: String) = ortClosable { initMod("x").predict(text) }</code>. Everywhere else, also inside a function with its own <code>if</code> and <code>return</code>, take what the block gives with <code>val … by</code>:</p>
 <table>
   <tr><th>Block</th><th>What it opens is</th></tr>
-  <tr><td><code>ortClosable { }</code></td><td>Closed with the block; <code>val label by ortClosable { initMod("x").predict(text) }</code> has its value</td></tr>
-  <tr><td><code>ortStatic("name") { }</code></td><td>Kept across runs under that name: <code>val m by ortStatic("name") { initMod("x") }</code>, or <code>val m by ortStatic("name").lazy { initMod("x") }</code> to open it at its first use</td></tr>
-  <tr><td><code>ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
-  <tr><td><code>ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
-  <tr><td><code>ortAsync { }</code></td><td>Run in the background</td></tr>
+  <tr><td><code>val label by ortClosable { }</code></td><td>Closed with the block: <code>val label by ortClosable { initMod("x").predict(text) }</code></td></tr>
+  <tr><td><code>val m by ortStatic("name") { }</code></td><td>Kept across runs under that name: <code>val m by ortStatic("name") { initMod("x") }</code>, or <code>val m by ortStatic("name").lazy { initMod("x") }</code> to open it at its first use</td></tr>
+  <tr><td><code>val m by ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
+  <tr><td><code>val m by ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
+  <tr><td><code>val label by ortAsync { }</code></td><td>Run in the background</td></tr>
 </table>
-<pre>&gt;&gt;&gt; ortClosable {
+<pre>&gt;&gt;&gt; val labels by ortClosable {
 ...     val m = initMod("intents")
 ...     listOf("hi", "lights off").map { m.predict(it) }
 ... }
-...
+&gt;&gt;&gt; labels
 [greeting, lights]</pre>
 <p>Every answer a model gives is a console line of its own, which is what you want for a few questions and too much when a script asks thousands to measure a model. <code>quietly { }</code> runs its block without those lines; the script's own <code>log</code> lines show as always, and the session logs still record every answer:</p>
 <pre>&gt;&gt;&gt; val right = quietly {
@@ -680,13 +680,13 @@ $ vektor run ort-scopes                       all seven, in order; each leaves n
 <h3>Which one</h3>
 <table>
   <tr><th>You want</th><th>Write</th></tr>
-  <tr><td>Ask a model a few times and be done</td><td><code>ortClosable { val m = initMod("x"); ... }</code></td></tr>
+  <tr><td>Ask a model a few times and be done</td><td><code>val answers by ortClosable { val m = initMod("x"); ... }</code></td></tr>
   <tr><td>Ask a model, never change it, and not hold its session</td><td><code>sessionMod("x") { predict(text) }</code></td></tr>
-  <tr><td>A model behind a function, opened only if the function is called</td><td><code>ortClosable { val f by template("name"); f(text) }</code></td></tr>
-  <tr><td>Open it once and keep it for every run of the script</td><td><code>ortStatic("name") { initMod("x") }</code>, freed with <code>ortScopes.free("name")</code></td></tr>
-  <tr><td>Several opened in a loop, only the newest kept</td><td><code>ortLimited("name", n) { ... }</code></td></tr>
-  <tr><td>Keep it only while a group or another model uses it</td><td><code>ortRequired("name") { ... }</code></td></tr>
-  <tr><td>Work in the background while the script goes on</td><td><code>ortAsync { ... }.await()</code></td></tr>
+  <tr><td>A model behind a function, opened only if the function is called</td><td><code>val label by ortClosable { val f by template("name"); f(text) }</code></td></tr>
+  <tr><td>Open it once and keep it for every run of the script</td><td><code>val m by ortStatic("name") { initMod("x") }</code>, freed with <code>ortScopes.free("name")</code></td></tr>
+  <tr><td>Several opened in a loop, only the newest kept</td><td><code>val m by ortLimited("name", n) { ... }</code></td></tr>
+  <tr><td>Keep it only while a group or another model uses it</td><td><code>val m by ortRequired("name") { ... }</code></td></tr>
+  <tr><td>Work in the background while the script goes on</td><td><code>val label by ortAsync { ... }</code>; reading <code>label</code> waits</td></tr>
 </table>
 
 <h3>Rules</h3>
@@ -767,11 +767,11 @@ block ends / ortScopes.free / ortLimited makes room / ortRequired lets go
 // A model open before a block is used in it and left open: start with dummy closed, so the block opens it.
 initMod(&quot;dummy&quot;).close()
 
-val (label, handle) = ortClosable(&quot;one question&quot;) {
+val handle by ortClosable(&quot;one question&quot;) {
     val m = initMod(&quot;dummy&quot;)                 // opened here, so it belongs to this block
-    m.predict(&quot;turn the lights on&quot;) to m     // the answer, and the handle, kept past the block on purpose
+    log(&quot;the block answered ${m.predict(&quot;turn the lights on&quot;)}&quot;)
+    m                                        // the handle, kept past the block on purpose
 }
-log(&quot;the block answered $label&quot;)
 
 // The session is gone: a handle kept past its block fails as closed.
 try {
@@ -782,7 +782,7 @@ try {
 
 // Open before the block: used inside and left open after it.
 val outside = initMod(&quot;dummy&quot;)
-ortClosable { initMod(&quot;dummy&quot;).predict(&quot;good morning&quot;) }   // the same session: a model has one
+val inside by ortClosable { initMod(&quot;dummy&quot;).predict(&quot;good morning&quot;) }   // the same session: a model has one
 log(&quot;still open after the block: ${outside.predict(&quot;what is the weather&quot;)}&quot;)
 outside.close()</pre>
 <h4 id="style-script-2">ort 2: lazy function in ortClosable</h4>
@@ -828,7 +828,10 @@ log(search.predict(&quot;what&#x27;s the weather&quot;))
 ortScopes.print().forEach { log(it) }   // search: model dummy #..
 
 // An ortClosable around it doesn&#x27;t close it: the innermost block decides, and it is ortStatic&#x27;s.
-ortClosable { ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }.predict(&quot;hello&quot;) }
+val hello by ortClosable {
+    val again by ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }
+    again.predict(&quot;hello&quot;)
+}
 log(&quot;still kept: ${search.predict(&quot;lights on&quot;)}&quot;)
 
 // At most two under &quot;pool&quot;. A model has one session, so this takes dummy over from &quot;search&quot;;
@@ -848,19 +851,16 @@ log(recent.predict(&quot;hello there&quot;))
 ortScopes.print().forEach { log(it) }
 log(&quot;freed ${ortScopes.free(&quot;recent&quot;)}&quot;)</pre>
 <h4 id="style-script-6">ort 6: ortAsync</h4>
-<pre>// ortAsync: ortClosable on a thread of its own. The call returns a job at once; what the block opens is closed when
-// the block ends. The job ends with the script, and with an ortClosable around the call.
-//   job.await()        the block&#x27;s value (rethrows its failure)
-//   job.await(millis)  null if it hasn&#x27;t ended by then
-//   job.done, job.state, job.cancel()
-// To have the value alone, val labels by ortAsync { ... }: reading labels waits for it.
+<pre>// ortAsync: ortClosable on a thread of its own. The script goes on at once, and reading the value waits for it (and
+// rethrows the block&#x27;s failure). What the block opens is closed when the block ends. It ends with the script, and with
+// an ortClosable around the call. Without `by` the call gives the job itself, to cancel() it or ask its state.
 
-val job = ortAsync {
+val labels by ortAsync {
     val m = initMod(&quot;dummy&quot;)
     listOf(&quot;turn the lights on&quot;, &quot;good morning&quot;).map { m.predict(it) }
 }
-log(&quot;the script goes on while the job runs: ${job.state}&quot;)
-log(&quot;the job answered ${job.await()}; its model is closed&quot;)</pre>
+log(&quot;the script goes on while the block runs&quot;)
+log(&quot;the block answered $labels; its model is closed&quot;)</pre>
 <h4 id="style-script-7">ort 7: ExecuTorch in scopes</h4>
 <pre>// The same scopes hold ExecuTorch programs (initModOptim) and CoreML / AOTI models (initMod of a converted model).
 // A program is open once: asking again gives the open one. In ortClosable it is closed when the block ends,
