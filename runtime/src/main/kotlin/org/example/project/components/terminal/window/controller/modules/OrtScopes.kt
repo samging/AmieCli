@@ -254,7 +254,7 @@ object OrtScopes {
             .mapNotNull { (owner, owned) -> (owner as? OrtScope)?.takeIf { it.keeps }?.let { it to owned } }
             .map { (scope, owned) -> "${scope.name}: ${owned.joinToString { it.label }}${scope.printNote}" }
         logInternal(
-            if (lines.isEmpty()) "ortScopes: nothing is kept; ortStatic(\"name\") { initMod(\"x\") } keeps what it opens"
+            if (lines.isEmpty()) "ortScopes: nothing is kept; val m by ortStatic(\"name\") { initMod(\"x\") } keeps what it opens"
             else "ortScopes (${lines.size}):\n" + lines.joinToString("\n") { "  $it" }
         )
         return lines

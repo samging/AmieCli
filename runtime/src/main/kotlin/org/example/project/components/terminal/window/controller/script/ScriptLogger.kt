@@ -462,7 +462,7 @@ interface ScriptLogger : vektor.ByValue {
     /** ortStatic under the name it had before: a saved script still runs, and the console says the new name */
     @Deprecated("ortForever is ortStatic now", ReplaceWith("ortStatic(name, block)"))
     fun <T> ortForever(name: String = "static", block: () -> T): T {
-        log("ortForever is called ortStatic now; this script still runs, write ortStatic(\"$name\") { } when you next edit it")
+        log("ortForever is called ortStatic now; this script still runs, write val m by ortStatic(\"$name\") { } when you next edit it")
         return ortStatic(name, block)
     }
     /**

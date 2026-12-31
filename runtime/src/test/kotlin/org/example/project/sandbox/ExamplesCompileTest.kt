@@ -27,6 +27,19 @@ class ExamplesCompileTest {
     @Test
     fun `the starters compile`() = compiles(SandboxExamples.all.associate { it.title to it.code })
 
+    /** The style of the docs: val label by ortClosable { … }, never `=` and never the block alone */
+    @Test
+    fun `what an ort block gives is taken by delegation`() {
+        val block = Regex("""\bort(?:Closable|Static|Required|Limited|Async)\b *(?:\([^()\n]*\))?(?:\.lazy)? *\{""")
+        val delegated = Regex("""\bval \w+(?:: [\w<>?, ]+)? by (?:[\w.]+(?:\(\))?\.)?$""")
+        val texts = SandboxExamples.all.associate { it.title to it.code } +
+            listOf("README.md", "amie/README.md", "amie/learn/index.html").associateWith { File("../$it").readText().replace("&quot;", "\"") }
+        val others = texts.flatMap { (name, text) ->
+            text.lines().withIndex().flatMap { (i, line) -> block.findAll(line).filterNot { delegated.containsMatchIn(line.take(it.range.first)) }.map { "$name:${i + 1}: ${line.trim()}" } }
+        }
+        assertEquals("", others.joinToString("\n"))
+    }
+
     @Test
     fun `the scripts of the learn book compile`() {
         val book = File("../amie/learn/index.html").readText()
