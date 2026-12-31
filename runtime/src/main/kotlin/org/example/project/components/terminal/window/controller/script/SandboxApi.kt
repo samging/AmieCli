@@ -186,12 +186,12 @@ object SandboxApi {
         fn("ortSessions", "Reads every open ORT session: inputs, outputs, runs and whether it is busy", returns = "List<String>"),
         fn("quietly", "Runs the block without the console line each model answer writes, for asking a model thousands of times to measure it; the script's own log lines show as always. Returns the block's value",
             Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortClosable", "What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a handle kept past it fails as closed. A template started in the block works inside it and ends with it, and what it opened closes too. A session open before the block is used and left open. Returns the block's value",
+        fn("ortClosable", "What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a handle kept past it fails as closed. A template started in the block works inside it and ends with it, and what it opened closes too. A session open before the block is used and left open. Returns the block's value, by delegation too: val label by ortClosable(\"one\") { initMod(\"sst2\").predict(text) }",
             Param("name", STRING, "\"closable\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
         fn("ortClosable", "ortClosable by delegation, its block run at the first use, once: nothing opens for a value that is never used. val label by ortClosable(\"one\").lazy { initMod(\"sst2\").predict(text) }", Param("name", STRING, "\"closable\""), returns = ORT_LATER),
         fn("ortAsync", "ortClosable run in the background: the block runs on a thread of its own and the call returns a job at once. What the block opens is closed when it ends, however it ends, and a template started in it ends with it. The job ends with the script, however that ends, and with an ortClosable block around the call: .await() is the block's value and rethrows its failure, .await(millis) waits that long at most (null if it hasn't ended), .done, .state, .cancel(). By delegation, val label by ortAsync(\"label\") { ... }, reading label waits for the value",
             Param("name", STRING, "\"async\""), Param("block", "() -> T"), returns = "$ORT_JOB<T>", typeParams = listOf("T")),
-        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value; a model also by delegation, open at that line: val model by ortStatic(\"sentiment\") { initMod(\"sst2\") }",
+        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value, by delegation too, open at that line: val model by ortStatic(\"sentiment\") { initMod(\"sst2\") }",
             Param("name", STRING, "\"static\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
         fn("ortStatic", "ortStatic by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortStatic(\"sentiment\").lazy { initMod(\"sst2\") }", Param("name", STRING, "\"static\""), returns = ORT_LATER),
         fn("ortRequired", "Kept like ortStatic while an open model outside the required scopes needs what it holds (a group over a model opened in the block, say); other sessions, such as a package, neither keep nor free it. Once no model needs it, it is freed and the block opens it again when next run; a model asked after what it needs is gone fails with an error naming it. Returns the block's value",
@@ -411,7 +411,7 @@ object SandboxApi {
      * called without the prefix. Overloads each get a delegate; defaults are kept; `amie.` still works.
      */
     fun prelude(): String =
-        entries.mapNotNull { it.delegate() }.distinct().joinToString("\n", postfix = "\n")
+        (entries.mapNotNull { it.delegate() }.distinct() + vektor.ByValue.HEADER).joinToString("\n", postfix = "\n")
 
     /**
      * `java.nio.file.Path` -> `Path`, `org...LogLevel.INFO` -> `LogLevel.INFO`, `org...jetbrainDLBuilder.LabelQueue.Row`

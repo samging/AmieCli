@@ -2,7 +2,7 @@ package org.example.project.components.terminal.window.controller.sandbox
 
 /**
  * The scripts behind the sandbox's Examples menu: complete, they run as they are, and none of them needs an
- * account or a server. Every one is compiled by the unit tests (CookbookTest), so they cannot go stale.
+ * account or a server. Every one is compiled by the unit tests (ExamplesCompileTest), so they cannot go stale.
  */
 object SandboxExamples {
 
@@ -288,7 +288,7 @@ object SandboxExamples {
             |}
             |
             |// Kept under a name. Stop the script here and Models > Sessions says static search on its row.
-            |val search = ortStatic("search") { initMod("dummy") }
+            |val search by ortStatic("search") { initMod("dummy") }
             |log(search.predict("what's the weather"))
             |ortScopes.print().forEach { log(it) }
             |
@@ -297,12 +297,12 @@ object SandboxExamples {
             |
             |// Kept while an open model needs it, a group over dummy say; other sessions don't count. Once none does it is
             |// freed by itself, and opened again when next run; a group asked after that fails with an error that says why.
-            |val recent = ortRequired("recent") { initMod("dummy") }
+            |val recent by ortRequired("recent") { initMod("dummy") }
             |log(recent.predict("hello there"))
             |
             |// At most two under the name, the oldest closed when a third is opened. A model has one session, so this
             |// takes dummy over from recent; packages and ONNX files are new on every call, so for them it fills up.
-            |val pool = ortLimited("pool", 2) { initMod("dummy") }
+            |val pool by ortLimited("pool", 2) { initMod("dummy") }
             |ortScopes.print().forEach { log(it) }
             |
             |// Closes what every block keeps, so this script leaves nothing open.
@@ -483,7 +483,7 @@ object SandboxExamples {
         Example("Functions: a pipeline in ortClosable", "Functions", """
             |// Saved templates called like functions, inside ortClosable. A template called in the block works inside it:
             |// when the block ends, however it ends, the templates end first, then what they opened is closed.
-            |val answers = ortClosable("pipeline") {
+            |val answers by ortClosable("pipeline") {
             |    val clean by template("Function: clean a text")
             |    val count by template("Function: count words")
             |    val label by template("Function: label a text")
@@ -501,7 +501,7 @@ object SandboxExamples {
         Example("Functions: keep the model between calls", "Functions", """
             |// The other way round: ortStatic inside the function keeps its model for the next run, so only the first call
             |// pays for opening it. ortStatic wins over an ortClosable around the call, since the innermost block decides.
-            |val labelled = ortStatic("kept label") { initMod("dummy") }
+            |val labelled by ortStatic("kept label") { initMod("dummy") }
             |listOf("turn the lights on", "good morning").forEach { log("${'$'}it: ${'$'}{labelled.predict(it)}") }
             |log("kept until freed:")
             |ortScopes.print()

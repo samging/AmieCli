@@ -76,6 +76,28 @@ class ScriptRunTest {
     }
 
     @Test
+    fun `what an ort block gives is taken by delegation`() {
+        val script = """
+            val label by ortClosable("one") { "a label" }
+            val lines by ortStatic("kept") { listOf(1, 2) }
+            val number by ortLimited("some", 2) { 4 }
+            val waited by ortAsync { 5 }
+            val vector by ortClosable { floatArrayOf(3f) }
+            val any by ortRequired().lazy { 6 to 7 }
+            val plain by lazy { 8 }
+            fun aModel(): String {   // compiled only
+                val model by ortStatic("model") { initMod("no-such") }
+                val quick by ortLimited("models", 2) { initModOptim("no-such") }
+                return model.predict("a") + quick.predict("b")
+            }
+            log("${'$'}label ${'$'}{lines.sum() + number + waited + any.first + plain} ${'$'}{vector[0]}")
+        """.trimIndent()
+        assertEquals(Amie.EXIT_OK, captured { ScriptRun.runCode(script, env = null, name = "-c") }, err.toString())
+        assertTrue("warning" !in out.toString() + err, "$out$err")
+        assertTrue("a label 26 3.0" in out.toString().lines(), out.toString())
+    }
+
+    @Test
     fun `a file that is not there is said and nothing runs`() {
         val code = captured { ScriptRun.readScript("no-such-file.kts")?.let { 0 } ?: Amie.EXIT_ERROR }
         assertEquals(Amie.EXIT_ERROR, code)
