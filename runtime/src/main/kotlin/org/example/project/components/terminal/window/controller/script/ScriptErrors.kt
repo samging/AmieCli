@@ -5,8 +5,8 @@ import java.lang.reflect.InvocationTargetException
 import javax.script.ScriptException
 
 /*
- * Where a failed run of main.kts went wrong, in the script's own lines. The engine runs assembly.kts: the script
- * behind a header of imports and the SandboxApi prelude (assembleScript), so the places it names, a compile error's
+ * Where a failed run of main.kts went wrong, in the script's own lines. The engine runs what assembleScript makes: the script
+ * behind a header of imports and the SandboxApi prelude, so the places it names, a compile error's
  * "(…_Line_0.kts:62:14)" or a stack frame's line, are as many lines further down as the header is long. The script's
  * own imports are the header's first lines, trimmed (movedImports says where each came from).
  */
@@ -77,7 +77,7 @@ internal object ScriptErrors {
             }
             if (reported.isNotEmpty()) return reported
         }
-        // A run that threw: the engine wraps what the script threw, whose frames name lines of assembly.kts (a few
+        // A run that threw: the engine wraps what the script threw, whose frames name lines of the assembled script (a few
         // causes down at most, as causes can point back at each other)
         val causes = generateSequence(e) { it.cause }.take(16).toList()
         val at = causes.firstNotNullOfOrNull { t ->

@@ -168,7 +168,6 @@ internal object ScriptRunner {
      */
     fun run(code: String, rewrite: (String) -> String = { it }): String? {
         val pluginPath = File(getDirectory().toString(), "pluginDir/main.kts")
-        val assemblyPath = File(getDirectory().toString(), "pluginDir/assembly.kts")
         // How many lines assembleScript puts before the script's own, so an error's place is told in the script's lines
         var header = 0
 
@@ -187,20 +186,16 @@ internal object ScriptRunner {
 
             val assembled = assembleScript(rewrite(code))
             header = ScriptErrors.headerLines(code, assembled)
-            assemblyPath.parentFile.mkdirs() // the first run of a new AMP folder has no pluginDir yet
-            assemblyPath.writeText(assembled)
-            try {
-                // Execution phase: env packages are loaded through the env classloader
-                withContextClassLoader(envLoader) {
-                    ScriptRuns.track(code) { engine.eval(assemblyPath.readText(), scriptBindings) }
-                }
-            } finally {
-                assemblyPath.writeText("")
+            pluginPath.parentFile.mkdirs() // the first run of a new AMP folder has no pluginDir yet
+            // Execution phase: env packages are loaded through the env classloader. From memory: a file in AMP would be
+            // shared with every other run at the time, and one of them would run the other's script
+            withContextClassLoader(envLoader) {
+                ScriptRuns.track(code) { engine.eval(assembled, scriptBindings) }
             }
             return null
         } catch (e: Exception) {
             // One line per thing it got wrong, each beginning with its place in main.kts when it has one (the
-            // engine names lines of assembly.kts); before the script was assembled nothing has a place
+            // engine names lines of what assembleScript made); before the script was assembled nothing has a place
             val problems = ScriptErrors.problems(e, header, lines = if (header > 0) code.lines().size else 0, imports = if (header > 0) movedImports(code) else emptyList())
             logger.error("Error running script: ${pluginPath}| ${e.message}")
             problems.forEach { p ->
