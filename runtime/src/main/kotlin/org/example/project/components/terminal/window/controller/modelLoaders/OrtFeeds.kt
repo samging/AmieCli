@@ -11,6 +11,7 @@ import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import java.nio.LongBuffer
 import java.nio.ShortBuffer
+import vektor.array
 
 /**
  * Feeds of the type a session declares. A script, the check and the chat make floats and longs; a session may take
@@ -70,6 +71,32 @@ object OrtFeeds {
                 else -> throw IllegalArgumentException("$what: a ${values.javaClass.simpleName} can't be a tensor")
             }
         }
+    }
+
+    /** [value], what a caller feeds an input: a tensor of the declared [type] as it is, any other converted */
+    fun tensor(value: OnnxTensor, type: OnnxJavaType?, what: String): OnnxTensor =
+        if (type == null || type == value.info.type) value else tensor(value.array(), value.info.shape, type, what)
+
+    /**
+     * The shape [count] values take in a tensor the model declares as [declared]: the sizes it fixes are kept, and
+     * of those it leaves open (-1) the last takes what the values need, the others 1 (a batch of one). Unknown, the
+     * values are one row. Refused when they can't fill it.
+     */
+    fun shapeFor(declared: List<Long>?, count: Int, what: String = "the input"): List<Long> {
+        if (declared == null) return listOf(1L, count.toLong())
+        if (declared.isEmpty()) {
+            require(count == 1) { "$what is a single value, not $count" }
+            return declared
+        }
+        val fixed = declared.filter { it > 0 }.fold(1L) { a, b -> a * b }
+        val open = declared.indices.filter { declared[it] <= 0 }
+        if (open.isEmpty()) {
+            require(fixed == count.toLong()) { "$what takes ${declared.joinToString(", ", "[", "]")}, which is $fixed values, not $count" }
+            return declared
+        }
+        require(fixed > 0 && count % fixed == 0L) { "$what takes ${declared.joinToString(", ", "[", "]")}: $count values don't fill it" }
+        val last = open.last()
+        return declared.mapIndexed { i, d -> if (d > 0) d else if (i == last) count / fixed else 1L }
     }
 
     /** An empty tensor of [shape] (one of its sizes 0) in [type]: a decoder's KV cache before anything is kept */

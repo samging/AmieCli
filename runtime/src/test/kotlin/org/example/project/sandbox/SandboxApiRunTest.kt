@@ -98,13 +98,13 @@ class SandboxApiRunTest {
         val file = ModelFixtures.onnxFile("$stem.onnx")
         val sessions = OrtSessions.all.size
         try {
-            assertNotNull(amie.importModelOnnx(file.path)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
-            assertNotNull(amie.importModel(file.path)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
-            assertNull(amie.importModelOnnx("/no/such.onnx"))
-            assertNull(amie.importModel("/no/such.onnx"))
+            assertNotNull(amie.importModelOnnx(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
+            assertNotNull(amie.importModel(file)).use { assertEquals(3, it.inference(ModelFixtures.TEXT).size) }
+            assertNull(amie.importModelOnnx(File("/no/such.onnx")))
+            assertNull(amie.importModel(File("/no/such.onnx")))
             says("importModel: ")
             val bad = File(file.parentFile, "$stem-bad.onnx").apply { writeText("not a graph") }
-            assertNull(amie.importModelOnnx(bad.path))
+            assertNull(amie.importModelOnnx(bad))
             bad.delete()
         } finally { file.delete() }
         assertEquals(sessions, OrtSessions.all.size)
@@ -147,9 +147,9 @@ class SandboxApiRunTest {
         assertEquals(emptyList(), amie.queue("no-such"))
         assertFalse(amie.rollback("no-such", 1))
         assertEquals(emptyList(), amie.versions("no-such"))
-        assertNull(amie.textsToLabel("no-such", "/no.csv"))
+        assertNull(amie.textsToLabel("no-such", File("/no.csv")))
         assertFalse(amie.checkData(emptyList<String>()))
-        assertNull(amie.relate(null, "x"))
+        assertNull(amie.relate(null, File("x")))
         assertNull(amie.exportJvm("no such script"))
         says("exportJvm: no script")
     }

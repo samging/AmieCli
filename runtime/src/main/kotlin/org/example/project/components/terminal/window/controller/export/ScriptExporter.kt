@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
 import org.example.project.components.terminal.window.controller.script.ScriptTemplates
 import org.example.project.components.terminal.window.controller.envBuilder.EnvLock
 import org.example.project.components.terminal.window.controller.envBuilder.EnvPlan
@@ -736,7 +736,7 @@ object ScriptExporter {
                 .first { inAmp(it) !in taken }
         }
 
-        // source("train.csv") brings the test file relate() tied to it back, wherever that is
+        // readFile(File("train.csv")) brings the test file relate() tied to it back, wherever that is
         fun relatedTo(train: File) {
             val saved = runCatching {
                 json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), File(amp, "relations.json").readText())

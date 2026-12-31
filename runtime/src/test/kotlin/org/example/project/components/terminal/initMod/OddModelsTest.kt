@@ -1,9 +1,13 @@
 package org.example.project.components.terminal.initMod
 
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import ai.onnxruntime.OnnxJavaType
+import vektor.floats
+import vektor.tensorOf
 import org.example.project.components.terminal.window.controller.huggingFace.HfFile
 import org.example.project.components.terminal.window.controller.huggingFace.HfListing
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextReader
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import ai.onnxruntime.OnnxTensor
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.util.Base64
@@ -46,12 +50,12 @@ class OddModelsTest {
         ImageIO.write(red, "png", photo)
         ModelFixtures.script().initMod("odd-bytes").use { m ->
             assertTrue(m.inference(photo.path).first().startsWith("0:1"), "red is the most")
-            fun row(of: Tensor) = m.run(mapOf("rgb" to of)).values.single().floats().toList()
-            assertEquals(listOf(200f, 200f, 200f), row(Tensor.of(LongArray(189) { 200 }, 1, 3, 7, 9)))
-            assertEquals(listOf(200f, 200f, 200f), row(Tensor("rgb", listOf(1, 3, 7, 9), "uint8", ByteArray(189) { 200.toByte() })))
-            assertFailsWith<IllegalArgumentException> { row(Tensor.of(LongArray(189) { 256 }, 1, 3, 7, 9)) }
+            fun row(of: OnnxTensor) = m.run(mapOf("rgb" to of)).values.single().floats().toList()
+            assertEquals(listOf(200f, 200f, 200f), row(tensorOf(LongArray(189) { 200 }, 1, 3, 7, 9)))
+            assertEquals(listOf(200f, 200f, 200f), row(OrtFeeds.tensor(ByteArray(189) { 200.toByte() }, longArrayOf(1, 3, 7, 9), OnnxJavaType.UINT8)))
+            assertFailsWith<IllegalArgumentException> { row(tensorOf(LongArray(189) { 256 }, 1, 3, 7, 9)) }
         }
-        assertEquals(200f, Tensor("rgb", listOf(1), "uint8", byteArrayOf(200.toByte())).floats().single())
+        assertEquals(200f, OrtFeeds.tensor(byteArrayOf(200.toByte()), longArrayOf(1), OnnxJavaType.UINT8).floats().single())
     }
 
     @Test

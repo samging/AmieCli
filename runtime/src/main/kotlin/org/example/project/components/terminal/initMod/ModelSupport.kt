@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.initMod
 
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.openOnnxModel

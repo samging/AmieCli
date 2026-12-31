@@ -11,9 +11,9 @@ import ai.djl.repository.zoo.ZooModel
 import ai.djl.translate.NoBatchifyTranslator
 import ai.djl.translate.TranslateException
 import ai.djl.translate.TranslatorContext
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.runtime.TextModel
@@ -27,17 +27,27 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import vektor.typeName
+import vektor.textTensor
+import vektor.shape
+import vektor.reading
+import vektor.line
+import vektor.isFloat
+import vektor.floats
+import vektor.array
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import ai.onnxruntime.OnnxJavaType
 
 /** One input of a run: [name] null where the engine feeds by position (TorchScript), the values in [shape] */
 internal class Feed(val name: String?, val data: Any, val shape: List<Long>)
 
 internal class Feeds(val list: List<Feed>)
 
-internal class Outputs(val list: List<Tensor>)
+internal class Outputs(val byName: Map<String, OnnxTensor>)
 
 /**
- * Turns the script's arrays into the engine's tensors and its answers back into arrays, inside the run's own native
- * memory, which DJL frees when the run ends: nothing native outlives a run
+ * Turns the script's arrays into the engine's tensors and its answers into ONNX Runtime's, copied out of the run's own native
+ * memory, which DJL frees when the run ends
  */
 internal object FeedTranslator : NoBatchifyTranslator<Feeds, Outputs> {
     override fun processInput(ctx: TranslatorContext, input: Feeds): NDList {
@@ -54,22 +64,25 @@ internal object FeedTranslator : NoBatchifyTranslator<Feeds, Outputs> {
         })
     }
 
-    override fun processOutput(ctx: TranslatorContext, list: NDList): Outputs = Outputs(list.mapIndexed { i, array -> tensorOf(array, i) })
+    override fun processOutput(ctx: TranslatorContext, list: NDList): Outputs =
+        Outputs(list.withIndex().associate { (i, array) -> (array.name?.takeIf { it.isNotBlank() } ?: "output$i") to tensorOf(array) })
 
-    private fun tensorOf(array: NDArray, index: Int): Tensor {
-        val name = array.name?.takeIf { it.isNotBlank() } ?: "output$index"
-        val shape = array.shape.shape.toList()
+    private fun tensorOf(array: NDArray): OnnxTensor {
+        val shape = array.shape.shape
         return when (array.dataType) {
-            DataType.FLOAT32 -> Tensor(name, shape, "float32", array.toFloatArray())
-            DataType.FLOAT64 -> Tensor(name, shape, "float64", array.toDoubleArray())
-            DataType.INT64 -> Tensor(name, shape, "int64", array.toLongArray())
-            DataType.INT32 -> Tensor(name, shape, "int32", array.toIntArray())
-            DataType.INT8, DataType.UINT8 -> Tensor(name, shape, array.dataType.name.lowercase(), array.toByteArray())
-            DataType.BOOLEAN -> Tensor(name, shape, "bool", array.toBooleanArray())
-            DataType.STRING -> Tensor(name, shape, "string", array.toStringArray())
-            else -> Tensor(name, shape, "float32", array.toType(DataType.FLOAT32, false).toFloatArray())
+            DataType.FLOAT32 -> tensorOf(array.toFloatArray(), shape, OnnxJavaType.FLOAT)
+            DataType.FLOAT64 -> tensorOf(array.toDoubleArray(), shape, OnnxJavaType.DOUBLE)
+            DataType.INT64 -> tensorOf(array.toLongArray(), shape, OnnxJavaType.INT64)
+            DataType.INT32 -> tensorOf(array.toIntArray(), shape, OnnxJavaType.INT32)
+            DataType.INT8 -> tensorOf(array.toByteArray(), shape, OnnxJavaType.INT8)
+            DataType.UINT8 -> tensorOf(array.toByteArray(), shape, OnnxJavaType.UINT8)
+            DataType.BOOLEAN -> tensorOf(array.toBooleanArray(), shape, OnnxJavaType.BOOL)
+            DataType.STRING -> textTensor(array.toStringArray().toList(), shape)
+            else -> tensorOf(array.toType(DataType.FLOAT32, false).toFloatArray(), shape, OnnxJavaType.FLOAT)
         }
     }
+
+    private fun tensorOf(values: Any, shape: LongArray, type: OnnxJavaType) = OrtFeeds.tensor(values, shape, type)
 }
 
 /**
@@ -155,13 +168,13 @@ class DjlModel private constructor(
 
     private fun answered(text: String, tokens: ((String) -> LongArray)?, about: String? = null): List<String> {
         val answer = if (reader.hasTokenizer || tokens != null) reader.inference(text, tokens, about, ::tensorsOf)
-        else ModelText.numbers(text, name).let { numbers -> scoresOf(run(numbers).values.first()) }
+        else ModelText.numbers(text, name).let { numbers -> run(numbers).reading { out -> out.entries.first().let { (output, t) -> scoresOf(output, t) } } }
         logInternal("importModel: '$name' -> ${answer.take(10).joinToString()}${if (answer.size > 10) " …" else ""}")
         return answer
     }
 
     /** The model's tensors for a text in ids. TorchScript feeds by position: the ids and the mask, as a traced BERT takes them */
-    private fun tensorsOf(text: TextIn): List<Tensor> {
+    private fun tensorsOf(text: TextIn): Map<String, OnnxTensor> {
         val shape = listOf(1L, text.ids.size.toLong())
         val known = inputSpecs
         return predict(if (known.isEmpty()) listOf(Feed(null, text.ids, shape), Feed(null, text.mask, shape))
@@ -171,21 +184,21 @@ class DjlModel private constructor(
         })
     }
 
-    private fun scoresOf(tensor: Tensor): List<String> =
-        if (tensor.shape.size <= 2 && tensor.type.startsWith("float")) ModelText.classScores(tensor.floats(), labels) else listOf(tensor.toString())
+    private fun scoresOf(output: String, tensor: OnnxTensor): List<String> =
+        if (tensor.shape.size <= 2 && tensor.isFloat) ModelText.classScores(tensor.floats(), labels) else listOf("$output ${tensor.line()}")
 
-    override fun run(values: FloatArray): Map<String, Tensor> = runOne(values, values.size)
+    override fun run(values: FloatArray): Map<String, OnnxTensor> = runOne(values, values.size)
 
-    override fun run(values: LongArray): Map<String, Tensor> = runOne(values, values.size)
+    override fun run(values: LongArray): Map<String, OnnxTensor> = runOne(values, values.size)
 
-    private fun runOne(values: Any, count: Int): Map<String, Tensor> {
+    private fun runOne(values: Any, count: Int): Map<String, OnnxTensor> {
         val known = inputSpecs
         require(known.size <= 1) { "$name takes ${known.size} inputs (${known.joinToString { it.name }}); run(mapOf(\"name\" to values)) gives each its own" }
         val spec = known.firstOrNull()
-        return named(predict(listOf(Feed(spec?.name, values, Tensor.shapeFor(spec?.shape, count, "$name's input")))))
+        return predict(listOf(Feed(spec?.name, values, OrtFeeds.shapeFor(spec?.shape, count, "$name's input"))))
     }
 
-    override fun run(feeds: Map<String, Any>): Map<String, Tensor> {
+    override fun run(feeds: Map<String, Any>): Map<String, OnnxTensor> {
         val known = inputSpecs
         if (known.isNotEmpty()) {
             val missing = known.map { it.name } - feeds.keys
@@ -195,13 +208,13 @@ class DjlModel private constructor(
             }
         }
         val ordered = if (known.isEmpty()) feeds.keys.toList() else known.map { it.name }
-        return named(predict(ordered.map { key ->
+        return predict(ordered.map { key ->
             val spec = known.firstOrNull { it.name == key }
             when (val value = feeds.getValue(key)) {
-                is Tensor -> Feed(key, value.data, value.shape)
-                else -> Feed(key, value, Tensor.shapeFor(spec?.shape, sizeOf(value, key), "$name's input $key"))
+                is OnnxTensor -> Feed(key, value.array(), value.shape)
+                else -> Feed(key, value, OrtFeeds.shapeFor(spec?.shape, sizeOf(value, key), "$name's input $key"))
             }
-        }.map { if (known.isEmpty()) Feed(null, it.data, it.shape) else it }))
+        }.map { if (known.isEmpty()) Feed(null, it.data, it.shape) else it })
     }
 
     private fun sizeOf(value: Any, key: String): Int = when (value) {
@@ -209,23 +222,21 @@ class DjlModel private constructor(
         is LongArray -> value.size
         is IntArray -> value.size
         is DoubleArray -> value.size
-        else -> throw IllegalArgumentException("$key: a ${value.javaClass.simpleName} can't be a tensor; give a FloatArray, LongArray, IntArray, DoubleArray or Tensor.of(values, shape)")
+        else -> throw IllegalArgumentException("$key: a ${value.javaClass.simpleName} can't be a tensor; give a FloatArray, LongArray, IntArray, DoubleArray or tensorOf(values, shape)")
     }
 
-    private fun named(out: List<Tensor>): Map<String, Tensor> = LinkedHashMap<String, Tensor>().apply { out.forEach { put(it.name, it) } }
-
-    private fun predict(feeds: List<Feed>): List<Tensor> {
+    private fun predict(feeds: List<Feed>): Map<String, OnnxTensor> {
         if (closed) throw CancellationException("'$name' (#$id) was closed; open the model again")
         runningCount.incrementAndGet()
         val begun = System.nanoTime()
         try {
             // After counting itself: a close that came first sees the run and waits for it, or this sees the close
             if (closed) throw CancellationException("'$name' (#$id) was closed; open the model again")
-            val out = synchronized(predictor) { predictor.predict(Feeds(feeds)) }.list
+            val out = synchronized(predictor) { predictor.predict(Feeds(feeds)) }.byName
             if (format == ModelFormat.TORCHSCRIPT) {
                 // What TorchScript takes and gives is known once it has run
                 if (inputSpecs.isEmpty()) inputSpecs = feeds.mapIndexed { i, f -> TensorSpec(f.name ?: "input$i", f.shape, typeOf(f.data)) }
-                outputSpecs = out.map { TensorSpec(it.name, it.shape, it.type) }
+                outputSpecs = out.map { (output, t) -> TensorSpec(output, t.shape, t.typeName) }
             }
             return out
         } catch (e: TranslateException) {

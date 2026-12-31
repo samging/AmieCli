@@ -1,5 +1,7 @@
-package org.example.project.components.terminal.integrations.amiePilot
+package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
+import vektor.InteractionModel
+import vektor.Ask
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import ai.djl.huggingface.tokenizers.Encoding
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
@@ -20,7 +22,6 @@ import org.example.project.components.terminal.window.controller.runtime.textFor
 import org.example.project.components.terminal.window.controller.runtime.AnswersQuiet
 import java.io.File
 import java.util.concurrent.CancellationException
-import org.jetbrains.kotlin.fir.scopes.impl.overrides
 
 //open fun requirements(req: listOf<String>?) {
 //    if(req.isEmptyOrNull()) { return IllegalArgumentException("Can't be null or empty - program crash") }
@@ -246,7 +247,7 @@ fun initAmie(text: String): List<String> {
     }
 }
 
-// initMod itself is in the initMod package; the models it opens on BERT are AmiePilotOpeners'
+// initMod itself is in the initMod package; the models it opens on BERT are BertOpeners'
 
 /**
  * The model [manifest] describes, on the head [openHead] opens: text -> shared encoder -> pooling -> head. The head is

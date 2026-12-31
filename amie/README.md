@@ -56,7 +56,7 @@ exist. The BERT encoder every intent model trains on is read from `AMP/models/be
 files `convertMod` writes that are no `.pte` run on it too, on AmieConversion's runtimes: an `.mlpackage` on CoreML
 (macOS) and an AOTInductor `.pt2` on libtorch, by path or as an imported model's folder. A `.pte` is refused there
 (`initModOptim` runs it), and so is an ExportedProgram `.pt2`, which runs nowhere as it is.
-`initModOptim("name")` runs the model on ExecuTorch when it can be. [AmieConversion](../../AmieConversion/README.md)
+`initModOptim("name")` runs the model on ExecuTorch when it can be. [AmieConversion](https://github.com/samging/AmieConversion/tree/CoreML)
 digests it first (the ONNX IR version and opsets, its inputs and outputs, its operators) and its rules plan the route;
 initModOptim decides with a `when` on that plan:
 
@@ -108,7 +108,7 @@ under 2B parameters (Qwen2.5 and Qwen3 ~38,000, the Llama architecture ~22,000, 
 models on ONNX Runtime are estimated and listed to check in [ONNX_MODELS.txt](ONNX_MODELS.txt). GPT-2 and LFM2 don't export (torch.export can't trace their layers), and a repo without a
 `tokenizer.json` (OPT) can't be tokenized. Exporting and checking load the original weights in float32, about 4 bytes a
 parameter: OLMo-2 1B (1.48B) peaked at 5.0 GB, Qwen2.5 1.5B passed 6 GB. The full list, with times and answers, is
-[AmieConversion/llm2pte/SUPPORTED_MODELS.txt](AmieConversion/llm2pte/SUPPORTED_MODELS.txt).
+[AmieConversion/llm2pte/SUPPORTED_MODELS.txt](https://github.com/samging/AmieConversion/blob/CoreML/llm2pte/SUPPORTED_MODELS.txt).
 
 A **GGUF** (Gemma 3, Qwen, Llama, SmolLM2...: llama.cpp's file) goes the same way, from the file alone: its header has the
 architecture, the tokenizer and the chat template.
@@ -120,7 +120,8 @@ val gemma = initModOptim("gemma")                                    // gemma.gg
 gemma.answer("What is the capital of France?")
 ```
 
-A `.gguf` outside AMP opens by its path, and `convertMod("gemma", "pt2")` or `"pte"` writes the file by hand. The program is
+A `.gguf` outside AMP opens as a file, `initModOptim(File("gemma.gguf"))`, and `convertMod("gemma", vektor.convert.PT2)` or `PTE` writes the file by hand;
+`MLPACKAGE` and `AOTI` make a text model `initMod` opens, up to 1.5B parameters: in float, for 512 tokens (`sequenceLength`), all read again for each one. The program is
 checked once against the GGUF's own weights in float32. Up to 1.5B parameters its linear layers are kept in 8 bits, above in 4.
 While it converts, the weights stay on the disk, in files of up to 1 GB, and end in `.ptd` files beside the `.pte` (`gemma.ptd`,
 `gemma.1.ptd`...), which are mapped when it runs: Qwen3 0.6B takes 2.7 GB at most. Keep them together.
@@ -144,10 +145,11 @@ It reads png, jpeg, gif and bmp, and keeps 4096 tokens, the picture's (up to abo
 on a picture is stopped, and tries once more with the picture gray and evened. A projector of another kind is said, and the GGUF
 opens as a text model.
 
-`convertMod("name", to)` converts by hand, to `"pt2"`, `"pte"`, `"mlpackage"` (CoreML) or `"aoti"` (an AOTInductor
+`convertMod("name", to)` converts by hand, to `vektor.convert.PT2`, `PTE`, `MLPACKAGE` (CoreML) or `AOTI` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModOptim keeps its programs, or into the file or folder given as
-`output`, with the model's `config.json` and tokenizer beside it. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
-its runtime and must answer as its source does (ONNX on ONNX Runtime, a `.pt2` in PyTorch) before it is returned
+`output`, with the model's `config.json` and tokenizer beside it. Each of the four is made from ONNX, a TorchScript `.pt`, a GGUF, and
+(but for `PT2`) an ExportedProgram `.pt2`. A `.pt` says no image size: give `inputShape`, or it is 224 unless its configs say. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
+its runtime and must answer as its source does (ONNX on ONNX Runtime, a `.pt2` or `.pt` in PyTorch, a GGUF by its own weights) before it is returned
 (CoreML within its float16); one that doesn't is deleted and refused. An ExportedProgram runs nowhere, so it is only
 checked to be written.
 
@@ -165,8 +167,12 @@ changed content, a file gone or added, converts it again, in place. Other option
 own (`bert-portable.pte`, `bert-seq256.pte`). A `.pte` put in `ptdPte/<name>` by hand has no record and is used as it
 is. Every sort, conversion, change, touch and removal is a line of `AMP/models/changes.log`.
 
-AmieConversion is found at `MODELRT_ROOT`, else `~/GitHubRepository/AmieConversion`; its `setupEnvs.sh` makes the
-converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.5`, which this
+[AmieConversion](https://github.com/samging/AmieConversion/tree/CoreML) is a repository of its own, cloned beside this one;
+`AmieConversion.commit` names the commit this source goes with, which `install.sh` and the build machines
+(`fetchConversion.sh`) take. It is found at `MODELRT_ROOT`, else where `install.sh` put it
+(`~/.local/share/amie/addOn/amieConvertor`), else at `~/GitHubRepository/AmieConversion`. Where each converter is in there,
+and its Python environment, is what its `installerGlobal.json` says, which is read again when it changes. Its `setupEnvs.sh` makes the
+converters' environments and `cd kotlin && ./gradlew publishToMavenLocal` installs `modelrt:modelrt:0.3.7`, which this
 build depends on. AOTInductor packages also need its `runtime/build.sh`, which builds `libaoti_runtime` against
 AOTI4onnx's libtorch.
 
@@ -343,7 +349,7 @@ are red; a piped output or `NO_COLOR` in the environment leaves everything plain
 | `:session` | Every open session: models, groups, packages, templates in the background |
 | `:config [x.jar]` | Package config files: every jar's and whether each is filled in, or one jar's keys; `key=value` sets keys; `:config --help` lists all of it |
 | `:setup x.jar` | Asks for each config key of the jar with its hint; Enter keeps a value |
-| `:terminate x` | Closes the session named x, or `#id`; `:terminate all` closes every one |
+| `:terminate x` | Closes the model or session named x, or `#id`; `:terminate all` closes every one |
 | `:runs` | The recorded runs of `main.kts`, `AMP/pluginDir/runs.jsonl` |
 | `:reset` | Forgets what the lines typed here defined |
 | `:clear` | Clears the screen |
@@ -381,22 +387,24 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | Call | What it does |
 |---|---|
 | `log(x)`, `info`, `error`, `data` | A console line at that level; a list, a map or a model's answer is printed as such |
-| `source("train.csv")`, `relate(train, "test.csv")` | A labeled csv with its text and label columns inferred; a test file for it to validate on. `log(source("train.csv"))`, `logInfo(...)` or `.info()` lays it out as pandas' `df.info()`, no `!!` needed |
+| `readFile(File("train.csv"))`, `relate(train, File("test.csv"))` | A labeled csv with its text and label columns inferred; a test file for it to validate on. `log(readFile(File("train.csv")))`, `logInfo(...)` or `.info()` lays it out as pandas' `df.info()`, no `!!` needed |
 | `modelBuilder("name", data)`, `modelBuilder("name", data, buildOptions(...))` | Trains and exports an intent model to `AMP/models/intents/<name>` |
 | `fineTune("name", data)`, `calibrate("name", data)`, `versions("name")`, `rollback("name", 2)` | Teaches a model more, makes its scores honest, the heads it had |
 | `validateMetrics("name")`, `metricsChart`, `metricsHistory`, `confusionMatrix`, `mistakes`, `suspects` | The stored validation as tables and ASCII charts |
 | `initMod("name")` | A session of a model: `.predict(text)`, `.scores(text)`, `.answer(text)`, `.answer(text) { v -> … }` for a [vector](#questions-vectors-and-masks); a package jar when the name ends in `.jar`; a text, speech or imported model by its name; an encoder and decoder pair as `.encoder` and `.decoder`, two sessions a script wires, with `.encode(text or file)` (audio and images through its `preprocessor_config.json`), `.decoderFeeds(encoded, ids)`, `.startTokens(encoded)`, `.endToken`, `.tokens(text)` and `.text(ids)` |
 | `sessionMod("name") { predict("hi") }` | A model to ask for one block |
 | `group("name")` | The models of a group asked together: `.each(text)`, `.vote(text)`, `.combined(text)` |
-| `huggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
-| `importModel("/path/model.onnx")` | An ONNX, TorchScript or TensorFlow model by its path |
+| `importFromHub("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
+| `importModel(File("/path/model.onnx"))` | An ONNX, TorchScript or TensorFlow model file or folder; `initMod(File(...))` opens one too and throws where this gives null |
 | `initModOptim("name")`, `initModOptim("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModOptim("bert", sequenceLength = 256)`, `initModOptim("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initMod`'s models do |
-| `convertMod("name", "pte")`, `convertMod("name", "coreml", "out/")` | The model converted by hand to `"pt2"`, `"pte"`, `"mlpackage"` or `"aoti"`, checked; `.path`, `.files`. `initMod(converted.path)` runs an `.mlpackage` or `"aoti"` package |
+| `openMod("name")`, `openModOptim("name")` | The model as `initMod` or `initModOptim` opens it, without the tests: only one marked as checked in `AMP/models/checks.json`, which the `init` call does; any other is refused |
+| `initModForce("name")`, `initModOptimForce("name")` | The same with no check at all, nothing read, marked or asked: for a model whose test failed or crashed though you know it is fine |
+| `convertMod("name", vektor.convert.PTE)`, `convertMod("name", vektor.convert.MLPACKAGE, File("out"))` | The model converted by hand to `PT2`, `PTE`, `MLPACKAGE` or `AOTI`, checked; `.file`, `.files`. `initMod(converted.file)` runs an `.mlpackage` or AOTInductor package |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `adapter("app", "name")`, `.use("other")`, `.url` | One local URL for whichever model answers now; the model changes while it answers |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
-| `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background |
-| `shell("ls")`, `shellScript("x.sh", args)` | A command in the login shell: `.out`, `.err`, `.exit` |
+| `ortClosable { }`, `ortStatic("name") { }`, `ortRequired("name") { }`, `ortLimited("name", 3) { }`, `ortAsync { }` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background. `val model by ortStatic("name") { initMod("x") }` works too, and `ortStatic("name").lazy { … }` runs the block at the first use |
+| `shell("ls")`, `shellScript(File("x.sh"), args)` | A command in the login shell: `.out`, `.err`, `.exit` |
 | `implementation("group:module:version")`, `environment(SettingsEnv("name"))` | A Maven package into the env; the env the script runs in (read before it compiles) |
 | `coroutineTemplate("name")`, `template("name")` | A saved template run in the background: `.send`, `.receive`, `.await` |
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
@@ -440,35 +448,40 @@ uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is the packag
 
 ```kotlin
 val name = vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2")
-vektor.open(name).use { println(it.predict("I love this library")) }     // POSITIVE
+vektor.initMod(name).use { println(it.predict("I love this library")) }     // POSITIVE
 ```
 
 In Java:
 
 ```java
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
-import vektor.Vektor;
+import vektor.InteractionModel;
+import vektor.vektor;
 
-Vektor.useAmp(new File("/path/to/AMP"));    // optional, first: the app's AMP folder otherwise
-String name = Vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
-try (InteractionModel m = Vektor.open(name)) {            // initMod: checked on its first open
+vektor.useAmp(new File("/path/to/AMP"));    // optional, first: the app's AMP folder otherwise
+String name = vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+try (InteractionModel m = vektor.initMod(name)) {         // checked on its first open
     System.out.println(m.predict("I love this library"));     // POSITIVE
     System.out.println(m.scores("This is terrible"));         // {NEGATIVE=0.9997, POSITIVE=0.0003}
 }
 ```
 
 `withInterpreter { ... }` runs a block with every call a `main.kts` has, and closes what it opened when it ends:
-`import vektor.withInterpreter`, in Java `import static vektor.Vektor.withInterpreter`. The other calls:
+`import vektor.withInterpreter`, in Java `import static vektor.vektor.withInterpreter`. The other calls:
 
 | Call | What it does |
 |---|---|
 | `useAmp(File)` | The AMP folder, before anything else (one per process) |
 | `amp()` | The AMP folder in use |
-| `open(name)` | A model of AMP/models, or an ONNX, .pt2 or .pte file by its path, as `initMod` opens it |
-| `openOptim(name)` | The same on ExecuTorch, as `initModOptim` |
+| `initMod(name)`, `initModOptim(name)` | A model of AMP/models, or a model file as a `File`; the second on ExecuTorch. Checked on the first open, and marked |
+| `openMod(name)`, `openModOptim(name)` | The same without the tests: only what is marked as checked, else a `ModelNotCheckedException` |
+| `initModForce(name)`, `initModOptimForce(name)` | The same with no check at all |
 | `importFromHub(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
+| `importFromHub(File("models.json"))` | The models the file lists, `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`; their names, in its order. A `repo` may be the address of one file. Those that can't be had are named in the exception, once the rest are in |
 | `sessions()` | What is open in this process, a line each |
-| `terminate(what)` | Closes a session by its name or `#id`, or every one with `"all"` |
+| `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"` |
+
+`run(...)` takes and gives ONNX Runtime's own `OnnxTensor`, whatever runtime the model is on: `tensorOf(values, 1, 512)` makes one,
+`.shape`, `.floats()` and `.longs()` read it (from the package `vektor`; in Java the functions of `vektor.Tensors`).
 
 ExecuTorch needs `--enable-native-access=ALL-UNNAMED` on the `java` command line.
 
@@ -501,7 +514,9 @@ option goes after `--`.
 ./vektor group graph both                           opens the merged graph in the browser; of a group, one of its models' graphs
 ./vektor group info both                            what the merged graph's record says: its models, their files and SHA-256, their inputs and outputs
 ./vektor group check both                           the files are the ones merged, each model is as its Hugging Face repo has it and no fine-tune, and
-                                                  the merged graph answers as its models do; --offline, --allow-finetuned
+                                                  the merged graph answers as its models do; then your own checkRules; --offline, --allow-finetuned
+./vektor group debug --on both --paramsFrom one     runs it model by model on the set "one" of its record's debugParams: what goes in, what
+                                                  comes out, over each wire; without --paramsFrom, every set
 ./vektor group import ~/both.onnx --name pair       a graph merged elsewhere, brought into the models with its record
 ./vektor group rename both pair                     another name for a merged graph
 ./vektor group remove both                          deletes a merged graph from the models; those it was made from stay
@@ -509,6 +524,23 @@ option goes after `--`.
 ./vektor group remove weather places                takes a model out; without a model, removes the group
 ./vektor group open weather "is it raining"         asks the group: each model's answer, then the vote; without texts, every line of standard input
 ```
+
+Each model in a merged graph's record (`both.json`, whose place `group info` says) has two keys for you to fill in:
+
+```json
+"right": {
+    "debugParams": { "one": [[3, 0, 2.5]], "two": { "features": [0, 1, 0] } },
+    "checkRules": { "a probability": { "output": "scores", "min": 0, "max": 1, "sum": 1 },
+                    "the second wins": { "params": "one", "argmax": 1 } }
+}
+```
+
+- `debugParams`: a set by its name, as a list with a value for each input in the record's order (`null` leaves one out) or an object by
+  their names. A value is numbers, nested or flat, or a picture's path. What isn't given comes over its wire, else it is made up; `[]` makes up all.
+- `checkRules`: `output` (not needed when there is one), `params` (the set to run on, else made-up input), and what must hold: `min`, `max`, `sum` and
+  `argmax` along the last size, `shape`, `equals`; `tolerance` is 0.001 unless given. A broken rule fails `group check` with exit code 1.
+
+Both stay when the graph is merged again with `--overwrite`, renamed or imported.
 
 ### package
 

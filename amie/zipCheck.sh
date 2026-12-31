@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Tries a release zip as someone who downloaded it: unpacks it into an empty folder, starts it, looks for the licenses, and
 # runs an ExecuTorch program with the libpte_runtime the zip holds (on Windows, where there is none, only the rest).
-# Needs a JDK 25, and the model.pte of the pt2Topte submodule
-# Usage: amie/zipCheck.sh vektor-v1.2.0.zip
+# Needs a JDK 25, and AmieConversion for the model.pte of its pt2Topte: ~/GitHubRepository/AmieConversion unless a folder is named
+# Usage: amie/zipCheck.sh vektor-v1.2.0.zip [AmieConversion]
 set -euo pipefail
-root="$(cd "$(dirname "$0")/.." && pwd)"
-[ -f "${1:-}" ] || { echo "usage: zipCheck.sh <vektor zip>" >&2; exit 2; }
+[ -f "${1:-}" ] || { echo "usage: zipCheck.sh <vektor zip> [AmieConversion]" >&2; exit 2; }
+program="${2:-$HOME/GitHubRepository/AmieConversion}/pt2Topte/model.pte"
+[ -f "$program" ] || { echo "zipCheck: no $program; name AmieConversion's folder, with its submodules" >&2; exit 2; }
 work=$(mktemp -d)
 trap 'rm -rf "$work" || true' EXIT
 zip="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -30,7 +31,7 @@ esac
 "$home/bin/vektor" --version
 # Its own cache, so that the library is the one in the zip and not one unpacked before
 said=$(MODELRT_CACHE_DIR="$work/cache" "$home/bin/vektor" --amp "$work/amp" -c \
-    "log(initModOptim(\"$root/amie/AmieConversion/pt2Topte/model.pte\").run(FloatArray(10) { 1f }))" 2>&1) || { echo "$said"; failed "the program didn't run"; }
+    "log(initModOptim(\"$program\").run(FloatArray(10) { 1f }))" 2>&1) || { echo "$said"; failed "the program didn't run"; }
 echo "$said"
 grep -q "\[1, 5\]" <<<"$said" || failed "the program gave no answer"
 ls "$work"/cache/native/*/libpte_runtime.* >/dev/null || failed "the library didn't come from the zip"

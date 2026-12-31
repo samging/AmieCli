@@ -66,6 +66,16 @@ class ScriptRunTest {
     }
 
     @Test
+    fun `a file is a File with no import, and an old call says its new one`() {
+        File(getDirectory().toString(), "read-me.csv").writeText("text,label\na,b\nc,d\n")
+        assertEquals(Amie.EXIT_OK, captured { ScriptRun.runCode("log(readFile(File(\"read-me.csv\"))!!.rows.size)", env = null, name = "-c") }, err.toString())
+        assertTrue("2" in out.toString().lines(), out.toString())
+        assertEquals(1, captured { ScriptRun.runCode("source(\"read-me.csv\")\nreadFile(\"read-me.csv\")", env = null, name = "-c") })
+        assertTrue("source is readFile now: readFile(File(" in err.toString(), err.toString())
+        assertTrue("a file is given as File(" in err.toString(), err.toString())
+    }
+
+    @Test
     fun `a file that is not there is said and nothing runs`() {
         val code = captured { ScriptRun.readScript("no-such-file.kts")?.let { 0 } ?: Amie.EXIT_ERROR }
         assertEquals(Amie.EXIT_ERROR, code)

@@ -112,13 +112,18 @@ internal val consoleErrorAsks = MutableStateFlow(0)
 private val importDirective = Regex("""^\s*import\s+[\w.]+(\.\*)?(\s+as\s+\w+)?\s*(//.*)?$""")
 
 /**
- * In scope in every script without an import line: the console levels for log("…", LogLevel.DATA), Tensor for
- * m.run(mapOf("x" to Tensor.of(values, 1, 3))) on a model from a file, and info() of a data source with no !!:
- * source("x.csv").info()
+ * In scope in every script without an import line: the console levels for log("…", LogLevel.DATA), tensorOf for
+ * m.run(mapOf("x" to tensorOf(values, 1, 3))) and .shape, .floats(), .longs() of what comes back, on a model from a file, and info() of a data source with no !!:
+ * readFile(File("x.csv")).info(). And File, which the calls that take a file want
  */
 private val defaultImports = listOf(
+    "java.io.File",
     "org.example.project.components.terminal.window.controller.LogLevel",
-    "org.example.project.components.terminal.integrations.amiePilot.Tensor",
+    "ai.onnxruntime.OnnxTensor",
+    "vektor.tensorOf",
+    "vektor.shape",
+    "vektor.floats",
+    "vektor.longs",
     "org.example.project.components.terminal.window.controller.sourceFile.info",
 )
 
@@ -140,7 +145,8 @@ internal fun assembleScript(code: String, providedAmie: Boolean = false): String
     val imported = imports.map { it.trim().removePrefix("import").trim().substringBefore("//").trim() }
     return buildString {
         imports.forEach { append(it.trim()).append('\n') }
-        defaultImports.filter { it !in imported && "${it.substringBeforeLast('.')}.*" !in imported }.forEach { append("import ").append(it).append('\n') }
+        // A script that imports another class of that name (okio's File) means its own
+        defaultImports.filter { given -> imported.none { it == given || it == "${given.substringBeforeLast('.')}.*" || (it.substringAfter(" as ", it.substringAfterLast('.')).trim() == given.substringAfterLast('.')) } }.forEach { append("import ").append(it).append('\n') }
         append("import org.example.project.components.terminal.window.controller.script.ScriptLogger\n")
         if (!providedAmie) append("val amie = bindings[\"logger\"] as ScriptLogger\n")
         append(SandboxApi.prelude())

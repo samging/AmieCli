@@ -49,7 +49,7 @@ publishing {
 // The library as a Maven repository: amie-runtime with its POM, and modelrt, which no public repository has. Its other
 // dependencies are Maven Central's, so a program's build settles their versions with its own
 // install.sh reads the version off this line
-val modelrt = "modelrt:modelrt:0.3.5"
+val modelrt = "modelrt:modelrt:0.3.7"
 val modelrtFiles = configurations.detachedConfiguration(dependencies.create(modelrt)).apply { isTransitive = false }
 val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
 tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }
@@ -110,7 +110,8 @@ dependencies {
     // The model engines: intent models on ONNX Runtime with the Hub's tokenizers; models from outside (importModel,
     // initMod of AMP/models/imported) as TorchScript on DJL's PyTorch engine, whose natives (40 to 110 MB) are
     // downloaded into ~/.djl.ai on the first use on a machine
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.31.1")
+    // A program that uses the library sees ONNX Runtime's OnnxTensor, which run() takes and gives
+    api("com.microsoft.onnxruntime:onnxruntime:1.31.1")
     implementation("ai.djl.huggingface:tokenizers:0.31.0")
     implementation("ai.djl:api:0.31.0")
     implementation("ai.djl.pytorch:pytorch-engine:0.31.0")

@@ -51,7 +51,7 @@ class TrainingDataTest {
         assertEquals(6, source.samples().size)
         val info = source.info()
         for (part in listOf("int64", "float64", "bool", "7 entries, 0 to 6", "on 3", "6 non-null")) assertTrue(part in info, "$part in\n$info")
-        source.relate(test.path)
+        source.relate(test)
         assertTrue("test file: test.csv (2 entries)" in source.info())
         // Read again later, it has its test file back
         assertEquals("test.csv", DataSource.read(train.path)!!.related?.name)

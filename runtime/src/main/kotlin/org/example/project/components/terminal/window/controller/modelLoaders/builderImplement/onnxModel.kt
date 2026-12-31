@@ -4,10 +4,9 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.TensorInfo
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Seen
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import vektor.Seen
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
@@ -26,6 +25,14 @@ import java.nio.file.Path
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
+import vektor.textTensor
+import vektor.reading
+import vektor.copy
+import vektor.typeName
+import vektor.isFloat
+import vektor.shape
+import vektor.longs
+import vektor.floats
 
 /**
  * A fixed, untrainable ONNX model with the same interface as initMod: inference(text), getStatus(), close().
@@ -95,9 +102,8 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         return managed!!
     }
 
-    /** A decoder: it takes input_ids with a KV cache (past_key_values.*) or position_ids, and gives logits */
-    private fun generates(session: ManagedSession): Boolean = "input_ids" in session.inputNames &&
-        session.inputNames.any { it.startsWith("past_key_values") || it == "position_ids" } && "decoder_input_ids" !in session.inputNames
+    /** Whether it writes text step by step; one of input_ids and a mask alone writes on as [TextReader] has it */
+    private fun generates(session: ManagedSession): Boolean = TextModel.isDecoder(session.inputNames)
 
     override val abilities: Set<String> get() = if (generator != null) setOf("run", "chat", "generate") else when {
         managed == null -> setOf("run")
@@ -142,11 +148,11 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     }
 
     /** The model's tensors for a text in ids, each input in the length the session declares */
-    private fun tensorsOf(session: ManagedSession, text: TextIn): List<Tensor> = runTensors(session.inputNames.associateWith { input ->
+    private fun tensorsOf(session: ManagedSession, text: TextIn): Map<String, OnnxTensor> = runTensors(fed(session.inputNames) { input ->
         val length = (session.inputs[input]?.info as? TensorInfo)?.shape?.getOrNull(1)?.toInt() ?: -1
         val values = ModelText.fitted(text.of(input) ?: throw IllegalArgumentException("$name has an input '$input' that text can't fill; run(mapOf(…)) gives it tensors"), length)
-        values to listOf(1L, values.size.toLong())
-    }, said = false).values.toList()
+        OrtFeeds.tensor(values, longArrayOf(1L, values.size.toLong()), OrtFeeds.declared(session.inputs, input), input)
+    })
 
     /**
      * An encoder and decoder in ONE session (long-t5's export: input_ids and decoder_input_ids in, logits out): the
@@ -213,11 +219,11 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         require(expected <= 0 || expected.toInt() == values.size) { "$name input '$input' takes $expected values, got ${values.size}" }
         OnnxTensor.createTensor(OrtSessions.env, arrayOf(values)).use { tensor ->
             session.run(mapOf(input to tensor)).use { result ->
-                val out = result.mapNotNull { (n, v) -> (v as? OnnxTensor)?.let { tensorOf(n, it) } }
+                val out = result.mapNotNull { (n, v) -> (v as? OnnxTensor)?.let { n to it } }
                 // Its scores when it gives them; a classifier may name the class first, as a whole number
-                out.firstOrNull { it.type.startsWith("float") && it.shape.size <= 2 }?.let { return ModelText.classScores(it.floats(), labels) }
-                out.firstOrNull { it.type.startsWith("int") && it.shape.size <= 2 }?.let { ids -> return ids.longs().map { labels[it.toInt()] ?: it.toString() } }
-                throw IllegalArgumentException("$name gives ${out.joinToString { "${it.name} ${it.shape}" }}, no scores of classes; run(values) gives them as they are")
+                out.firstOrNull { (_, t) -> t.isFloat && t.shape.size <= 2 }?.let { (_, t) -> return ModelText.classScores(t.floats(), labels) }
+                out.firstOrNull { (_, t) -> t.typeName.startsWith("int") && t.shape.size <= 2 }?.let { (_, ids) -> return ids.longs().map { labels[it.toInt()] ?: it.toString() } }
+                throw IllegalArgumentException("$name gives ${out.joinToString { (n, t) -> "$n ${t.shape}" }}, no scores of classes; run(values) gives them as they are")
             }
         }
     }
@@ -227,90 +233,75 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     override val outputs: List<TensorSpec> get() = session().outputs.map { (n, info) -> spec(n, info.info) }
 
     private fun spec(name: String, info: Any): TensorSpec = (info as? TensorInfo)
-        ?.let { TensorSpec(name, it.shape.toList(), typeWord(it.type)) } ?: TensorSpec(name, null, info.toString())
+        ?.let { TensorSpec(name, it.shape.toList(), it.type.typeName) } ?: TensorSpec(name, null, info.toString())
 
-    override fun run(values: FloatArray): Map<String, Tensor> = closing.read { runOne(values, values.size) }
+    override fun run(values: FloatArray): Map<String, OnnxTensor> = closing.read { runOne(values, values.size) }
 
-    override fun run(values: LongArray): Map<String, Tensor> = closing.read { runOne(values, values.size) }
+    override fun run(values: LongArray): Map<String, OnnxTensor> = closing.read { runOne(values, values.size) }
 
-    private fun runOne(values: Any, count: Int): Map<String, Tensor> {
+    private fun runOne(values: Any, count: Int): Map<String, OnnxTensor> {
         val specs = inputs
         val spec = specs.singleOrNull() ?: throw IllegalArgumentException("$name takes ${specs.size} inputs (${specs.joinToString { it.name }}); run(mapOf(\"name\" to values)) gives each its own")
-        return runTensors(mapOf(spec.name to (values to Tensor.shapeFor(spec.shape, count, "$name's input ${spec.name}"))))
+        return runFor(mapOf(spec.name to tensor(values, count, spec)))
     }
 
-    override fun run(feeds: Map<String, Any>): Map<String, Tensor> = closing.read {
+    private fun tensor(values: Any, count: Int, spec: TensorSpec): OnnxTensor {
+        val what = "$name's input ${spec.name}"
+        // In the type the session declares: a float given to a float16 input is converted, not refused
+        return OrtFeeds.tensor(values, OrtFeeds.shapeFor(spec.shape, count, what).toLongArray(), OrtFeeds.declared(session().inputs, spec.name), spec.name)
+    }
+
+    override fun run(feeds: Map<String, Any>): Map<String, OnnxTensor> = closing.read {
         val specs = inputs
         val missing = specs.map { it.name } - feeds.keys
         val unknown = feeds.keys - specs.map { it.name }.toSet()
         require(missing.isEmpty() && unknown.isEmpty()) {
             "$name takes ${specs.joinToString { it.toString() }}" + (if (missing.isEmpty()) "" else "; missing ${missing.joinToString()}") + (if (unknown.isEmpty()) "" else "; it has no ${unknown.joinToString()}")
         }
-        runTensors(specs.associate { spec ->
-            spec.name to when (val value = feeds.getValue(spec.name)) {
-                is Tensor -> value.data to value.shape
-                is FloatArray -> value to Tensor.shapeFor(spec.shape, value.size, "$name's input ${spec.name}")
-                is LongArray -> value to Tensor.shapeFor(spec.shape, value.size, "$name's input ${spec.name}")
-                is IntArray -> value to Tensor.shapeFor(spec.shape, value.size, "$name's input ${spec.name}")
-                is DoubleArray -> value to Tensor.shapeFor(spec.shape, value.size, "$name's input ${spec.name}")
-                else -> throw IllegalArgumentException("${spec.name}: a ${value.javaClass.simpleName} can't be a tensor; give a FloatArray, LongArray, IntArray, DoubleArray or Tensor.of(values, shape)")
+        val byName = specs.associateBy { it.name }
+        runFor(fed(byName.keys, feeds.values) { input ->
+            val spec = byName.getValue(input)
+            when (val value = feeds.getValue(input)) {
+                is OnnxTensor -> OrtFeeds.tensor(value, OrtFeeds.declared(session().inputs, input), input)
+                is FloatArray -> tensor(value, value.size, spec)
+                is LongArray -> tensor(value, value.size, spec)
+                is IntArray -> tensor(value, value.size, spec)
+                is DoubleArray -> tensor(value, value.size, spec)
+                else -> throw IllegalArgumentException("${spec.name}: a ${value.javaClass.simpleName} can't be a tensor; give a FloatArray, LongArray, IntArray, DoubleArray or tensorOf(values, shape)")
             }
-        })
+        }, feeds.values)
     }
 
-    // Each feed is its values and the shape they go in; every output comes back as arrays, nothing native kept
-    private fun runTensors(feeds: Map<String, Pair<Any, List<Long>>>, said: Boolean = true): Map<String, Tensor> {
-        val session = session()
-        val tensors = LinkedHashMap<String, OnnxTensor>()
+    /**
+     * Every output by name, as the session gave it: the caller closes them. [feeds] are closed here, but for the tensors
+     * of [theirs], which are the caller's own
+     */
+    private fun runTensors(feeds: Map<String, OnnxTensor>, theirs: Collection<Any> = emptyList()): Map<String, OnnxTensor> {
         try {
-            feeds.forEach { (input, value) ->
-                val (data, shape) = value
-                val dims = shape.toLongArray()
-                // In the type the session declares: a float given to a float16 input is converted, not refused
-                tensors[input] = OrtFeeds.tensor(data, dims, OrtFeeds.declared(session.inputs, input), input)
+            val out = LinkedHashMap<String, OnnxTensor>()
+            session().run(feeds).forEach { (output, value) ->
+                // A sequence or a map (scikit-learn's class probabilities) is no tensor: its text
+                out[output] = value as? OnnxTensor ?: value.use { textTensor(listOf(it.value.toString()), longArrayOf(1)) }
             }
-            session.run(tensors).use { result ->
-                val out = LinkedHashMap<String, Tensor>()
-                result.forEach { (output, value) ->
-                    val tensor = value as? OnnxTensor
-                    out[output] = if (tensor == null) Tensor(output, emptyList(), "other", arrayOf(value.value.toString()))
-                    else tensorOf(output, tensor)
-                }
-                if (said) logInternal("importModelOnnx: '$name' ran on ${feeds.keys.joinToString()} -> ${out.keys.joinToString()}")
-                return out
-            }
+            return out
         } finally {
-            tensors.values.forEach { it.close() }
+            feeds.values.forEach { fed -> if (theirs.none { it === fed }) fed.close() }
         }
     }
 
-    private fun tensorOf(name: String, tensor: OnnxTensor): Tensor {
-        val info = tensor.info
-        val shape = info.shape.toList()
-        return when (info.type) {
-            // float16 and bfloat16 come back as float32: ONNX Runtime's getFloatBuffer upcasts them
-            OnnxJavaType.FLOAT, OnnxJavaType.FLOAT16, OnnxJavaType.BFLOAT16 -> Tensor(name, shape, "float32", tensor.floatBuffer.let { b -> FloatArray(b.remaining()).also { b.get(it) } })
-            OnnxJavaType.DOUBLE -> Tensor(name, shape, "float64", tensor.doubleBuffer.let { b -> DoubleArray(b.remaining()).also { b.get(it) } })
-            OnnxJavaType.INT64 -> Tensor(name, shape, "int64", tensor.longBuffer.let { b -> LongArray(b.remaining()).also { b.get(it) } })
-            OnnxJavaType.INT32 -> Tensor(name, shape, "int32", tensor.intBuffer.let { b -> IntArray(b.remaining()).also { b.get(it) } })
-            OnnxJavaType.INT8, OnnxJavaType.UINT8 -> Tensor(name, shape, typeWord(info.type), tensor.byteBuffer.let { b -> ByteArray(b.remaining()).also { b.get(it) } })
-            else -> Tensor(name, shape, typeWord(info.type), arrayOf(tensor.value.toString()))
-        }
-    }
+    /** [runTensors] for a caller outside, who may never close what it gets: copies whose values Java frees */
+    private fun runFor(feeds: Map<String, OnnxTensor>, theirs: Collection<Any> = emptyList()): Map<String, OnnxTensor> =
+        runTensors(feeds, theirs).reading { out -> out.mapValues { it.value.copy() } }.also { logInternal("importModelOnnx: '$name' ran on ${feeds.keys.joinToString()} -> ${it.keys.joinToString()}") }
 
-    private fun typeWord(type: OnnxJavaType): String = when (type) {
-        OnnxJavaType.FLOAT -> "float32"
-        OnnxJavaType.DOUBLE -> "float64"
-        OnnxJavaType.FLOAT16 -> "float16"
-        OnnxJavaType.BFLOAT16 -> "bfloat16"
-        OnnxJavaType.INT64 -> "int64"
-        OnnxJavaType.INT32 -> "int32"
-        OnnxJavaType.INT16 -> "int16"
-        OnnxJavaType.INT8 -> "int8"
-        OnnxJavaType.UINT8 -> "uint8"
-        OnnxJavaType.BOOL -> "bool"
-        OnnxJavaType.STRING -> "string"
-        else -> type.name.lowercase()
+    /** [make] for each of [names]; when one is refused, those made before it are closed */
+    private fun fed(names: Collection<String>, theirs: Collection<Any> = emptyList(), make: (String) -> OnnxTensor): Map<String, OnnxTensor> {
+        val made = LinkedHashMap<String, OnnxTensor>()
+        try {
+            return names.associateWithTo(made) { make(it) }
+        } catch (e: Exception) {
+            made.values.forEach { t -> if (theirs.none { it === t }) t.close() }
+            throw e
+        }
     }
 
     override fun getStatus(): Any {

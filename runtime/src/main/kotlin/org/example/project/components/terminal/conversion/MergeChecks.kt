@@ -2,7 +2,7 @@ package org.example.project.components.terminal.conversion
 
 import org.example.project.util.treeFiles
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.huggingFace.HfVerify
 import org.example.project.components.terminal.window.controller.huggingFace.ModelOrigins
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -11,6 +11,12 @@ import org.example.project.components.terminal.window.controller.modelLoaders.bu
 import java.io.File
 import kotlin.math.abs
 import kotlin.random.Random
+import vektor.tensorOf
+import vektor.shape
+import vektor.longs
+import vektor.floats
+import vektor.array
+import ai.onnxruntime.OnnxJavaType
 
 /**
  * A merge held against its record: whether the merged file and the models it was made of are still the ones the record
@@ -61,27 +67,62 @@ object MergeChecks {
     private fun matches(file: File, part: MergedGraphs.Part) =
         part.sha256.isNotEmpty() && (part.bytes < 0 || file.length() == part.bytes) && HfVerify.digest(file).sha256 == part.sha256
 
+    /** A value a model was given, and where it is [from] in words */
+    class Given(val name: String, val tensor: OnnxTensor, val from: String)
+
+    /** One model of the merge run: what it was [given] and what it [gave]; [problem] when it could not run */
+    class Step(val model: String, val given: List<Given>, val gave: Map<String, OnnxTensor>, val problem: String? = null)
+
     /**
-     * The models of [merged] run one after another as the merge joined them, then the merged graph, on the same input:
-     * noise for what is a picture or a sound, tokens for a text. [fileOf] has each model's file by its key. One is open at a time
+     * The models of a merge run one after another, as far as they ran. [feeds] is what the merged graph takes for the same;
+     * [apart] says why it can't be given the same: a wire inside it was given another value
      */
-    fun compare(merged: MergedGraphs.Merged, fileOf: Map<String, File>): Compared {
+    class Walk(val steps: List<Step>, val feeds: Map<String, Any>, val apart: String? = null) {
+        val problem: String? get() = steps.firstNotNullOfOrNull { it.problem }
+    }
+
+    /**
+     * The models of [merged] run one after another as the merge joined them. An input has the value the set [params] of the
+     * model's debugParams gives it, else what the model it is wired to gave, else one made up: noise for what is a picture or a
+     * sound, tokens for a text. [fileOf] has each model's file by its key. One is open at a time
+     */
+    fun walk(merged: MergedGraphs.Merged, fileOf: Map<String, File>, params: String? = null): Walk {
         val feeds = LinkedHashMap<String, Any>()
-        val gave = HashMap<String, Map<String, Tensor>>()
-        try {
-            for (part in merged.parts) {
-                val file = fileOf[part.key] ?: return Compared(emptyList(), "'${part.key}' isn't there to compare with")
-                if (part.outputs.isEmpty()) return Compared(emptyList(), "the record doesn't say what '${part.key}' became")
-                gave[part.key] = opened(file) { model -> run(model, part, feeds, gave) }
+        val steps = ArrayList<Step>()
+        var apart: String? = null
+        for (part in merged.parts) {
+            val given = ArrayList<Given>()
+            val step = try {
+                val file = fileOf[part.key] ?: error("'${part.key}' isn't there to compare with")
+                if (part.outputs.isEmpty()) error("the record doesn't say what '${part.key}' became")
+                val own = params?.let { part.debugParams[it] }
+                opened(file) { model ->
+                    val values = own?.let { DebugParams.read(it, part, params, model, file, OnnxMerges.recordOf(merged.file).parentFile) }.orEmpty()
+                    val gave = run(model, part, feeds, steps.associate { it.model to it.gave }, values, params.orEmpty(), given)
+                    val wired = values.keys.firstOrNull { part.inputs[it]?.fromModel != null }
+                    if (wired != null) apart = "$wired of '${part.key}' was given in place of what '${part.inputs.getValue(wired).fromModel}' gives, which the merged graph can't be"
+                    Step(part.key, given, gave)
+                }
+            } catch (e: Exception) {
+                steps += Step(part.key, given, emptyMap(), e.message ?: e.javaClass.simpleName)
+                break
             }
-        } catch (e: Exception) {
-            return Compared(emptyList(), e.message ?: e.javaClass.simpleName)
+            steps += step
         }
+        return Walk(steps, feeds, apart)
+    }
+
+    /** What the merged graph gives for what its models took ([walk]), beside what they gave */
+    fun compare(merged: MergedGraphs.Merged, fileOf: Map<String, File>): Compared = compare(merged, walk(merged, fileOf))
+
+    fun compare(merged: MergedGraphs.Merged, walk: Walk): Compared {
+        (walk.problem ?: walk.apart)?.let { return Compared(emptyList(), it) }
         val whole = try {
-            opened(merged.file) { it.run(feeds) }
+            opened(merged.file) { it.run(walk.feeds) }
         } catch (e: Exception) {
             return Compared(emptyList(), "the merged graph failed on what its models took: ${e.message ?: e.javaClass.simpleName}")
         }
+        val gave = walk.steps.associate { it.model to it.gave }
         val outputs = merged.parts.flatMap { part ->
             part.outputs.mapNotNull { (name, port) ->
                 val theirs = gave.getValue(part.key)[name]
@@ -93,47 +134,65 @@ object MergeChecks {
         return if (outputs.isEmpty()) Compared(outputs, "the merged graph has no output of its models") else Compared(outputs)
     }
 
-    /** [part]'s outputs: fed by the parts before it where it was joined to them, by [feeds] elsewhere, which gets what it lacks */
-    private fun run(model: onnxModel, part: MergedGraphs.Part, feeds: MutableMap<String, Any>, gave: Map<String, Map<String, Tensor>>): Map<String, Tensor> {
-        val joined = part.inputs.filterValues { it.fromModel != null }.mapValues { (name, port) ->
+    /**
+     * [part]'s outputs, for its [values] and otherwise what the parts before it gave where it was joined to them, [feeds] elsewhere,
+     * which gets what it lacks. [given] gets what each input had, also when it fails
+     */
+    private fun run(
+        model: onnxModel, part: MergedGraphs.Part, feeds: MutableMap<String, Any>, gave: Map<String, Map<String, OnnxTensor>>,
+        values: Map<String, OnnxTensor>, params: String, given: MutableList<Given>,
+    ): Map<String, OnnxTensor> {
+        val joined = part.inputs.filter { (name, port) -> port.fromModel != null && name !in values }.mapValues { (name, port) ->
             gave[port.fromModel]?.get(port.fromOutput) ?: error("input $name of '${part.key}' is fed by ${port.fromOutput} of '${port.fromModel}', which gave none")
         }
-        val open = model.inputs.filter { it.name !in joined }
-        val names = open.associate { it.name to (part.inputs[it.name]?.name ?: error("the record doesn't say what input ${it.name} of '${part.key}' became")) }
+        val names = model.inputs.filter { part.inputs[it.name]?.fromModel == null }
+            .associate { it.name to (part.inputs[it.name]?.name ?: error("the record doesn't say what input ${it.name} of '${part.key}' became")) }
+        val open = model.inputs.filter { it.name !in joined && it.name !in values }
         // An input shared with a model before it has its value already
-        val shared = names.filterValues { it in feeds }.mapValues { (_, name) -> feeds.getValue(name) }
+        val shared = names.filter { (name, merged) -> name !in values && merged in feeds }.mapValues { (_, name) -> feeds.getValue(name) as OnnxTensor }
+        values.keys.firstOrNull { names[it] in feeds }?.let { error("input $it of '${part.key}' is shared with a model before it, whose debugParams give its value") }
         val hints = ModelChecks.imageHints(model)
         var last: Exception? = null
-        for (side in listOf(null) + ModelChecks.OTHER_SIDES.toList()) {
+        for (side in if (open.isEmpty()) listOf(null) else listOf(null) + ModelChecks.OTHER_SIDES.toList()) {
             val own = if (open.isEmpty()) emptyMap() else (if (side == null) ModelChecks.zeroFeeds(open, hints) else ModelChecks.zeroFeeds(open, hints, side))
                 ?: error("'${part.key}' takes an input no value can be made up for: ${open.joinToString()}")
-            val mine = own.mapValues { (name, tensor) -> shared[name] ?: noise(name, tensor as Tensor) }
+            val mine = own.mapValues { (name, tensor) -> shared[name] ?: noise(name, tensor as OnnxTensor) } + values
+            given.clear()
+            model.inputs.mapTo(given) { spec ->
+                val port = part.inputs[spec.name]
+                Given(spec.name, joined[spec.name] ?: mine.getValue(spec.name), when (spec.name) {
+                    in values -> "debugParams $params"
+                    in joined -> "${port!!.fromOutput} of ${port.fromModel}"
+                    in shared -> "shared with a model before"
+                    else -> "made up"
+                })
+            }
             try {
-                return model.run(joined + mine).also { mine.forEach { (name, value) -> feeds[names.getValue(name)] = value } }
+                return model.run(joined + mine).also { mine.forEach { (name, value) -> names[name]?.let { feeds[it] = value } } }
             } catch (e: Exception) {
                 last = last ?: e
             }
         }
-        throw IllegalStateException("'${part.key}' failed on the input it declares: ${last?.message}", last)
+        throw IllegalStateException("'${part.key}' failed on ${if (values.isEmpty()) "the input it declares" else "its input"}: ${last?.message}", last)
     }
 
     /** Values that tell two graphs apart, which zeros may not; what a model takes only certain values of (a mask, a scale, positions) stays */
-    private fun noise(name: String, tensor: Tensor): Tensor {
+    private fun noise(name: String, tensor: OnnxTensor): OnnxTensor {
         val lower = name.lowercase()
         val random = Random(name.hashCode())
-        val shape = tensor.shape.toLongArray()
-        return when (val data = tensor.data) {
-            is FloatArray -> if (listOf("mask", "speed", "scale").any { it in lower }) tensor else Tensor.of(FloatArray(data.size) { random.nextFloat() }, *shape)
-            is LongArray -> if ("input_ids" in lower) Tensor.of(LongArray(data.size) { random.nextLong(1, MOST_TOKEN) }, *shape) else tensor
-            is IntArray -> if ("input_ids" in lower) Tensor.of(IntArray(data.size) { random.nextInt(1, MOST_TOKEN.toInt()) }, *shape) else tensor
+        val shape = tensor.info.shape
+        return when (val data = tensor.array()) {
+            is FloatArray -> if (listOf("mask", "speed", "scale").any { it in lower }) tensor else tensorOf(FloatArray(data.size) { random.nextFloat() }, *shape)
+            is LongArray -> if ("input_ids" in lower) tensorOf(LongArray(data.size) { random.nextLong(1, MOST_TOKEN) }, *shape) else tensor
+            is IntArray -> if ("input_ids" in lower) tensorOf(IntArray(data.size) { random.nextInt(1, MOST_TOKEN.toInt()) }, *shape) else tensor
             else -> tensor
         }
     }
 
-    internal fun difference(model: String, name: String, theirs: Tensor, ours: Tensor): Output {
+    internal fun difference(model: String, name: String, theirs: OnnxTensor, ours: OnnxTensor): Output {
         if (theirs.shape != ours.shape) return Output(model, name, Double.POSITIVE_INFINITY, 0.0)
         // Whole numbers are compared as they are: a float would round them
-        if (theirs.data is LongArray && ours.data is LongArray) return Output(model, name, if (theirs.data.contentEquals(ours.data)) 0.0 else Double.POSITIVE_INFINITY, 0.0)
+        if (theirs.info.type == OnnxJavaType.INT64 && ours.info.type == OnnxJavaType.INT64) return Output(model, name, if (theirs.longs().contentEquals(ours.longs())) 0.0 else Double.POSITIVE_INFINITY, 0.0)
         val a = theirs.floats()
         val b = ours.floats()
         var most = 0.0

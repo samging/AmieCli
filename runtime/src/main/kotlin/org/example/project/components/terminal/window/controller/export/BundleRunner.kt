@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.window.controller.export
 
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.ResponseDto
 import org.example.project.components.terminal.window.controller.sandbox.SANDBOX_SOURCE

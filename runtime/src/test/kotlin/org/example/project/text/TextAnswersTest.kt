@@ -1,6 +1,7 @@
 package org.example.project.text
 
-import org.example.project.components.terminal.integrations.amiePilot.*
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
+import vektor.*
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.openOnnxModel
@@ -78,8 +79,8 @@ class TextAnswersTest {
             val texts = listOf(longArrayOf(2, 3, 4), longArrayOf(5))
             fun feeds(rows: List<LongArray>) = rows.maxOf { it.size }.let { n ->
                 val shape = longArrayOf(rows.size.toLong(), n.toLong())
-                mapOf<String, Any>("input_ids" to Tensor.of(rows.flatMap { it.copyOf(n).toList() }.toLongArray(), *shape),
-                    "attention_mask" to Tensor.of(rows.flatMap { r -> LongArray(n) { if (it < r.size) 1 else 0 }.toList() }.toLongArray(), *shape))
+                mapOf<String, Any>("input_ids" to tensorOf(rows.flatMap { it.copyOf(n).toList() }.toLongArray(), *shape),
+                    "attention_mask" to tensorOf(rows.flatMap { r -> LongArray(n) { if (it < r.size) 1 else 0 }.toList() }.toLongArray(), *shape))
             }
             val together = m.run(feeds(texts)).getValue("last_hidden_state")
             assertEquals(listOf(2L, 3L, 7L), together.shape.toList())
@@ -182,7 +183,7 @@ class TextAnswersTest {
         open(TinyOnnx.encoder(width = 7), "{}").use { m -> assertNotNull(m.answer("one", tokens = { fail("it has a tokenizer") })) }
         // A broken tokenizer is only met by a text
         open(TinyOnnx.encoder(width = 7), "{}", tokenizer = "{ broken").use { m ->
-            val ids = Tensor.of(longArrayOf(2, 3), 1, 2)
+            val ids = tensorOf(longArrayOf(2, 3), 1, 2)
             assertEquals(listOf(1L, 2L, 7L), m.run(mapOf("input_ids" to ids, "attention_mask" to ids)).getValue("last_hidden_state").shape)
             assertFails { m.answer("one") }
         }

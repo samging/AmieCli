@@ -217,7 +217,7 @@ TURN THE LIGHTS ON!</pre>
   <tr><td><code>:session</code></td><td>Every open session: models, groups, packages, templates in the background</td></tr>
   <tr><td><code>:config [x.jar]</code></td><td>Package config files: every jar's and whether each is filled in, or one jar's keys; <code>key=value</code> sets keys; <code>:config --help</code> lists all of it</td></tr>
   <tr><td><code>:setup x.jar</code></td><td>Asks for each config key of the jar with its hint; Enter keeps a value</td></tr>
-  <tr><td><code>:terminate x</code></td><td>Closes the session named x, or <code>#id</code>; <code>:terminate all</code> closes every one</td></tr>
+  <tr><td><code>:terminate x</code></td><td>Closes the model or session named x, or <code>#id</code>; <code>:terminate all</code> closes every one</td></tr>
   <tr><td><code>:runs</code></td><td>The recorded runs of <code>main.kts</code>, <code>AMP/pluginDir/runs.jsonl</code></td></tr>
   <tr><td><code>:reset</code></td><td>Forgets what the lines typed here defined</td></tr>
   <tr><td><code>:clear</code></td><td>Clears the screen</td></tr>
@@ -330,14 +330,14 @@ greeting  1.00       1.00    1.00  3
 lights    1.00       1.00    1.00  3
 weather   1.00       1.00    1.00  3</pre>
 <p>The model is in <code>AMP/models/intents/intents</code>, ready for <code>initMod("intents")</code>. Validated on a split of its own rows by default, it validates on a test file instead with <code>--test test.csv</code>.</p>
-<p>The same build as script, which is what the command runs for you. <code>intents.csv</code> stands for your own file: <code>source()</code> finds it as given, relative to the folder Vektor was started in, then in <code>AMP/</code>, then in <code>AMP/pluginDir/</code>. A new AMP folder has <code>sample-intents.csv</code> to try.</p>
-<pre>val train = source("intents.csv")          // the text and label columns are inferred
-relate(train, "intents-test.csv")          // optional: a test file to validate on
+<p>The same build as script, which is what the command runs for you. <code>intents.csv</code> stands for your own file: <code>readFile()</code> finds it as given, relative to the folder Vektor was started in, then in <code>AMP/</code>, then in <code>AMP/pluginDir/</code>. A new AMP folder has <code>sample-intents.csv</code> to try.</p>
+<pre>val train = readFile(File("intents.csv"))          // the text and label columns are inferred
+relate(train, File("intents-test.csv"))          // optional: a test file to validate on
 val built = modelBuilder("intents", train)  // embeds with BERT, trains a small head, exports ONNX
 built.modelStatus()                         // precision, recall, F1 for each label</pre>
 <p>A file named in a script is looked up as given, then in the AMP folder, then in <code>AMP/pluginDir</code>.</p>
-<p><code>log(source("x.csv"))</code>, <code>logInfo(source("x.csv"))</code> or <code>source("x.csv").info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether Vektor reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
-<pre>&gt;&gt;&gt; log(source("demo.csv"))
+<p><code>log(readFile(File("x.csv")))</code>, <code>logInfo(readFile(File("x.csv")))</code> or <code>readFile(File("x.csv")).info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether Vektor reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
+<pre>&gt;&gt;&gt; log(readFile(File("demo.csv")))
 &lt;class 'DataSource'&gt; demo.csv
 RangeIndex: 5 entries, 0 to 4
 Data columns (total 4 columns):
@@ -360,7 +360,7 @@ $ vektor model remove intents</pre>
 <p><code>validate</code> prints the stored validation again; <code>info</code> the labels, the encoder, the version, how it was trained, the groups it is in and where it is served, if anywhere. In script, <code>validateMetrics("intents")</code>, <code>confusionMatrix("intents")</code> and <code>mistakes("intents")</code> show the same as tables.</p>
 <h3>Teach it more</h3>
 <p>A trained model learns from new rows without starting over. Rows of labels it knows correct it, a label it doesn't know gets an output of its own, and what it knew is replayed so it keeps it. The model before stays as a version.</p>
-<pre>&gt;&gt;&gt; fineTune("intents", source("more.csv"))
+<pre>&gt;&gt;&gt; fineTune("intents", readFile(File("more.csv")))
 &gt;&gt;&gt; versions("intents")
 &gt;&gt;&gt; rollback("intents", 1)</pre>
 <p><code>buildOptions</code> opens the rest: your own head architectures, cross-validation over folds, calibration so the scores mean what they say, and a search over candidates. <code>:api buildOptions</code> lists what it takes.</p>
@@ -533,8 +533,8 @@ $ vektor hf info onnx-community/whisper-tiny.en
 $ vektor hf import onnx-community/whisper-tiny.en --model-name whisper-tiny</pre>
 <pre>&gt;&gt;&gt; val whisper = initMod("whisper-tiny")
 &gt;&gt;&gt; huggingFace.search("bert", format = "onnx")
-&gt;&gt;&gt; val m = huggingFace("owner/repo")</pre>
-<p>The tasks narrow a search: text-classification, ner, tts, asr, embeddings and more; <code>info</code> says which files run here and which one an import takes. A repo with several files that run here (a full <code>model.onnx</code> beside quantized and fp16 ones, say) is picked at the terminal with the arrow keys: the same list, the one import takes under the cursor, up and down move it, Enter imports, <code>n</code> leaves. <code>--take 3</code> picks for a pipe or a script. A gated repo needs <code>HF_TOKEN</code> in the environment. An ONNX, TorchScript or TensorFlow model already on disk is opened by its path with <code>importModel("/path/model.onnx")</code>.</p>
+&gt;&gt;&gt; val m = importFromHub("owner/repo")</pre>
+<p>The tasks narrow a search: text-classification, ner, tts, asr, embeddings and more; <code>info</code> says which files run here and which one an import takes. A repo with several files that run here (a full <code>model.onnx</code> beside quantized and fp16 ones, say) is picked at the terminal with the arrow keys: the same list, the one import takes under the cursor, up and down move it, Enter imports, <code>n</code> leaves. <code>--take 3</code> picks for a pipe or a script. A gated repo needs <code>HF_TOKEN</code> in the environment. An ONNX, TorchScript or TensorFlow model already on disk is opened by its path with <code>importModel(File("/path/model.onnx"))</code>.</p>
 <h3 id="pairs">Encoder and decoder pairs</h3>
 <p>A sequence-to-sequence export (T5, BART, Marian translation, Whisper) is two ONNX files in one folder, <code>encoder_model.onnx</code> with <code>decoder_model.onnx</code> and often <code>decoder_with_past_model.onnx</code>. Neither answers a text alone: the encoder turns the input into hidden states, the decoder takes those with the ids written so far and gives the next token's scores, one step at a time. The import offers every encoder and decoder of the folder as a numbered menu, the companion files beneath, and at a terminal waits for the choice:</p>
 <pre>$ vektor hf import google-t5/t5-small
@@ -552,7 +552,7 @@ google-t5/t5-small is an encoder and decoder pair; the import takes the files ma
   with: config.json, generation_config.json, spiece.model, tokenizer.json, tokenizer_config.json
 Take 1 3 7, 568.3 MB
 up and down move, space takes or leaves a file, Enter imports, n leaves</pre>
-<p>The marked files are the default: the full variant, with the merged decoder left out when the plain and the with-past ones are there. Space takes or leaves the file under the cursor, the quantized ones here, at least one encoder and one decoder; the size line follows. <code>--take "2 6 8"</code> picks for a pipe or a script's <code>huggingFace("…")</code>, which otherwise take the marked files without asking.</p>
+<p>The marked files are the default: the full variant, with the merged decoder left out when the plain and the with-past ones are there. Space takes or leaves the file under the cursor, the quantized ones here, at least one encoder and one decoder; the size line follows. <code>--take "2 6 8"</code> picks for a pipe or a script's <code>importFromHub("…")</code>, which otherwise take the marked files without asking.</p>
 <p><code>initMod("opus-mt-en-de")</code> then opens both sessions, and the script wires them. <code>.inference</code>, <code>.predict</code> and <code>.answer</code> refuse on a pair, saying how.</p>
 <table>
   <tr><th>Member</th><th>What it is</th><th>Comes from</th></tr>
@@ -619,7 +619,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 <table>
   <tr><th>Block</th><th>What it opens is</th></tr>
   <tr><td><code>ortClosable { }</code></td><td>Closed with the block</td></tr>
-  <tr><td><code>ortStatic("name") { }</code></td><td>Kept across runs under that name</td></tr>
+  <tr><td><code>ortStatic("name") { }</code></td><td>Kept across runs under that name; <code>val m by ortStatic("name") { initMod("x") }</code> too, or <code>val m by ortStatic("name").lazy { initMod("x") }</code> to open it at its first use</td></tr>
   <tr><td><code>ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
   <tr><td><code>ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
   <tr><td><code>ortAsync { }</code></td><td>Run in the background</td></tr>
@@ -633,7 +633,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
 <p>Every answer a model gives is a console line of its own, which is what you want for a few questions and too much when a script asks thousands to measure a model. <code>quietly { }</code> runs its block without those lines; the script's own <code>log</code> lines show as always, and the session logs still record every answer:</p>
 <pre>&gt;&gt;&gt; val right = quietly {
 ...     val m = sessionMod("intents")
-...     sourceFile("intents-test.csv").second.values.count { (text, label) -&gt; m.predict(text) == label }
+...     sourceFile(File("intents-test.csv")).second.values.count { (text, label) -&gt; m.predict(text) == label }
 ... }
 &gt;&gt;&gt; log("$right right")
 412 right</pre>
@@ -821,7 +821,7 @@ m.close()</pre>
 //   ortLimited(&quot;name&quot;, n)  kept like ortStatic, at most n sessions: one more closes the oldest
 // A run again of the same block gets what is kept, so only the first run pays for opening it.
 
-val search = ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }
+val search by ortStatic(&quot;search&quot;) { initMod(&quot;dummy&quot;) }
 log(search.predict(&quot;what&#x27;s the weather&quot;))
 ortScopes.print().forEach { log(it) }   // search: model dummy #..
 
@@ -874,7 +874,7 @@ val kept = ortStatic(&quot;embeddings&quot;) { initModOptim(&quot;mmbert-embed-3
 log(kept.inference(&quot;good morning&quot;).toString())
 log(&quot;freed ${ortScopes.free(&quot;embeddings&quot;)}&quot;)</pre>
 <h4 id="style-script-8">ort 8: models behind interfaces, a swarm</h4>
-<pre>import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+<pre>import vektor.InteractionModel
 // Models behind your own types: an interface, an abstract class that holds the model, implementations, and a
 // swarm that is itself the interface, so code that takes a Classifier takes one model or many alike.
 //
@@ -942,7 +942,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
 <p><code>initMod</code> and <code>database</code> throw when what they name isn't there, so a script doesn't go on without data. Wrap what may be missing:</p>
 <pre>val m = runCatching { initMod("intents") }.getOrElse { e -&gt;
     error("no intents model yet (${e.message}); building one")
-    modelBuilder("intents", source("intents.csv"))
+    modelBuilder("intents", readFile(File("intents.csv")))
     initMod("intents")
 }</pre>
 <p><code>importModel</code>, <code>importPlugin</code> and the save and load of states never throw: they log one error line and return nothing, so test their value.</p>
@@ -979,14 +979,15 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
 <table>
   <tr><th>Call</th><th>What it does</th></tr>
   <tr><td><code>log</code>, <code>info</code>, <code>error</code>, <code>data</code></td><td>A console line at that level; lists, maps and answers printed as such</td></tr>
-  <tr><td><code>source</code>, <code>relate</code></td><td>A labeled csv; a test file for it</td></tr>
+  <tr><td><code>readFile</code>, <code>relate</code></td><td>A labeled csv; a test file for it</td></tr>
   <tr><td><code>modelBuilder</code>, <code>buildOptions</code></td><td>Trains and exports an intent model, with options</td></tr>
   <tr><td><code>fineTune</code>, <code>calibrate</code>, <code>versions</code>, <code>rollback</code></td><td>Teaches a model more, makes its scores honest, the heads it had</td></tr>
   <tr><td><code>validateMetrics</code>, <code>confusionMatrix</code>, <code>mistakes</code>, <code>suspects</code></td><td>The stored validation as tables</td></tr>
   <tr><td><code>initMod</code>, <code>sessionMod</code></td><td>A session of a model, a package or an imported model; one for a block</td></tr>
   <tr><td><code>group</code></td><td>The models of a group asked together</td></tr>
-  <tr><td><code>huggingFace</code>, <code>importModel</code></td><td>A model of the Hub; one by its path. An encoder and decoder pair opens as <code>.encoder</code> and <code>.decoder</code> (<a href="#pairs">pairs</a>)</td></tr>
-  <tr><td><code>initModOptim</code>, <code>convertMod</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand to pt2, pte, mlpackage or aoti</td></tr>
+  <tr><td><code>importFromHub</code>, <code>importModel</code></td><td>A model of the Hub; one from a <code>File</code>. An encoder and decoder pair opens as <code>.encoder</code> and <code>.decoder</code> (<a href="#pairs">pairs</a>)</td></tr>
+  <tr><td><code>openMod</code>, <code>initModForce</code></td><td>The model without its tests: <code>openMod</code> opens only what <code>initMod</code> marked as checked, <code>initModForce</code> anything, with no check at all. <code>openModOptim</code> and <code>initModOptimForce</code> do the same on ExecuTorch</td></tr>
+  <tr><td><code>initModOptim</code>, <code>convertMod</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand, <code>convertMod("name", vektor.convert.PTE)</code>, or to <code>PT2</code>, <code>MLPACKAGE</code>, <code>AOTI</code></td></tr>
   <tr><td><code>serve</code>, <code>stopServing</code></td><td>A model over HTTP</td></tr>
   <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
   <tr><td><code>database</code>, <code>shell</code>, <code>shellScript</code></td><td>Postgres; the login shell</td></tr>

@@ -1,7 +1,8 @@
 package org.example.project.sandbox
 
 import org.example.project.components.terminal.initMod.ModelFixtures
-import org.example.project.components.terminal.integrations.amiePilot.*
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
+import vektor.*
 import org.example.project.components.terminal.window.controller.ResponseDto
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.envBuilder.*
@@ -27,7 +28,7 @@ class PlainModelTest {
         assertEquals(mapOf("on" to 0.75f, "off" to 0.25f), m.scores("x"))
         assertEquals(listOf(Prediction("on", 0.75f), Prediction("a:b", null), Prediction("off", 0.25f)), m.predictions("x"))
         assertTrue(m.can(" RUN ") && !m.can("image"))
-        val encoded = Encoded(mapOf("h" to Tensor.of(floatArrayOf(1f, 2f), 1, 2)), longArrayOf(1))
+        val encoded = Encoded(mapOf("h" to tensorOf(floatArrayOf(1f, 2f), 1, 2)), longArrayOf(1))
         assertEquals("Encoded([1, 2], 1 tokens)", encoded.toString())
         for (asked in listOf<() -> Any?>(
             { m.run(floatArrayOf(1f)) }, { m.run(longArrayOf(1)) }, { m.run(mapOf("a" to 1)) }, { m.encoder }, { m.decoder }, { m.encode("x") }, { m.encode(File("x")) },

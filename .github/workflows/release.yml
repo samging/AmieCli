@@ -8,7 +8,7 @@ on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [.github/workflows/release.yml, amie/zipCheck.sh, amie/AmieConversion]
+    paths: [.github/workflows/release.yml, amie/zipCheck.sh, amie/fetchConversion.sh, amie/AmieConversion.commit]
   workflow_dispatch:
 
 permissions:
@@ -30,21 +30,19 @@ jobs:
         os: [macos-latest, ubuntu-22.04, ubuntu-22.04-arm]
     steps:
       - uses: actions/checkout@v4
-      - run: git submodule update --init --depth 1 amie/AmieConversion
-      - run: git submodule update --init --depth 1 pt2Topte
-        working-directory: amie/AmieConversion
+      - run: amie/fetchConversion.sh "$RUNNER_TEMP/AmieConversion" pt2Topte
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: false
       - name: The Python ExecuTorch's build needs
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/python"
-          uv pip install --python "$RUNNER_TEMP/python/bin/python" --torch-backend cpu -r amie/AmieConversion/pt2Topte/requirements.txt
-      - run: PTE_BUILD_PYTHON="$RUNNER_TEMP/python/bin/python" amie/AmieConversion/runtime/build.sh
+          uv pip install --python "$RUNNER_TEMP/python/bin/python" --torch-backend cpu -r "$RUNNER_TEMP/AmieConversion/pt2Topte/requirements.txt"
+      - run: PTE_BUILD_PYTHON="$RUNNER_TEMP/python/bin/python" "$RUNNER_TEMP/AmieConversion/runtime/build.sh"
       - uses: actions/upload-artifact@v4
         with:
           name: executorch-${{ matrix.os }}
-          path: amie/AmieConversion/runtime/dist
+          path: ${{ runner.temp }}/AmieConversion/runtime/dist
           if-no-files-found: error
 
   zips:
@@ -54,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: git submodule update --init --depth 1 amie/AmieConversion
+      - run: amie/fetchConversion.sh "$RUNNER_TEMP/AmieConversion"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -67,8 +65,8 @@ jobs:
         with:
           pattern: executorch-*
           merge-multiple: true
-          path: amie/AmieConversion/runtime/dist
-      - working-directory: amie/AmieConversion/kotlin
+          path: ${{ runner.temp }}/AmieConversion/runtime/dist
+      - working-directory: ${{ runner.temp }}/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
       - run: ./gradlew :amie:installDist --console=plain
       - name: Zips
@@ -100,9 +98,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - run: git submodule update --init --depth 1 amie/AmieConversion
-      - run: git submodule update --init --depth 1 pt2Topte
-        working-directory: amie/AmieConversion
+      - run: amie/fetchConversion.sh "$RUNNER_TEMP/AmieConversion" pt2Topte
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -111,7 +107,7 @@ jobs:
         with:
           name: zips
           path: out
-      - run: amie/zipCheck.sh out/vektor-v*.zip
+      - run: amie/zipCheck.sh out/vektor-v*.zip "$RUNNER_TEMP/AmieConversion"
 
   release:
     needs: check

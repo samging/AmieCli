@@ -5,8 +5,15 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import modelrt.digest.ImageHints
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
+import vektor.typeName
+import vektor.tensorOf
+import vektor.shape
+import vektor.isFloat
+import vektor.floats
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import ai.onnxruntime.OnnxJavaType
 
 /**
  * A photo given to a model of one session: `inference("photo.jpg")`. The image input is the one of four dimensions; its
@@ -34,35 +41,35 @@ internal object PhotoInput {
         return inputs.associate { spec ->
             spec.name to when {
                 // Bytes are the photo's own values, 0 to 255: such a model scales them itself
-                spec.name == image.name && spec.type == "uint8" -> Preprocessor(JsonObject(prep.config + AS_IT_IS)).image(photo, shape, axis).let { t ->
+                spec.name == image.name && spec.type == "uint8" -> Preprocessor(JsonObject(prep.config + AS_IT_IS)).image(photo, shape, axis).use { t ->
                     val values = t.floats()
-                    Tensor(spec.name, t.shape, "uint8", ByteArray(values.size) { values[it].roundToInt().coerceIn(0, 255).toByte() })
+                    OrtFeeds.tensor(ByteArray(values.size) { values[it].roundToInt().coerceIn(0, 255).toByte() }, t.info.shape, OnnxJavaType.UINT8)
                 }
                 spec.name == image.name -> prep.image(photo, shape, axis)
                 spec.name == "pixel_mask" -> {
                     // DETR's exports fix it at 64 by 64, whatever the photo
                     val h = spec.shape?.getOrNull(1)?.takeIf { it > 0 } ?: height
                     val w = spec.shape?.getOrNull(2)?.takeIf { it > 0 } ?: width
-                    Tensor.of(LongArray((h * w).toInt()) { 1 }, 1, h, w)
+                    tensorOf(LongArray((h * w).toInt()) { 1 }, 1, h, w)
                 }
-                spec.name == "orig_target_sizes" -> Photo.read(photo).let { Tensor.of(longArrayOf(it.height.toLong(), it.width.toLong()), 1, 2) }
+                spec.name == "orig_target_sizes" -> Photo.read(photo).let { tensorOf(longArrayOf(it.height.toLong(), it.width.toLong()), 1, 2) }
                 else -> throw IllegalArgumentException("$name has an input '${spec.name}' that a photo can't fill; run(mapOf(…)) gives it tensors")
             }
         }
     }
 
     /** A classifier's `label:probability` lines, most likely first; for any other model, what each output is: run(...) gives the numbers */
-    fun answer(out: Map<String, Tensor>, labels: Map<Int, String>): List<String> {
-        val rows = out.values.filter { it.shape.size == 2 && it.shape[0] == 1L && it.data is FloatArray }
+    fun answer(out: Map<String, OnnxTensor>, labels: Map<Int, String>): List<String> {
+        val rows = out.values.filter { it.shape.size == 2 && it.shape[0] == 1L && it.isFloat && it.info.type != OnnxJavaType.DOUBLE }
         // TensorFlow's label lists begin with a background that a model converted from them may not have
-        fun fits(t: Tensor) = t.shape[1].toInt() == labels.size || (t.shape[1].toInt() == labels.size - 1 && labels[0] == "background")
+        fun fits(t: OnnxTensor) = t.shape[1].toInt() == labels.size || (t.shape[1].toInt() == labels.size - 1 && labels[0] == "background")
         val scores = rows.firstOrNull { labels.isNotEmpty() && fits(it) } ?: rows.singleOrNull().takeIf { out.size == 1 }
         if (scores != null) {
             val classes = scores.shape[1].toInt()
             val names = if (!fits(scores)) emptyMap() else if (classes == labels.size) labels else (0 until classes).associateWith { labels[it + 1] ?: "$it" }
-            return ModelText.classScores(scores.data as FloatArray, names)
+            return ModelText.classScores(scores.floats(), names)
         }
-        return out.map { (name, t) -> "$name ${t.type} ${t.shape}" }
+        return out.map { (name, t) -> "$name ${t.typeName} ${t.shape}" }
     }
 
     private val PIXELS = setOf("float32", "float16", "bfloat16", "uint8")

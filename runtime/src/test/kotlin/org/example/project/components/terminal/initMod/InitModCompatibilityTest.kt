@@ -1,11 +1,14 @@
 package org.example.project.components.terminal.initMod
 
+import vektor.shape
+import vektor.floats
+import vektor.tensorOf
 import org.example.project.components.terminal.initMod.ModelFixtures.IN
 import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.OUT
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import vektor.InteractionModel
+import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelEngines
@@ -88,7 +91,7 @@ class InitModCompatibilityTest {
     @Test
     fun onnxByPath() {
         val file = ModelFixtures.onnxFile()
-        amie.initMod(file.path).use { m ->
+        amie.initMod(file).use { m ->
             assertEquals(OUT, m.run(FloatArray(IN) { 0.5f }).values.single().shape.last().toInt())
         }
     }
@@ -105,10 +108,10 @@ class InitModCompatibilityTest {
             // One row, a batch of two, and the batch by name
             val one = m.run(FloatArray(IN) { it * 0.1f }).values.single()
             assertEquals(listOf(1L, OUT.toLong()), one.shape)
-            val two = m.run(mapOf(input.name to Tensor.of(FloatArray(2 * IN) { it * 0.1f }, 2, IN.toLong()))).values.single()
+            val two = m.run(mapOf(input.name to tensorOf(FloatArray(2 * IN) { it * 0.1f }, 2, IN.toLong()))).values.single()
             assertEquals(listOf(2L, OUT.toLong()), two.shape)
             // A softmax head: each row sums to one
-            val row = (one.data as FloatArray)
+            val row = one.floats()
             assertEquals(1.0, row.sum().toDouble(), 1e-4)
         }
     }

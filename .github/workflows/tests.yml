@@ -1,5 +1,5 @@
 # Builds vektor and runs the tests of both modules on macOS, Linux and Windows. modelrt, which vektor is built with, is in
-# no public repository, so it is built first from AmieConversion at the commit this one goes with; without its
+# no public repository, so it is built first from AmieConversion at the commit this one goes with (amie/AmieConversion.commit); without its
 # runtime/dist it holds no ExecuTorch, and the tests that need the converters are skipped
 name: Tests
 
@@ -31,15 +31,15 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      # Not its own submodules: the converters aren't run here
-      - run: git submodule update --init --depth 1 amie/AmieConversion
+      # Not its submodules: the converters aren't run here
+      - run: amie/fetchConversion.sh "$RUNNER_TEMP/AmieConversion"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
       - name: modelrt
-        working-directory: amie/AmieConversion/kotlin
+        working-directory: ${{ runner.temp }}/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
       - name: Tests
         run: ./gradlew test --continue --console=plain

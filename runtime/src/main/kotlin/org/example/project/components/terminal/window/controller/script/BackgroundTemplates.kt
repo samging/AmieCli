@@ -1,8 +1,8 @@
 package org.example.project.components.terminal.window.controller.script
 
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
-import org.example.project.components.terminal.integrations.amiePilot.SharedEncoders
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.SharedEncoders
 import org.example.project.components.terminal.window.controller.export.ScriptScan
 import org.example.project.components.terminal.window.controller.modules.ModelJobs
 import org.example.project.components.terminal.window.controller.modules.OrtScopes

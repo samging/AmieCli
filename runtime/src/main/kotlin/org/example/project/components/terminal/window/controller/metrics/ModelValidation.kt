@@ -3,7 +3,7 @@ package org.example.project.components.terminal.window.controller.metrics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.Calibration
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.LeakageCheck
 import org.example.project.components.terminal.window.controller.console.logInternal

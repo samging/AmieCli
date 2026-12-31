@@ -1,8 +1,8 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.imported
 
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tokens
+import vektor.InteractionModel
+import vektor.Tokens
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.onnxModel
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -12,7 +12,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.intOrNull
-import org.example.project.components.terminal.integrations.amiePilot.Encoded
+import vektor.Encoded
+import vektor.shape
+import vektor.reading
+import vektor.floats
 
 /**
  * An encoder and decoder pair of `AMP/models/<type>/<name>`, as optimum exports a sequence-to-sequence model (T5,
@@ -101,9 +104,7 @@ class EncoderDecoderModel internal constructor(
 
     /** One decoder step after the start token: the likeliest of the language tokens */
     private fun detectLanguage(encoded: Encoded, languages: Map<String, Long>): Long {
-        val logits = decoder.run(decoderFeeds(encoded, longArrayOf(startToken!!))).getValue("logits")
-        val vocab = logits.shape.last().toInt()
-        val last = logits.floats()
+        val (vocab, last) = decoder.run(decoderFeeds(encoded, longArrayOf(startToken!!))).reading { out -> out.getValue("logits").let { it.shape.last().toInt() to it.floats() } }
         val offset = last.size - vocab
         return languages.values.maxBy { last[offset + it.toInt()] }
     }
@@ -128,7 +129,7 @@ class EncoderDecoderModel internal constructor(
         val p = prep ?: throw IllegalArgumentException("$name takes text, not files: encode(\"…\"); no preprocessor_config.json beside it says how a file becomes its input")
         val tensor = p.tensor(file)
         val input = encoder.inputs.firstOrNull { it.name == p.inputName }?.name ?: encoder.inputs.firstOrNull()?.name ?: p.inputName
-        return Encoded(encoder.run(mapOf(input to tensor)), null)
+        return tensor.use { Encoded(encoder.run(mapOf(input to it)), null) }
     }
 
     override fun decoderFeeds(encoded: Encoded, ids: LongArray): Map<String, Any> {

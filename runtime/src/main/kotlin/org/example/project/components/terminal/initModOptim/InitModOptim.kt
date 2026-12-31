@@ -3,6 +3,9 @@ package org.example.project.components.terminal.initModOptim
 import modelrt.plan.Route
 import modelrt.plan.Rules
 import modelrt.plan.Target
+import modelrt.runtime.ExecuTorchRuntime
+import org.example.project.amp.ModelFolders
+import org.example.project.components.terminal.conversion.ConvertedHome
 import org.example.project.components.terminal.conversion.GgufPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
@@ -11,6 +14,7 @@ import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.conversion.OptimOptions
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.runtime.ScriptRuns
 import org.example.project.components.terminal.window.controller.runtime.ModelSession
@@ -61,20 +65,105 @@ object InitModOptim {
     /** Why an 8-bit model is not converted: of 45 image models, ExecuTorch took 4 to 290 times as long, 33 at the median */
     const val FASTER_THERE = "it computes in 8-bit integers, which ONNX Runtime runs many times faster than ExecuTorch"
 
-    /** [what] (an imported model's name or a model file's path) on ExecuTorch, or why not; [say] hears each step */
+    /** Why a decoder stays there: converted, it has no cache and reads its whole text again for each token */
+    const val CACHE_THERE = "it is a text generator that keeps what it read, which ONNX Runtime runs faster than a program without that; its GGUF makes one that keeps it on ExecuTorch"
+
+    /**
+     * [what] (an imported model's name or a model file's path) on ExecuTorch, or why not; [say] hears each step. A program
+     * marked as checked is opened as [reopen] does, without the digest, the plan and the tests; any other is made and marked
+     */
     fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized {
+        val mark = markOf(what, options, from)
+        if (mark != null) native(mark, what, options, say)?.let { return it }
+        val made = try {
+            make(what, options, say, from)
+        } catch (e: ModelCheckFailedException) {
+            // A text model whose program is broken runs as initMod runs it
+            if (mark != null && TextModels.has(what.trim())) ModelChecks.optimized(mark, emptyList(), e.reason)
+            throw e
+        }
+        if (mark != null) ModelChecks.optimized(mark, when (made) {
+            is Optimized.OnExecuTorch -> made.model.files
+            is Optimized.TextOnExecuTorch -> programOf(what)
+            is Optimized.OnOnnxRuntime -> emptyList()
+        }, (made as? Optimized.OnOnnxRuntime)?.reasons?.joinToString("; "))
+        return made
+    }
+
+    /** initModOptimForce: [open] without a test and whatever an earlier one said. It marks nothing: [open] tests what this made */
+    fun force(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized = make(what, options, say, from, force = true)
+
+    /**
+     * openModOptim: what [open] made of [what] and marked as checked, opened again with nothing digested, converted or
+     * tested. Null when that is ONNX Runtime. Refused without the mark, or when the model or its program has changed since
+     */
+    fun reopen(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null): Optimized? {
+        fun refused(why: String): Nothing = throw ModelNotCheckedException(what.trim(), why, "openModOptim", "initModOptim")
+        val mark = markOf(what, options, from) ?: refused("there is no such model")
+        if (!ModelChecks.isChecked(mark)) refused(ModelChecks.whyNot(mark) + " with these options")
+        val record = ModelChecks.recordOf(mark)!!
+        if (record.program == null) return null
+        if (!unchanged(record)) refused("its program ${record.program} has changed since it was, or is gone")
+        return native(mark, what, options, say) ?: text(what, options, say, from) ?: refused("the record of its program's check is gone")
+    }
+
+    /** What the mark of [what] opened with [options] is kept under; null for what is no model, which [make] refuses in its own words */
+    private fun markOf(what: String, options: OptimOptions, from: String?): ModelChecks.Target? {
+        val name = what.trim()
+        val gguf = if (TextModels.has(name)) null else GgufPrograms.find(name)
+        // How a text model is exported is part of it: a program of an older Vektor is made again, by initModOptim
+        val (files, how) = when {
+            TextModels.has(name) -> TextModels.folder(name) to TextOptim.EXPORT
+            gguf != null -> gguf.file to GgufPrograms.ROUTES
+            else -> (ModelChecks.targetOf(name)?.files ?: return null) to ""
+        }
+        val asked = listOf(options.inputShape?.contentToString().orEmpty(), options.backend.cliName, options.dtype.cliName, options.sequenceLength, options.dims.toSortedMap(), from?.trim().orEmpty(), how)
+        return ModelChecks.Target(name, ModelChecks.OPTIM + runCatching { files.canonicalPath }.getOrDefault(files.absolutePath) + "|" + asked.joinToString("|"), files)
+    }
+
+    private fun filesOf(pte: File): List<File> = listOf(pte) + ExecuTorchRuntime.weightsOf(pte.toPath()).map { it.toFile() }
+
+    private fun unchanged(record: ModelChecks.Record): Boolean =
+        File(record.program!!).let { it.isFile && ModelChecks.stampOf(filesOf(it)) == record.programStamp }
+
+    /** The program [mark] names, opened as it is; null when it isn't marked, has changed, or is a text model's */
+    private fun native(mark: ModelChecks.Target, what: String, options: OptimOptions, say: (String) -> Unit): Optimized? {
+        val record = ModelChecks.currentRecord(mark)?.takeIf { it.passed && it.program != null && unchanged(it) } ?: return null
+        if (TextModels.has(what.trim()) || GgufPrograms.find(what) != null) return null
+        val source = ModelConversions.source(what, "initModOptim")
+        val files = filesOf(File(record.program!!))
+        if (!ModelChecks.isChecked(targetOf(source, files.first()))) return null
+        val model = ModelConversions.open(source.name, files.first(), source.homes, files, source, options)
+        if (!held(model)) say("initModOptim: '${source.name}' is already open as #${model.id} (${model.runtime}), that one is used")
+        else say("initModOptim: ${source.name}: ${ModelConversions.shown(files.first())}, marked as checked on ${record.at.take(10)}: not converted, not tested")
+        return OnExecuTorch(model)
+    }
+
+    /** A text model's program; null when [what] is none */
+    private fun text(what: String, options: OptimOptions, say: (String) -> Unit, from: String?, force: Boolean = false): Optimized? {
         // A text model's ONNX is an ONNX Runtime GenAI build: its program comes from the weights it was built from
-        if (TextModels.has(what.trim())) return TextOptim.open(what.trim(), from, say).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
+        if (TextModels.has(what.trim())) return TextOptim.open(what.trim(), from, say, force).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
         GgufPrograms.find(what)?.let { gguf ->
             require(options.copy(sequenceLength = OptimOptions().sequenceLength) == OptimOptions()) {
                 "initModOptim(\"$what\"): a GGUF takes no inputShape, backend, dtype or dims: its program reads any text up to sequenceLength tokens, the answer included" }
             // Its own default is another model's 128 tokens, which nobody means for a text model
             val tokens = options.sequenceLength.toInt().takeIf { it != OptimOptions().sequenceLength.toInt() }
-            return TextOptim.open(gguf, say, tokens).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
+            return TextOptim.open(gguf, say, tokens, force).let { (session, new) -> Optimized.TextOnExecuTorch(session, new) }
         }
+        return null
+    }
+
+    /** The .pte and .ptd files of the text model [what] */
+    private fun programOf(what: String): List<File> {
+        val name = if (TextModels.has(what.trim())) what.trim() else GgufPrograms.find(what)!!.name
+        return filesOf(File(ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name), "$name.pte"))
+    }
+
+    private fun make(what: String, options: OptimOptions, say: (String) -> Unit, from: String?, force: Boolean = false): Optimized {
+        text(what, options, say, from, force)?.let { return it }
         val source = ModelConversions.source(what, "initModOptim")
         if (source.format == ModelFile.COREML || source.format == ModelFile.AOTI) throw IllegalArgumentException(
-            "initModOptim(\"$what\"): ${source.name} is ${source.format.label}, compiled for its own runtime; initMod(\"${source.file.path}\") runs it as it is")
+            "initModOptim(\"$what\"): ${source.name} is ${source.format.label}, compiled for its own runtime; initMod(File(\"${source.file.path}\")) runs it as it is")
         val fallback = source.format == ModelFile.ONNX
         val converted = source.format != ModelFile.PTE
         var note: ModelChecks.Target? = null
@@ -90,8 +179,9 @@ object InitModOptim {
             }
             say("initModOptim: ${source.name}: ${plan.digest}")
             if (fallback && plan.digest.quantized) return Optimized.OnOnnxRuntime(source, listOf(FASTER_THERE), kept = true)
+            if (fallback && plan.digest.cache.isNotEmpty()) return Optimized.OnOnnxRuntime(source, listOf(CACHE_THERE), kept = true)
             note = failureNote(source, options, Rules.tolerance(plan.digest, "executorch", options.dtype).toString())
-            ModelChecks.currentRecord(note)?.takeIf { !it.passed }?.let { failed ->
+            ModelChecks.currentRecord(note)?.takeIf { !it.passed && !force }?.let { failed ->
                 val reason = "its ExecuTorch program failed its check on ${failed.at.take(10)} (${failed.reason}) and was removed; " +
                     "it is converted again when ${source.file.name} or the check changes"
                 if (fallback) return OnOnnxRuntime(source, listOf(reason))
@@ -115,13 +205,16 @@ object InitModOptim {
         val files = listOf(pte.pte.toFile()) + pte.ptd.map { it.toFile() }
         val target = targetOf(source, files.first())
         // A converted one is checked again whatever an older check said: what failed is noted against its source ([note])
-        if (!converted) ModelChecks.refuseIfFailed(target)
+        if (force) Unit
+        else if (!converted) ModelChecks.refuseIfFailed(target)
         else if (ModelChecks.recordOf(target)?.passed == false) ModelChecks.forget(target)
         val model = ModelConversions.open(source.name, files.first(), source.homes, files, source, options)
         if (!held(model)) say("initModOptim: '${source.name}' is already open as #${model.id} (${model.runtime}), that one is used")
+        if (force) return OnExecuTorch(model)
         try {
             ModelChecks.checked(target, model, say = { say(it.replaceFirst("initMod:", "initModOptim:")) }, before = { steps ->
-                ModelConversions.verify(source, model.native, options, steps)
+                // A language model's program declares the most it reads: its answer to that is gigabytes, a short text is asked instead
+                if (model.reads != null) null else ModelConversions.verify(source, model.native, options, steps)
             })
         } catch (e: ModelCheckFailedException) {
             model.close()

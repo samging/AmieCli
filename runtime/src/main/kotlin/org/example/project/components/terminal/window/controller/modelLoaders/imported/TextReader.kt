@@ -7,12 +7,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
 import kotlin.math.sqrt
+import vektor.shape
+import vektor.reading
+import vektor.line
+import vektor.isFloat
+import vektor.floats
 
 /** Why embed doesn't go with about */
 internal const val ONE_VECTOR = "embed takes the vector of one text; about is for a model that answers from a text, or scores two together"
@@ -107,12 +112,15 @@ internal class TextReader(
     fun decode(ids: LongArray): String = tokenizer?.decode(ids, true) ?: ids.joinToString(" ")
 
     /** The lines [text] is answered with, [run] giving the model's tensors; none for a text without tokens. [about]: the text a question is about, or the one to compare with */
-    fun inference(text: String, own: ((String) -> LongArray)? = null, about: String? = null, run: (TextIn) -> List<Tensor>): List<String> {
+    fun inference(text: String, own: ((String) -> LongArray)? = null, about: String? = null, run: (TextIn) -> Map<String, OnnxTensor>): List<String> {
         if (finds && hasTokenizer) return found(text, about, run)
         val read = read(text, own, about)
         if (read.ids.isEmpty()) return emptyList<String>().also { logInternal("$name answered nothing: the text is empty") }
-        val out = run(read)
-        val first = floats(out) ?: return out.map { it.toString() }
+        return run(read).reading { out -> lines(text, read, out, own, about, run) }
+    }
+
+    private fun lines(text: String, read: TextIn, out: Map<String, OnnxTensor>, own: ((String) -> LongArray)?, about: String?, run: (TextIn) -> Map<String, OnnxTensor>): List<String> {
+        val first = floats(out) ?: return out.map { (output, t) -> "$output ${t.line()}" }
         val width = first.shape.lastOrNull()?.toInt() ?: 0
         if (about != null && (first.shape.size > 2 || isVector(first)))
             throw UnsupportedOperationException("$name takes one text: about is for a model that answers from a text, or scores two together")
@@ -121,10 +129,10 @@ internal class TextReader(
             first.shape.size == 3 && speaks(first) ->
                 if (head?.causal == false) filled(text, read, first, own, run)
                 // It writes on only as far as the model takes tokens
-                else ModelText.languageAnswer(rows(first, read), read.ids, head?.eos.orEmpty(), ::decode) { ids -> if (ids.size > limit) null else floats(run(TextIn(ids)))?.let { row(it, ids.size - 1) } }
+                else ModelText.languageAnswer(rows(first, read), read.ids, head?.eos.orEmpty(), ::decode) { ids -> if (ids.size > limit) null else run(TextIn(ids)).reading { o -> floats(o)?.let { row(it, ids.size - 1) } } }
             first.shape.size == 3 || isVector(first) -> listOf("${vectorLine(width)}; answer(text, embed = { v -> … }) gives it")
             first.shape.size <= 2 -> ModelText.classScores(first.floats(), labels, alone, "logit" in first.name)
-            else -> listOf(first.toString())
+            else -> listOf("${first.name} ${first.tensor.line()}")
         }
     }
 
@@ -132,10 +140,13 @@ internal class TextReader(
      * [text] as one vector: the sentence's when the model gives it, else its words' pooled as the repo's
      * `1_Pooling/config.json` says (their mean without one). Of length 1, unless the repo's `modules.json` leaves that out
      */
-    fun vector(text: String, own: ((String) -> LongArray)? = null, run: (TextIn) -> List<Tensor>): FloatArray {
+    fun vector(text: String, own: ((String) -> LongArray)? = null, run: (TextIn) -> Map<String, OnnxTensor>): FloatArray {
         val read = read(text, own)
         require(read.ids.isNotEmpty()) { "the text is empty, it has no vector" }
-        val out = run(read).filter { it.type.startsWith("float") }
+        return run(read).reading { all -> vector(read, all.map { (output, t) -> Output(output, t) }.filter { it.tensor.isFloat }) }
+    }
+
+    private fun vector(read: TextIn, out: List<Output>): FloatArray {
         val vector = out.firstOrNull { it.shape.size == 2 && "embed" in it.name.lowercase() }?.floats()
             ?: out.firstOrNull { it.shape.size == 3 && !tags(it) && !speaks(it) }?.let { pooled(rows(it, read), read.mask) }
             ?: out.firstOrNull { it.shape.size == 2 && isVector(it) }?.floats()
@@ -146,28 +157,36 @@ internal class TextReader(
     fun vectorLine(width: Int): String = "vector of $width numbers"
 
     /** A label a token: as wide as the labels are many, or logits too few for a vocabulary or a vector (some exports call hidden states logits) */
-    private fun tags(t: Tensor): Boolean = t.shape.last().toInt().let { w -> w == labels.size || ("logits" in t.name && w < LEAST_VECTOR && !speaks(t)) }
+    private fun tags(t: Output): Boolean = t.shape.last().toInt().let { w -> w == labels.size || ("logits" in t.name && w < LEAST_VECTOR && !speaks(t)) }
 
     /** A score for every word of the vocabulary a token */
-    private fun speaks(t: Tensor): Boolean = t.shape.last().toInt().let { w -> w != labels.size && ModelText.isLanguageLogits(t.name, w, head) }
+    private fun speaks(t: Output): Boolean = t.shape.last().toInt().let { w -> w != labels.size && ModelText.isLanguageLogits(t.name, w, head) }
 
     /** Whether a [1, n] output is a vector and not scores: by its name, or too wide for the labels there are */
-    private fun isVector(t: Tensor): Boolean {
+    private fun isVector(t: Output): Boolean {
         if (t.shape.size != 2) return false
         val said = t.name.lowercase()
         val width = t.shape.last().toInt()
         return listOf("embed", "pool", "hidden").any { it in said } || (width >= LEAST_VECTOR && width != labels.size && listOf("logit", "prob", "score").none { it in said })
     }
 
-    private fun floats(out: List<Tensor>): Tensor? = out.firstOrNull { it.type.startsWith("float") }
+    /** One output of a run: the [tensor] and the name the model gives it, by which its kind is told */
+    private class Output(val name: String, val tensor: OnnxTensor) {
+        val shape: List<Long> = tensor.shape
+        private val values by lazy { tensor.floats() }
+        /** Its numbers, copied out once */
+        fun floats(): FloatArray = values
+    }
 
-    private fun row(t: Tensor, at: Int): FloatArray? {
+    private fun floats(out: Map<String, OnnxTensor>): Output? = out.entries.firstOrNull { it.value.isFloat }?.let { Output(it.key, it.value) }
+
+    private fun row(t: Output, at: Int): FloatArray? {
         val width = t.shape.last().toInt()
-        return if ((at + 1) * width > t.size) null else t.floats().copyOfRange(at * width, (at + 1) * width)
+        return if ((at + 1) * width > t.floats().size) null else t.floats().copyOfRange(at * width, (at + 1) * width)
     }
 
     /** The rows of the text's own tokens; a model of a fixed length gives more */
-    private fun rows(t: Tensor, read: TextIn): List<FloatArray> = read.ids.indices.mapNotNull { row(t, it) }
+    private fun rows(t: Output, read: TextIn): List<FloatArray> = read.ids.indices.mapNotNull { row(t, it) }
 
     // The answer in a text
 
@@ -177,7 +196,7 @@ internal class TextReader(
      * text longer than the model takes is read in parts that overlap, and the best of all of them counts. Without
      * [about], [text] is the question and the text after it
      */
-    private fun found(text: String, about: String?, run: (TextIn) -> List<Tensor>): List<String> {
+    private fun found(text: String, about: String?, run: (TextIn) -> Map<String, OnnxTensor>): List<String> {
         if (text.isBlank()) return emptyList<String>().also { logInternal("$name answered nothing: the text is empty") }
         val (question, from) = if (about != null) text.trim() to about else QUESTION.matchEntire(text)?.destructured?.let { (q, t) -> q to t }
             ?: throw IllegalArgumentException("$name finds an answer in a text: answer(\"Where does Anna live?\", about = \"Anna lives in Berlin.\")")
@@ -202,7 +221,8 @@ internal class TextReader(
             val until = minOf(start + room, end)
             val at = ((0 until first) + (start until until) + (end until special.size)).toIntArray()
             fun of(all: LongArray) = LongArray(at.size) { all[at[it]] }
-            val out = run(TextIn(of(e.ids), of(e.attentionMask), of(e.typeIds), at.map { e.tokens[it] })).filter { it.type.startsWith("float") && it.shape.size == 2 }
+            val out = run(TextIn(of(e.ids), of(e.attentionMask), of(e.typeIds), at.map { e.tokens[it] }))
+                .reading { all -> all.map { (output, t) -> Output(output, t) }.filter { it.tensor.isFloat && it.shape.size == 2 }.onEach { it.floats() } }
             fun side(word: String, place: Int) = (out.firstOrNull { word in it.name.lowercase() } ?: out.getOrNull(place))?.floats()
                 ?: throw IllegalStateException("$name gives ${out.joinToString { "${it.name} ${it.shape}" }}, not where an answer starts and ends")
             // Only the text's own places count, and the first of all: the model points there when the text doesn't say
@@ -243,11 +263,11 @@ internal class TextReader(
      * blank (`___`) becomes this one's, and without either the word after the text is guessed, which counts only when the
      * model is [SURE] of it. Else it asks for the mask, by the name this model knows
      */
-    private fun filled(text: String, read: TextIn, first: Tensor, own: ((String) -> LongArray)?, run: (TextIn) -> List<Tensor>): List<String> {
+    private fun filled(text: String, read: TextIn, first: Output, own: ((String) -> LongArray)?, run: (TextIn) -> Map<String, OnnxTensor>): List<String> {
         maskAt(read)?.let { at -> row(first, at)?.let { return words(it) } }
         val mask = maskWord ?: throw IllegalArgumentException("$name fills a masked word, and neither its tokenizer_config.json nor its tokenizer.json names the mask")
         require(mask !in text) { "$name takes $limit tokens and the $mask comes after them; shorten the text before it" }
-        fun at(put: String): FloatArray? = read(put, own).let { r -> maskAt(r)?.let { at -> floats(run(r))?.let { row(it, at) } } }
+        fun at(put: String): FloatArray? = read(put, own).let { r -> maskAt(r)?.let { at -> run(r).reading { o -> floats(o)?.let { row(it, at) } } } }
         val respelled = BLANKS.replace(text, Regex.escapeReplacement(mask))
         if (respelled != text) at(respelled)?.let { return words(it) }
         val end = text.trimEnd().trimEnd('.', '!', '?', '…', ',', ':').trimEnd()

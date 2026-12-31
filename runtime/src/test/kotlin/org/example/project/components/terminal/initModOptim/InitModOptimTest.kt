@@ -1,5 +1,8 @@
 package org.example.project.components.terminal.initModOptim
 
+import vektor.shape
+import vektor.floats
+import vektor.tensorOf
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
@@ -12,16 +15,18 @@ import org.example.project.components.terminal.initMod.ModelFixtures.IN
 import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
 import org.example.project.components.terminal.initMod.ModelFixtures.OUT
 import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
 import org.example.project.components.terminal.window.controller.script.ScriptLogger
+import modelrt.convert.ConversionException
 import modelrt.convert.ExportDType
 import modelrt.convert.PteBackend
 import modelrt.convert.PythonEnv
 import modelrt.python.PythonWorker
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.junit.Assume.assumeTrue
 import java.io.File
 import java.nio.file.Files
@@ -33,6 +38,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -50,6 +56,8 @@ class InitModOptimTest {
     private val amie: ScriptLogger = ModelFixtures.script()
 
     /** initModOptim's model, which must be on ExecuTorch */
+    private fun optim(file: File): NativeModel = assertIs<NativeModel>(amie.initModOptim(file), "$file should run on ExecuTorch")
+
     private fun optim(name: String, inputShape: LongArray? = null, backend: String = "xnnpack", sequenceLength: Int = 128): NativeModel =
         assertIs<NativeModel>(amie.initModOptim(name, inputShape, backend, sequenceLength = sequenceLength), "$name should run on ExecuTorch")
 
@@ -59,18 +67,9 @@ class InitModOptimTest {
     // ---- Without the converters ----
 
     @Test
-    fun convertModTargetsByWordOrAlias() {
-        assertEquals(ModelFile.PROGRAM, ModelFile.target("pt2"))
-        assertEquals(ModelFile.PROGRAM, ModelFile.target("program"))
-        assertEquals(ModelFile.PTE, ModelFile.target(".pte"))
-        assertEquals(ModelFile.PTE, ModelFile.target("ExecuTorch"))
-        assertEquals(ModelFile.COREML, ModelFile.target("coreml"))
-        assertEquals(ModelFile.COREML, ModelFile.target("mlpackage"))
-        assertEquals(ModelFile.AOTI, ModelFile.target("aoti"))
-        listOf("onnx", "tensorrt", "", "tflite").forEach { to ->
-            val e = assertFailsWith<IllegalArgumentException> { ModelFile.target(to) }
-            assertTrue(e.message!!.contains("\"pte\"") && e.message!!.contains("\"aoti\""), "the refusal lists what it converts to: ${e.message}")
-        }
+    fun convertModConvertsToEveryTarget() {
+        assertEquals(ModelFile.targets.toSet(), vektor.convert.entries.map { it.file }.toSet())
+        vektor.convert.entries.forEach { assertEquals(it.name.lowercase(), it.file.word) }
     }
 
     @Test
@@ -79,8 +78,9 @@ class InitModOptimTest {
         assertEquals(ModelFile.PROGRAM, ModelFile.of(File("program.PT2")))
         assertEquals(ModelFile.PTE, ModelFile.of(File("model.pte")))
         assertEquals(null, ModelFile.of(File("model.ptd")))
-        assertEquals(null, ModelFile.of(File("model.pt")))
-        assertTrue(ModelFile.ONNX.opens && ModelFile.PROGRAM.opens && ModelFile.PTE.opens)
+        assertEquals(ModelFile.TORCHSCRIPT, ModelFile.of(File("model.pt")))
+        assertEquals(null, ModelFile.of(File("model.safetensors")))
+        assertTrue(ModelFile.ONNX.opens && ModelFile.PROGRAM.opens && ModelFile.TORCHSCRIPT.opens && ModelFile.PTE.opens)
         assertTrue(!ModelFile.COREML.opens && !ModelFile.AOTI.opens)
     }
 
@@ -97,7 +97,7 @@ class InitModOptimTest {
         assertFailsWith<IllegalArgumentException> { OptimOptions.of(longArrayOf(), "xnnpack", "float32") }
         // Through the script: refused before a model is looked for
         assertFailsWith<IllegalArgumentException> { amie.initModOptim("no-such-model", backend = "vulkan") }
-        assertFailsWith<IllegalArgumentException> { amie.convertMod("no-such-model", "pte", dtype = "int8") }
+        assertFailsWith<IllegalArgumentException> { amie.convertMod("no-such-model", vektor.convert.PTE, dtype = "int8") }
     }
 
     @Test
@@ -112,9 +112,9 @@ class InitModOptimTest {
             File(ModelFixtures.folders.amp, "optim-missing/model.onnx").path to "no model at",
         )
         refusals.forEach { (name, why) ->
-            val e = assertFailsWith<IllegalArgumentException>(name) { amie.initModOptim(name) }
+            val e = assertFailsWith<IllegalArgumentException>(name) { if (File(name).isAbsolute) amie.initModOptim(File(name)) else amie.initModOptim(name) }
             assertTrue(e.message!!.contains(why) && e.message!!.contains("initModOptim"), "$name: ${e.message}")
-            val c = assertFailsWith<IllegalArgumentException>(name) { amie.convertMod(name, "pte") }
+            val c = assertFailsWith<IllegalArgumentException>(name) { if (File(name).isAbsolute) amie.convertMod(File(name), vektor.convert.PTE) else amie.convertMod(name, vektor.convert.PTE) }
             assertTrue(c.message!!.contains(why) && c.message!!.contains("convertMod"), "$name: ${c.message}")
         }
         val after = ModelFixtures.held()
@@ -123,16 +123,34 @@ class InitModOptimTest {
         assertEquals(open, NativeSessions.all.size)
     }
 
+    /** A file is a File in every call that opens or converts one; a path as text is refused with the line to write */
+    @Test
+    fun aPathGivenAsTextSaysTheFileToGive() {
+        val calls = mapOf<String, (String) -> Any?>(
+            "initMod" to { amie.initMod(it) }, "openMod" to { amie.openMod(it) }, "initModForce" to { amie.initModForce(it) },
+            "initModOptim" to { amie.initModOptim(it) }, "openModOptim" to { amie.openModOptim(it) }, "initModOptimForce" to { amie.initModOptimForce(it) },
+            "convertMod" to { amie.convertMod(it, vektor.convert.PTE) }, "adapter" to { amie.adapter("a", it) },
+        )
+        calls.forEach { (call, ask) ->
+            val said = assertFailsWith<IllegalArgumentException>(call) { ask("./left.onnx") }.message!!
+            assertTrue(said.startsWith("$call(") && "File(\"./left.onnx\")" in said, said)
+        }
+        // A model that is called like a file is still opened by its name
+        ModelFixtures.importedFolder("named.onnx", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
+        assertEquals("named.onnx", ModelChecks.nameOnly(" named.onnx ", "initMod"))
+        assertEquals("tools.jar", ModelChecks.nameOnly("tools.jar", "initMod"))
+    }
+
     @Test
     fun convertModRefusesRoutesNothingTakes() {
         // A compiled .pte has no graph left: nothing converts out of it, and that is said before any Python starts
         val pte = File(ModelFixtures.folders.amp, "optim-compiled/model.pte").apply { parentFile.mkdirs(); writeBytes(ByteArray(32) { 3 }) }
-        listOf("pt2", "pte", "coreml", "aoti").forEach { to ->
-            val e = assertFailsWith<IllegalArgumentException>(to) { amie.convertMod(pte.path, to) }
+        vektor.convert.entries.forEach { to ->
+            val e = assertFailsWith<IllegalArgumentException>("$to") { amie.convertMod(pte, to) }
             assertTrue(e.message!!.contains("can't become"), "$to: ${e.message}")
         }
         val folder = ModelFixtures.importedFolder("optim-refused-routes", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
-        val sameFile = assertFailsWith<IllegalArgumentException> { amie.convertMod("optim-refused-routes", "pte", File(folder, "x.onnx").path) }
+        val sameFile = assertFailsWith<IllegalArgumentException> { amie.convertMod("optim-refused-routes", vektor.convert.PTE, File(folder, "x.onnx")) }
         assertTrue(sameFile.message!!.contains("no .pte file"), sameFile.message)
     }
 
@@ -169,10 +187,10 @@ class InitModOptimTest {
 
                 // Tensors in, as initMod's models take them
                 val row = FloatArray(IN) { it * 0.1f }
-                val ortOut = ort.run(row).values.single().data as FloatArray
+                val ortOut = ort.run(row).values.single().floats()
                 val pteOut = pte.run(row).values.single()
                 assertEquals(listOf(1L, OUT.toLong()), pteOut.shape)
-                (pteOut.data as FloatArray).forEachIndexed { i, v -> assertTrue(abs(v - ortOut[i]) < 1e-4, "output $i: ort ${ortOut[i]}, pte $v") }
+                pteOut.floats().forEachIndexed { i, v -> assertTrue(abs(v - ortOut[i]) < 1e-4, "output $i: ort ${ortOut[i]}, pte $v") }
 
                 @Suppress("UNCHECKED_CAST")
                 val status = pte.getStatus() as Map<String, Any>
@@ -191,7 +209,7 @@ class InitModOptimTest {
         val first = optim("optim-once")
         val said = mutableListOf<String>()
         repeat(3) { assertSame(first, opened("optim-once") { said += it }, "the program already open is used") }
-        assertSame(first, optim(ModelConversions.source("optim-once", "test").file.path), "by its path too")
+        assertSame(first, optim(ModelConversions.source("optim-once", "test").file), "by its path too")
         assertEquals(open + 1, NativeSessions.all.size, "one session listed, not one per call")
         assertTrue(said.any { it.contains("is already open as #${first.id}") }, "$said")
         first.close()
@@ -252,6 +270,68 @@ class InitModOptimTest {
         assertEquals(before, ModelConversions.pipeline.conversionsRun, "no conversion ran: $said")
         assertTrue(said.any { it.contains("AMP/models/ptdPte/optim-cached/optim-cached.pte") && it.contains("not converted") }, "$said")
         assertTrue(said.none { it.contains("passed its check") }, "checked once, not on every open: $said")
+    }
+
+    @Test
+    fun openModOptimOpensWhatIsMarkedWithoutTheConverters() {
+        assumeConverters()
+        val dir = ModelFixtures.importedFolder("optim-open", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 13)))
+        File(dir, "model.onnx").setLastModified(System.currentTimeMillis())
+        val never = assertFailsWith<ModelNotCheckedException> { amie.openModOptim("optim-open") }
+        assertTrue("never checked" in never.message!! && "initModOptim(\"optim-open\")" in never.message!!, never.message)
+        val expected = optim("optim-open").use { it.scores(TEXT) }
+        val layout = ModelConversions.layout
+        // Neither call digests, plans or converts it again: with no converters to be found, they open it all the same
+        ModelConversions.layout = { throw ConversionException("the converters were asked for") }
+        ModelConversions.reset()
+        try {
+            assertEquals(expected, assertIs<NativeModel>(amie.openModOptim("optim-open")).use { it.scores(TEXT) })
+            assertEquals(expected, optim("optim-open").use { it.scores(TEXT) })
+        } finally {
+            ModelConversions.layout = layout
+            ModelConversions.reset()
+        }
+        assertFailsWith<ModelNotCheckedException>("other options are another program") { amie.openModOptim("optim-open", backend = "portable") }
+        File(dir, "model.onnx").setLastModified(1_000_000_000_000)
+        assertTrue("have changed" in assertFailsWith<ModelNotCheckedException> { amie.openModOptim("optim-open") }.message!!)
+    }
+
+    @Test
+    fun aProgramIsTerminatedByItsModelsName() {
+        assumeConverters()
+        ModelFixtures.importedFolder("optim-named", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 16)))
+        val ort = amie.initMod("optim-named")
+        val pte = optim("optim-named")
+        assertEquals(2, vektor.terminate("optim-named"), "on both runtimes: ${vektor.sessions()}")
+        listOf(ort, pte).forEach { m -> assertFailsWith<Exception> { m.predict(TEXT) } }
+        val again = optim("optim-named")
+        assertTrue(vektor.terminate("all") >= 1)
+        assertFailsWith<Exception>("all is ExecuTorch's too") { again.predict(TEXT) }
+    }
+
+    @Test
+    fun openModOptimGoesToOnnxRuntimeWhereInitModOptimDid() {
+        assumeConverters()
+        ModelFixtures.importedFolder("optim-open-ort", emptyMap()) { fixture("custom_domain", File(it, "model.onnx")) }
+        amie.initModOptim("optim-open-ort").close()
+        amie.openModOptim("optim-open-ort").use { assertTrue(it !is NativeModel && it.run(FloatArray(3) { 0.5f }).isNotEmpty()) }
+    }
+
+    @Test
+    fun initModOptimForceRunsAProgramThatFailsItsCheck() {
+        assumeConverters()
+        ModelFixtures.importedFolder("optim-force", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 14, nan = true)))
+        assertIs<Optimized.OnOnnxRuntime>(InitModOptim.open("optim-force"), "it fails its check")
+        assertIs<NativeModel>(amie.initModOptimForce("optim-force")).use { assertEquals(OUT, it.run(FloatArray(IN)).values.single().floats().size) }
+        assertIs<Optimized.OnOnnxRuntime>(InitModOptim.open("optim-force"), "forcing it marked nothing")
+        // Never tested: forced first, and the check still runs when it is asked for
+        ModelFixtures.importedFolder("optim-force-new", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 15)))
+        ModelChecks.forget(InitModOptim.targetOf(ModelConversions.source("optim-force-new", "test"), File(ModelConversions.homeOf(ModelConversions.source("optim-force-new", "test"), ModelFile.PTE), "optim-force-new.pte")))
+        val file = assertIs<NativeModel>(amie.initModOptimForce("optim-force-new")).use { it.file }
+        val target = InitModOptim.targetOf(ModelConversions.source("optim-force-new", "test"), file)
+        assertNull(ModelChecks.recordOf(target))
+        optim("optim-force-new").close()
+        assertTrue(ModelChecks.isChecked(target))
     }
 
     @Test
@@ -318,7 +398,7 @@ class InitModOptimTest {
         assumeConverters()
         ModelFixtures.importedFolder("optim-shapes", mapOf("model.onnx" to ModelFixtures.denseOnnx()))
         optim("optim-shapes").use { m ->
-            val batch = assertFailsWith<IllegalArgumentException> { m.run(mapOf("input" to Tensor.of(FloatArray(2 * IN), 2, IN.toLong()))) }
+            val batch = assertFailsWith<IllegalArgumentException> { m.run(mapOf("input" to tensorOf(FloatArray(2 * IN), 2, IN.toLong()))) }
             assertTrue(batch.message!!.contains("fixed when it was converted"), batch.message)
             assertFailsWith<IllegalArgumentException> { m.run(FloatArray(IN + 1)) }
             assertFailsWith<IllegalArgumentException> { m.run(mapOf("input" to "text")) }
@@ -330,7 +410,7 @@ class InitModOptimTest {
         // A batch of two when it is converted for one
         optim("optim-shapes", inputShape = longArrayOf(2, IN.toLong())).use { m ->
             assertEquals(listOf(2L, IN.toLong()), m.inputs.single().shape)
-            val out = m.run(mapOf("input" to Tensor.of(FloatArray(2 * IN) { it * 0.1f }, 2, IN.toLong()))).values.single()
+            val out = m.run(mapOf("input" to tensorOf(FloatArray(2 * IN) { it * 0.1f }, 2, IN.toLong()))).values.single()
             assertEquals(listOf(2L, OUT.toLong()), out.shape)
         }
     }
@@ -429,6 +509,34 @@ class InitModOptimTest {
     }
 
     @Test
+    fun aTextGeneratorStaysOnOnnxRuntimeAndConvertsWithoutItsCache() {
+        assumeConverters()
+        ModelFixtures.importedFolder("optim-writer", emptyMap(), labels = null) { folder ->
+            fixture("decoder", File(folder, "onnx/model.onnx"))
+            fixture("tokenizer", File(folder, "tokenizer.json"))
+            File(folder, "config.json").writeText("""{"architectures":["LlamaForCausalLM"],"model_type":"llama","vocab_size":14}""")
+        }
+        val before = ModelConversions.pipeline.conversionsRun
+        val kept = assertIs<Optimized.OnOnnxRuntime>(InitModOptim.open("optim-writer"))
+        assertTrue(kept.kept && kept.reasons == listOf(InitModOptim.CACHE_THERE), "$kept")
+        assertEquals(before, ModelConversions.pipeline.conversionsRun, "nothing converted")
+        val out = Files.createTempDirectory("writer").toFile()
+        try {
+            val made = amie.convertMod("optim-writer", vektor.convert.PTE, output = out)
+            assertTrue(made.checks.any { "executorch matches onnxruntime on [[1, 512], [1, 512]]" in it }, "for 512 tokens, as a GGUF: ${made.checks}")
+            val source = amie.initMod("optim-writer")
+            val converted = amie.initModOptim(made.file)
+            assertEquals(setOf("run", "chat", "generate"), converted.abilities)
+            // The likeliest words, one after another: the cache of one and the whole text again of the other say the same
+            val asked = """{"messages":[{"role":"user","content":"hello this is text"}],"max_tokens":6,"temperature":0}"""
+            assertEquals(source.answer(asked), converted.answer(asked))
+            listOf(source, converted).forEach { it.close() }
+        } finally {
+            out.deleteRecursively()
+        }
+    }
+
+    @Test
     fun eightBitModelsAreMerged() {
         assumeConverters()
         val dir = Files.createTempDirectory("merge-8bit").toFile()
@@ -446,7 +554,7 @@ class InitModOptimTest {
     fun byPathAndClosedForGood() {
         assumeConverters()
         val file = ModelFixtures.onnxFile("optim-loose.onnx")
-        val m = optim(file.path)
+        val m = optim(file)
         assertEquals("optim-loose", m.name)
         assertTrue(NativeSessions.all.any { it.id == m.id }, "listed while open")
         assertEquals(OUT, m.run(FloatArray(IN) { 0.5f }).values.single().shape.last().toInt())
@@ -460,7 +568,7 @@ class InitModOptimTest {
     fun convertModWritesAPteThatInitModOptimOpens() {
         assumeConverters()
         ModelFixtures.importedFolder("optim-manual", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 5)))
-        val converted = amie.convertMod("optim-manual", "pte")
+        val converted = amie.convertMod("optim-manual", vektor.convert.PTE)
         assertEquals(ModelFile.PTE, converted.format)
         assertEquals(File(ModelFixtures.folders.typeDir(ModelFolders.ModelType.PTD_PTE), "optim-manual/optim-manual.pte").canonicalPath, converted.file.canonicalPath)
         assertEquals(listOf("optim-manual.pte", "optim-manual.ptd", "optim-manual.meta.json"), converted.files.map { it.name })
@@ -471,7 +579,7 @@ class InitModOptimTest {
         // A .pte opens as it is: no conversion
         val before = ModelConversions.pipeline.conversionsRun
         amie.initMod("optim-manual").use { ort ->
-            optim(converted.path).use { pte ->
+            optim(converted.file).use { pte ->
                 assertEquals(ModelFile.PTE, pte.source!!.format)
                 assertEquals(ort.predict(TEXT), pte.predict(TEXT))
             }
@@ -481,7 +589,7 @@ class InitModOptimTest {
         // To a folder of the caller's
         val out = Files.createTempDirectory("convertMod").toFile()
         try {
-            val there = amie.convertMod("optim-manual", "executorch", out.path)
+            val there = amie.convertMod("optim-manual", vektor.convert.PTE, out)
             assertEquals(File(out, "optim-manual.pte"), there.file)
             assertTrue(File(out, "optim-manual.ptd").isFile)
         } finally {
@@ -493,16 +601,16 @@ class InitModOptimTest {
     fun convertModWritesAProgramThatInitModOptimTakesOnToPte() {
         assumeConverters()
         ModelFixtures.importedFolder("optim-program", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 6)))
-        val program = amie.convertMod("optim-program", "pt2")
+        val program = amie.convertMod("optim-program", vektor.convert.PT2)
         assertEquals(ModelFile.PROGRAM, program.format)
         assertTrue(program.file.extension == "pt2" && program.file.length() > 0)
-        optim(program.path).use { m ->
+        optim(program.file).use { m ->
             assertEquals(ModelFile.PROGRAM, m.source!!.format)
             assertEquals(listOf(1L, IN.toLong()), m.inputs.single().shape)
             assertTrue(m.predict(TEXT) in LABELS)
         }
         // An ExportedProgram converts on, to a .pte
-        val pte = amie.convertMod(program.path, "pte")
+        val pte = amie.convertMod(program.file, vektor.convert.PTE)
         assertTrue(pte.checks.any { it.contains("executorch matches pytorch") }, "a .pt2 is compared with itself in PyTorch: ${pte.checks}")
         assertTrue(program.checks.any { it.contains("initModOptim") }, "an ExportedProgram runs nowhere as it is; it says what checks it: ${program.checks}")
     }

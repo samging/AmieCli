@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import vektor.floats
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.example.project.amp.ModelFolders
@@ -91,7 +92,7 @@ class PictureTest {
     @Test
     fun aDimPhotoIsEvened() {
         val dim = Photo(1, 100, FloatArray(300) { (if (it / 3 < 50) 60 else 120) + (it % 3) * 10f })
-        val values = (dim.evened().tensor(3, 1) { v, _ -> v.toFloat() }.data as FloatArray).toSet()
+        val values = (dim.evened().tensor(3, 1) { v, _ -> v.toFloat() }.floats()).toSet()
         assertEquals(setOf(0f, 255f), values)
         assertEquals(1, Photo(1, 4, FloatArray(12) { 9f }).evened().tensor(1, 1) { v, _ -> v.toFloat() }.floats().toSet().size)
     }

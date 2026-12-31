@@ -15,7 +15,7 @@ import org.example.project.components.terminal.window.controller.modules.Metrics
 import org.example.project.components.terminal.window.controller.modules.ModelVersions
 import org.example.project.components.terminal.window.controller.modules.appendMetrics
 import org.example.project.components.terminal.window.controller.modules.computeMetrics
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
 
 
 //sentence -> mean pooling -> dense -> softmax

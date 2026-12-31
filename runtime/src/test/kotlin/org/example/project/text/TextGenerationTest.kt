@@ -7,7 +7,8 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Or
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.EncoderDecoderModel
 import org.example.project.components.terminal.window.controller.runtime.*
 import org.example.project.components.terminal.window.controller.sandbox.*
-import org.example.project.components.terminal.integrations.amiePilot.*
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
+import vektor.*
 import org.example.project.components.terminal.initMod.ModelFixtures
 import org.example.project.text.TinyOnnx.Companion.put
 import java.io.File

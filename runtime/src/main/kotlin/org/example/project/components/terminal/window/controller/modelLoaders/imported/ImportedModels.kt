@@ -3,7 +3,7 @@ package org.example.project.components.terminal.window.controller.modelLoaders.i
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.initMod.ModelSupport
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.onnxModel
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.openOnnxModel

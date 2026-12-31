@@ -31,8 +31,8 @@ import org.example.project.components.terminal.initMod.InitMod
 import org.example.project.components.terminal.initModOptim.InitModOptim
 import org.example.project.components.terminal.initModOptim.Optimized
 import org.example.project.components.terminal.conversion.OptimOptions
-import org.example.project.components.terminal.integrations.amiePilot.AmiePilotOpeners
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -321,7 +321,7 @@ object Adapters {
         val target = ModelChecks.targetOf(name) ?: throw IllegalArgumentException("'$name' is a package: an adapter takes a model")
         ModelChecks.refuseIfFailed(target)
         val opened = when {
-            hasModule(name) -> Adapter.Opened(InitMod(name, AmiePilotOpeners.all).create(), own = true)
+            hasModule(name) -> Adapter.Opened(InitMod(name, BertOpeners.all).create(), own = true)
             !TextModels.has(name) && ImportedModels.has(name) -> Adapter.Opened(ImportedModels.open(name = name), own = true)
             !TextModels.has(name) && ImportedModels.looksLikePath(name) -> Adapter.Opened(ImportedModels.open(path = ImportedModels.expand(name)), own = true)
             else -> ModelSessions.acquire(name).let { (session, new) -> Adapter.Opened(session, own = new) }

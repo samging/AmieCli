@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.window.controller.models
 
-import org.example.project.components.terminal.integrations.amiePilot.LoadedEncoder
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.LoadedEncoder
 import org.example.project.components.terminal.window.controller.runtime.RunResources
 import org.example.project.components.terminal.window.controller.runtime.SessionLogEntry
 import java.time.Instant
@@ -26,6 +26,8 @@ internal data class SessionInfo(
     val weight: SessionWeight = SessionWeight(),
     /** The session object itself, for a scope to tell its own rows from the rest; null for a row that is not one */
     val handle: Any? = null,
+    /** The model it answers for, as initMod is given its name; what terminate takes besides [owner] */
+    val model: String? = null,
     val terminate: () -> Unit,
 ) {
     // Every read makes a new terminate that does what the old one did, so it says nothing of whether the session changed

@@ -2,7 +2,7 @@ package org.example.project.components.terminal.training
 
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.*
 import org.example.project.components.terminal.window.controller.modules.*
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 

@@ -15,6 +15,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.reflect.KProperty
 
 /**
  * An ortClosable block run in the background, what `ortAsync("name") { }` gives a script. The block runs on a thread
@@ -52,6 +53,9 @@ class OrtJob<T> internal constructor(
 
     /** Whether it has ended, however it did, and what its block opened is closed */
     val done: Boolean get() = ended.count == 0L
+
+    /** `val label by ortAsync("label") { … }`: the block runs at once, and reading label waits for its value, as [await] does */
+    operator fun getValue(thisRef: Any?, property: KProperty<*>): T = await()
 
     /** Waits for the end; the block's value. Rethrows what the block threw, and throws when it was cancelled, saying so */
     fun await(): T {

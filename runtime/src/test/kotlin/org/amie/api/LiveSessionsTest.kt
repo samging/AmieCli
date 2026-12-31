@@ -3,7 +3,7 @@ package org.amie.api
 import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.conversion.GraphViewer
 import org.example.project.components.terminal.initMod.JavaFixtures
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.console.LiveSessions
 import org.example.project.components.terminal.window.controller.runtime.Adapter
 import org.example.project.components.terminal.window.controller.runtime.AdapterSettings

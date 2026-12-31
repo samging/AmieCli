@@ -1,7 +1,7 @@
 package org.example.project.components.terminal.window.controller.modules
 
 import org.example.project.components.terminal.conversion.NativeModel
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.MemoryWatch
 import org.example.project.components.terminal.window.controller.console.logInternal

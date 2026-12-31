@@ -1,4 +1,4 @@
-package org.example.project.components.terminal.integrations.amiePilot
+package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
 import java.io.File
 import org.example.project.amp.ModelFolders

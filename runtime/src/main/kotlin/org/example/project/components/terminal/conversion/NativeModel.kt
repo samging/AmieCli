@@ -1,14 +1,16 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.components.terminal.initModOptim.ProgramDecoder
 import org.example.project.components.terminal.window.controller.runtime.TextModel
+import org.example.project.components.terminal.window.controller.runtime.TextSetup
 import modelrt.runtime.DType
 import modelrt.runtime.RuntimeModel
 import modelrt.runtime.Tensor as RtTensor
 import modelrt.runtime.TensorSpec as RtSpec
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Seen
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.TensorSpec
+import vektor.InteractionModel
+import vektor.Seen
+import ai.onnxruntime.OnnxTensor
+import vektor.TensorSpec
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.TextIn
@@ -20,6 +22,17 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import vektor.typeName
+import vektor.tensorOf
+import vektor.shape
+import vektor.reading
+import vektor.isFloat
+import vektor.floats
+import vektor.array
+import java.nio.ByteOrder
+import java.nio.ByteBuffer
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
+import ai.onnxruntime.OnnxJavaType
 
 /**
  * A model on one of AmieConversion's native runtimes, as the app's models answer: an ExecuTorch program (initModOptim),
@@ -67,12 +80,24 @@ class NativeModel internal constructor(
 
     private val nativeInputs: List<RtSpec> = native.inputs
 
+    /**
+     * The most tokens it reads at once, when it is a language model's ExecuTorch program ([GgufPrograms]): it takes tokens
+     * and where each stands, any number up to that, and keeps their keys and values inside; null for any other
+     */
+    internal val reads: Int? = nativeInputs.takeIf { runtime == "executorch" && it.size == 2 && it.all { i -> i.dtype == DType.INT64 } }?.let { (tokens, places) ->
+        tokens.shape?.takeIf { it.size == 2 && it[0] == 1L && it[1] > 1 && places.shape == listOf(it[1]) }?.get(1)?.toInt()
+    }
+
     override val abilities: Set<String> get() =
-        if (TextModel.isDecoder(inputs.map { it.name }) && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else if (takesText && reader.finds) setOf("run", "find") else if (takesText && reader.fills) setOf("run", "fill") else setOf("run")
+        if (writes && ModelText.find(homes, "tokenizer.json") != null) setOf("run", "chat", "generate") else if (!takesText && PhotoInput.takes(inputs)) setOf("run", "image") else if (takesText && reader.finds) setOf("run", "find") else if (takesText && reader.fills) setOf("run", "fill") else setOf("run")
 
-    override val inputs: List<TensorSpec> = nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
+    override val inputs: List<TensorSpec> = if (reads == null) nativeInputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
+        else listOf(TensorSpec("input_ids", listOf(1, -1), "int64"), TensorSpec("cache_position", listOf(-1), "int64"))
 
-    override val outputs: List<TensorSpec> = native.outputs.map { TensorSpec(it.name, it.shape, typeOf(it.dtype)) }
+    override val outputs: List<TensorSpec> = native.outputs.map { TensorSpec(it.name, if (reads == null) it.shape else it.shape?.map { d -> if (d == reads.toLong()) -1 else d }, typeOf(it.dtype)) }
+
+    /** Whether it writes text */
+    private val writes: Boolean get() = reads != null || TextModel.isDecoder(inputs.map { it.name }, outputs, homes)
 
     /** Whether it takes text: one input is token ids (the names its conversion recorded) */
     val takesText: Boolean get() = ModelText.takesText(inputs.map { it.name })
@@ -80,10 +105,14 @@ class NativeModel internal constructor(
     /** Reads text for it, its tokenizer opened at the first one */
     private val reader = TextReader(name, homes, { inputs }, { outputs })
 
-    /** A decoder (named inputs with a KV cache or position_ids): its generation loop, made on its first text */
+    /** A decoder: its generation loop, made on its first text */
     private val generatorOnce = lazy {
-        if (!TextModel.isDecoder(inputs.map { it.name })) null
-        else runCatching { TextModel.hub(name, this, homes) }.onFailure { logInternal("initMod: '$name' is a decoder, but ${it.message}") }.getOrNull()
+        if (!writes) null
+        else runCatching {
+            // The record says how many it keeps; without one, as many as it reads and the next
+            if (reads != null) TextSetup.hub(homes)?.let { TextModel(name, it, ProgramDecoder(ConvertedHome.read(file)?.options?.sequenceLength?.toInt() ?: (reads + 1)) { given -> answered { native.forward(*given) } }) }
+            else TextModel.hub(name, this, homes)
+        }.onFailure { logInternal("initMod: '$name' is a decoder, but ${it.message}") }.getOrNull()
     }
     private val generator: TextModel? by generatorOnce
 
@@ -93,11 +122,8 @@ class NativeModel internal constructor(
         PhotoInput.named(text, inputs)?.let { photo -> return see(photo)!!.answer }
         val input = inputs.singleOrNull()
         require(input?.type == "float32") { "$name takes ${inputs.joinToString { "${it.name} ${it.type} ${it.shape}" }}, not the numbers of a text; run(...) gives it tensors" }
-        val scores = run(ModelText.numbers(text, name)).values.first()
-        val values = when (val data = scores.data) {
-            is FloatArray -> data
-            is DoubleArray -> FloatArray(data.size) { data[it].toFloat() }
-            else -> throw IllegalStateException("$name answers ${scores.type}, not scores")
+        val values = run(ModelText.numbers(text, name)).reading { out ->
+            out.values.first().let { scores -> if (scores.isFloat) scores.floats() else throw IllegalStateException("$name answers ${scores.typeName}, not scores") }
         }
         return ModelText.classScores(values, labels)
     }
@@ -119,17 +145,17 @@ class NativeModel internal constructor(
     }
 
     /** The model's tensors for a text in ids: padded with zeros (a mask of 0) to the length it was converted for, or cut there */
-    private fun tensorsOf(text: TextIn): List<Tensor> = run(inputs.associate { spec ->
+    private fun tensorsOf(text: TextIn): Map<String, OnnxTensor> = run(inputs.associate { spec ->
         val values = text.of(spec.name) ?: throw IllegalArgumentException("$name has an input '${spec.name}' that text can't fill")
         val shape = spec.shape?.takeIf { it.size == 2 } ?: listOf(1L, values.size.toLong())
-        spec.name to Tensor(spec.name, shape, "int64", ModelText.fitted(values, shape[1].toInt()))
-    }).values.toList()
+        spec.name to tensorOf(ModelText.fitted(values, shape[1].toInt()), *shape.toLongArray())
+    })
 
-    override fun run(values: FloatArray): Map<String, Tensor> = run(mapOf(single().name to values))
+    override fun run(values: FloatArray): Map<String, OnnxTensor> = run(mapOf(single().name to values))
 
-    override fun run(values: LongArray): Map<String, Tensor> = run(mapOf(single().name to values))
+    override fun run(values: LongArray): Map<String, OnnxTensor> = run(mapOf(single().name to values))
 
-    override fun run(feeds: Map<String, Any>): Map<String, Tensor> {
+    override fun run(feeds: Map<String, Any>): Map<String, OnnxTensor> {
         val byName = if (inputs.size == 1 && feeds.size == 1 && feeds.keys.single() != inputs.single().name) mapOf(inputs.single().name to feeds.values.single()) else feeds
         val unknown = byName.keys - inputs.map { it.name }.toSet()
         require(unknown.isEmpty()) { "$name has no input ${unknown.joinToString()}; it takes ${inputs.joinToString { it.name }}" }
@@ -143,7 +169,7 @@ class NativeModel internal constructor(
                 try {
                     out.mapIndexed { i, t ->
                         val outName = outputs.getOrNull(i)?.name ?: "output_$i"
-                        outName to toTensor(outName, t)
+                        outName to toTensor(t)
                     }.toMap()
                 } finally {
                     out.forEach { it.close() }
@@ -195,7 +221,7 @@ class NativeModel internal constructor(
     /** [given] as the runtime's tensor for [spec]: its count must be the declared shape's, its type the input's */
     private fun tensorOf(spec: TensorSpec, value: RtSpec, given: Any): RtTensor {
         val (data, givenShape) = when (given) {
-            is Tensor -> given.data to given.shape
+            is OnnxTensor -> given.array() to given.shape
             else -> given to null
         }
         val size = when (data) {
@@ -207,7 +233,7 @@ class NativeModel internal constructor(
             else -> throw IllegalArgumentException("$name's ${spec.name} takes ${spec.type} values, not ${data.javaClass.simpleName}")
         }
         // A model that declares no shape takes the one it is given
-        val shape = value.shape?.toLongArray() ?: givenShape?.toLongArray() ?: longArrayOf(size.toLong())
+        val shape = value.shape?.takeIf { reads == null }?.toLongArray() ?: givenShape?.toLongArray() ?: longArrayOf(size.toLong())
         val count = shape.fold(1L) { a, b -> a * b }
         require(size.toLong() == count && (givenShape == null || givenShape == shape.toList())) {
             "$name's ${spec.name} takes $count values in the shape ${shape.toList()}, fixed when it was converted, got ${givenShape ?: size}"
@@ -248,16 +274,15 @@ class NativeModel internal constructor(
             }
         }
 
-        /** A runtime tensor copied out as the app's [Tensor] */
-        private fun toTensor(name: String, t: RtTensor): Tensor {
-            val shape = t.shape.toList()
-            return when (t.dtype) {
-                DType.FLOAT32 -> Tensor(name, shape, "float32", t.toFloatArray())
-                DType.FLOAT64 -> Tensor(name, shape, "float64", t.toDoubleArray())
-                DType.INT64 -> Tensor(name, shape, "int64", t.toLongArray())
-                DType.INT32 -> Tensor(name, shape, "int32", t.toIntArray())
-                else -> throw IllegalStateException("an output of ${t.dtype} isn't read here")
-            }
+        /** A tensor of AmieConversion's runtime copied out as ONNX Runtime's, which every model answers with */
+        private fun toTensor(t: RtTensor): OnnxTensor {
+            val bytes = t.toByteArray()
+            val own = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).rewind()
+            return OnnxTensor.createTensor(OrtSessions.env, own, t.shape, when (t.dtype) {
+                DType.FLOAT32 -> OnnxJavaType.FLOAT
+                DType.FLOAT64 -> OnnxJavaType.DOUBLE
+                else -> OnnxJavaType.valueOf(t.dtype.name)
+            })
         }
 
         /** A runtime tensor's numbers as doubles, for comparing */

@@ -1,10 +1,13 @@
-package org.example.project.components.terminal.integrations.amiePilot
+package vektor
 
 import kotlinx.serialization.json.JsonObject
 import java.io.File
+import kotlin.reflect.KProperty
 
 import org.example.project.components.terminal.window.controller.modules.ModelJob
 import org.example.project.components.terminal.window.controller.modules.ModelJobs
+import ai.onnxruntime.OnnxValue
+import ai.onnxruntime.OnnxTensor
 
 /**
  * One answer of a model. A classifier answers `label:score` lines, the score a probability, which parse into
@@ -95,6 +98,9 @@ interface ModelAnswers {
 interface InteractionModel : ModelAnswers, AutoCloseable {
     override fun close()
 
+    /** `val model by ortStatic("sentiment") { initMod("sst2") }`: the model itself, open by then; `.lazy { }` opens it at its first use */
+    operator fun getValue(thisRef: Any?, property: KProperty<*>): InteractionModel = this
+
     /** The tensors it takes: name, shape and type. Empty for a model that takes text only */
     val inputs: List<TensorSpec> get() = emptyList()
 
@@ -102,16 +108,16 @@ interface InteractionModel : ModelAnswers, AutoCloseable {
     val outputs: List<TensorSpec> get() = emptyList()
 
     /** Runs it on these floats, as its one input in the shape it declares; every output by name */
-    fun run(values: FloatArray): Map<String, Tensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
+    fun run(values: FloatArray): Map<String, OnnxTensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
 
     /** The same with longs, such as token ids */
-    fun run(values: LongArray): Map<String, Tensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
+    fun run(values: LongArray): Map<String, OnnxTensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
 
     /**
      * Runs it on one value per input name: a FloatArray, LongArray, IntArray or DoubleArray in the shape the input
-     * declares, or a [Tensor] with a shape of its own. Every output by name
+     * declares, or an [OnnxTensor] with a shape of its own ([tensorOf]). Every output by name
      */
-    fun run(feeds: Map<String, Any>): Map<String, Tensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
+    fun run(feeds: Map<String, Any>): Map<String, OnnxTensor> = throw UnsupportedOperationException("this model takes text, not tensors; run(text) asks it")
 
     /** What it gives for the photo in [file], made into its input: every output, and the lines `inference("photo.jpg")` answers; null when it takes no photo */
     fun see(file: File): Seen? = null
@@ -162,11 +168,14 @@ interface InteractionModel : ModelAnswers, AutoCloseable {
 private val emptyLongArray = LongArray(0)
 
 /** What a model gave for a photo: its [outputs] by name, and its [answer] in lines, a classifier's `label:score` */
-class Seen(val outputs: Map<String, Tensor>, val answer: List<String>)
+class Seen(val outputs: Map<String, OnnxTensor>, val answer: List<String>) : AutoCloseable {
+    override fun close() = OnnxValue.close(outputs)
+}
 
 /** What an encoder gave: its outputs by name, [hidden] the states a decoder takes, [mask] the attention mask of what went in, when there was one */
-class Encoded(val outputs: Map<String, Tensor>, val mask: LongArray? = null) {
-    val hidden: Tensor get() = outputs["last_hidden_state"] ?: outputs.values.first()
+class Encoded(val outputs: Map<String, OnnxTensor>, val mask: LongArray? = null) : AutoCloseable {
+    val hidden: OnnxTensor get() = outputs["last_hidden_state"] ?: outputs.values.first()
+    override fun close() = OnnxValue.close(outputs)
     override fun toString(): String = "Encoded(${hidden.shape.joinToString(", ", "[", "]")}${if (mask != null) ", ${mask.size} tokens" else ""})"
 }
 

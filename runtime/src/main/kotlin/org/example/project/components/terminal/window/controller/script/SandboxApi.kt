@@ -3,7 +3,7 @@ package org.example.project.components.terminal.window.controller.script
 /**
  * The script API as the editor sees it: one entry per public member of [ScriptLogger] (keep them in sync).
  * Feeds three things: the completion dropdown, the API colour in the highlighter and the prelude that
- * lets a script call `log("hi")` or `source("train.csv")` without the `amie.` prefix.
+ * lets a script call `log("hi")` or `readFile(File("train.csv"))` without the `amie.` prefix.
  */
 object SandboxApi {
 
@@ -31,7 +31,7 @@ object SandboxApi {
         /** The name that took this one's place: the dropdown leaves the entry out, and its delegate is deprecated too, so a saved script still runs */
         val deprecated: String? = null,
     ) {
-        /** Display form: `source(path: String): DataSource?` or `sessions: OrtSessions` */
+        /** Display form: `readFile(file: File): DataSource?` or `sessions: OrtSessions` */
         val signature: String
             get() = when (kind) {
                 Kind.PROPERTY -> "$name: ${short(returns ?: "Any")}"
@@ -88,9 +88,10 @@ object SandboxApi {
     private const val BLOCK = "->"
     private const val STRING = "String"
     private const val ANY = "Any?"
+    private const val FILE = "java.io.File"
     private const val PATH = "java.nio.file.Path"
     private const val LOG_LEVEL = "$PKG.LogLevel"
-    private const val INTERACTION_MODEL = "org.example.project.components.terminal.integrations.amiePilot.InteractionModel"
+    private const val INTERACTION_MODEL = "vektor.InteractionModel"
     private const val DATA_SOURCE = "$PKG.sourceFile.DataSource"
     private const val METRICS_REPORT = "$PKG.modules.MetricsReport"
     private const val BUILD_SETTINGS = "$PKG.envBuilder.BuildSettings"
@@ -99,9 +100,10 @@ object SandboxApi {
     private const val ORT_SCOPES = "$PKG.modules.OrtScopes"
     private const val SESSION_MOD = "$PKG.modules.SessionMod"
     private const val MODEL_JOB = "$PKG.modules.ModelJob"
+    private const val ORT_LATER = "$PKG.modules.OrtLater"
     private const val ORT_JOB = "$PKG.modules.OrtJob"
-    private const val PREDICTION = "org.example.project.components.terminal.integrations.amiePilot.Prediction"
-    private const val TENSOR = "org.example.project.components.terminal.integrations.amiePilot.Tensor"
+    private const val PREDICTION = "vektor.Prediction"
+    private const val TENSOR = "ai.onnxruntime.OnnxTensor"
     private const val JAR_PACKAGES = "$PKG.pluginEngine.JarPackages"
     private const val MODEL_SWARM = "$PKG.modules.ModelSwarm"
     private const val MODEL_GROUPS = "$PKG.modules.ModelGroups"
@@ -141,11 +143,28 @@ object SandboxApi {
         fn("data", "Prints any value as data lines, a list one element a line", Param("message", ANY)),
         fn("initAmie", "Named entities with the bundled BERT NER model: one tag per token (O, B-PER, I-ORG…), printed and returned; a one-off call, initMod() keeps the model open", Param("text", STRING), returns = "List<String>"),
         fn("initMod", "Opens the default interaction model", returns = INTERACTION_MODEL),
-        fn("initMod", "The session of the module modelBuilder exported to AMP/models/intents/<modelName>: the one already open on it, else a new one; one that lacks something it needs is refused, naming it. A new instance of a package jar when the name ends in .jar (local, else fetched from the Amie server or the GitHub repositories of AMP/github.json; \"github:owner/repo/x.jar[@ref]\" takes it from that repository). A fetched jar is kept only when it has a package class. A model: .predict(text) is the label, .scores(text) every label with its score, .run(text) the raw label:score lines. A package: .run(text) is every answer of its run(text), .answer(text) the first, null when none. After those, a model of AMP/models/<type>/<name> (a Hugging Face repo or a folder copied in) or a model by its path (\"/path/model.pt\"), as importModel opens it: ONNX, TorchScript or a TensorFlow SavedModel, text in with its tokenizer.json, labels from its config.json, a question answered from a text through .answer(question, about = text), an embedding model's vector through .answer(text) { v -> … }, and .answer(text, tokens = { t -> ids }) for a model without a tokenizer.json, tensors through .inputs, .outputs and .run(floatArrayOf(…)). A folder of several formats opens its ONNX, else the format its source.json names, else the first that runs here. What convertMod wrote that is no .pte runs too: an .mlpackage on CoreML (macOS), an AOTInductor .pt2 on libtorch", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("initMod", "The session of the module modelBuilder exported to AMP/models/intents/<modelName>: the one already open on it, else a new one; one that lacks something it needs is refused, naming it. A new instance of a package jar when the name ends in .jar (local, else fetched from the Amie server or the GitHub repositories of AMP/github.json; \"github:owner/repo/x.jar[@ref]\" takes it from that repository). A fetched jar is kept only when it has a package class. A model: .predict(text) is the label, .scores(text) every label with its score, .run(text) the raw label:score lines. A package: .run(text) is every answer of its run(text), .answer(text) the first, null when none. After those, a model of AMP/models/<type>/<name> (a Hugging Face repo or a folder copied in) or, as initMod(File(\"/path/model.pt\")), a model file: ONNX, TorchScript or a TensorFlow SavedModel, text in with its tokenizer.json, labels from its config.json, a question answered from a text through .answer(question, about = text), an embedding model's vector through .answer(text) { v -> … }, and .answer(text, tokens = { t -> ids }) for a model without a tokenizer.json, tensors through .inputs, .outputs and .run(floatArrayOf(…)). A folder of several formats opens its ONNX, else the format its source.json names, else the first that runs here. What convertMod wrote that is no .pte runs too: an .mlpackage on CoreML (macOS), an AOTInductor .pt2 on libtorch", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("initMod", "The same for a model file or folder: initMod(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
+        fn("openMod", "The model as initMod opens it, without its tests: it reads the mark in AMP/models/checks.json and opens only what is marked as checked. One never checked, failed, or changed since is refused: initMod checks it and marks it", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("openMod", "The same for a model file or folder: openMod(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
         fn("initModOptim", "The model on ExecuTorch when it can be (an 8-bit ONNX stays on ONNX Runtime, which runs it many times faster): AmieConversion digests it (ONNX IR and opset, inputs, outputs, operators), its rules plan the route, and it is converted (ONNX -> .pt2 -> .pte + .ptd, a .pt2 -> .pte + .ptd, a .pte as it is; kept in AMP/models/ptdPte/<name> and converted again only when its source really changed) or, for ONNX they rule out, opened on ONNX Runtime as initMod does, saying why. The first open checks it against its source and as initMod checks hers. It answers as initMod's models do, text in with its tokenizer; its shapes are fixed by the conversion (inputShape for the first input, else batch 1 and sequenceLength tokens). backend \"xnnpack\" or \"portable\", dtype \"float32\", \"float16\" or \"bfloat16\"",
             Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("convertMod", "A model converted by hand with AmieConversion to \"pt2\" (ExportedProgram), \"pte\" (ExecuTorch + .ptd), \"mlpackage\" (CoreML) or \"aoti\" (AOTInductor), written to output (a file or folder) or kept in AMP/models/<type>/<name> (converted again only when its source really changed, every change in AMP/models/changes.log), and checked: .path, .files",
-            Param("what", STRING), Param("to", STRING), Param("output", "kotlin.String?", "null"), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = "org.example.project.components.terminal.conversion.ConvertedModel"),
+        fn("initModOptim", "The same for a model file or folder: initModOptim(File(\"model.onnx\"))",
+            Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
+        fn("openModOptim", "What initModOptim made of the model with the same options, opened without the digest, the conversion and the tests; refused when AMP/models/checks.json doesn't mark it as checked, or it has changed since",
+            Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
+        fn("openModOptim", "The same for a model file or folder: openModOptim(File(\"model.onnx\"))",
+            Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
+        fn("initModForce", "The model as initMod opens it with no check at all: no test and no look at AMP/models/checks.json, so also one that failed there or whose test crashed. For a model you know is fine; it asks nothing and marks nothing", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("initModForce", "The same for a model file or folder: initModForce(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
+        fn("initModOptimForce", "initModOptim with no check at all: the program is neither compared with its source nor tested, and one that failed before is made again and opened; it marks nothing",
+            Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
+        fn("initModOptimForce", "The same for a model file or folder: initModOptimForce(File(\"model.onnx\"))",
+            Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
+        fn("convertMod", "A model (ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand with AmieConversion to vektor.convert.PT2 (ExportedProgram), PTE (ExecuTorch + .ptd), MLPACKAGE (CoreML) or AOTI (AOTInductor), written to output (a file or folder) or kept in AMP/models/<type>/<name> (converted again only when its source really changed, every change in AMP/models/changes.log), and checked: .file, .files",
+            Param("what", STRING), Param("to", "vektor.convert"), Param("output", "$FILE?", "null"), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = "org.example.project.components.terminal.conversion.ConvertedModel"),
+        fn("convertMod", "The same for a model file: convertMod(File(\"ok.onnx\"), vektor.convert.PTE, output = File(\"out\"))",
+            Param("what", FILE), Param("to", "vektor.convert"), Param("output", "$FILE?", "null"), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = "org.example.project.components.terminal.conversion.ConvertedModel"),
         fn("sessionMod", "A model to ask and nothing more: a snapshot of the head it has now. .predict(text), .scores(text), .run(text), .answer(text), .predictions(text), .version, .labels. It trains nothing, changes nothing, needs no session of the model and stays on its head when the model is trained again; it goes when the run ends, or with .close(). val m by sessionMod(\"name\") works too", Param("modelName", STRING), returns = SESSION_MOD),
         fn("sessionMod", "The same for one block, the model's functions at hand: sessionMod(\"name\") { predict(\"text\") }. It goes when the block ends; returns the block's value",
             Param("modelName", STRING), Param("block", "$SESSION_MOD.() -> T"), returns = "T", typeParams = listOf("T")),
@@ -155,29 +174,32 @@ object SandboxApi {
         prop("packages", JAR_PACKAGES, "Package jar sessions: packages.available(), packages.fetch(\"x.jar\"), packages.print(), packages.closeAll(); packages.github() the jars of the GitHub repositories in AMP/github.json (packages.github(\"owner/repo\") one repository), packages.check(\"x.jar\") whether a jar has a package class (no code of it runs); packages.meta(\"x.jar\") what the jar says it needs (config files, env, Java, tests); packages.config(\"x.jar\") the keys and values of its config files, packages.setConfig(\"x.jar\", \"key\" to \"value\") sets keys in the file that has them; packages.test(\"x.jar\") runs the tests it declares on a fresh session and prints the report"),
         fn("group", "The swarm of a model group of the env, the models asked together: .predict(text) the best label across them, .scores(text) each label's best score, .each(text) every model's label, .vote(text) the label most models give, .ask(text) every raw answer, .combined(text) each model's labels with the merge and the vote from one asking, .close()", Param("name", STRING), returns = MODEL_SWARM),
         prop("groups", MODEL_GROUPS, "The model groups of the envs: groups.print(), groups.names(), groups.create(\"name\", listOf(\"a\", \"b\")), groups.add(\"name\", \"model\"), groups.remove(\"name\", \"model\"), groups.delete(\"name\"), groups.closeAll()"),
-        fn("huggingFace", "A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or huggingface.co address; returns the name, so initMod(huggingFace(\"owner/repo\")) opens it. The first call downloads the file the Models page would pick (a plain model.onnx when there is one) with its config and tokenizer files; later calls find the folder and ask nothing. name is the folder's name, blank for the repo's last part; a private or gated repo needs HF_TOKEN in the app's environment", Param("repo", STRING), Param("name", STRING, "\"\""), returns = STRING),
-        prop("huggingFace", HUGGING_FACE, "The Hugging Face Hub searched for models initMod opens: huggingFace.search(\"bert\", format = \"onnx\") the repo ids, the most downloaded first, each printed with its task, downloads and formats; format is onnx, torchscript, tensorflow, tflite or all (the default), limit how many (20), task a Hugging Face task such as text-to-speech or text-classification (or a word for it: tts, ner, embeddings) or any (the default). An id goes on to huggingFace(\"…\")"),
+        fn("importFromHub", "A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or huggingface.co address; returns the name, so initMod(importFromHub(\"owner/repo\")) opens it. The first call downloads the file the Models page would pick (a plain model.onnx when there is one) with its config and tokenizer files; later calls find the folder and ask nothing. name is the folder's name, blank for the repo's last part; a private or gated repo needs HF_TOKEN in the app's environment", Param("repo", STRING), Param("name", STRING, "\"\""), returns = STRING),
+        fn("importFromHub", "The models a JSON file describes, each imported by its repo and name: {\"models\": [{\"repo\": \"owner/name\", \"name\": \"mine\"}, \"owner/other\"]}; returns their names in the file's order. Those that can't be had are named in the exception, once the rest are in", Param("models", "java.io.File"), returns = "List<String>"),
+        prop("huggingFace", HUGGING_FACE, "The Hugging Face Hub searched for models initMod opens: huggingFace.search(\"bert\", format = \"onnx\") the repo ids, the most downloaded first, each printed with its task, downloads and formats; format is onnx, torchscript, tensorflow, tflite or all (the default), limit how many (20), task a Hugging Face task such as text-to-speech or text-classification (or a word for it: tts, ner, embeddings) or any (the default). An id goes on to importFromHub(\"…\")"),
         fn("saveState", "Stores a JSON text as the saved state <name> on this machine (AMP/states/<name>.json)", Param("name", STRING), Param("json", STRING)),
         fn("loadState", "The JSON text of the saved state <name>, null when there is none", Param("name", STRING), returns = "String?"),
         fn("listStates", "Names of the saved states on this machine", returns = "List<String>"),
-        fn("importModelOnnx", "A fixed ONNX model with initMod's interface; its session is managed by sessions", Param("it", PATH), returns = "$INTERACTION_MODEL?"),
-        fn("importModelOnnx", "A fixed ONNX model with initMod's interface, by file path", Param("path", STRING), returns = "$INTERACTION_MODEL?"),
-        fn("importModel", "Any model by its path with initMod's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a TensorFlow SavedModel folder, or a folder holding one such as a Hugging Face repo. Text in when a tokenizer.json is next to it, labels from its config.json, tensors through .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)) and .run(mapOf(\"name\" to values)). PyTorch's and TensorFlow's natives are downloaded on first use. TFLite, frozen graphs and weights alone are refused with what would work: an error line and null", Param("path", PATH), returns = "$INTERACTION_MODEL?"),
-        fn("importModel", "Any model by its path with initMod's interface: ONNX, TorchScript, a TensorFlow SavedModel or a folder holding one; an error line and null when it can't be opened", Param("path", STRING), returns = "$INTERACTION_MODEL?"),
+        fn("importModelOnnx", "A fixed ONNX model with initMod's interface; its session is managed by sessions", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
+        fn("importModel", "Any model file or folder with initMod's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a TensorFlow SavedModel folder, or a folder holding one such as a Hugging Face repo. Text in when a tokenizer.json is next to it, labels from its config.json, tensors through .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)) and .run(mapOf(\"name\" to values)). PyTorch's and TensorFlow's natives are downloaded on first use. TFLite, frozen graphs and weights alone are refused with what would work: an error line and null", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
         prop("sessions", ORT_SESSIONS, "Global ORT sessions: sessions.print(), sessions.cancel(\"name\"), sessions.cancelAll()"),
         fn("ortSessions", "Reads every open ORT session: inputs, outputs, runs and whether it is busy", returns = "List<String>"),
         fn("quietly", "Runs the block without the console line each model answer writes, for asking a model thousands of times to measure it; the script's own log lines show as always. Returns the block's value",
             Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
         fn("ortClosable", "What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a handle kept past it fails as closed. A template started in the block works inside it and ends with it, and what it opened closes too. A session open before the block is used and left open. Returns the block's value",
             Param("name", STRING, "\"closable\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortAsync", "ortClosable run in the background: the block runs on a thread of its own and the call returns a job at once. What the block opens is closed when it ends, however it ends, and a template started in it ends with it. The job ends with the script, however that ends, and with an ortClosable block around the call: .await() is the block's value and rethrows its failure, .await(millis) waits that long at most (null if it hasn't ended), .done, .state, .cancel()",
+        fn("ortClosable", "ortClosable by delegation, its block run at the first use, once: nothing opens for a value that is never used. val label by ortClosable(\"one\").lazy { initMod(\"sst2\").predict(text) }", Param("name", STRING, "\"closable\""), returns = ORT_LATER),
+        fn("ortAsync", "ortClosable run in the background: the block runs on a thread of its own and the call returns a job at once. What the block opens is closed when it ends, however it ends, and a template started in it ends with it. The job ends with the script, however that ends, and with an ortClosable block around the call: .await() is the block's value and rethrows its failure, .await(millis) waits that long at most (null if it hasn't ended), .done, .state, .cancel(). By delegation, val label by ortAsync(\"label\") { ... }, reading label waits for the value",
             Param("name", STRING, "\"async\""), Param("block", "() -> T"), returns = "$ORT_JOB<T>", typeParams = listOf("T")),
-        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value",
+        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value; a model also by delegation, open at that line: val model by ortStatic(\"sentiment\") { initMod(\"sst2\") }",
             Param("name", STRING, "\"static\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
+        fn("ortStatic", "ortStatic by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortStatic(\"sentiment\").lazy { initMod(\"sst2\") }", Param("name", STRING, "\"static\""), returns = ORT_LATER),
         fn("ortRequired", "Kept like ortStatic while an open model outside the required scopes needs what it holds (a group over a model opened in the block, say); other sessions, such as a package, neither keep nor free it. Once no model needs it, it is freed and the block opens it again when next run; a model asked after what it needs is gone fails with an error naming it. Returns the block's value",
             Param("name", STRING, "\"required\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
+        fn("ortRequired", "ortRequired by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortRequired(\"shared\").lazy { initMod(\"sst2\") }", Param("name", STRING, "\"required\""), returns = ORT_LATER),
         fn("ortLimited", "Kept like ortStatic, at most max sessions under the name: when one more is opened the oldest is closed first. Returns the block's value",
             Param("name", STRING), Param("max", "Int"), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
+        fn("ortLimited", "ortLimited by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortLimited(\"three\", 3).lazy { initMod(\"sst2\") }", Param("name", STRING), Param("max", "Int"), returns = ORT_LATER),
         fn("ortForever", "The name ortStatic had before: a saved script still runs, and the console says the new name",
             Param("name", STRING, "\"static\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T"), deprecated = "ortStatic"),
         prop("ortScopes", ORT_SCOPES, "What the static, timed and limited blocks keep: ortScopes.print(), ortScopes.free(\"name\") closes what one holds, ortScopes.freeAll() what all of them hold; both return how many were closed"),
@@ -214,10 +236,10 @@ object SandboxApi {
         fn("implementation", "Gradle-style dependency \"group:module:version\" or a jar file name, sourced before the script compiles", Param("notation", STRING)),
         fn("internalEnv", "Prints the env being sourced, what this run sourced and everything in it; returns its packages", returns = "List<String>"),
         fn("sourceFile", "Rows of the file keyed by row index with their count; a named column keeps only that cell per row",
-            Param("it", STRING), Param("column", STRING, "\"\""), returns = "Pair<Int, Map<Int, List<String>>>"),
-        fn("source", "Labeled data file with its text/label columns inferred; log(it) or it.info() lays it out as pandas' df.info() does, no !! needed", Param("path", STRING), returns = "$DATA_SOURCE?"),
-        fn("logInfo", "Logs a data file as pandas' df.info() lays it out: logInfo(source(\"x.csv\")), the same as log(source(\"x.csv\"))", Param("source", "$DATA_SOURCE?")),
-        fn("relate", "Gives the model a test file to validate on after training on train", Param("train", "$DATA_SOURCE?"), Param("test", STRING), returns = "$DATA_SOURCE?"),
+            Param("file", FILE), Param("column", STRING, "\"\""), returns = "Pair<Int, Map<Int, List<String>>>"),
+        fn("readFile", "Labeled data file with its text/label columns inferred; log(it) or it.info() lays it out as pandas' df.info() does, no !! needed", Param("file", FILE), returns = "$DATA_SOURCE?"),
+        fn("logInfo", "Logs a data file as pandas' df.info() lays it out: logInfo(readFile(File(\"x.csv\"))), the same as log(readFile(File(\"x.csv\")))", Param("source", "$DATA_SOURCE?")),
+        fn("relate", "Gives the model a test file to validate on after training on train", Param("train", "$DATA_SOURCE?"), Param("test", FILE), returns = "$DATA_SOURCE?"),
         fn("modelBuilder", "Preprocesses the data, trains the candidate heads, keeps the best and exports it to AMP/models/intents/<modelName>",
             Param("modelName", STRING), Param("data", "$DATA_SOURCE?"), returns = MODEL_INTERFACE),
         fn("modelBuilder", "The same build with your own options: buildOptions(candidates = listOf(architecture(...)), pickBy, preprocess, validationFraction)",
@@ -240,9 +262,9 @@ object SandboxApi {
         fn("versions", "The model's versions, the current one first, then the earlier heads kept in versions/ (the ten newest)", Param("modelName", STRING), returns = "List<$VERSION>"),
         fn("rollback", "Makes an earlier version the model again, as a new version (a rollback can be undone); true when it did", Param("modelName", STRING), Param("version", "Int"), returns = "Boolean"),
         fn("textsToLabel", "The texts the model is least sure about (a csv's text column, a text file's lines, else what it was asked over HTTP), written with its guess to AMP/<modelName>-to-label.csv; returns the file. diverse = true picks texts unlike each other among its closest calls",
-            Param("modelName", STRING), Param("path", "String?", "null"), Param("limit", "Int", "50"), Param("diverse", "Boolean", "false"), returns = "String?"),
-        fn("teach", "A text the model answers wrongly with the label it should give, written labeled at the top of its queue (AMP/<modelName>-to-label.csv) for the next fineTune on it; returns the queue's path, null when it isn't written (a model that keeps no texts has no queue)",
-            Param("modelName", STRING), Param("text", STRING), Param("label", STRING), returns = "String?"),
+            Param("modelName", STRING), Param("file", "$FILE?", "null"), Param("limit", "Int", "50"), Param("diverse", "Boolean", "false"), returns = "$FILE?"),
+        fn("teach", "A text the model answers wrongly with the label it should give, written labeled at the top of its queue (AMP/<modelName>-to-label.csv) for the next fineTune on it; returns the queue's file, null when it isn't written (a model that keeps no texts has no queue)",
+            Param("modelName", STRING), Param("text", STRING), Param("label", STRING), returns = "$FILE?"),
         fn("queue", "The rows of the model's queue in order, labeled or not, with what the model answered: .text, .label (empty while unlabeled), .labeled, .guess, .score, .runnerUp; printed as a table",
             Param("modelName", STRING), returns = "List<$QUEUE_ROW>"),
         fn("planFineTune", "What a fine-tune on the data (without it, the labeled rows of the model's queue) would do, in the words of the Models page's plan strip; nothing is trained. .ok says whether fineTune would start; .rows, .newLabels, .tooFew, .nearMisses, .replayRows, .problems",
@@ -253,16 +275,20 @@ object SandboxApi {
         fn("checkData", "Runs the preprocessor without training: what it would clean, drop and refuse, and whether a build could start", Param("data", "Any?"), returns = "Boolean"),
         fn("importPlugin", "Runs a plugin jar's static run() or main; a missing jar or a failure is one Error line, never an exception", Param("plugin", STRING)),
         fn("shell", "Runs a command through your login shell and waits for it; the console shows it and what it prints at the internal level, stderr as error lines. A non-zero exit is no exception: .ok, .exit, .out, .err, .lines, .timedOut, .cancelled. dir is where it runs (your home folder unless given, ~/ works), timeoutSeconds 0 means no limit",
-            Param("command", STRING), Param("dir", "String?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
+            Param("command", STRING), Param("dir", "$FILE?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
         fn("shellScript", "Runs a script file (~/ works) with its arguments passed one by one, never joined into a command line: directly when it is executable, through your shell otherwise. Returns what shell returns",
-            Param("path", STRING), Param("args", "List<String>", "emptyList()"), Param("dir", "String?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
-        fn("exportJvm", "Exports a script as a bundle that runs without the app, as Export… does: main.kts, a template's name or id, or a file, into a new or empty folder (the first free one under ~/amie-bundles when empty). What can't be included stops it unless anyway = true; planOnly only says what would go in; compiled = false carries the text and the compiler. Returns the bundle's folder, null when nothing was written",
-            Param("script", STRING, "\"main.kts\""), Param("to", STRING, "\"\""), Param("anyway", "Boolean", "false"), Param("planOnly", "Boolean", "false"), Param("compiled", "Boolean", "true"), returns = "String?"),
+            Param("file", FILE), Param("args", "List<String>", "emptyList()"), Param("dir", "$FILE?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
+        fn("exportJvm", "Exports a script as a bundle that runs without the app, as Export… does: main.kts, a template's name or id, or a File, into a new or empty folder (the first free one under ~/amie-bundles when none is given). What can't be included stops it unless anyway = true; planOnly only says what would go in; compiled = false carries the text and the compiler. Returns the bundle's folder, null when nothing was written",
+            Param("script", STRING, "\"main.kts\""), Param("to", "$FILE?", "null"), Param("anyway", "Boolean", "false"), Param("planOnly", "Boolean", "false"), Param("compiled", "Boolean", "true"), returns = "$FILE?"),
+        fn("exportJvm", "The same for a script file",
+            Param("script", FILE), Param("to", "$FILE?", "null"), Param("anyway", "Boolean", "false"), Param("planOnly", "Boolean", "false"), Param("compiled", "Boolean", "true"), returns = "$FILE?"),
         fn("serve", "Serves the model over HTTP like the Models page's Listen; null keeps serving.json's host/port/path/methods/min score. Under minScore it abstains, answering fallbackLabel or no label. Returns the predict URL, null when it could not start",
             Param("modelName", STRING), Param("port", "Int?", "null"), Param("host", "String?", "null"), Param("path", "String?", "null"), Param("methods", "List<String>?", "null"),
             Param("minScore", "Double?", "null"), Param("fallbackLabel", "String?", "null"), returns = "String?"),
         fn("adapter", "One local address for whichever model answers now: .url takes POST {text}, {image: base64}, {audio: base64}, {inputs} or a file's bytes and gives the model what it takes. .use(\"other\") changes the model while it answers, .use(model) takes one that is open, keep = true leaves the one before in memory; .model, .takes, .loaded, .close()",
             Param("name", STRING), Param("modelName", STRING), Param("port", "Int?", "null"), Param("optim", "Boolean", "false"), Param("path", "String?", "null"), Param("fields", "Map<String, String>", "emptyMap()"), returns = "Adapter"),
+        fn("adapter", "The same with a model file or folder behind it",
+            Param("name", STRING), Param("model", FILE), Param("port", "Int?", "null"), Param("optim", "Boolean", "false"), Param("path", "String?", "null"), Param("fields", "Map<String, String>", "emptyMap()"), returns = "Adapter"),
         fn("stopServing", "Stops serving the model and remembers it", Param("modelName", STRING)),
         fn("servingUrl", "The predict URL of a model being served now, null when it is not", Param("modelName", STRING), returns = "String?"),
         fn("accessLog", "The last requests its listener answered (AMP/models/intents/<name>/access.log), printed: time, id, client, method, path, status, ms, bytes, outcome", Param("modelName", STRING), Param("last", "Int", "20"), returns = "List<String>"),
@@ -298,11 +324,11 @@ object SandboxApi {
 
     /** What initMod("name") gives: the answers, the tensors of a model from a file, and the session's close */
     val sessionEntries: List<Entry> = answerEntries + listOf(
-        memberProp("inputs", "List<org.example.project.components.terminal.integrations.amiePilot.TensorSpec>", "The tensors a model from a file takes: name, shape (-1 open) and type; empty for a model that takes text only"),
-        memberProp("outputs", "List<org.example.project.components.terminal.integrations.amiePilot.TensorSpec>", "The tensors it gives; a TorchScript model knows them after its first run"),
+        memberProp("inputs", "List<vektor.TensorSpec>", "The tensors a model from a file takes: name, shape (-1 open) and type; empty for a model that takes text only"),
+        memberProp("outputs", "List<vektor.TensorSpec>", "The tensors it gives; a TorchScript model knows them after its first run"),
         member("run", "A model from a file run on floats as its one input, in the shape it declares: every output by name", Param("values", "FloatArray"), returns = "Map<String, $TENSOR>"),
         member("run", "The same on longs, such as token ids", Param("values", "LongArray"), returns = "Map<String, $TENSOR>"),
-        member("run", "One value per input name: an array in the shape the input declares, or Tensor.of(values, shape)", Param("feeds", "Map<String, Any>"), returns = "Map<String, $TENSOR>"),
+        member("run", "One value per input name: an array in the shape the input declares, or tensorOf(values, shape)", Param("feeds", "Map<String, Any>"), returns = "Map<String, $TENSOR>"),
         member("close", "Closes the session; the next initMod opens a new one"),
     )
 

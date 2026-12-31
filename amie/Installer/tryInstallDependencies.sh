@@ -76,21 +76,20 @@ handleMissingBinaryWindows() {
 
 #tryInstalls aren't located in the
 tryInstall() {
-  (cd "BASE_PATH/rust" && cargo build --release)
-  local rustBuildStatus=$?
-
-  if [[ $rustBuildStatus -ne 0 ]]; then
-    consoleLog -S "ERROR" "Couldn't install with cargo build --release"
+  # libaoti_ffi, C++ on LibTorch
+  if ! (cmake -S "BASE_PATH/cpp" -B "BASE_PATH/cpp/build" -DCMAKE_PREFIX_PATH="$LIBTORCH" && cmake --build "BASE_PATH/cpp/build"); then
+    consoleLog -S "ERROR" "Couldn't build libaoti_ffi with cmake"
+    return 1
   fi
 
-  consoleLog -S "Rust build okay"
+  consoleLog -S "C++ build okay"
 }
 
 ###This is kinda like the run() step
 run() {
   codebase_resources="BASE_PATH/kotlin/src/main/resources/native/$platform"
   mkdir -p "$resources"
-  cp "$here/rust/target/release/$lib" "$resources/$lib"
+  cp "$here/cpp/build/$lib" "$resources/$lib"
 
   cd "$here/kotlin"
 

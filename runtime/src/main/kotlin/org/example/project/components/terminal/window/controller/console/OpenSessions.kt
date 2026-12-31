@@ -1,8 +1,11 @@
 package org.example.project.components.terminal.window.controller.console
 
+import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.NativeSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.DjlSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import org.example.project.components.terminal.window.controller.models.KIND_ASYNC
 import org.example.project.components.terminal.window.controller.models.KIND_GROUP
 import org.example.project.components.terminal.window.controller.models.KIND_IMPORTED
@@ -22,6 +25,7 @@ import org.example.project.components.terminal.window.controller.modules.SharedM
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
 import org.example.project.components.terminal.window.controller.script.TemplateRuns
+import java.io.File
 
 /*
  * Every open session and the way to end it, with no window: what the app's Sessions tab and console list, and what the
@@ -42,11 +46,11 @@ internal fun openSessions(): List<SessionInfo> =
     } + JarPackages.open.map { s ->
         SessionInfo("package:${s.id}", s.shownName, s.id, if (s.speechModel == null) KIND_PACKAGE else KIND_SPEECH, s.running > 0, s.runs, s.openedAt, s.log.lines, true, OrtScopes.scopeOf(s), handle = s) { JarPackages.close(s.id) }
     } + OrtSessions.all.filter { !it.name.startsWith("module:") }.map { s ->
-        SessionInfo("ort:${s.id}", s.name, s.id, KIND_ONNX, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOfOrt(s), handle = s) { OrtSessions.cancel(s.id.toString()) }
+        SessionInfo("ort:${s.id}", shownOrt(s), s.id, KIND_ONNX, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOfOrt(s), handle = s, model = modelOf(File(s.path))) { OrtSessions.cancel(s.id.toString()) }
     } + DjlSessions.all.map { s ->
-        SessionInfo("djl:${s.id}", "${s.name} (${s.engine})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s) { DjlSessions.close(s.id) }
+        SessionInfo("djl:${s.id}", "${s.name} (${s.engine})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s, model = s.name) { DjlSessions.close(s.id) }
     } + NativeSessions.all.map { s ->
-        SessionInfo("native:${s.id}", "${s.name} (${s.runtime})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s) { NativeSessions.close(s.id) }
+        SessionInfo("native:${s.id}", "${s.name} (${s.runtime})", s.id, KIND_IMPORTED, s.running > 0, s.runs, s.openedAt, emptyList(), false, OrtScopes.scopeOf(s), handle = s, model = modelOf(s.source?.file ?: s.file)) { NativeSessions.close(s.id) }
     } + ModelGroups.openSwarms.map { s ->
         SessionInfo("group:${s.id}", s.group.name, s.id, KIND_GROUP, s.running > 0, s.runs, s.openedAt, s.log.lines, true, OrtScopes.scopeOf(s), handle = s) { ModelGroups.closeSwarm(s.id) }
     } + TemplateRuns.active.map { r ->
@@ -54,6 +58,20 @@ internal fun openSessions(): List<SessionInfo> =
     } + jobSessions() + OrtJobs.active.map { j ->
         SessionInfo("async:${j.id}", j.name, j.id, KIND_ASYNC, true, 0, j.startedAt, emptyList(), false, "Running") { j.cancel() }
     }
+
+/**
+ * The name initMod knows the model of [file] by: its folder's in AMP/models, whatever the file in it is called; outside
+ * AMP what the file goes by
+ */
+internal fun modelOf(file: File): String {
+    val path = file.absoluteFile.normalize()
+    val folder = ModelFolders.amp.folderList.map { it.absoluteFile.normalize() }.firstOrNull { path.startsWith(it) && path != it }
+    return folder?.let { path.relativeTo(it).invariantSeparatorsPath.substringBefore('/').removeSuffix(".onnx") } ?: ModelText.shownName(file)
+}
+
+/** `onnx:sst2` for a session named after a file that says nothing (`onnx:model`), else its own name */
+private fun shownOrt(session: ManagedSession): String =
+    if (session.name.startsWith("onnx:model")) "onnx:" + modelOf(File(session.path)) else session.name
 
 /** What a job's row says where another says the scope that holds it */
 internal val jobStates = setOf("Queued", "Running")
@@ -72,5 +90,6 @@ internal fun terminateAllSessions() {
     JarPackages.closeAll()
     OrtSessions.cancelAll()
     DjlSessions.closeAll()
+    NativeSessions.closeAll()
     TemplateRuns.cancelAll()
 }

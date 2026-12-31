@@ -1,14 +1,21 @@
 package vektor;
 
 import org.example.project.components.terminal.initMod.JavaFixtures;
+import ai.onnxruntime.OnnxTensor;
 import org.amie.api.VInterp;
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
+import vektor.InteractionModel;
 import org.junit.Test;
+
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static vektor.Vektor.withInterpreter;
+import static vektor.Tensors.floats;
+import static vektor.Tensors.getShape;
+import static vektor.Tensors.tensorOf;
+import static vektor.vektor.withInterpreter;
 
 /** withInterpreter as a Java program calls it: the block first, the interpreter's options after it */
 public class WithInterpreterJavaTest {
@@ -24,10 +31,30 @@ public class WithInterpreterJavaTest {
     @Test
     public void theOtherCallsAreStaticMethods() throws Exception {
         JavaFixtures.model("wi-java-open");
-        try (InteractionModel model = Vektor.open("wi-java-open", "--threads", "2")) {
+        try (InteractionModel model = vektor.initMod("wi-java-open", "--threads", "2")) {
             assertTrue(JavaFixtures.getLabels().contains(model.predict("0.1 0.2 0.3 0.4")));
-            assertFalse(Vektor.sessions().isEmpty());
+            assertFalse(vektor.sessions().isEmpty());
         }
-        assertEquals(VInterp.amp(), Vektor.amp());
+        assertEquals(VInterp.amp(), vektor.amp());
+    }
+
+    @Test
+    public void tensorsAreOnnxRuntimesOwn() throws Exception {
+        JavaFixtures.model("wi-java-tensor");
+        Map<String, OnnxTensor> out;
+        try (InteractionModel model = vektor.initMod("wi-java-tensor"); OnnxTensor in = tensorOf(new float[]{0.1f, 0.2f, 0.3f, 0.4f}, 1, 4)) {
+            out = model.run(Map.of("input", in));
+            assertEquals("the input stays the caller's", 0.1f, floats(in)[0], 0f);
+        }
+        OnnxTensor scores = out.values().iterator().next();
+        assertEquals("read after its model is closed", JavaFixtures.getLabels().size(), floats(scores).length);
+        assertEquals(List.of(1L, (long) JavaFixtures.getLabels().size()), getShape(scores));
+    }
+
+    @Test
+    public void convertModTakesTheEnum() {
+        var refused = org.junit.Assert.assertThrows(IllegalArgumentException.class, () -> withInterpreter(amie ->
+                amie.convertMod("nothing-of-that-name", convert.PTE, null, null, "xnnpack", "float32", 128)));
+        assertTrue(refused.getMessage(), refused.getMessage().contains("no model of that name"));
     }
 }

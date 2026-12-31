@@ -9,7 +9,8 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import ai.onnxruntime.OnnxTensor
+import vektor.tensorOf
 
 /** A photo's red, green and blue, 0 to 255, row by row, resized as Pillow resizes: the models learned from photos made that way */
 internal class Photo(val height: Int, val width: Int, private val rgb: FloatArray) {
@@ -80,7 +81,7 @@ internal class Photo(val height: Int, val width: Int, private val rgb: FloatArra
     fun turned(): Photo = Photo(height, width, FloatArray(rgb.size) { rgb[when (it % 3) { 0 -> it + 2; 2 -> it - 2; else -> it }] })
 
     /** One image of [channels] (1 its brightness, 3, or 4 with an opaque alpha) on [axis], each value made by [value] from 0 to 255 and its channel */
-    fun tensor(channels: Int, axis: Int, value: (Double, Int) -> Float): Tensor {
+    fun tensor(channels: Int, axis: Int, value: (Double, Int) -> Float): OnnxTensor {
         require(channels == 1 || channels == 3 || channels == 4) { "a photo has 1, 3 or 4 channels, the model takes $channels" }
         val out = FloatArray(channels * height * width)
         for (i in 0 until height * width) for (c in 0 until channels) {
@@ -93,7 +94,7 @@ internal class Photo(val height: Int, val width: Int, private val rgb: FloatArra
         }
         val h = height.toLong()
         val w = width.toLong()
-        return if (axis == 1) Tensor.of(out, 1, channels.toLong(), h, w) else Tensor.of(out, 1, h, w, channels.toLong())
+        return if (axis == 1) tensorOf(out, 1, channels.toLong(), h, w) else tensorOf(out, 1, h, w, channels.toLong())
     }
 
     companion object {

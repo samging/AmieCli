@@ -3,7 +3,7 @@ package org.amie.api
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.example.project.amp.AmpFolder
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.ResponseDto
 import org.example.project.components.terminal.window.controller.console.LiveSessions
 import org.example.project.components.terminal.window.controller.console.headlessConsole
@@ -21,7 +21,7 @@ import java.util.function.Consumer
 
 /**
  * A block of a program that asks amie, for Java: it is given the interpreter's whole API, the [ScriptLogger] a
- * main.kts calls (initMod, initModOptim, sessionMod, group, huggingFace, ortClosable, modelBuilder, serve, ...)
+ * main.kts calls (initMod, initModOptim, sessionMod, group, importFromHub, ortClosable, modelBuilder, serve, ...)
  */
 fun interface AmieBlock<T> {
     @Throws(Exception::class)
@@ -44,15 +44,15 @@ fun interface AmieBlock<T> {
  * `vektor session terminate <pid>#<id>` closes one in it.
  *
  * ```java
- * import org.example.project.components.terminal.integrations.amiePilot.InteractionModel;
- * import vektor.Vektor;
+ * import vektor.InteractionModel;
+ * import vektor.vektor;
  *
- * Vektor.useAmp(new File("/path/to/AMP"));       // optional, before anything else: the app's AMP folder otherwise
- * String name = Vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
- * try (InteractionModel m = Vektor.open(name)) {
+ * vektor.useAmp(new File("/path/to/AMP"));       // optional, before anything else: the app's AMP folder otherwise
+ * String name = vektor.importFromHub("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+ * try (InteractionModel m = vektor.initMod(name)) {
  *     System.out.println(m.predict("I love it"));   // POSITIVE
  * }
- * String label = withInterpreter(amie -> amie.initMod("sst2").predict("I love it"));   // import static vektor.Vektor.withInterpreter
+ * String label = withInterpreter(amie -> amie.initMod("sst2").predict("I love it"));   // import static vektor.vektor.withInterpreter
  * ```
  */
 object VInterp {
@@ -64,7 +64,7 @@ object VInterp {
         SandboxLogger(ScriptEnvironments.open(DEFAULT_ENV), null, CoroutineScope(Dispatchers.IO))
     }
 
-    /** Uses [folder] as the AMP folder. Only before the first [amp], [open], [openOptim] or [importFromHub]: one per process */
+    /** Uses [folder] as the AMP folder. Only before the first [amp], [initMod], [openMod] or [importFromHub]: one per process */
     @JvmStatic
     @Synchronized
     fun useAmp(folder: File) {
@@ -99,22 +99,73 @@ object VInterp {
             ?.parentFile?.takeIf { home -> listOf("bin/vektor", "bin/amie").any { File(home, it).isFile } }
     }
 
-    /** The model [name] names (in AMP/models, or an ONNX, .pt2 or .pte file by its path) as a script's initMod opens it */
+    /** The model [name] names (in AMP/models, or an ONNX, .pt2 or .pte file by its path) as a script's initMod opens it: tested the first time, then marked as checked */
     @JvmStatic
-    fun open(name: String): InteractionModel = script.initMod(name)
+    fun initMod(name: String): InteractionModel = script.initMod(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initMod(model: File): InteractionModel = script.initMod(model)
+
+    /** The same without the tests: only a model marked as checked, any other is refused. A script's openMod */
+    @JvmStatic
+    fun openMod(name: String): InteractionModel = script.openMod(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun openMod(model: File): InteractionModel = script.openMod(model)
+
+    /** The model with no check at all, neither the tests nor the mark: for one you know is fine. A script's initModForce */
+    @JvmStatic
+    fun initModForce(name: String): InteractionModel = script.initModForce(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initModForce(model: File): InteractionModel = script.initModForce(model)
+
+    /** [initModOptim] with no check at all. A script's initModOptimForce */
+    @JvmStatic
+    fun initModOptimForce(name: String): InteractionModel = script.initModOptimForce(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initModOptimForce(model: File): InteractionModel = script.initModOptimForce(model)
 
     /** The model [name] names on ExecuTorch when it converts (kept converted), else on ONNX Runtime: a script's initModOptim */
     @JvmStatic
-    fun openOptim(name: String): InteractionModel = script.initModOptim(name)
+    fun initModOptim(name: String): InteractionModel = script.initModOptim(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initModOptim(model: File): InteractionModel = script.initModOptim(model)
+
+    /** What [initModOptim] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
+    @JvmStatic
+    fun openModOptim(name: String): InteractionModel = script.openModOptim(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun openModOptim(model: File): InteractionModel = script.openModOptim(model)
 
     /**
      * The Hugging Face [repo] (owner/name or its address) imported into AMP/models as [name] (blank: the repo's own),
-     * its default files taken; nothing downloaded when it is there already. Answers the name to [open] it by
+     * its default files taken; nothing downloaded when it is there already. Answers the name to [initMod] it by
      */
     @JvmStatic
     fun importFromHub(repo: String, name: String): String {
         amp()
         return HfImports.ensure(repo, name)
+    }
+
+    /**
+     * The models the JSON file [models] describes, each imported as the other [importFromHub] does; the names to [initMod] them by, in the file's
+     * order: `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`. One that can't be had doesn't keep the
+     * rest from coming in: the exception at the end names every one that is missing
+     */
+    @JvmStatic
+    fun importFromHub(models: File): List<String> {
+        amp()
+        return HfImports.ensureAll(models)
     }
 
     /**
@@ -159,7 +210,7 @@ object VInterp {
 
     private const val RUN = "withInterpreter runs the block, and takes the interpreter's options: import vektor.withInterpreter"
 
-    /** [open] with the engine and the AMP folder of [arguments]: [vektor.open]'s work */
+    /** [open] with the engine and the AMP folder of [arguments]: the work of [vektor.initMod] and the others that open a model */
     internal fun opening(arguments: InterpreterArguments, open: () -> InteractionModel): InteractionModel {
         arguments.amp?.let(::useAmp)
         return Engine.with(arguments.engine, open)
@@ -196,7 +247,7 @@ object VInterp {
         listOf("#${s.id}", s.owner, s.kind, s.scope.orEmpty()).joinToString("  ").trimEnd()
     }
 
-    /** Closes the session of [what] (its name or #id), or every one for `all`; how many closed, as `vektor session terminate` */
+    /** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed, as `vektor session terminate` */
     @JvmStatic
     fun terminate(what: String): Int =
         if (what.equals("all", ignoreCase = true)) HeadlessAmie.terminateAll() else HeadlessAmie.terminate(what)

@@ -1,5 +1,12 @@
 package org.example.project.components.terminal.conversion
 
+import kotlin.test.assertContentEquals
+import org.example.project.components.terminal.window.controller.runtime.TensorDecoder
+import vektor.tensorOf
+import vektor.longs
+import vektor.TensorSpec
+import vektor.InteractionModel
+import ai.onnxruntime.OnnxTensor
 import modelrt.convert.PteBackend
 import modelrt.verify.Verification
 import org.example.project.amp.ModelFolders
@@ -62,9 +69,33 @@ class GgufTest {
     @Test
     fun whatAGgufCannotBeIsRefusedBeforeAnythingConverts() {
         val gguf = file("refused/m.gguf")
-        assertTrue("\"pt2\" or \"pte\"" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, "mlpackage") }.message!!)
+        assertTrue("takes no inputShape, backend or dtype" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, vektor.convert.AOTI, options = OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
         assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(File(tmp, "gone.gguf").path) }.message!!)
         assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
+    }
+
+    /** What a GGUF becomes for CoreML and AOTInductor: a decoder of a fixed length that keeps nothing between runs */
+    @Test
+    fun aDecoderOfAFixedLengthIsFilledUp() {
+        val seen = ArrayList<Map<String, List<Long>>>()
+        class Fixed(val rows: Int) : InteractionModel {
+            override val inputs = listOf("input_ids", "position_ids").map { TensorSpec(it, listOf(1L, 4L), "int64") }
+            override val outputs = listOf(TensorSpec("logits", null, "float32"))
+            override fun inference(text: String) = emptyList<String>()
+            override fun getStatus(): Any = "open"
+            override fun close() = Unit
+            override fun run(feeds: Map<String, Any>): Map<String, OnnxTensor> {
+                seen += feeds.mapValues { (_, t) -> (t as OnnxTensor).longs().toList() }
+                return mapOf("logits" to tensorOf(FloatArray(rows * 2) { it.toFloat() }, 1, rows.toLong(), 2))
+            }
+        }
+        val last = TensorDecoder("m", Fixed(rows = 1))
+        assertEquals(4, last.capacity)
+        assertContentEquals(floatArrayOf(0f, 1f), last.step(longArrayOf(7, 8), 0))
+        assertContentEquals(floatArrayOf(0f, 1f), last.step(longArrayOf(9), 2))
+        assertEquals(listOf(listOf(7L, 8, 0, 0) to listOf(0L, 1, 0, 0), listOf(7L, 8, 9, 0) to listOf(0L, 1, 2, 0)), seen.map { it.getValue("input_ids") to it.getValue("position_ids") })
+        assertContentEquals(floatArrayOf(2f, 3f), TensorDecoder("m", Fixed(rows = 4)).step(longArrayOf(7, 8), 0), "the row of the text's last token")
+        assertTrue("4 tokens at most" in assertFailsWith<IllegalArgumentException> { last.step(longArrayOf(1, 2), 3) }.message!!)
     }
 
     @Test

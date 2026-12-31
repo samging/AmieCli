@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.DEFAULT_ENCODER
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.LabelQueue
-import org.example.project.components.terminal.integrations.amiePilot.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.getDirectory
 import org.example.project.components.terminal.window.controller.metrics.ModelCard

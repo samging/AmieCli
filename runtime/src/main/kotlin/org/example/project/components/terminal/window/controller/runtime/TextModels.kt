@@ -12,8 +12,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
@@ -24,6 +23,12 @@ import java.util.concurrent.CancellationException
 import kotlin.math.exp
 import kotlin.random.Random
 import org.example.project.amp.ModelFolders
+import vektor.tensorOf
+import vektor.floats
+import vektor.reading
+import vektor.shape
+import org.example.project.components.terminal.conversion.NativeModel
+import ai.onnxruntime.OnnxValue
 
 /**
  * The text generation models of AMP/models/text/<name>: ONNX Runtime GenAI exports (a genai_config.json, a decoder
@@ -217,14 +222,14 @@ internal class OrtDecoder(private val name: String, private val session: Managed
 
 /**
  * A decoder of any engine that takes named tensors ([InteractionModel.run] with a map): a TensorFlow, CoreML or AOTI
- * export of a decoder-only model. The same loop as [OrtDecoder], its keys and values carried as arrays from one run to
+ * export of a decoder-only model. The same loop as [OrtDecoder], its keys and values carried as tensors from one run to
  * the next (each step copies them: simple, not fast). The model is not closed with it: it is the model's own
  */
 internal class TensorDecoder(private val name: String, private val model: InteractionModel) : Decoder {
     private val specs = model.inputs.associateBy { it.name }
     private val layers = specs.keys.filter { it.startsWith("past_key_values") || it.startsWith("past.") }
     private val known = setOf("input_ids", "attention_mask", "position_ids", "cache_position")
-    private var kept: Map<String, Tensor>? = null
+    private var kept: Map<String, OnnxTensor> = emptyMap()
     private var history = LongArray(0)
     private val count = java.util.concurrent.atomic.AtomicInteger()
 
@@ -236,37 +241,73 @@ internal class TensorDecoder(private val name: String, private val model: Intera
         }
     }
 
-    override val runtime = "tensors"
-    override val capacity: Int? = null
+    /** The length its input is fixed at, when it keeps nothing between runs: a shorter text is filled up (what a GGUF is converted to for CoreML and AOTInductor) */
+    private val fixed: Int? = specs["input_ids"]?.shape?.takeIf { layers.isEmpty() && it.size == 2 && it[1] > 1 }?.get(1)?.toInt()
+
+    override val runtime = if (fixed != null && model is NativeModel) model.runtime else "tensors"
+    override val capacity: Int? get() = fixed
     override val runs: Int get() = count.get()
+
+    /** [history] filled up to [length] with zeros, a mask and a position of 0 among them */
+    private fun filled(length: Int): FloatArray {
+        val n = history.size
+        require(n <= length) { "$name reads $length tokens at most, not $n" }
+        val feeds = specs.keys.associateWith { input ->
+            val values = LongArray(length) { i -> when {
+                input == "cache_position" -> i.toLong()
+                i >= n -> 0
+                input == "input_ids" -> history[i]
+                input == "attention_mask" -> 1
+                else -> i.toLong()
+            } }
+            if (input == "cache_position") tensorOf(values, length.toLong()) else tensorOf(values, 1, length.toLong())
+        }
+        val out = try { model.run(feeds) } finally { OnnxValue.close(feeds) }
+        count.incrementAndGet()
+        return out.reading { gave ->
+            val logits = gave["logits"] ?: gave.values.first()
+            val size = logits.shape.last().toInt()
+            val rows = logits.floats()
+            // One row is the last token's; one for each has the text's last before what it was filled up with
+            if (rows.size == size) rows else rows.copyOfRange((n - 1) * size, n * size)
+        }
+    }
 
     override fun step(tokens: LongArray, position: Int): FloatArray {
         val read = if (layers.isEmpty()) (history + tokens).also { history = it } else tokens
+        if (fixed != null) return filled(fixed)
         val start = if (layers.isEmpty()) 0 else position
         val n = read.size.toLong()
         val feeds = LinkedHashMap<String, Any>()
-        feeds["input_ids"] = Tensor.of(read, 1, n)
-        if ("attention_mask" in specs) feeds["attention_mask"] = Tensor.of(LongArray(start + read.size) { 1 }, 1, (start + read.size).toLong())
-        if ("position_ids" in specs) feeds["position_ids"] = Tensor.of(LongArray(read.size) { start + it.toLong() }, 1, n)
-        if ("cache_position" in specs) feeds["cache_position"] = Tensor.of(LongArray(read.size) { start + it.toLong() }, n)
+        feeds["input_ids"] = tensorOf(read, 1, n)
+        if ("attention_mask" in specs) feeds["attention_mask"] = tensorOf(LongArray(start + read.size) { 1 }, 1, (start + read.size).toLong())
+        if ("position_ids" in specs) feeds["position_ids"] = tensorOf(LongArray(read.size) { start + it.toLong() }, 1, n)
+        if ("cache_position" in specs) feeds["cache_position"] = tensorOf(LongArray(read.size) { start + it.toLong() }, n)
         layers.forEach { layer ->
-            feeds[layer] = kept?.get(layer.replaceFirst(Regex("^past(_key_values)?"), "present")) ?: run {
+            feeds[layer] = kept[layer.replaceFirst(Regex("^past(_key_values)?"), "present")] ?: run {
                 val shape = specs.getValue(layer).shape ?: throw IllegalArgumentException("$name: its cache input $layer has no shape")
                 val dims = LongArray(shape.size) { i -> if (shape[i] > 0) shape[i] else if (i == 0) 1 else 0 }
                 require(dims.any { it == 0L }) { "$name: its cache input $layer is of a fixed size (${shape.joinToString(", ", "[", "]")}), which a step by step answer can't fill" }
-                Tensor.of(FloatArray(0), *dims)
+                tensorOf(FloatArray(0), *dims)
             }
         }
-        val out = model.run(feeds)
+        val out = try {
+            model.run(feeds)
+        } finally {
+            // What the step before gave is read now, and so are the inputs made here
+            feeds.values.forEach { (it as OnnxTensor).close() }
+        }
         count.incrementAndGet()
-        if (layers.isNotEmpty()) kept = out.filterKeys { it.startsWith("present") }
         val logits = (out["logits"] ?: out.values.first()).floats()
+        kept = if (layers.isEmpty()) emptyMap() else out.filterKeys { it.startsWith("present") }
+        out.forEach { (output, t) -> if (output !in kept) t.close() }
         val size = logits.size / read.size
         return logits.copyOfRange(logits.size - size, logits.size)
     }
 
     override fun reset() {
-        kept = null
+        OnnxValue.close(kept)
+        kept = emptyMap()
         history = LongArray(0)
     }
 
@@ -614,9 +655,21 @@ class TextModel internal constructor(
             return TextModel(name, setup, TensorDecoder(name, model))
         }
 
-        /** Whether a model's input names are a decoder's: input_ids with a KV cache or position_ids */
-        fun isDecoder(inputs: Collection<String>): Boolean = "input_ids" in inputs &&
-            inputs.any { it.startsWith("past_key_values") || it == "position_ids" } && "decoder_input_ids" !in inputs
+        /**
+         * Whether a model with [inputs] writes text: input_ids with a KV cache or position_ids. One that takes a mask
+         * alone may as well be an encoder: it is told by its config.json in [homes] (GemmaForCausalLM) and by giving
+         * a number for each word of the vocabulary, which the same model made for vectors doesn't
+         */
+        fun isDecoder(inputs: Collection<String>, outputs: List<vektor.TensorSpec> = emptyList(), homes: List<File> = emptyList()): Boolean {
+            if ("input_ids" !in inputs || "decoder_input_ids" in inputs) return false
+            if (inputs.any { it.startsWith("past_key_values") || it == "position_ids" }) return true
+            if (inputs.any { it != "input_ids" && it != "attention_mask" }) return false
+            val words = outputs.firstOrNull()?.shape?.takeIf { it.size == 3 }?.last() ?: return false
+            val config = homes.map { File(it, "config.json") }.firstOrNull { it.isFile }
+                ?.let { runCatching { Json.parseToJsonElement(it.readText()).jsonObject }.getOrNull() } ?: return false
+            val made = (config["architectures"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+            return made.any { it.endsWith("ForCausalLM") || it.endsWith("LMHeadModel") } && config["vocab_size"]?.jsonPrimitive?.intOrNull?.toLong() == words
+        }
 
         const val DEFAULT_TOKENS = 256
         const val TOP_K = 40

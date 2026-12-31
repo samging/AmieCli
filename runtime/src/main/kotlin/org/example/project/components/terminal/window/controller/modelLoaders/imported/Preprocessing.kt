@@ -9,7 +9,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
+import ai.onnxruntime.OnnxTensor
 import java.io.File
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -21,6 +21,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import vektor.tensorOf
 
 /**
  * The encoder's input made from a file, as the model's `preprocessor_config.json` says: a Whisper-style log-mel
@@ -58,7 +59,7 @@ class Preprocessor(
         default: Boolean,
     ) = config[key]?.jsonPrimitive?.booleanOrNull ?: default
 
-    fun tensor(file: File): Tensor {
+    fun tensor(file: File): OnnxTensor {
         require(file.isFile) { "no such file: ${file.path}" }
         return if (kind == Kind.AUDIO) audio(file) else image(file)
     }
@@ -72,13 +73,13 @@ class Preprocessor(
     val hop: Int get() = int("hop_length", 160)
 
     /** Whisper's features of [file]: `[1, melBins, chunkSeconds * sampleRate / hop]`, the sound padded with silence or cut to the chunk */
-    fun audio(file: File): Tensor {
+    fun audio(file: File): OnnxTensor {
         val samples = Audio.read(file, sampleRate)
         val wanted = chunkSeconds * sampleRate
         val padded = samples.copyOf(wanted)
         val features = LogMel(sampleRate, nFft, hop, melBins).of(padded)
         val frames = features.size / melBins
-        return Tensor.of(features, 1, melBins.toLong(), frames.toLong())
+        return tensorOf(features, 1, melBins.toLong(), frames.toLong())
     }
 
     // ---- image
@@ -87,7 +88,7 @@ class Preprocessor(
      * The pixels of [file], resized, cropped, rescaled and normalized as the config says: `[1, 3, height, width]`, or the
      * [shape] a model declares (its own size, 1 channel for a grayscale model, 4 for RGBA), its channels on [axis]
      */
-    fun image(file: File, shape: List<Long>? = null, axis: Int = 1): Tensor {
+    fun image(file: File, shape: List<Long>? = null, axis: Int = 1): OnnxTensor {
         val photo = Photo.read(file)
         val crop = if (bool("do_center_crop", false)) sides(config["crop_size"]) else null
         val asked = sides(config["size"])

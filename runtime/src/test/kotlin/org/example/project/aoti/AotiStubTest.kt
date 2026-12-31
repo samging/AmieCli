@@ -1,5 +1,6 @@
 package org.example.project.aoti
 
+import vektor.floats
 import org.junit.Assume.assumeTrue
 import org.example.project.text.TinyOnnx
 import org.example.project.text.TinyOnnx.Companion.put

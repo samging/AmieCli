@@ -1,7 +1,7 @@
 package org.example.project.components.terminal.window.controller.runtime
 
-import org.example.project.components.terminal.integrations.amiePilot.Ask
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import vektor.Ask
+import vektor.InteractionModel
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write

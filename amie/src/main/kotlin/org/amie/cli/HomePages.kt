@@ -123,10 +123,10 @@ object HomePages {
         ),
         choices = listOf(
             Choice("Graph", command("onnx", "view", m.file.path), Ink.ACCENT),
-            Choice("Open", Act.Type("val model = initModOptim(${m.file.path.quoted()})")),
+            Choice("Open", Act.Type("val model = initModOptim(File(${m.file.path.quoted()}))")),
             Choice("Check", command("group", "check", m.name)),
             Choice("Info", command("group", "info", m.name)),
-        ) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
+        ) + listOfNotNull(Choice("Debug", command("group", "debug", "--on", m.name)).takeIf { m.parts.any { it.debugParams.isNotEmpty() } }) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
     )
 
     /** A menu has room for so many of a merge's models */

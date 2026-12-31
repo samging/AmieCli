@@ -39,12 +39,13 @@ internal object PicturePrograms {
     }
 
     /** [gguf] and its [projector] as [output], in 8 bits, checked on one tile and a question; the files and what the check said */
-    fun make(gguf: Gguf, projector: File, work: File, output: File, note: ModelChecks.Target, step: (Int) -> Unit): Made {
+    fun make(gguf: Gguf, projector: File, work: File, output: File, note: ModelChecks.Target, step: (Int) -> Unit, force: Boolean = false): Made {
         val llm = ModelConversions.pipeline.languageModels
         step(0)
         val read = llm.unpackPictures(gguf.file.toPath(), projector.toPath(), File(work, "source").toPath())
         step(1)
         val program = llm.exportPictures(read.source, output.toPath(), TOKENS)
+        if (force) return Made(read, listOf(program.pte) + program.ptd, GgufPrograms.NOT_TESTED)
         step(2)
         val tile = File(work, "tile.bin")
         val reference = llm.referencePictures(read.source, "Describe this image.", tile.toPath())

@@ -1,8 +1,8 @@
 import java.io.File
 import java.nio.*
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
-import org.example.project.components.terminal.integrations.amiePilot.Tensor
-import org.example.project.components.terminal.integrations.amiePilot.InteractionModel
+import ai.onnxruntime.OnnxTensor
+import vektor.InteractionModel
 
 // One text model: opened, asked, its tensors run and dumped for ref.py, its vectors clustered, then the texts that break things
 val argv = System.getProperty("amie.args").orEmpty().split("\n")
@@ -63,16 +63,16 @@ if (opened != null) {
         // Cut, the last token kept
         fun flat(l0: List<LongArray>, fill: Long) = l0.map { a -> if (a.size <= n) a else a.copyOf(n).also { it[n - 1] = a.last() } }.let { l -> LongArray(l.size * n) { i -> l[i / n].getOrElse(i % n) { fill } } }
         return m.inputs.associate { s -> s.name to when (s.name.substringBefore(':')) {
-            "input_ids" -> Tensor.of(flat(ids, pad), b, n.toLong())
-            "attention_mask" -> Tensor.of(flat(masks, 0), b, n.toLong())
-            "token_type_ids" -> Tensor.of(flat(types, 0), b, n.toLong())
-            "position_ids" -> Tensor.of(LongArray(ids.size * n) { (it % n).toLong() }, b, n.toLong())
+            "input_ids" -> tensorOf(flat(ids, pad), b, n.toLong())
+            "attention_mask" -> tensorOf(flat(masks, 0), b, n.toLong())
+            "token_type_ids" -> tensorOf(flat(types, 0), b, n.toLong())
+            "position_ids" -> tensorOf(LongArray(ids.size * n) { (it % n).toLong() }, b, n.toLong())
             else -> throw IllegalArgumentException("needs an input '${s.name}' that text can't fill") } as Any }
     }
     // One vector a text: the pooled output when there is one, else the last hidden state pooled as the repo says
-    fun vectors(out: Map<String, Tensor>, masks: List<LongArray>): List<FloatArray> {
+    fun vectors(out: Map<String, OnnxTensor>, masks: List<LongArray>): List<FloatArray> {
         val b = masks.size
-        val t = out["sentence_embedding"] ?: out.values.firstOrNull { it.shape.size == 2 && it.shape[0] == b.toLong() && it.shape[1] > 8 && kind == "embed" && "pool" !in it.name } ?: out.values.first()
+        val t = out["sentence_embedding"] ?: out.entries.firstOrNull { (name, o) -> o.shape.size == 2 && o.shape[0] == b.toLong() && o.shape[1] > 8 && kind == "embed" && "pool" !in name }?.value ?: out.values.first()
         val v = t.floats(); val d = t.shape.last().toInt()
         val raw = if (t.shape.size == 2) List(b) { i -> v.copyOfRange(i * d, i * d + d) } else {
             val n = t.shape[1].toInt()
@@ -94,9 +94,9 @@ if (opened != null) {
             val f = feeds(listOf(e.ids), listOf(e.attentionMask), listOf(e.typeIds ?: LongArray(e.ids.size)), 0)
             val t = System.nanoTime(); val out = m.run(f); ms += (System.nanoTime() - t) / 1000
             if (i > 0) meta.append(',')
-            meta.append("{\"text\":${q(texts[i])},${pairs.getOrNull(i)?.let { (a, b) -> "\"pair\":[${q(a)},${q(b)}]," }.orEmpty()}\"ids\":${e.ids.joinToString(",", "[", "]")},\"outs\":[" + out.values.filter { it.data !is Array<*> }.take(3).mapIndexed { k, o ->
+            meta.append("{\"text\":${q(texts[i])},${pairs.getOrNull(i)?.let { (a, b) -> "\"pair\":[${q(a)},${q(b)}]," }.orEmpty()}\"ids\":${e.ids.joinToString(",", "[", "]")},\"outs\":[" + out.entries.filter { (_, o) -> o.info.type != ai.onnxruntime.OnnxJavaType.STRING }.take(3).mapIndexed { k, (output, o) ->
                 val fl = o.floats(); val bb = ByteBuffer.allocate(fl.size * 4).order(ByteOrder.LITTLE_ENDIAN); bb.asFloatBuffer().put(fl); File(dump, "$i-$k.bin").writeBytes(bb.array())
-                "{\"name\":${q(o.name)},\"shape\":${o.shape.joinToString(",", "[", "]")},\"file\":\"$i-$k.bin\"}" }.joinToString(",") + "]}")
+                "{\"name\":${q(output)},\"shape\":${o.shape.joinToString(",", "[", "]")},\"file\":\"$i-$k.bin\"}" }.joinToString(",") + "]}")
             if (kind == "embed") vectors(out, listOf(e.attentionMask)).single() else FloatArray(0)
         }
         File(dump, "meta.json").writeText(meta.append("]").toString())

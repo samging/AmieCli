@@ -5,6 +5,7 @@ import org.example.project.util.deleteTree
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -31,11 +32,13 @@ object MergedGraphs {
 
     /**
      * A model in a merge: its [key] in the record and the [file] it came from, which may be gone by now, with the [sha256]
-     * and [bytes] it had then. [parts] are the models of one that was a merge itself
+     * and [bytes] it had then. [parts] are the models of one that was a merge itself. [debugParams] are the inputs written
+     * into the record for [MergeDebug], by the name of their set, and [checkRules] what [MergeRules] holds its outputs to
      */
     data class Part(
         val key: String, val file: File, val sha256: String = "", val bytes: Long = -1,
         val inputs: Map<String, Port> = emptyMap(), val outputs: Map<String, Port> = emptyMap(), val parts: List<Part> = emptyList(),
+        val debugParams: Map<String, JsonElement> = emptyMap(), val checkRules: Map<String, JsonElement> = emptyMap(),
     )
 
     /** [how] is chain or parallel, [runtime] what initModOptim ran it on when it was merged, [parts] in the order they were joined */
@@ -94,6 +97,7 @@ object MergedGraphs {
             // The names stay: the graph names its weights' file, and the record the graph's
             merged.files.forEach { Files.copy(it.toPath(), File(staging, it.name).toPath()) }
             // What was converted from it stays: the merge that takes its place was tried already, and left its own there
+            old?.let { dir -> dir.listFiles { f -> f.extension == "json" }.orEmpty().firstOrNull { it.name == OnnxMerges.recordOf(merged.file).name }?.let { OnnxMerges.carryOver(it, File(staging, it.name)) } }
             old?.let { check(it.deleteTree()) { "'$name' could not be replaced; what is left is in ${it.path}" } }
             val dir = File(onnx, free)
             Files.move(staging.toPath(), dir.toPath())
@@ -191,7 +195,36 @@ object MergedGraphs {
             val from = p["from"] as? JsonObject
             Port((p["name"] as? JsonPrimitive)?.contentOrNull, from?.word("model"), from?.word("output"))
         }
-        Part(key, File(m.word("file")), m.word("sha256"), (m["bytes"] as? JsonPrimitive)?.longOrNull ?: -1, ports("inputs"), ports("outputs"), (m["models"] as? JsonObject)?.let(::parts).orEmpty())
+        Part(key, File(m.word("file")), m.word("sha256"), (m["bytes"] as? JsonPrimitive)?.longOrNull ?: -1, ports("inputs"), ports("outputs"), (m["models"] as? JsonObject)?.let(::parts).orEmpty(),
+            named(key, m, OnnxMerges.DEBUG_PARAMS), named(key, m, OnnxMerges.CHECK_RULES))
+    }
+
+    private fun named(model: String, m: JsonObject, key: String): Map<String, JsonElement> = when (val own = m[key]) {
+        null -> emptyMap()
+        is JsonObject -> own
+        else -> throw Unreadable("\"$key\" of '$model' is no { \"name\": … }")
+    }
+
+    private class Unreadable(message: String) : IllegalArgumentException(message)
+
+    /** Why the record of the merge called [name], or at that path, can't be read, after an edit by hand; null when that isn't it */
+    fun problem(name: String): String? {
+        val model = File(name).let { f -> if (f.extension in setOf("onnx", "json")) File(f.absoluteFile.parentFile, f.nameWithoutExtension + ".onnx") else null }
+            ?: folders.typeDir(ModelFolders.ModelType.ONNX).let { File(it, name) }.listFiles { f -> f.extension == "onnx" }?.singleOrNull() ?: return null
+        val record = OnnxMerges.recordOf(model)
+        if (!model.isFile || !record.isFile) return null
+        return try {
+            (json.parseToJsonElement(record.readText()) as? JsonObject)?.get("models")?.let { parts(it as JsonObject) }
+            null
+        } catch (e: IllegalArgumentException) {
+            "${record.path} can't be read: ${e.message?.lineSequence()?.first()}"
+        }
+    }
+
+    /** The merge [name] says: one's name, or the path of its .onnx or its .json record; empty when there is none */
+    fun at(name: String): List<Merged> = named(name).ifEmpty {
+        val file = File(name)
+        if (file.extension !in setOf("onnx", "json")) emptyList() else listOfNotNull(read(File(file.absoluteFile.parentFile, file.nameWithoutExtension + ".onnx"))).ifEmpty { named(file.nameWithoutExtension) }
     }
 
     private fun JsonObject.words(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
