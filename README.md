@@ -1,5 +1,5 @@
 An interpreter for Kotlin scripts that train, ask, group, and serve neural network models on your own machine (headless). \
-Open models in ONNX, TorchScript, and TensorFlow.  \
+Open models in ONNX, TorchScript, TensorFlow, and GGUF, and convert them to ExecuTorch, CoreML, and AOTInductor.  \
 You can import models from Hugging Face.  \
 Add your own functionality (backend service) Vektor can use jars (they’re defined with certain interface [jars](www.github.com/samging/jar-jar). 
 
@@ -31,7 +31,23 @@ vektor # after successful installation should prompt something like
 The intent models need the encoder models: `scripts/setup.sh` downloads them, and `AMIE_MODELS_DIR` points
 at another copy.
 
+#### Convert a model
+
+```kotlin
+val gemma = initModOptim(importFromHub("unsloth/gemma-3-270m-it-GGUF"))    // GGUF to ExecuTorch, once, then opened
+gemma.answer("What is the capital of France?")
+
+val coreml = convertMod(File("model.onnx"), vektor.convert.MLPACKAGE, output = File("out"))
+initMod(coreml.file)
+```
+
+From ONNX, `.pt2`, TorchScript `.pt` and GGUF to `PTE`, `PT2`, `MLPACKAGE` and `AOTI`, each checked against its source.
+[SmolLM2, Gemma 3 and Qwen3 in every format](https://samging.github.io/Websites/vektor/docs/validModels.html#text-formats),
+with sizes and answer times.
+
 #### Documentation
+
+[The documentation online](https://samging.github.io/Websites/vektor/index.html), or on your machine:
 
 ```bash
 vektor :docs # OR:
