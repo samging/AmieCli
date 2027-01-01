@@ -97,7 +97,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     }
 
     private fun session(): ManagedSession {
-        managed?.let { if (it.isCancelled) throw java.util.concurrent.CancellationException("'$name' session #${it.id} was cancelled; import the model again") else return it }
+        managed?.let { if (it.isCancelled) throw IllegalStateException("'$name' (#${it.id}) was terminated; open the model again") else return it }
         load()
         return managed!!
     }
@@ -114,16 +114,17 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
     }
 
     override fun inference(text: String): List<String> = closing.read {
-        session()
-        generator?.inference(text)?.also { logInternal("importModelOnnx: '$name' -> ${it.firstOrNull()?.take(80)}") } ?: answered(text)
+        session().answering {
+            generator?.inference(text)?.also { logInternal("importModelOnnx: '$name' -> ${it.firstOrNull()?.take(80)}") } ?: answered(text)
+        }
     }
 
     override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
         if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
         if (embed == null) return closing.read {
-            session()
+            val session = session()
             if (about != null && reader == null) throw UnsupportedOperationException("$shownName takes one text at a time")
-            if (generator != null) inference(text) else answered(text, tokens, about)
+            if (generator != null) inference(text) else session.answering { answered(text, tokens, about) }
         }.firstOrNull()
         val vector = closing.read {
             val session = session()

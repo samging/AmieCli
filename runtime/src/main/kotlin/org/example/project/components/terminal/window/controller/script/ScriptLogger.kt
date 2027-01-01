@@ -462,7 +462,7 @@ interface ScriptLogger : vektor.ByValue {
     val convert: ConvertTargets get() = ConvertTargets
     /** Global ORT sessions: sessions.print(), sessions.cancel("name"), sessions.cancelAll() */
     val sessions: OrtSessions get() = OrtSessions
-    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: terminate("sst2") */
+    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: terminate("sst2"). A model that is answering goes on and stays open: an IllegalStateException says so */
     fun terminate(what: String): Int = org.vektor.api.VInterp.terminate(what)
     /** Internal reader of every open ORT session: inputs, outputs, runs and whether it is busy */
     fun ortSessions(): List<String> = OrtSessions.print()

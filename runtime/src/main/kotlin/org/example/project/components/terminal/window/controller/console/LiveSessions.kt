@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
  * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `vektor session list` asks each one.
  *
  * Two requests, one line each, and nothing else: `list` (the process, its sessions and its models, as JSON) and
- * `terminate <name, #id, key or all>` (how many closed). No code runs through it, and the folder is its user's alone (0700).
+ * `terminate <name, #id, key or all>` (how many closed, or why not: a model that is answering stays open). No code runs through it, and the folder is its user's alone (0700).
  * A process that ended leaves no socket behind, and one it left by dying is removed by the next look.
  *
  * Beside those, `served` tells what answers over HTTP there ([Served], which holds no key) and `unserve <key>` stops one of it.
@@ -52,7 +52,7 @@ object LiveSessions {
     )
 
     @Serializable
-    private data class Closed(val closed: Int)
+    private data class Closed(val closed: Int, val refused: String? = null)
 
     /** Longest socket path used: macOS takes 104 bytes, Linux 108 */
     private const val MOST = 100
@@ -130,11 +130,13 @@ object LiveSessions {
             ?: null.also { if (!ProcessHandle.of(other).map { it.isAlive }.orElse(false)) file.delete() }
     }.sortedBy { it.startedAt }
 
-    /** Closes [what] (a session's name, #id or key, or all) in the process [other]; how many closed, null when it doesn't answer */
+    /** Closes [what] (a session's name, #id or key, or all) in the process [other]; how many closed, null when it doesn't answer. An IllegalStateException when a model there is answering, which goes on */
     fun terminate(other: Long, what: String): Int? {
         val file = File(dir(), "$other.sock")
         if (!file.exists()) return null
-        return ask(file, "terminate ${what.replace("\n", " ")}")?.let { runCatching { json.decodeFromString<Closed>(it).closed }.getOrNull() }
+        val answer = ask(file, "terminate ${what.replace("\n", " ")}")?.let { runCatching { json.decodeFromString<Closed>(it) }.getOrNull() } ?: return null
+        check(answer.refused == null) { answer.refused!! }
+        return answer.closed
     }
 
     /** What answers in this process, and in every other that says so: one of an earlier vektor doesn't, and is left out */
@@ -181,9 +183,14 @@ object LiveSessions {
         request == "list" -> json.encodeToString(here())
         request.startsWith("terminate ") -> {
             val what = request.removePrefix("terminate ").trim()
-            val closed = if (what.equals("all", ignoreCase = true)) HeadlessVektor.terminateAll() else HeadlessVektor.terminate(what)
-            logInternal("live sessions: the interpreter closed '$what' here ($closed)")
-            json.encodeToString(Closed(closed))
+            try {
+                val closed = if (what.equals("all", ignoreCase = true)) HeadlessVektor.terminateAll() else HeadlessVektor.terminate(what)
+                logInternal("live sessions: the interpreter closed '$what' here ($closed)")
+                json.encodeToString(Closed(closed))
+            } catch (e: IllegalStateException) {
+                logInternal("live sessions: '$what' isn't closed: ${e.message}")
+                json.encodeToString(Closed(0, e.message))
+            }
         }
         request == "served" -> json.encodeToString(servedHere())
         request.startsWith("unserve ") -> json.encodeToString(Closed(Served.stop(request.removePrefix("unserve ").trim())))

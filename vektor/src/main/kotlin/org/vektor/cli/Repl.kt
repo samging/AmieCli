@@ -244,7 +244,8 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             "served" -> runCommandLine("served $rest")
             "graph" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the model's name or its file, :graph x")) else runCommandLine("onnx view $rest")
             "docs" -> LearnBook.openInBrowser(LearnBook.writeToAmp())
-            "terminate" -> println(terminate(rest))
+            // Said as a line of code that fails is: the exception with its name
+            "terminate" -> try { println(terminate(rest)) } catch (e: IllegalStateException) { System.err.println(Style.error("${e.javaClass.simpleName}: ${e.message}")) }
             "runs" -> HeadlessVektor.readRecentRuns().ifEmpty { listOf("No runs yet") }.forEach(::println)
             "clear" -> clearScreen()
             "ui" -> if (terminal?.let(HomeScreen::fits) == true) toInterface = true

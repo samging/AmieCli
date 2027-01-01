@@ -217,7 +217,7 @@ TURN THE LIGHTS ON!</pre>
   <tr><td><code>:session</code></td><td>Every open session: models, groups, packages, templates in the background</td></tr>
   <tr><td><code>:config [x.jar]</code></td><td>Package config files: every jar's and whether each is filled in, or one jar's keys; <code>key=value</code> sets keys; <code>:config --help</code> lists all of it</td></tr>
   <tr><td><code>:setup x.jar</code></td><td>Asks for each config key of the jar with its hint; Enter keeps a value</td></tr>
-  <tr><td><code>:terminate x</code></td><td>Closes the model or session named x, or <code>#id</code>; <code>:terminate all</code> closes every one</td></tr>
+  <tr><td><code>:terminate x</code></td><td>Closes the model or session named x, or <code>#id</code>; <code>:terminate all</code> closes every one. A model that is answering goes on, and an <code>IllegalStateException</code> says so</td></tr>
   <tr><td><code>:runs</code></td><td>The recorded runs of <code>main.kts</code>, <code>AMP/pluginDir/runs.jsonl</code></td></tr>
   <tr><td><code>:reset</code></td><td>Forgets what the lines typed here defined</td></tr>
   <tr><td><code>:clear</code></td><td>Clears the screen</td></tr>

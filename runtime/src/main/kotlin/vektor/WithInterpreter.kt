@@ -172,5 +172,5 @@ fun onLog(lines: Consumer<String>?) = VInterp.onLog(lines)
 /** The sessions open in this process, one line each, as `vektor session list` shows them */
 fun sessions(): List<String> = VInterp.sessions()
 
-/** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed */
+/** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed. A model that is answering goes on and stays open: an IllegalStateException says so */
 fun terminate(what: String): Int = VInterp.terminate(what)

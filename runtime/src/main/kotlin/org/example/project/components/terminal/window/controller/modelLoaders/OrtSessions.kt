@@ -216,7 +216,15 @@ class ManagedSession internal constructor(val id: Int, val name: String, val pat
     @Volatile private var closed = false
     private val released = AtomicBoolean()
 
-    val running: Int get() = active.size
+    /** The runs going on, or the answers: a text is written in many runs, and between two of them it is still being written */
+    val running: Int get() = maxOf(active.size, answers.get())
+    private val answers = AtomicInteger()
+
+    /** [block] makes one answer, in as many runs as it takes */
+    internal fun <T> answering(block: () -> T): T {
+        answers.incrementAndGet()
+        try { return block() } finally { answers.decrementAndGet() }
+    }
     val isCancelled: Boolean get() = closed
     val runs: Int get() = runCount.get()
     /** Time spent inside the native session over every run, in milliseconds */

@@ -117,7 +117,9 @@ class DjlModel private constructor(
     @Volatile private var inputSpecs: List<TensorSpec> = describe(true)
     @Volatile private var outputSpecs: List<TensorSpec> = describe(false)
 
-    val running: Int get() = runningCount.get()
+    /** The runs going on, or the answers: a text is written in many runs, and between two of them it is still being written */
+    val running: Int get() = maxOf(runningCount.get(), answers.get())
+    private val answers = AtomicInteger()
     val runs: Int get() = runCount.get()
     val runTimeMs: Long get() = runNanos.get() / 1_000_000
     val closed: Boolean get() = closing.get()
@@ -154,12 +156,20 @@ class DjlModel private constructor(
         return described.keys().mapIndexed { i, key -> TensorSpec(key, described.valueAt(i)?.shape?.toList(), null) }
     }
 
-    override fun inference(text: String): List<String> = generator?.inference(text) ?: answered(text, null)
+    override fun inference(text: String): List<String> = written(text) ?: answered(text, null)
+
+    /** What a decoder writes after [text]; null for a model that isn't one */
+    private fun written(text: String): List<String>? {
+        check(!closed) { "'$name' (#$id) was terminated; open the model again" }
+        val generator = generator ?: return null
+        answers.incrementAndGet()
+        try { return generator.inference(text) } finally { answers.decrementAndGet() }
+    }
 
     override fun answer(text: String, about: String?, tokens: ((String) -> LongArray)?, embed: ((FloatArray) -> Unit)?): String? {
         if (about != null && embed != null) throw UnsupportedOperationException(ONE_VECTOR)
         if (about != null && (generator != null || !reader.hasTokenizer)) throw UnsupportedOperationException("$name takes one text at a time")
-        if (embed == null) return (generator?.inference(text) ?: answered(text, tokens, about)).firstOrNull()
+        if (embed == null) return (written(text) ?: answered(text, tokens, about)).firstOrNull()
         if (generator != null) throw UnsupportedOperationException("$name writes text, it has no vector of one")
         val vector = reader.vector(text, tokens, ::tensorsOf)
         embed(vector)
@@ -226,7 +236,7 @@ class DjlModel private constructor(
     }
 
     private fun predict(feeds: List<Feed>): Map<String, OnnxTensor> {
-        if (closed) throw CancellationException("'$name' (#$id) was closed; open the model again")
+        check(!closed) { "'$name' (#$id) was terminated; open the model again" }
         runningCount.incrementAndGet()
         val begun = System.nanoTime()
         try {

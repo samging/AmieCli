@@ -40,7 +40,7 @@ import java.io.File
  */
 internal fun openSessions(): List<SessionInfo> =
     ModelSessions.all.map { s ->
-        SessionInfo("model:${s.id}", s.name, s.id, KIND_MODEL, s.running > 0, s.runs, s.openedAt, s.log.lines, true, OrtScopes.scopeOf(s), handle = s) { ModelSessions.close(s.id) }
+        SessionInfo("model:${s.id}", s.name, s.id, KIND_MODEL, s.running > 0, s.runs, s.openedAt, s.log.lines, true, OrtScopes.scopeOf(s), handle = s, model = s.name.substringBefore(" (executorch")) { ModelSessions.close(s.id) }
     } + SharedModels.all.map { s ->
         SessionInfo("shared:${s.id}", s.name, s.id, KIND_SHARED, s.running > 0, s.runs, s.takenAt, emptyList(), false) { SharedModels.close(s.id) }
     } + JarPackages.open.map { s ->
