@@ -140,7 +140,12 @@ withInterpreter("--gpu") {
 It is a program of its own, converted and checked on the first open and kept in `AMP/models/mlx/<name>`. It needs the converter
 `llm2mlx`, which `vektor/install.sh --envs` installs on such a Mac (`AmieConversion/setupEnvs.sh llm2mlx` does alone); no Xcode, and no environment variable.
 On an Intel Mac, Linux and Windows, or when MLX can't run the model, it runs on the CPU and the console says why. ONNX models
-take `initModel` and the same `--gpu`: WebGPU, on Metal, Direct3D 12 or Vulkan.
+take `initModel` and the same `--gpu`: ONNX Runtime's WebGPU, on Metal on a Mac, Vulkan on Linux and Direct3D 12 on Windows.
+
+On Linux and Windows (x86-64, and Linux on arm64) the first model opened with `--gpu` downloads that part of ONNX Runtime, 6 to 18 MB, once, into
+`AMP/cache/ort`. Linux needs the graphics card's Vulkan driver and the loader beside it (on Debian and Ubuntu
+`apt install libvulkan1 mesa-vulkan-drivers`, or NVIDIA's own driver). A machine without a network is given the library, from the
+Python package `onnxruntime-ep-webgpu` 0.6.0, with `VEKTOR_OPTS=-Dvektor.webgpu.lib=<file>`.
 
 **Its CPU threads.** A program runs on as many threads as the processor has fast cores, and on a Mac whose slow cores ExecuTorch
 takes for fast ones (an M5) on half as many again as the fast ones: 6 there. More made them wait for each other. `--threads N` says

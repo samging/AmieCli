@@ -150,4 +150,6 @@ tasks.withType<Test>().configureEach {
     }
     // -PwebgpuLib=<file>: the GPU tests with ONNX Runtime's WebGPU plugin, on a Mac too, where it is built in
     providers.gradleProperty("webgpuLib").orNull?.let { systemProperty("vektor.webgpu.lib", it) }
+    // -PwebgpuVirtual: a GPU that Windows doesn't report, its software one
+    if (providers.gradleProperty("webgpuVirtual").isPresent) systemProperty("vektor.webgpu.virtual", "true")
 }

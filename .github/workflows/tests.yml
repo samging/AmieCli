@@ -82,7 +82,7 @@ jobs:
         working-directory: ${{ runner.temp }}/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
       - name: Models on the GPU
-        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' --console=plain
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' ${{ runner.os == 'Windows' && '-PwebgpuVirtual' || '' }} --console=plain
         env:
           VEKTOR_TEST_GPU: required
       - uses: actions/upload-artifact@v4
