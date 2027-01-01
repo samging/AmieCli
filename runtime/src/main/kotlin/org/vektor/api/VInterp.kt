@@ -272,7 +272,7 @@ object VInterp {
         listOf("#${s.id}", s.owner, s.kind, s.scope.orEmpty()).joinToString("  ").trimEnd()
     }
 
-    /** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed, as `vektor session terminate` */
+    /** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed, as `vektor session terminate`. A model that is answering goes on and stays open: an IllegalStateException says so */
     @JvmStatic
     fun terminate(what: String): Int =
         if (what.equals("all", ignoreCase = true)) HeadlessVektor.terminateAll() else HeadlessVektor.terminate(what)
