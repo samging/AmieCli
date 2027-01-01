@@ -398,7 +398,7 @@ are red; a piped output or `NO_COLOR` in the environment leaves everything plain
 | `:session` | Every open session: models, groups, packages, templates in the background |
 | `:config [x.jar]` | Package config files: every jar's and whether each is filled in, or one jar's keys; `key=value` sets keys; `:config --help` lists all of it |
 | `:setup x.jar` | Asks for each config key of the jar with its hint; Enter keeps a value |
-| `:terminate x` | Closes the model or session named x, or `#id`; `:terminate all` closes every one |
+| `:terminate x` | Closes the model or session named x, or `#id`; `:terminate all` closes every one. A model that is answering goes on, and an `IllegalStateException` says so |
 | `:runs` | The recorded runs of `main.kts`, `AMP/pluginDir/runs.jsonl` |
 | `:reset` | Forgets what the lines typed here defined |
 | `:clear` | Clears the screen |
@@ -535,7 +535,7 @@ try (InteractionModel m = initModel(name)) {       // checked on its first open
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
 | `importFromHuggingFace(File("models.json"))` | The models the file lists, `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`; their names, in its order. A `repo` may be the address of one file. Those that can't be had are named in the exception, once the rest are in |
 | `sessions()` | What is open in this process, a line each |
-| `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"` |
+| `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"`. A model that is answering isn't cut off: it stays open and `terminate` throws an `IllegalStateException`. Asking a model that was terminated throws one too |
 
 `run(...)` takes and gives ONNX Runtime's own `OnnxTensor`, whatever runtime the model is on: `tensorOf(values, 1, 512)` makes one,
 `.shape`, `.floats()` and `.longs()` read it (from the package `vektor`; in Java the functions of `vektor.Tensors`).

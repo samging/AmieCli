@@ -148,14 +148,14 @@ class HomeScreen(private val terminal: Terminal) {
 
     private fun closing(act: Act.Close) {
         worker?.execute {
-            val closed = runCatching {
+            val asked = runCatching {
                 if (act.pid != null && act.what.startsWith(ServingPage.CLOSES)) LiveSessions.unserve(act.pid, act.what.removePrefix(ServingPage.CLOSES))
                 else if (act.pid != null) LiveSessions.terminate(act.pid, act.what)
                 else if (act.what == "all") HeadlessVektor.terminateAll()
                 else HeadlessVektor.terminate(act.what)
-            }.getOrNull()
-            news = when (closed) {
-                null -> "${act.name}: process ${act.pid ?: "here"} did not answer"
+            }
+            news = when (asked.getOrNull()) {
+                null -> (asked.exceptionOrNull() as? IllegalStateException)?.message ?: "${act.name}: process ${act.pid ?: "here"} did not answer"
                 0 -> "${act.name} was closed already"
                 else -> "Closed ${act.name}"
             }

@@ -77,7 +77,9 @@ class NativeModel internal constructor(
     /** "executorch", "coreml" or "aoti" */
     val runtime: String get() = native.runtime
     val runs: Int get() = runCount.get()
-    val running: Int get() = runningCount.get()
+    /** The runs going on, or the answers: a text is written in many runs, and between two of them it is still being written */
+    val running: Int get() = maxOf(runningCount.get(), answers.get())
+    private val answers = AtomicInteger()
     val runTimeMs: Long get() = runNanos.get() / 1_000_000
     val closed: Boolean get() = closing.get()
 
@@ -120,7 +122,11 @@ class NativeModel internal constructor(
     private val generator: TextModel? by generatorOnce
 
     override fun inference(text: String): List<String> {
-        generator?.let { return it.inference(text) }
+        check(!closed) { "'$name' (#$id) was terminated; open the model again" }
+        generator?.let { writer ->
+            answers.incrementAndGet()
+            try { return writer.inference(text) } finally { answers.decrementAndGet() }
+        }
         if (takesText) return reader.inference(text, run = ::tensorsOf)
         PhotoInput.named(text, inputs)?.let { photo -> return see(photo)!!.answer }
         val input = inputs.singleOrNull()
@@ -210,7 +216,7 @@ class NativeModel internal constructor(
     private fun single(): TensorSpec = inputs.singleOrNull() ?: throw IllegalArgumentException("$name takes ${inputs.size} inputs (${inputs.joinToString { it.name }}); run(mapOf(name to values)) gives each")
 
     private fun <T> answered(block: () -> T): T {
-        check(!closed) { "'$name' is closed; open it again" }
+        check(!closed) { "'$name' (#$id) was terminated; open the model again" }
         runningCount.incrementAndGet()
         val begun = System.nanoTime()
         try {
