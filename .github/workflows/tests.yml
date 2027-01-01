@@ -51,8 +51,9 @@ jobs:
           name: test-reports-${{ matrix.os }}
           path: "*/build/reports/tests"
 
-  # --gpu where ONNX Runtime's WebGPU is a plugin: on Linux over Vulkan, on Windows over Direct3D 12. These machines have no GPU, so a
-  # driver that computes on the CPU stands in for one (Mesa's lavapipe, Windows' WARP): it shows that the answers are right, not how fast they are
+  # --gpu where ONNX Runtime's WebGPU is a plugin. These machines have no GPU. On Linux Mesa's lavapipe, a Vulkan driver that computes on the
+  # CPU, stands in for one: it shows that the answers are right, not how fast they are. The plugin takes no such driver on Windows, so
+  # there only its download, that it loads and what it says without a GPU are tested, and no model
   gpu:
     name: GPU, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -81,10 +82,10 @@ jobs:
       - name: modelrt
         working-directory: ${{ runner.temp }}/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
-      - name: Models on the GPU
-        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' ${{ runner.os == 'Windows' && '-PwebgpuVirtual' || '' }} --console=plain
+      - name: The GPU
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' --console=plain
         env:
-          VEKTOR_TEST_GPU: required
+          VEKTOR_TEST_GPU: ${{ runner.os == 'Windows' && 'none' || 'required' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

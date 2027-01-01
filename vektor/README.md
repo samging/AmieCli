@@ -146,6 +146,7 @@ On Linux and Windows (x86-64, and Linux on arm64) the first model opened with `-
 `AMP/cache/ort`. Linux needs the graphics card's Vulkan driver and the loader beside it (on Debian and Ubuntu
 `apt install libvulkan1 mesa-vulkan-drivers`, or NVIDIA's own driver). A machine without a network is given the library, from the
 Python package `onnxruntime-ep-webgpu` 0.6.0, with `VEKTOR_OPTS=-Dvektor.webgpu.lib=<file>`.
+On Linux the answers are tested over Vulkan at every change; on Windows only that it loads, since no machine with a GPU tests it there yet.
 
 **Its CPU threads.** A program runs on as many threads as the processor has fast cores, and on a Mac whose slow cores ExecuTorch
 takes for fast ones (an M5) on half as many again as the fast ones: 6 there. More made them wait for each other. `--threads N` says

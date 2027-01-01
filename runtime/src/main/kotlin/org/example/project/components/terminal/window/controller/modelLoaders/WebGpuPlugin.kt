@@ -57,9 +57,7 @@ internal object WebGpuPlugin {
     fun device(env: OrtEnvironment): OrtEpDevice {
         // Once loaded it stays so, for the life of the process
         val library = loaded ?: (given?.also { check(it.isFile) { "-D$PROPERTY names $it, which isn't there" } } ?: fetched()).also {
-            // By a name that ends so, ONNX Runtime lets it offer a GPU where the system reports none: a driver that computes on
-            // the CPU, which the tests on a machine without a GPU take and nobody wants otherwise
-            env.registerExecutionProviderLibrary(if (System.getProperty("vektor.webgpu.virtual") == "true") "vektor-webgpu.virtual" else "vektor-webgpu", it.absolutePath)
+            env.registerExecutionProviderLibrary("vektor-webgpu", it.absolutePath)
             loaded = it
         }
         // The one built in on a Mac comes from no library
