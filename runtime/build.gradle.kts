@@ -145,7 +145,9 @@ tasks.withType<Test>().configureEach {
     // The opt-in tests read these when they are set: VEKTOR_MODELS_DIR a folder with the bge encoder in bge/ (an intent
     // model is built and opened on it), VEKTOR_TEST_TORCHSCRIPT a .pt file, VEKTOR_TEST_SAVEDMODEL a SavedModel folder and
     // VEKTOR_TEST_HF_REPO a small ONNX repo of huggingface.co to import, open and check (HF_TOKEN goes along for a gated one)
-    listOf("VEKTOR_MODELS_DIR", "VEKTOR_TEST_TORCHSCRIPT", "VEKTOR_TEST_SAVEDMODEL", "VEKTOR_TEST_HF_REPO", "VEKTOR_TEST_GGUF", "VEKTOR_TEST_PICTURE_GGUF", "VEKTOR_TEST_PICTURE", "VEKTOR_TEST_PICTURE_SAYS", "HF_TOKEN", "MODELRT_ROOT").forEach { name ->
+    listOf("VEKTOR_MODELS_DIR", "VEKTOR_TEST_TORCHSCRIPT", "VEKTOR_TEST_SAVEDMODEL", "VEKTOR_TEST_HF_REPO", "VEKTOR_TEST_GGUF", "VEKTOR_TEST_PICTURE_GGUF", "VEKTOR_TEST_PICTURE", "VEKTOR_TEST_PICTURE_SAYS", "HF_TOKEN", "MODELRT_ROOT", "VEKTOR_TEST_GPU").forEach { name ->
         System.getenv(name)?.let { environment(name, it) }
     }
+    // -PwebgpuLib=<file>: the GPU tests with ONNX Runtime's WebGPU plugin, on a Mac too, where it is built in
+    providers.gradleProperty("webgpuLib").orNull?.let { systemProperty("vektor.webgpu.lib", it) }
 }

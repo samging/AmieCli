@@ -50,3 +50,43 @@ jobs:
         with:
           name: test-reports-${{ matrix.os }}
           path: "*/build/reports/tests"
+
+  # --gpu where ONNX Runtime's WebGPU is a plugin: on Linux over Vulkan, on Windows over Direct3D 12. These machines have no GPU, so a
+  # driver that computes on the CPU stands in for one (Mesa's lavapipe, Windows' WARP): it shows that the answers are right, not how fast they are
+  gpu:
+    name: GPU, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: vektor/fetchConversion.sh "$RUNNER_TEMP/AmieConversion"
+      - name: A Vulkan driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy mesa-vulkan-drivers libvulkan1 vulkan-tools
+          vulkaninfo --summary
+          ls -l /sys/class/drm /dev/dri || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: modelrt
+        working-directory: ${{ runner.temp }}/AmieConversion/kotlin
+        run: ./gradlew publishToMavenLocal --console=plain
+      - name: Models on the GPU
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' --console=plain
+        env:
+          VEKTOR_TEST_GPU: required
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: gpu-reports-${{ matrix.os }}
+          path: "*/build/reports/tests"

@@ -59,11 +59,11 @@ class GpuTextTest {
 
     private fun <T> onGpu(block: () -> T): T = Engine.with(Engine(gpu = true), block)
 
-    // A build machine may have no GPU: what needs one is skipped there
+    // A build machine may have no GPU: what needs one is skipped there, unless VEKTOR_TEST_GPU=required says it has one
     private fun session(graph: ByteArray, name: String = "gpu-text"): ManagedSession {
         val file = dir.put("$name.onnx", graph)
         val opened = runCatching { OrtSessions.open(name, file.path, gpu = true) }
-        opened.exceptionOrNull()?.let { assumeTrue("no GPU here: ${it.message}", "can't be opened on the GPU" !in it.message.orEmpty()); throw it }
+        opened.exceptionOrNull()?.let { if (System.getenv("VEKTOR_TEST_GPU") == "required") throw it; assumeTrue("no GPU here: ${it.message}", "can't be opened on the GPU" !in it.message.orEmpty()); throw it }
         return opened.getOrThrow()
     }
 
