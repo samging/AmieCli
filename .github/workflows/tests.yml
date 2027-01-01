@@ -86,6 +86,13 @@ jobs:
         run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' --console=plain
         env:
           VEKTOR_TEST_GPU: ${{ runner.os == 'Windows' && 'none' || 'required' }}
+      # The same as on Windows, and what to install: a machine whose Vulkan has no driver
+      - name: Linux without a Vulkan driver
+        if: runner.os == 'Linux'
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest.without a GPU*' --rerun --console=plain
+        env:
+          VEKTOR_TEST_GPU: none
+          VK_DRIVER_FILES: /nonexistent
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

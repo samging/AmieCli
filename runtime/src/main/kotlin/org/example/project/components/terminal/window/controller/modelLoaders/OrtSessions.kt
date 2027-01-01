@@ -58,7 +58,7 @@ object OrtSessions {
                     withLastScores(name, path, threads)?.also { cut.set(true) } ?: sessionOptions(threads).use { options -> onGpu(options); env.createSession(path, options) }
                 }
             } catch (e: Exception) {
-                throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message}. Without --gpu it runs on the CPU", e)
+                throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message?.trim()?.removeSuffix(".")}.${WebGpuPlugin.hint(e.message)} Without --gpu it runs on the CPU", e)
             }
         }
     }

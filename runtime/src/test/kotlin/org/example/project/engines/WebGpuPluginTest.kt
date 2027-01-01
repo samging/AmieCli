@@ -85,6 +85,14 @@ class WebGpuPluginTest {
     }
 
     @Test
+    fun `without Vulkan on Linux it says what to install`() {
+        val said = "EP_FAIL : webgpu_context.cc:302 onnxruntime::webgpu::WebGpuContext::Initialize(...) Failed to get a WebGPU adapter"
+        assertContains(WebGpuPlugin.hint(said, "linux-x64"), "libvulkan1")
+        assertEquals("", WebGpuPlugin.hint(said, "win-x64"))
+        assertEquals("", WebGpuPlugin.hint("no such file", "linux-x64"))
+    }
+
+    @Test
     fun `every system ONNX Runtime's jar has a library for has its GPU`() {
         assertEquals(setOf("linux-x64", "linux-aarch64", "win-x64"), WebGpuPlugin.wheels.keys)
         WebGpuPlugin.wheels.values.forEach { assertTrue(WebGpuPlugin.VERSION in it.url && it.sha256.length == 64, it.url) }

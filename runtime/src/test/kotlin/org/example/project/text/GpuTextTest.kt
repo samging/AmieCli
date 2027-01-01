@@ -142,7 +142,7 @@ class GpuTextTest {
     fun `without a GPU it says so, and what to do`() {
         assumeTrue(System.getenv("VEKTOR_TEST_GPU") == "none")
         val why = assertFailsWith<IllegalStateException> { OrtSessions.open("nowhere", dir.put("nowhere.onnx", decoder()).path, gpu = true) }.message!!
-        assertContains(why, "finds no GPU on this machine")
+        assertContains(why, if (System.getProperty("os.name").startsWith("Linux")) "apt install libvulkan1" else "finds no GPU on this machine")
         assertContains(why, "Without --gpu it runs on the CPU")
     }
 

@@ -64,6 +64,12 @@ internal object WebGpuPlugin {
         return checkNotNull(env.epDevices.firstOrNull { it.epName == PROVIDER && LIBRARY in it.epMetadata }) { "$library finds no GPU on this machine" }
     }
 
+    /** What [error], of a model that didn't open, leaves out: on Linux the provider only says that it found no adapter when there is no Vulkan */
+    internal fun hint(error: String?, platform: String = OrtNativeCache.platform()): String =
+        if (platform.startsWith("linux") && "WebGpuContext" in error.orEmpty())
+            " The graphics card's Vulkan driver or its loader, libvulkan.so.1, may be missing (Debian and Ubuntu: apt install libvulkan1 mesa-vulkan-drivers, or NVIDIA's own driver)."
+        else ""
+
     /** The library in [root], downloaded into it when it isn't there */
     internal fun fetched(
         root: File = File(getDirectory().toString(), "cache/ort"), platform: String = OrtNativeCache.platform(),
