@@ -31,8 +31,8 @@ internal object PairPrograms {
     fun startOf(dir: File): Long = said(dir, "decoder_start_token_id")?.toLongOrNull() ?: 0
 
     /** Such a program as a text model's [Rewriter] */
-    class Writer(files: ProgramFiles, override val start: Long) : Rewriter {
-        private val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+    class Writer(files: ProgramFiles, override val start: Long, bounded: Boolean = false) : Rewriter {
+        private val model: Model = files.open(bounded)
         private val count = AtomicInteger()
         private var read = FloatArray(0)
         private var length = 0

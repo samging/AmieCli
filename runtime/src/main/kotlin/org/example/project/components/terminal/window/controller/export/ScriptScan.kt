@@ -66,7 +66,7 @@ data class Dynamic(val kind: String, val call: String, val line: Int)
 object ScriptScan {
     // Each takes a model's name first
     private val modelCalls = setOf(
-        "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "convertModel", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
+        "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "initModelBounded", "openModelBounded", "initModelBoundedForce", "convertModel", "sessionMod", "sharedModel", "validateMetrics", "metricsChart", "metricsHistory", "confusionMatrix", "mistakes", "suspects",
         "calibrationChart", "trainingCurves", "fineTune", "calibrate", "versions", "rollback", "textsToLabel", "teach", "queue",
         "planFineTune", "regradeQueue", "serve", "stopServing", "servingUrl", "accessLog",
     )

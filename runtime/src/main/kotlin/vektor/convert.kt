@@ -3,7 +3,7 @@ package vektor
 import org.example.project.components.terminal.conversion.ModelFile
 
 /**
- * What convertModel converts an ONNX, a `.pt2` (ExportedProgram), a `.pt` (TorchScript) or a GGUF to: `convertModel(File("head.onnx"), vektor.convert.PTE, output = File("out"))`; in Java `import vektor.convert`, then `convert.PTE`
+ * What convertModel converts an ONNX, a `.pt2` (ExportedProgram), a `.pt` (TorchScript) or a GGUF to: `convertModel(File("head.onnx"), convert.PTE, output = File("out"))`; in Java `import vektor.convert`, then `convert.PTE`
  */
 @Suppress("ClassName")
 enum class convert(internal val file: ModelFile) {

@@ -37,7 +37,7 @@ at another copy.
 val gemma = initModelOptimized(importFromHuggingFace("unsloth/gemma-3-270m-it-GGUF"))  // GGUF to ExecuTorch, once, then opened
 gemma.answer("What is the capital of France?")
 
-val coreml = convertModel(File("model.onnx"), vektor.convert.MLPACKAGE, output = File("out"))
+val coreml = convertModel(File("model.onnx"), convert.MLPACKAGE, output = File("out"))
 initModel(coreml.file)
 ```
 

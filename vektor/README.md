@@ -120,13 +120,33 @@ val gemma = initModelOptimized("gemma")                              // gemma.gg
 gemma.answer("What is the capital of France?")
 ```
 
-A `.gguf` outside AMP opens as a file, `initModelOptimized(File("gemma.gguf"))`, and `convertModel("gemma", vektor.convert.PT2)` or `PTE` writes the file by hand;
+A `.gguf` outside AMP opens as a file, `initModelOptimized(File("gemma.gguf"))`, and `convertModel("gemma", convert.PT2)` or `PTE` writes the file by hand;
 `MLPACKAGE` and `AOTI` make a text model `initModel` opens, up to 1.5B parameters: in float, for 512 tokens (`sequenceLength`), all read again for each one. The program is
 checked once against the GGUF's own weights in float32. Up to 1.5B parameters its linear layers are kept in 8 bits, above in 4.
 While it converts, the weights stay on the disk, in files of up to 1 GB, and end in `.ptd` files beside the `.pte` (`gemma.ptd`,
-`gemma.1.ptd`...), which are mapped when it runs: Qwen3 0.6B takes 2.7 GB at most. Keep them together.
+`gemma.1.ptd`...): converting Qwen3 0.6B takes 2.7 GB at most. Keep them together.
 A file split in parts, an architecture or a tokenizer the app doesn't know is refused with what it is. It needs `llm2pte`
 (`AmieConversion/setupEnvs.sh llm2pte`).
+
+**Its CPU threads.** A program runs on as many threads as the processor has fast cores, and on a Mac whose slow cores ExecuTorch
+takes for fast ones (an M5) on half as many again as the fast ones: 6 there. More made them wait for each other. `--threads N` says
+another number, for the command (`vektor --threads 4 main.kts`), a block or one call, `initModelOptimized("gemma", "--threads", "4")`
+from Kotlin and Java; `getStatus()` says what a model has. The answer is the same with any number.
+
+**A model that is big for the machine.** To run, ExecuTorch packs a program's weights once more, the way the processor reads
+them fastest, and `initModelOptimized` keeps that in memory. `initModelBounded` keeps it in a file and maps it from there, so the
+system drops it when another program needs the memory and reads it again. It answers the same, to the bit:
+
+```kotlin
+val qwen = initModelBounded("qwen3-8b")      // 0.7 GB of memory of its own where initModelOptimized takes 5.4 GB
+```
+
+It takes what `initModelOptimized` converted and checked, and the other way round. The first open writes the file, about as big as
+the program, hidden beside it in `AMP/models/ptdPte/<name>` (in `AMP/models/.packed` for a program elsewhere); later ones use it
+and answer sooner. It is made again when the program changes, and goes with it; deleting it only makes the next open slower.
+What `initModelBounded` returns is always bounded: a model that runs on ONNX Runtime only, or a disk without room for the file, is
+refused with the reason. On a machine without memory for the weights it reads them from the disk for every token, which is slow.
+Converting a model the first time takes the memory converting takes. macOS and Linux.
 
 **Text from pictures.** A GGUF with a projector beside it (`mmproj-….gguf`) reads pictures too: Granite Docling (documents) and
 SmolVLM 256M and 500M (questions about a picture) so far. The import brings the projector along, and both become one program.
@@ -145,7 +165,7 @@ It reads png, jpeg, gif and bmp, and keeps 4096 tokens, the picture's (up to abo
 on a picture is stopped, and tries once more with the picture gray and evened. A projector of another kind is said, and the GGUF
 opens as a text model.
 
-`convertModel("name", to)` converts by hand, to `vektor.convert.PT2`, `PTE`, `MLPACKAGE` (CoreML) or `AOTI` (an AOTInductor
+`convertModel("name", to)` converts by hand, to `convert.PT2`, `PTE`, `MLPACKAGE` (CoreML) or `AOTI` (an AOTInductor
 package), kept in `AMP/models/<type>/<name>` as initModelOptimized keeps its programs, or into the file or folder given as
 `output`, with the model's `config.json` and tokenizer beside it. Each of the four is made from ONNX, a TorchScript `.pt`, a GGUF, and
 (but for `PT2`) an ExportedProgram `.pt2`. A `.pt` says no image size: give `inputShape`, or it is 224 unless its configs say. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
@@ -274,7 +294,7 @@ modelBuilder: linear: accuracy 1.000 · macro F1 1.000 on validation (train accu
 ...
 modelBuilder: compared 4 heads by macro F1: linear 1.000 · dense[16] 1.000 · dense[32] 1.000 · dense[64, 16] 1.000
 modelBuilder: chosen: linear, the best macro F1 on the validation rows (next: dense[16] 1.000)
-Model 'intents' saved, load it with vektor.initModel("intents")
+Model 'intents' saved, load it with initModel("intents")
 intents "switch off the kitchen light" -> lights 1.000
 lights
 
@@ -396,7 +416,7 @@ starts with `inheritIO()` has its standard error there too; read it from the pro
 
 ## The script API in brief
 
-Every call works bare (`log("hi")`) or through `vektor` (`vektor.log("hi")`); `:api` at the prompt lists them with their
+Every call is written bare, `log("hi")`, and needs no import in a script; `:api` at the prompt lists them with their
 signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in the repository is the full guide.
 
 | Call | What it does |
@@ -412,9 +432,10 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `importFromHuggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
 | `importModel(File("/path/model.onnx"))` | An ONNX, TorchScript or TensorFlow model file or folder; `initModel(File(...))` opens one too and throws where this gives null |
 | `initModelOptimized("name")`, `initModelOptimized("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModelOptimized("bert", sequenceLength = 256)`, `initModelOptimized("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initModel`'s models do |
+| `initModelBounded("name")`, `openModelBounded("name")`, `initModelBoundedForce("name")` | `initModelOptimized`, `openModelOptimized` and `initModelOptimizedForce` with the memory bounded: the weights are mapped from a file beside the program, not kept in memory. What can't be is refused |
 | `openModel("name")`, `openModelOptimized("name")` | The model as `initModel` or `initModelOptimized` opens it, without the tests: only one marked as checked in `AMP/models/checks.json`, which the `init` call does; any other is refused |
 | `initModelForce("name")`, `initModelOptimizedForce("name")` | The same with no check at all, nothing read, marked or asked: for a model whose test failed or crashed though you know it is fine |
-| `convertModel("name", vektor.convert.PTE)`, `convertModel("name", vektor.convert.MLPACKAGE, File("out"))` | The model converted by hand to `PT2`, `PTE`, `MLPACKAGE` or `AOTI`, checked; `.file`, `.files`. `initModel(converted.file)` runs an `.mlpackage` or AOTInductor package |
+| `convertModel("name", convert.PTE)`, `convertModel("name", convert.MLPACKAGE, File("out"))` | The model converted by hand to `PT2`, `PTE`, `MLPACKAGE` or `AOTI`, checked; `.file`, `.files`. `initModel(converted.file)` runs an `.mlpackage` or AOTInductor package |
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `adapter("app", "name")`, `.use("other")`, `.url` | One local URL for whichever model answers now; the model changes while it answers |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
@@ -459,22 +480,28 @@ a model needs them there too (`vektor/install.sh --envs`), one that opens a prog
 ExecuTorch is in its `modelrt` (an install built on an Apple silicon Mac has it). `vektor lib` prints the folder of the jars
 and `vektor lib classpath` all of them joined for `java -cp`, for a program built without Gradle. The jars only the command
 uses (its terminal, its logger) are apart, in `lib/cli`. Its entry is the package `vektor`; a model is an
-`InteractionModel`, `AutoCloseable`, asked as a script asks it. In Kotlin, with no import for `vektor`:
+`InteractionModel`, `AutoCloseable`, asked as a script asks it. Import each function you call. In Kotlin:
 
 ```kotlin
-val name = vektor.importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2")
-vektor.initModel(name).use { println(it.predict("I love this library")) }   // POSITIVE
+import vektor.importFromHuggingFace
+import vektor.initModel
+
+val name = importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2")
+initModel(name).use { println(it.predict("I love this library")) }   // POSITIVE
 ```
 
 In Java:
 
 ```java
-import vektor.InteractionModel;
-import vektor.vektor;
+import static vektor.vektor.importFromHuggingFace;
+import static vektor.vektor.initModel;
+import static vektor.vektor.useAmp;
 
-vektor.useAmp(new File("/path/to/AMP"));    // optional, first: the app's AMP folder otherwise
-String name = vektor.importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
-try (InteractionModel m = vektor.initModel(name)) {       // checked on its first open
+import vektor.InteractionModel;
+
+useAmp(new File("/path/to/AMP"));    // optional, first: the app's AMP folder otherwise
+String name = importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+try (InteractionModel m = initModel(name)) {       // checked on its first open
     System.out.println(m.predict("I love this library"));     // POSITIVE
     System.out.println(m.scores("This is terrible"));         // {NEGATIVE=0.9997, POSITIVE=0.0003}
 }
@@ -488,6 +515,7 @@ try (InteractionModel m = vektor.initModel(name)) {       // checked on its firs
 | `useAmp(File)` | The AMP folder, before anything else (one per process) |
 | `amp()` | The AMP folder in use |
 | `initModel(name)`, `initModelOptimized(name)` | A model of AMP/models, or a model file as a `File`; the second on ExecuTorch. Checked on the first open, and marked |
+| `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory; refused when they can't be |
 | `openModel(name)`, `openModelOptimized(name)` | The same without the tests: only what is marked as checked, else a `ModelNotCheckedException` |
 | `initModelForce(name)`, `initModelOptimizedForce(name)` | The same with no check at all |
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |

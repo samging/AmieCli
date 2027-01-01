@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import modelrt.runtime.ExecuTorchRuntime
 import org.example.project.util.deleteTree
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -77,6 +78,8 @@ object ConvertedHome {
 
     fun write(model: File, record: Record) {
         recordFile(model).writeText(json.encodeToString(Record.serializer(), record))
+        // What initModelBounded packed of the program that was here before
+        if (model.extension.equals("pte", true)) BoundedPrograms.forgetOld(model, BoundedPrograms.packedOf(model, ExecuTorchRuntime.weightsOf(model.toPath()).map { it.toFile() }))
     }
 
     /**

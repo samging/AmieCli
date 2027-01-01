@@ -14,6 +14,7 @@ import org.example.project.components.terminal.conversion.PicturePrograms
 import org.example.project.components.terminal.conversion.ProgramFiles
 import org.example.project.components.terminal.conversion.ProgramLength
 import org.example.project.components.terminal.conversion.TaskProgress
+import org.example.project.components.terminal.conversion.open
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.runtime.Decoder
@@ -50,44 +51,47 @@ internal object TextOptim {
     /** How a program is exported now: one exported another way (an older llm2pte) is exported again */
     const val EXPORT = "llm2pte: custom sdpa and kv cache, 8da4w linear, 8w embeddings"
 
-    fun open(name: String, origin: String?, say: (String) -> Unit, force: Boolean = false): Pair<ModelSession, Boolean> =
-        ModelSessions.acquire("$name (executorch)", "text model on ExecuTorch", File(TextModels.folder(name), "sessions.log")) {
-            val pte = kept(name, origin, say, force)
-            TextModel(name, TextModels.folder(name)) { decoderOf(pte, MAX_SEQ_LEN) }
+    fun open(name: String, origin: String?, say: (String) -> Unit, force: Boolean = false, by: OptimCall = OptimCall.OPTIMIZED): Pair<ModelSession, Boolean> =
+        ModelSessions.acquire(keyOf(name, by), "text model on ExecuTorch", File(TextModels.folder(name), "sessions.log")) {
+            val pte = kept(name, origin, say, force, by)
+            TextModel(name, TextModels.folder(name)) { decoderOf(pte, MAX_SEQ_LEN, by) }
         }
 
     /** [gguf] on ExecuTorch ([GgufPrograms]), its program for [tokens] at least: a chat as its own template writes it, or text it goes on with */
-    fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null, force: Boolean = false): Pair<ModelSession, Boolean> {
+    fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null, force: Boolean = false, by: OptimCall = OptimCall.OPTIMIZED): Pair<ModelSession, Boolean> {
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
-        return ModelSessions.acquire("${gguf.name} (executorch)", "GGUF on ExecuTorch", File(dir, "sessions.log")) {
-            val files = GgufPrograms.pteOf(gguf, "initModelOptimized", say, tokens, force)
-            ProgramLength.tooBig(files, ProgramLength.configIn(dir))?.let { say("initModelOptimized: warning: ${gguf.name}: $it") }
-            val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("initModelOptimized(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
-            val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir))
-                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir)) else decoderOf(files, files.tokens)
+        return ModelSessions.acquire(keyOf(gguf.name, by), "GGUF on ExecuTorch", File(dir, "sessions.log")) {
+            val files = GgufPrograms.pteOf(gguf, by.init, say, tokens, force)
+            ProgramLength.tooBig(files, ProgramLength.configIn(dir))?.let { say("${by.init}: warning: ${gguf.name}: $it") }
+            val setup = TextSetup.hub(listOf(dir)) ?: throw IllegalStateException("${by.init}(\"${gguf.name}\"): its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
+            val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir), by.bounded)
+                else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir), by.bounded) else decoderOf(files, files.tokens, by)
             TextModel(gguf.name, setup, decoder)
         }.also { (session, new) ->
             val kept = if (new || tokens == null) null else (session.getStatus() as? Map<*, *>)?.get("tokens kept") as? Int
-            check(kept == null || kept >= tokens!!) { "initModelOptimized(\"${gguf.name}\"): it is open as #${session.id} with a program of $kept tokens; close that one to open it with sequenceLength = $tokens" }
+            check(kept == null || kept >= tokens!!) { "${by.init}(\"${gguf.name}\"): it is open as #${session.id} with a program of $kept tokens; close that one to open it with sequenceLength = $tokens" }
         }
     }
 
+    /** The session of [name]: a bounded one beside one that has its weights in memory */
+    private fun keyOf(name: String, by: OptimCall) = if (by.bounded) "$name (executorch, bounded)" else "$name (executorch)"
+
     /** The repo [name] was built from: [origin] when given, else its source.json's base model on the Hub, else [KNOWN] */
-    fun originOf(name: String, origin: String?): String = origin?.trim()?.takeIf { it.isNotEmpty() }
+    fun originOf(name: String, origin: String?, by: OptimCall = OptimCall.OPTIMIZED): String = origin?.trim()?.takeIf { it.isNotEmpty() }
         ?: KNOWN[name.lowercase()]
         ?: throw IllegalArgumentException(
-            "initModelOptimized(\"$name\"): it is an ONNX Runtime GenAI build, exported to ExecuTorch from the Hugging Face weights it was built from, " +
-                "and which those are isn't known; name them: initModelOptimized(\"$name\", from = \"owner/repo\")")
+            "${by.init}(\"$name\"): it is an ONNX Runtime GenAI build, exported to ExecuTorch from the Hugging Face weights it was built from, " +
+                "and which those are isn't known; name them: ${by.init}(\"$name\", from = \"owner/repo\")")
 
-    private fun kept(name: String, origin: String?, say: (String) -> Unit, force: Boolean): ProgramFiles {
-        val repo = originOf(name, origin)
+    private fun kept(name: String, origin: String?, say: (String) -> Unit, force: Boolean, by: OptimCall): ProgramFiles {
+        val repo = originOf(name, origin, by)
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name)
         val pte = File(dir, "$name.pte")
         val target = ModelChecks.Target("$name (pte)", "pte:" + runCatching { pte.canonicalPath }.getOrDefault(pte.absolutePath) + "|" + repo, pte)
         val record = ConvertedHome.read(pte)
         if (pte.isFile && record != null && record.source == "hf:$repo" && (record.route.endsWith("($EXPORT)") || force && record.route.endsWith("($EXPORT)${GgufPrograms.UNTESTED}"))) {
-            say("initModelOptimized: $name: AMP/models/ptdPte/$name/${pte.name}, exported ${record.convertedAt.take(10)} from $repo: not exported again")
-            record.warning?.let { say("initModelOptimized: warning: $name: $it") }
+            say("${by.init}: $name: AMP/models/ptdPte/$name/${pte.name}, exported ${record.convertedAt.take(10)} from $repo: not exported again")
+            record.warning?.let { say("${by.init}: warning: $name: $it") }
             return ProgramFiles(pte, record.files.drop(1).map { File(dir, it) })
         }
         val note = ModelChecks.Target("$name (pte)", "pte-failed:$repo|works at cosine ${LanguageModels.MIN_WORKING_COSINE}", null)
@@ -95,7 +99,7 @@ internal object TextOptim {
             name, "its ExecuTorch program from $repo failed its check on ${it.at.take(10)} (${it.reason}) and was removed; initModel(\"$name\") runs it on ONNX Runtime", recorded = true) }
 
         val llm = ModelConversions.pipeline.languageModels
-        if (record != null) say("initModelOptimized: $name: its program was exported another way (${record.route}); exported again")
+        if (record != null) say("${by.init}: $name: its program was exported another way (${record.route}); exported again")
         val steps = listOf("download $repo", "export to pte (int4, $MAX_SEQ_LEN tokens)", "check against $repo")
         return TaskProgress.track("converting $name", steps) { step ->
             step(0)
@@ -126,35 +130,44 @@ internal object TextOptim {
             ModelChecks.forget(target)
             ModelFolders.amp.logChange("converted hf:$repo@${source.revision.take(12)} -> AMP/models/ptdPte/$name/${pte.name} ($EXPORT; xnnpack, $MAX_SEQ_LEN tokens) in ${program.seconds} s" +
                 (if (record != null) ", in place of the one before" else "") + "; ${check.steps.joinToString("; ")}")
-            say("initModelOptimized: $name: exported from $repo in ${program.seconds} s and checked: ${check.steps.joinToString("; ")}")
-            warning?.let { say("initModelOptimized: warning: $name: $it") }
+            say("${by.init}: $name: exported from $repo in ${program.seconds} s and checked: ${check.steps.joinToString("; ")}")
+            warning?.let { say("${by.init}: warning: $name: $it") }
             files
         }
     }
 
     /** The [ProgramDecoder] of the program in [files], closed with it */
-    private fun decoderOf(files: ProgramFiles, capacity: Int): Decoder {
-        val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
-        return ProgramDecoder(capacity, model::close) { model.run("forward", it.toList()) }
+    private fun decoderOf(files: ProgramFiles, capacity: Int, by: OptimCall): Decoder {
+        val model: Model = files.open(by.bounded)
+        return ProgramDecoder(capacity, by.bounded, model::close) { model.run("forward", it.toList()) }
     }
 }
 
-/** A text model's steps on its ExecuTorch program, which [run] runs: the KV cache is the program's own, kept between runs */
-internal class ProgramDecoder(override val capacity: Int, private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>) : Decoder {
+/**
+ * A text model's steps on its ExecuTorch program, which [run] runs: the KV cache is the program's own, kept between runs. A
+ * run answers a row of scores for every token it reads (1 MB each for a Gemma) in memory the program keeps, so a prompt is
+ * read [TOKENS_AT_ONCE] tokens at a time, which is as fast as more, and a [bounded] one in smaller parts, which is a little slower
+ */
+internal class ProgramDecoder(override val capacity: Int, bounded: Boolean = false, private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>) : Decoder {
+    private val atOnce = if (bounded) BOUNDED_TOKENS_AT_ONCE else TOKENS_AT_ONCE
     private val count = AtomicInteger()
     override val runtime = "executorch"
     override val runs: Int get() = count.get()
 
     override fun step(tokens: LongArray, position: Int): FloatArray {
+        val last = (tokens.size - 1) / atOnce * atOnce
+        for (from in 0 until last step atOnce) read(tokens.copyOfRange(from, from + atOnce), position + from)
+        return read(tokens.copyOfRange(last, tokens.size), position + last)
+    }
+
+    private fun read(tokens: LongArray, position: Int): FloatArray {
         count.incrementAndGet()
         val out = run(arrayOf(
             Tensor.of(tokens, 1, tokens.size.toLong()),
             Tensor.of(LongArray(tokens.size) { position + it.toLong() }, tokens.size.toLong()),
         ))
         return try {
-            val all = out.first().toFloatArray()
-            val vocab = out.first().shape.last().toInt()
-            all.copyOfRange(all.size - vocab, all.size)
+            out.first().let { it.lastFloats(it.shape.last().toInt()) }
         } finally {
             out.forEach { it.close() }
         }
@@ -164,4 +177,9 @@ internal class ProgramDecoder(override val capacity: Int, private val closes: ()
     override fun reset() {}
 
     override fun close() = closes()
+
+    companion object {
+        const val TOKENS_AT_ONCE = 64
+        const val BOUNDED_TOKENS_AT_ONCE = 32
+    }
 }

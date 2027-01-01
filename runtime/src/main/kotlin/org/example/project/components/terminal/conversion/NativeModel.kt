@@ -4,6 +4,7 @@ import org.example.project.components.terminal.initModelOptimized.ProgramDecoder
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.runtime.TextSetup
 import modelrt.runtime.DType
+import modelrt.runtime.Model
 import modelrt.runtime.RuntimeModel
 import modelrt.runtime.Tensor as RtTensor
 import modelrt.runtime.TensorSpec as RtSpec
@@ -56,6 +57,8 @@ class NativeModel internal constructor(
     private val labels: Map<Int, String>,
     /** Where its tokenizer.json is looked for, when it takes text */
     private val homes: List<File> = emptyList(),
+    /** Whether its weights are mapped from a file and not kept in memory: initModelBounded opened it ([BoundedPrograms]) */
+    val bounded: Boolean = false,
 ) : InteractionModel {
     val id: Int = NativeSessions.nextId()
     val openedAt: Instant = Instant.now()
@@ -63,7 +66,7 @@ class NativeModel internal constructor(
     private val fresh = AtomicBoolean(true)
 
     /** The files it runs, as [NativeSessions] knows it: one open model per program, whoever asks for it */
-    val key: String = NativeSessions.keyOf(files)
+    val key: String = NativeSessions.keyOf(files, bounded)
 
     /** Whether this is the first time it is handed out (true once): what OrtScopes is told as `new`, as initModel's sessions are */
     internal fun handedOut(): Boolean = fresh.getAndSet(false)
@@ -110,7 +113,7 @@ class NativeModel internal constructor(
         if (!writes) null
         else runCatching {
             // The record says how many it keeps; without one, as many as it reads and the next
-            if (reads != null) TextSetup.hub(homes)?.let { TextModel(name, it, ProgramDecoder(ConvertedHome.read(file)?.options?.sequenceLength?.toInt() ?: (reads + 1)) { given -> answered { native.forward(*given) } }) }
+            if (reads != null) TextSetup.hub(homes)?.let { TextModel(name, it, ProgramDecoder(ConvertedHome.read(file)?.options?.sequenceLength?.toInt() ?: (reads + 1), bounded) { given -> answered { native.forward(*given) } }) }
             else TextModel.hub(name, this, homes)
         }.onFailure { logInternal("initModel: '$name' is a decoder, but ${it.message}") }.getOrNull()
     }
@@ -187,6 +190,8 @@ class NativeModel internal constructor(
         put("files", files.map { it.path })
         source?.let { put("source", it.file.path) }
         options?.let { put("backend", it.backend.cliName); put("dtype", it.dtype.cliName) }
+        if (runtime == "executorch") put("bounded", bounded)
+        (native as? Model)?.let { put("threads", it.threads) }
         put("trainable", false)
         put("text", takesText)
         put("inputs", inputs.map { "${it.name} ${it.type} ${it.shape}" })
@@ -309,14 +314,14 @@ object NativeSessions {
 
     internal fun nextId(): Int = ids.incrementAndGet()
 
-    /** What a model on [files] is known by: their real paths, sizes and times, so a program converted again in their place is another */
-    internal fun keyOf(files: List<java.io.File>): String =
-        files.joinToString("|") { "${runCatching { it.canonicalPath }.getOrDefault(it.absolutePath)}@${it.length()}:${it.lastModified()}" }
+    /** What a model on [files] is known by: their real paths, sizes and times, so a program converted again in their place is another; [bounded] is one of its own */
+    internal fun keyOf(files: List<java.io.File>, bounded: Boolean = false): String =
+        (if (bounded) "bounded|" else "") + files.joinToString("|") { "${runCatching { it.canonicalPath }.getOrDefault(it.absolutePath)}@${it.length()}:${it.lastModified()}" }
 
     /** The open model on [files], else the one [load] opens, listed from then on. Opening is one at a time, so two callers get one model */
     @Synchronized
-    internal fun acquire(files: List<java.io.File>, load: () -> NativeModel): NativeModel {
-        val key = keyOf(files)
+    internal fun acquire(files: List<java.io.File>, bounded: Boolean = false, load: () -> NativeModel): NativeModel {
+        val key = keyOf(files, bounded)
         open.values.firstOrNull { it.key == key && !it.closed }?.let { return it }
         return load().also { open[it.id] = it }
     }
