@@ -55,6 +55,9 @@ internal object BoundedPrograms {
     private fun digest(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
 }
 
+/** What getStatus() says of how a program runs */
+internal fun Model.details(bounded: Boolean): Map<String, Any> = mapOf("bounded" to bounded, "threads" to threads)
+
 /** The program, run on ExecuTorch on the CPU threads chosen here (`--threads N`); [bounded]: as [BoundedPrograms] does */
 internal fun ProgramFiles.open(bounded: Boolean): Model =
     if (bounded) BoundedPrograms.open(pte, data) else ModelConversions.runners.loadPte(pte.toPath(), data.map { it.toPath() }, Engine.current.threads)

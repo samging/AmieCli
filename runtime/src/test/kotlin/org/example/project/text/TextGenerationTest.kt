@@ -48,6 +48,7 @@ class TextGenerationTest {
             assertEquals("onnxruntime", m.runtime)
             val status = m.getStatus() as Map<*, *>
             assertEquals("qwen2" to 6L, status["family"] to status["tokens answered"])
+            assertTrue("threads" !in status && "bounded" !in status, "those are an ExecuTorch program's")
             assertTrue((status["runs"] as Int) > 5)
         }
     }
@@ -77,6 +78,7 @@ class TextGenerationTest {
 
     private class Counting(override val capacity: Int?, val said: Int) : Decoder {
         override val runtime = "fake"
+        override val details = mapOf("bounded" to true, "threads" to 3)
         override var runs = 0
         var resets = 0
         var closed = false
@@ -90,6 +92,8 @@ class TextGenerationTest {
         genai(dir)
         val fake = Counting(capacity = 5, said = 3)
         TextModel("t", dir) { fake }.use { m ->
+            val status = m.getStatus() as Map<*, *>
+            assertEquals(listOf<Any?>("fake", 5, true, 3), listOf("runtime", "tokens kept", "bounded", "threads").map { status[it] }, "what its decoder says of itself too")
             assertEquals(listOf("two two two"), m.inference(ask("one one one")))
             assertTrue("keeps 5 at most" in assertFailsWith<IllegalArgumentException> { m.inference(ask("one one one one one")) }.message!!)
             Thread.currentThread().interrupt()

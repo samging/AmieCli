@@ -76,6 +76,9 @@ interface Decoder : AutoCloseable {
     /** How many steps it ran */
     val runs: Int
 
+    /** What getStatus() says of how it runs, beside the above: an ExecuTorch program's threads, and whether it is bounded */
+    val details: Map<String, Any> get() = emptyMap()
+
     /** Reads [tokens], the first at [position], and returns the next token's logits after the last of them */
     fun step(tokens: LongArray, position: Int): FloatArray
 
@@ -624,7 +627,7 @@ class TextModel internal constructor(
         "runs" to steps.runs,
         // The question and the answer together; null when nothing fixes it
         "tokens kept" to steps.capacity,
-    )
+    ) + steps.details
 
     override fun close() {
         steps.close()
