@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.runtime
 
+import org.example.project.FormerName
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.io.File
@@ -19,7 +20,7 @@ import java.time.format.DateTimeFormatter
  * ```
  */
 object LogTexts {
-    private val said: String? get() = (System.getProperty("vektor.logTexts") ?: System.getenv("VEKTOR_LOG_TEXTS"))?.trim()?.lowercase()
+    private val said: String? get() = (System.getProperty("vektor.logTexts") ?: FormerName.env("LOG_TEXTS"))?.trim()?.lowercase()
 
     /** Asked for: a text model's, a package's and an imported model's logs hold what was said */
     val on: Boolean get() = said in setOf("on", "true", "1", "yes")

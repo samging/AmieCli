@@ -26,7 +26,7 @@ internal data class SessionInfo(
     val weight: SessionWeight = SessionWeight(),
     /** The session object itself, for a scope to tell its own rows from the rest; null for a row that is not one */
     val handle: Any? = null,
-    /** The model it answers for, as initMod is given its name; what terminate takes besides [owner] */
+    /** The model it answers for, as initModel is given its name; what terminate takes besides [owner] */
     val model: String? = null,
     val terminate: () -> Unit,
 ) {

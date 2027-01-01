@@ -2,7 +2,7 @@ package org.example.project.components.terminal.window.controller.modelLoaders.i
 
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.NativeModel
-import org.example.project.components.terminal.initMod.ModelSupport
+import org.example.project.components.terminal.initModel.ModelSupport
 import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.builderImplement.onnxModel
@@ -28,7 +28,7 @@ sealed interface Resolution {
  * engine of its format ([ModelSupport]): ONNX on the app's own ONNX Runtime, TorchScript on PyTorch and a SavedModel on
  * TensorFlow, both DJL engines ([ModelEngines]); TFLite is refused, with the way to a format that runs. A foreign format
  * (Safetensors, PyTorch weights, GGUF, Keras H5) is found and taken when nothing else is there, then warned of and
- * stopped at its TODO: initMod has no loader for it yet.
+ * stopped at its TODO: initModel has no loader for it yet.
  *
  * In a folder of several formats ONNX comes first, since it runs on the bundled runtime; then the format its
  * `source.json` names; then the first that runs here, and the console says which was taken.
@@ -58,7 +58,7 @@ object ImportedModels {
     fun names(root: File? = null): List<String> = (root?.let(::listOf) ?: (ModelFolders.amp.typed + ModelFolders.amp.imported))
         .flatMap { r -> r.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") && has(it.name, r) }.map { it.name } }.distinct().sorted()
 
-    /** Whether initMod should read [name] as a path: it has a separator, starts at home, or ends in a model's extension */
+    /** Whether initModel should read [name] as a path: it has a separator, starts at home, or ends in a model's extension */
     fun looksLikePath(name: String): Boolean {
         val trimmed = name.trim()
         return '/' in trimmed || '\\' in trimmed || trimmed.startsWith("~") ||
@@ -106,7 +106,7 @@ object ImportedModels {
         // Only foreign formats: taken, so that ModelSupport warns and stops at its TODO, rather than refused as if there were no model
         if (scan.candidates.isNotEmpty() && scan.candidates.none { it.format.supported }) {
             val first = scan.candidates.first()
-            return Resolution.Chosen(first, "$what has ${formats.joinToString { it.label }}, none of which initMod runs yet; ${first.format.label} taken${pickedOf(first)}")
+            return Resolution.Chosen(first, "$what has ${formats.joinToString { it.label }}, none of which initModel runs yet; ${first.format.label} taken${pickedOf(first)}")
         }
         return Resolution.Refused(refusal(scan, what, missing))
     }
@@ -172,12 +172,12 @@ object ImportedModels {
         // An encoder and decoder pair: both sessions, for a script to wire
         EncoderDecoderModel.of(scan)?.let { (encoder, decoder, withPast) ->
             val pairHomes = homesOf(encoder, folderRoot)
-            logInternal("initMod: $what is an encoder and decoder pair; .encoder and .decoder are its sessions, .tokens(text) its tokenizer")
+            logInternal("initModel: $what is an encoder and decoder pair; .encoder and .decoder are its sessions, .tokens(text) its tokenizer")
             return EncoderDecoderModel(name ?: encoder.parentFile.name, openOnnxModel(encoder.toPath(), pairHomes), openOnnxModel(decoder.toPath(), pairHomes), withPast?.let { openOnnxModel(it.toPath(), pairHomes) }, pairHomes)
         }
         val chosen = when (val resolution = resolve(scan, what)) {
             is Resolution.Refused -> throw IllegalStateException(resolution.message)
-            is Resolution.Chosen -> resolution.also { r -> r.note?.let { logInternal("initMod: $it") } }.candidate
+            is Resolution.Chosen -> resolution.also { r -> r.note?.let { logInternal("initModel: $it") } }.candidate
         }
         val shown = name ?: chosen.file.nameWithoutExtension.ifEmpty { chosen.file.name }
         // The tokenizer and the labels: next to the model, else up to the folder the model was asked for
@@ -187,7 +187,7 @@ object ImportedModels {
     }
 
     /**
-     * [model] held as initMod holds what it opens: put down to the script calling, so the Sessions tab lists it under
+     * [model] held as initModel holds what it opens: put down to the script calling, so the Sessions tab lists it under
      * that script, and closed with the ortClosable block around the call or kept by a static, timed or limited one
      */
     internal fun held(model: InteractionModel): InteractionModel = when (model) {

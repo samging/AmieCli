@@ -3,7 +3,7 @@ package org.example.project.util
 import org.example.project.components.terminal.window.controller.script.consoleText
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
 import ai.onnxruntime.OnnxJavaType
-import org.example.project.AmieBuild
+import org.example.project.VektorBuild
 import org.example.project.getDirectory
 import org.example.project.settings.*
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
@@ -106,15 +106,15 @@ class SmallThingsTest {
 
     @Test
     fun `secrets are read from a file, quoted, exported or commented out`() {
-        val file = File(dir, "secrets.env").apply { writeText("# note\nexport AMIE_T_A=\"one two\"\nAMIE_T_B='x=y'\nAMIE_T_EMPTY=\nnothing\n =lost\n") }
-        assertEquals(mapOf("AMIE_T_A" to "one two", "AMIE_T_B" to "x=y"), Secrets.parse(file.readText()))
+        val file = File(dir, "secrets.env").apply { writeText("# note\nexport VEKTOR_T_A=\"one two\"\nVEKTOR_T_B='x=y'\nVEKTOR_T_EMPTY=\nnothing\n =lost\n") }
+        assertEquals(mapOf("VEKTOR_T_A" to "one two", "VEKTOR_T_B" to "x=y"), Secrets.parse(file.readText()))
         Secrets.load(file)
         Secrets.load(File(dir, "gone"))
-        assertEquals("x=y", Secrets.resolve("\$ENV:AMIE_T_B"))
-        assertEquals("", Secrets.resolve("\$ENV:AMIE_T_NONE"))
+        assertEquals("x=y", Secrets.resolve("\$ENV:VEKTOR_T_B"))
+        assertEquals("", Secrets.resolve("\$ENV:VEKTOR_T_NONE"))
         assertEquals("plain", Secrets.resolve("plain"))
         Secrets.load(File(dir, "none.env").apply { writeText("") })
-        assertNull(Secrets.get("AMIE_T_A"))
+        assertNull(Secrets.get("VEKTOR_T_A"))
     }
 
     @Test
@@ -151,6 +151,6 @@ class SmallThingsTest {
         File(dir, "a").writeBytes(ByteArray(7)); File(dir, ".hidden").writeBytes(ByteArray(9)); File(dir, "sub").mkdir()
         assertEquals(7, FileSizes.folder(dir))
         assertEquals(0, FileSizes.folder(File(dir, "gone")))
-        assertTrue(AmieBuild.version.isNotBlank() && AmieBuild.builtAt != null)
+        assertTrue(VektorBuild.version.isNotBlank() && VektorBuild.builtAt != null)
     }
 }

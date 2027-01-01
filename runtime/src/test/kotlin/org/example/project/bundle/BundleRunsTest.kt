@@ -1,6 +1,6 @@
 package org.example.project.bundle
 
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.window.controller.console.*
 import org.example.project.components.terminal.window.controller.export.*
 import org.example.project.components.terminal.window.controller.script.ScriptEngineCache
@@ -40,7 +40,7 @@ class BundleRunsTest {
         val files = List(2) { Files.createTempFile(dir.toPath(), "out", ".txt").toFile() }
         val process = ProcessBuilder(listOf(File(System.getProperty("java.home"), "bin/java").path, "-Xmx512m") + agent + args)
             .redirectOutput(files[0]).redirectError(files[1])
-            .apply { environment().remove("AMIE_AMP_DIR"); env.forEach { (k, v) -> if (v == null) environment().remove(k) else environment()[k] = v } }.start()
+            .apply { environment().remove("VEKTOR_AMP_DIR"); env.forEach { (k, v) -> if (v == null) environment().remove(k) else environment()[k] = v } }.start()
         process.outputStream.use { it.write(input.toByteArray()) }
         if (!process.waitFor(120, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("it didn't end: $args\n${files.joinToString("\n") { it.readText() }}") }
         Ran(process.exitValue(), files[0].readText(), files[1].readText())
@@ -82,7 +82,7 @@ class BundleRunsTest {
         runs.getValue("none").exits(2).shows("No template 'nothing' in this bundle; it has: $stem Second")
         runs.getValue("usage").exits(2).shows("Runs this bundle's script.")
         runs.getValue("help").exits(0)
-        java(jar, mapOf("AMIE_AMP_DIR" to own.path, "BUNDLE_API_KEY" to "fail"), "a\nb\n").get().exits(1).shows("told to fail", "then b")
+        java(jar, mapOf("VEKTOR_AMP_DIR" to own.path, "BUNDLE_API_KEY" to "fail"), "a\nb\n").get().exits(1).shows("told to fail", "then b")
         assertTrue(File(own, "$stem.csv").isFile && File(own, "logs.txt").readText().contains("told to fail"), "it worked in the folder it was given")
         // A file cut short is found before it is run
         val lib = File(out, "lib/${ScriptExporter.SCRIPTS_JAR}")
@@ -93,7 +93,7 @@ class BundleRunsTest {
 
     @Test
     fun `the export's command plans, writes and refuses`() {
-        val amp = mapOf("AMIE_AMP_DIR" to getDirectory().toString())
+        val amp = mapOf("VEKTOR_AMP_DIR" to getDirectory().toString())
         val command = listOf("-cp", System.getProperty("java.class.path"), ExportCommand::class.java.name, ExportCommand.FLAG)
         val good = script("log(\"text \" + 1)").path
         val bad = File(dir, "bad.kts").apply { writeText("val a: Int = \"x\"\n") }.path
@@ -106,7 +106,7 @@ class BundleRunsTest {
         runs[0].exits(0).shows("$stem ($stem.kts)", "platforms: ", "linux-arm64")
         runs[1].exits(1).shows("the script doesn't compile", "main.kts:1:12: Initializer type mismatch")
         assertFalse(File(dir, "b/run.jar").exists())
-        runs[2].exits(2).shows("Exports a script of amie pilot")
+        runs[2].exits(2).shows("Exports a script of Vektor")
         runs[3].exits(1).shows("No script 'no-such-script'")
         runs[4].exits(1).shows("No platform amiga")
         runs[5].exits(0).shows("Bundle written to ${out.path}")

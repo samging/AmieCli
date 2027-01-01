@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.export
 
+import org.example.project.FormerName
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.ResponseDto
@@ -51,7 +52,7 @@ object BundleRunner {
 
 What the script's input() reads is standard input, a line at a time; null once it ends.
 secrets.env beside run.jar, or the environment, gives it what README.md lists.
-AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first time; the default is that AMP/ itself."""
+VEKTOR_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first time; the default is that AMP/ itself."""
 
     /** The entry main.kts goes by in the manifest's classes */
     const val MAIN = "main"
@@ -106,7 +107,7 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
         System.setProperty("org.slf4j.simpleLogger.log.CodingSandbox", "off")
         if (System.getProperty("org.slf4j.simpleLogger.defaultLogLevel") == null) System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn")
         System.setProperty("org.slf4j.simpleLogger.log.ai.djl", "error")
-        System.setProperty("amie.models.dir", File(root, ScriptExporter.MODELS).path)
+        System.setProperty("vektor.models.dir", File(root, ScriptExporter.MODELS).path)
         val amp = settleAmp(root)
         // A bundle made before the move into AMP/models is read as it is; one made after has its speech.properties pointed at its own folder
         ModelsMigration.runOnce()
@@ -150,14 +151,14 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
     }
 
     /**
-     * The AMP folder of this run: the bundle's own, or AMIE_AMP_DIR, which gets the bundle's copy of what it doesn't
+     * The AMP folder of this run: the bundle's own, or VEKTOR_AMP_DIR, which gets the bundle's copy of what it doesn't
      * have yet and always its script, so a mounted folder keeps its data over a new version of the bundle.
      */
     private fun settleAmp(root: File): File {
         val bundled = File(root, ScriptExporter.AMP)
-        val chosen = System.getenv("AMIE_AMP_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+        val chosen = FormerName.env("AMP_DIR")?.let(::File)
         if (chosen == null) {
-            System.setProperty("amie.amp.dir", bundled.path)
+            System.setProperty("vektor.amp.dir", bundled.path)
             return bundled
         }
         if (chosen.canonicalFile != bundled.canonicalFile) {
@@ -218,7 +219,7 @@ AMIE_AMP_DIR names a folder to work in, set up from the bundle's AMP/ the first 
         val env = ScriptEnvironments.open(plan.envName, plan.activeProfile)
         env.source(plan)
         val envLoader = env.classLoader(ScriptEngineCache.classLoader)
-        return URLClassLoader("amie-bundle-scripts", arrayOf(File(root, "${ScriptExporter.LIB}/${ScriptExporter.SCRIPTS_JAR}").toURI().toURL()), envLoader)
+        return URLClassLoader("vektor-bundle-scripts", arrayOf(File(root, "${ScriptExporter.LIB}/${ScriptExporter.SCRIPTS_JAR}").toURI().toURL()), envLoader)
     }
 
     private fun timed(what: String, block: () -> String?): Boolean {

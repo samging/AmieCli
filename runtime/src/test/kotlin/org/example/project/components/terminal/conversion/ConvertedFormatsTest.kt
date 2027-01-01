@@ -3,11 +3,11 @@ package org.example.project.components.terminal.conversion
 import vektor.shape
 import vektor.tensorOf
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.initMod.ModelFixtures
-import org.example.project.components.terminal.initMod.ModelFixtures.IN
-import org.example.project.components.terminal.initMod.ModelFixtures.LABELS
-import org.example.project.components.terminal.initMod.ModelFixtures.OUT
-import org.example.project.components.terminal.initMod.ModelFixtures.TEXT
+import org.example.project.components.terminal.initModel.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures.IN
+import org.example.project.components.terminal.initModel.ModelFixtures.LABELS
+import org.example.project.components.terminal.initModel.ModelFixtures.OUT
+import org.example.project.components.terminal.initModel.ModelFixtures.TEXT
 import ai.onnxruntime.OnnxTensor
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelCandidate
@@ -27,35 +27,35 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * What convertMod writes that is no .pte, and initMod runs as it is: a CoreML .mlpackage (on macOS) and an
- * AOTInductor package, each on AmieConversion's own runtime. Each must have passed convertMod's check against its
- * ONNX, then open on initMod, pass initMod's check and answer as the ONNX does on ONNX Runtime. A .pte and an
- * ExportedProgram are refused by initMod, with the way to them.
+ * What convertModel writes that is no .pte, and initModel runs as it is: a CoreML .mlpackage (on macOS) and an
+ * AOTInductor package, each on AmieConversion's own runtime. Each must have passed convertModel's check against its
+ * ONNX, then open on initModel, pass initModel's check and answer as the ONNX does on ONNX Runtime. A .pte and an
+ * ExportedProgram are refused by initModel, with the way to them.
  *
  * Converts for real: skipped when AmieConversion's environments aren't there (MODELRT_ROOT, else
  * ~/GitHubRepository/AmieConversion), CoreML off macOS, and AOTI without libaoti_runtime.
  */
 class ConvertedFormatsTest {
-    private val amie: ScriptLogger = ModelFixtures.script()
+    private val vektor: ScriptLogger = ModelFixtures.script()
 
     // ---- CoreML (.mlpackage) ----
 
     @Test
-    fun anMlpackagePassesConvertModsCheckAndRunsOnInitMod() {
+    fun anMlpackagePassesConvertModelsCheckAndRunsOnInitModel() {
         assumeRuntime(ModelFile.COREML)
         ModelFixtures.importedFolder("conv-coreml", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 11)))
-        val converted = amie.convertMod("conv-coreml", vektor.convert.MLPACKAGE)
+        val converted = vektor.convertModel("conv-coreml", vektor.convert.MLPACKAGE)
         assertEquals(ModelFile.COREML, converted.format)
         assertEquals(File(ModelFixtures.folders.typeDir(ModelFolders.ModelType.MLPACKAGE), "conv-coreml/conv-coreml.mlpackage").canonicalPath, converted.file.canonicalPath)
         assertTrue(converted.file.isDirectory && File(converted.file, "Manifest.json").isFile, "an .mlpackage folder: ${converted.file}")
         assertTrue(converted.checks.any { it.contains("coreml matches onnxruntime") }, "checked against its ONNX: ${converted.checks}")
         assertTrue(File(converted.file.parentFile, "config.json").isFile, "its labels go with it")
-        assertTrue(ModelFormats.detectModel(converted.file) is ModelCandidate, "initMod finds it as a model")
+        assertTrue(ModelFormats.detectModel(converted.file) is ModelCandidate, "initModel finds it as a model")
 
-        amie.initMod("conv-coreml").use { ort ->
+        vektor.initModel("conv-coreml").use { ort ->
             val forget = ModelChecks.targetOf(converted.file.path)!!.also { ModelChecks.forget(it) }
             val open = NativeSessions.all.size
-            amie.initMod(converted.file).use { coreml ->
+            vektor.initModel(converted.file).use { coreml ->
                 assertIs<NativeModel>(coreml)
                 assertEquals("coreml", coreml.runtime)
                 assertEquals(open + 1, NativeSessions.all.size, "listed while open")
@@ -77,7 +77,7 @@ class ConvertedFormatsTest {
                 @Suppress("UNCHECKED_CAST")
                 assertEquals("coreml", (coreml.getStatus() as Map<String, Any>)["runtime"])
                 val record = ModelChecks.recordOf(forget)
-                assertNotNull(record, "initMod checked it")
+                assertNotNull(record, "initModel checked it")
                 assertTrue(record.passed, "${record.reason}")
             }
             assertEquals(open, NativeSessions.all.size, "closed with its block")
@@ -85,13 +85,13 @@ class ConvertedFormatsTest {
     }
 
     @Test
-    fun anImportedFolderWithAnMlpackageOpensOnInitMod() {
+    fun anImportedFolderWithAnMlpackageOpensOnInitModel() {
         assumeRuntime(ModelFile.COREML)
         ModelFixtures.importedFolder("conv-coreml-source", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 12)))
-        val converted = amie.convertMod("conv-coreml-source", vektor.convert.MLPACKAGE)
+        val converted = vektor.convertModel("conv-coreml-source", vektor.convert.MLPACKAGE)
         // A folder with only the package and its config, as a Hub repo of CoreML would be
         ModelFixtures.importedFolder("conv-coreml-only", emptyMap()) { converted.file.copyRecursively(File(it, "model.mlpackage"), overwrite = true) }
-        amie.initMod("conv-coreml-only").use { m ->
+        vektor.initModel("conv-coreml-only").use { m ->
             assertEquals("coreml", (m as NativeModel).runtime)
             assertTrue(m.predict(TEXT) in LABELS)
         }
@@ -101,13 +101,13 @@ class ConvertedFormatsTest {
     fun compiledFormatsAreRefusedWhereTheyDontBelong() {
         assumeRuntime(ModelFile.COREML)
         ModelFixtures.importedFolder("conv-coreml-refused", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 13)))
-        val mlpackage = amie.convertMod("conv-coreml-refused", vektor.convert.MLPACKAGE)
-        // initModOptim makes and runs .pte only; what convertMod wrote otherwise is initMod's
-        val optim = assertFailsWith<IllegalArgumentException> { amie.initModOptim(mlpackage.file) }
-        assertTrue(optim.message!!.contains("initMod(") && optim.message!!.contains("runs it as it is"), optim.message)
+        val mlpackage = vektor.convertModel("conv-coreml-refused", vektor.convert.MLPACKAGE)
+        // initModelOptimized makes and runs .pte only; what convertModel wrote otherwise is initModel's
+        val optim = assertFailsWith<IllegalArgumentException> { vektor.initModelOptimized(mlpackage.file) }
+        assertTrue(optim.message!!.contains("initModel(") && optim.message!!.contains("runs it as it is"), optim.message)
         // Nothing converts out of a compiled model
         vektor.convert.entries.forEach { to ->
-            val e = assertFailsWith<IllegalArgumentException>("$to") { amie.convertMod(mlpackage.file, to) }
+            val e = assertFailsWith<IllegalArgumentException>("$to") { vektor.convertModel(mlpackage.file, to) }
             assertTrue(e.message!!.contains("compiled"), "$to: ${e.message}")
         }
     }
@@ -115,18 +115,18 @@ class ConvertedFormatsTest {
     // ---- AOTInductor (.pt2) ----
 
     @Test
-    fun anAotiPackagePassesConvertModsCheckAndRunsOnInitMod() {
+    fun anAotiPackagePassesConvertModelsCheckAndRunsOnInitModel() {
         assumeRuntime(ModelFile.AOTI)
         ModelFixtures.importedFolder("conv-aoti", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 14)))
-        val converted = amie.convertMod("conv-aoti", vektor.convert.AOTI)
+        val converted = vektor.convertModel("conv-aoti", vektor.convert.AOTI)
         assertEquals(ModelFile.AOTI, converted.format)
         assertEquals("conv-aoti.pt2", converted.file.name)
         assertEquals(ModelFile.AOTI, ModelFile.of(converted.file), "told from an ExportedProgram by its content")
         assertTrue(converted.checks.any { it.contains("aoti matches onnxruntime") }, "checked against its ONNX: ${converted.checks}")
         assertEquals(ModelFormat.AOTI, (ModelFormats.detectModel(converted.file) as ModelCandidate).format)
 
-        amie.initMod("conv-aoti").use { ort ->
-            amie.initMod(converted.file).use { aoti ->
+        vektor.initModel("conv-aoti").use { ort ->
+            vektor.initModel(converted.file).use { aoti ->
                 assertEquals("aoti", (aoti as NativeModel).runtime)
                 assertEquals(listOf(1L, IN.toLong()), aoti.inputs.single().shape, "from the package's model_meta.json")
                 assertEquals(ort.predict(TEXT), aoti.predict(TEXT))
@@ -136,21 +136,21 @@ class ConvertedFormatsTest {
         }
     }
 
-    // ---- What initMod refuses ----
+    // ---- What initModel refuses ----
 
     @Test
-    fun initModRefusesAPteAndAnExportedProgramWithTheWayToThem() {
+    fun initModelRefusesAPteAndAnExportedProgramWithTheWayToThem() {
         assumeConverters()
         ModelFixtures.importedFolder("conv-refused", mapOf("model.onnx" to ModelFixtures.denseOnnx(seed = 15)))
-        val pte = amie.convertMod("conv-refused", vektor.convert.PTE)
-        val program = amie.convertMod("conv-refused", vektor.convert.PT2)
+        val pte = vektor.convertModel("conv-refused", vektor.convert.PTE)
+        val program = vektor.convertModel("conv-refused", vektor.convert.PT2)
         assertIs<RefusedFile>(ModelFormats.detectModel(pte.file))
         assertIs<RefusedFile>(ModelFormats.detectModel(program.file))
         val open = NativeSessions.all.size
-        val onPte = assertFailsWith<IllegalStateException> { amie.initMod(pte.file) }
-        assertTrue(onPte.message!!.contains("initModOptim runs it"), onPte.message)
-        val onProgram = assertFailsWith<IllegalStateException> { amie.initMod(program.file) }
-        assertTrue(onProgram.message!!.contains("initModOptim converts it"), onProgram.message)
+        val onPte = assertFailsWith<IllegalStateException> { vektor.initModel(pte.file) }
+        assertTrue(onPte.message!!.contains("initModelOptimized runs it"), onPte.message)
+        val onProgram = assertFailsWith<IllegalStateException> { vektor.initModel(program.file) }
+        assertTrue(onProgram.message!!.contains("initModelOptimized converts it"), onProgram.message)
         assertEquals(open, NativeSessions.all.size)
     }
 

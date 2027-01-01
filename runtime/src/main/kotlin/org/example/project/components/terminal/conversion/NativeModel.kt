@@ -1,6 +1,6 @@
 package org.example.project.components.terminal.conversion
 
-import org.example.project.components.terminal.initModOptim.ProgramDecoder
+import org.example.project.components.terminal.initModelOptimized.ProgramDecoder
 import org.example.project.components.terminal.window.controller.runtime.TextModel
 import org.example.project.components.terminal.window.controller.runtime.TextSetup
 import modelrt.runtime.DType
@@ -35,8 +35,8 @@ import org.example.project.components.terminal.window.controller.modelLoaders.Or
 import ai.onnxruntime.OnnxJavaType
 
 /**
- * A model on one of AmieConversion's native runtimes, as the app's models answer: an ExecuTorch program (initModOptim),
- * a CoreML model or an AOTInductor package (initMod, once convertMod made them). The numbers of a text go in and its
+ * A model on one of AmieConversion's native runtimes, as the app's models answer: an ExecuTorch program (initModelOptimized),
+ * a CoreML model or an AOTInductor package (initModel, once convertModel made them). The numbers of a text go in and its
  * labels (config.json) come out with their scores; tensors go through [inputs], [outputs] and run(...).
  *
  * Its shapes were fixed when it was converted: an input of another size, a batch of two among them, is refused with the
@@ -49,7 +49,7 @@ class NativeModel internal constructor(
     val file: File,
     /** Every file of it: a .pte and its .ptd, else [file] */
     val files: List<File>,
-    /** What it was converted from, when initModOptim converted it */
+    /** What it was converted from, when initModelOptimized converted it */
     val source: ModelSource?,
     val options: OptimOptions?,
     internal val native: RuntimeModel,
@@ -65,7 +65,7 @@ class NativeModel internal constructor(
     /** The files it runs, as [NativeSessions] knows it: one open model per program, whoever asks for it */
     val key: String = NativeSessions.keyOf(files)
 
-    /** Whether this is the first time it is handed out (true once): what OrtScopes is told as `new`, as initMod's sessions are */
+    /** Whether this is the first time it is handed out (true once): what OrtScopes is told as `new`, as initModel's sessions are */
     internal fun handedOut(): Boolean = fresh.getAndSet(false)
     private val runCount = AtomicInteger()
     private val runningCount = AtomicInteger()
@@ -112,7 +112,7 @@ class NativeModel internal constructor(
             // The record says how many it keeps; without one, as many as it reads and the next
             if (reads != null) TextSetup.hub(homes)?.let { TextModel(name, it, ProgramDecoder(ConvertedHome.read(file)?.options?.sequenceLength?.toInt() ?: (reads + 1)) { given -> answered { native.forward(*given) } }) }
             else TextModel.hub(name, this, homes)
-        }.onFailure { logInternal("initMod: '$name' is a decoder, but ${it.message}") }.getOrNull()
+        }.onFailure { logInternal("initModel: '$name' is a decoder, but ${it.message}") }.getOrNull()
     }
     private val generator: TextModel? by generatorOnce
 
@@ -297,8 +297,8 @@ class NativeModel internal constructor(
 }
 
 /**
- * The NativeModels open now, as the Sessions tab lists them. A program is open once: initModOptim, or initMod on a
- * converted model, called again on the same files gets the model already open ([acquire]), as initMod gets a model's
+ * The NativeModels open now, as the Sessions tab lists them. A program is open once: initModelOptimized, or initModel on a
+ * converted model, called again on the same files gets the model already open ([acquire]), as initModel gets a model's
  * one session, so a script run again, a loop or two scripts don't pile up programs in memory.
  */
 object NativeSessions {

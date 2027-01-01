@@ -1,6 +1,6 @@
 package org.example.project.engines
 
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
 import vektor.*
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.*
@@ -41,14 +41,14 @@ class EncoderTest {
     @Test
     fun `a model is trained on the encoder, opened and asked, and one encoder serves two`() {
         build()
-        val amie = ModelFixtures.script()
-        amie.initMod(name).use { m ->
+        val vektor = ModelFixtures.script()
+        vektor.initModel(name).use { m ->
             assertEquals("low", m.predict("one one two"))
             assertEquals("high", m.predict("four three"))
             assertEquals(setOf("low", "high"), m.scores("one").keys)
             assertEquals(emptyList(), m.inference("  "))
             assertEquals(1, SharedEncoders.loaded.count { "tiny-bert" in it.path })
-            amie.sessionMod(name).use { s ->
+            vektor.sessionMod(name).use { s ->
                 assertEquals(2, SharedEncoders.loadedOn(encoder.path)!!.holders)
                 assertEquals("high", s.predict("four"))
             }
@@ -119,7 +119,7 @@ class EncoderTest {
         assertEquals(emptyList(), blocked())
         File(encoder, "config.json").delete(); File(encoder, "tokenizer.json").delete(); File(encoder, "model.onnx").delete()
         assertEquals(listOf("Encoder model", "Tokenizer", "Encoder config"), blocked())
-        assertTrue("can't run" in assertFailsWith<IllegalStateException> { ModelFixtures.script().initMod(name) }.message!!)
+        assertTrue("can't run" in assertFailsWith<IllegalStateException> { ModelFixtures.script().initModel(name) }.message!!)
         encoder.deleteRecursively()
         assertEquals(listOf("Encoder"), blocked())
     }

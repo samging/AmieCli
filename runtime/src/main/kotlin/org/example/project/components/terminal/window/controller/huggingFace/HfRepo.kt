@@ -99,7 +99,7 @@ data class HfPick(val candidate: HfCandidate, val companions: List<HfFile>, val 
 /**
  * An encoder and decoder pair in one folder, as optimum exports a sequence-to-sequence model: `encoder_model.onnx`
  * with `decoder_model.onnx` and, when there, `decoder_with_past_model.onnx` or `decoder_model_merged.onnx`. One of
- * them alone runs nothing a text can fill, so an import takes the pair whole and initMod opens both sessions.
+ * them alone runs nothing a text can fill, so an import takes the pair whole and initModel opens both sessions.
  */
 data class HfPair(val encoders: List<HfCandidate>, val decoders: List<HfCandidate>, val taken: List<HfCandidate>) {
     /** Every file of the pair, the encoders first */
@@ -122,9 +122,9 @@ class HfMenu(private val listing: HfListing, val items: List<HfCandidate>, val t
     /** A row's text: the format (not in a pair, where every file is ONNX), the path and the size */
     fun label(c: HfCandidate): String = "${if (pair == null) c.format.shown + ": " else ""}${c.main.path} (${bytes(c.size)})"
 
-    /** The lines beneath the rows: the companions and, for a pair, what initMod gives */
+    /** The lines beneath the rows: the companions and, for a pair, what initModel gives */
     fun footer(): List<String> = listOf("  with: " + companions.joinToString { it.path }.ifEmpty { "nothing else" }) +
-        listOfNotNull(if (pair != null) "  initMod(\"$local\") opens both sessions: .encoder and .decoder take tensors (.inputs names them), .tokens(text) gives the ids and .text(ids) the words, .startToken and .endToken bound the decoding; a script wires the two" else null)
+        listOfNotNull(if (pair != null) "  initModel(\"$local\") opens both sessions: .encoder and .decoder take tensors (.inputs names them), .tokens(text) gives the ids and .text(ids) the words, .startToken and .endToken bound the decoding; a script wires the two" else null)
 
     /** The whole menu as text, for a pipe or a script's log: the files numbered with the default marked */
     fun text(): String {
@@ -157,7 +157,7 @@ class HfMenu(private val listing: HfListing, val items: List<HfCandidate>, val t
 
 /**
  * The files of a repo sorted for the page: what runs here, by format, the weights that don't, and the config and
- * tokenizer files a model takes along. Only what to show and choose is decided here; opening a model is initMod's part.
+ * tokenizer files a model takes along. Only what to show and choose is decided here; opening a model is initModel's part.
  */
 data class HfListing(val candidates: List<HfCandidate>, val weights: List<HfWeights>, val companions: List<HfFile>) {
     val byFormat: Map<HfFormat, List<HfCandidate>> get() = HfFormat.allFormats.associateWith { f -> candidates.filter { it.format == f } }.filterValues { it.isNotEmpty() }

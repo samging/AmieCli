@@ -10,8 +10,8 @@ import ai.onnxruntime.OnnxTensor
 import modelrt.convert.PteBackend
 import modelrt.verify.Verification
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.initModOptim.InitModOptim
-import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.window.controller.huggingFace.HfFile
 import org.example.project.components.terminal.window.controller.huggingFace.HfListing
 import org.example.project.components.terminal.window.controller.runtime.TextSetup
@@ -38,7 +38,7 @@ class GgufTest {
         assertEquals("a-IQ2_M.gguf", picked("a-IQ2_M.gguf"), "one of a kind not ranked is still taken")
         assertEquals("a-F16.gguf", picked("a-F16.gguf", "a-UD-Q2_K_XL.gguf"))
         assertNull(picked("mmproj-model-f16.gguf", "imatrix_unsloth.gguf_file"))
-        assertEquals("onnx/model.onnx", picked("a-Q8_0.gguf", "onnx/model.onnx"), "what initMod runs as it is comes first")
+        assertEquals("onnx/model.onnx", picked("a-Q8_0.gguf", "onnx/model.onnx"), "what initModel runs as it is comes first")
         assertEquals("ollama/a-f16.gguf", picked("model.safetensors", "ollama/a-f16.gguf", "pytorch_model.bin"), "weights nothing runs don't come before it")
     }
 
@@ -70,8 +70,8 @@ class GgufTest {
     fun whatAGgufCannotBeIsRefusedBeforeAnythingConverts() {
         val gguf = file("refused/m.gguf")
         assertTrue("takes no inputShape, backend or dtype" in assertFailsWith<IllegalArgumentException> { ModelConversions.convert(gguf.path, vektor.convert.AOTI, options = OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
-        assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(File(tmp, "gone.gguf").path) }.message!!)
-        assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModOptim.open(gguf.path, OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
+        assertTrue("no GGUF at" in assertFailsWith<IllegalArgumentException> { InitModelOptimized.open(File(tmp, "gone.gguf").path) }.message!!)
+        assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { InitModelOptimized.open(gguf.path, OptimOptions(backend = PteBackend.PORTABLE)) }.message!!)
     }
 
     /** What a GGUF becomes for CoreML and AOTInductor: a decoder of a fixed length that keeps nothing between runs */
@@ -107,13 +107,13 @@ class GgufTest {
         assertNull(GgufPrograms.instead("8da4w", 8_030_000_000, check(false)), "8 GB of weights")
     }
 
-    /** The whole way, with a GGUF of one's own (AMIE_TEST_GGUF) and llm2pte installed: a few minutes */
+    /** The whole way, with a GGUF of one's own (VEKTOR_TEST_GGUF) and llm2pte installed: a few minutes */
     @Test
     fun aGgufConvertsAndAnswersOptIn() {
-        val path = System.getenv("AMIE_TEST_GGUF")?.takeIf { File(it).isFile }
-        assumeTrue("AMIE_TEST_GGUF names no .gguf; set it to run this", path != null)
+        val path = System.getenv("VEKTOR_TEST_GGUF")?.takeIf { File(it).isFile }
+        assumeTrue("VEKTOR_TEST_GGUF names no .gguf; set it to run this", path != null)
         val gguf = assertNotNull(GgufPrograms.find(path!!))
-        val opened = InitModOptim.open(path) as Optimized.TextOnExecuTorch
+        val opened = InitModelOptimized.open(path) as Optimized.TextOnExecuTorch
         opened.session.use { model ->
             assertTrue(model.inference("""{"messages":[{"role":"user","content":"What is the capital of France?"}],"temperature":0,"max_tokens":24}""").single().isNotBlank())
         }

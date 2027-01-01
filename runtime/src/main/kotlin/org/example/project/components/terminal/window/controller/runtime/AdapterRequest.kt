@@ -48,7 +48,7 @@ internal class AdapterRequest(val text: String? = null, val image: ByteArray? = 
 
         /**
          * The body of a request: JSON, an image or a sound as it is, or plain text. [fields] are the application's own
-         * names for what amie calls text, image, audio and inputs: `{"review": "text"}`
+         * names for what Vektor calls text, image, audio and inputs: `{"review": "text"}`
          */
         fun parse(contentType: String?, body: ByteArray, fields: Map<String, String> = emptyMap()): AdapterRequest {
             if (body.isEmpty()) throw BadRequest(400, "the request is empty; send {\"text\": \"...\"}, {\"image\": \"<base64>\"}, {\"inputs\": {...}} or a file's bytes")
@@ -56,7 +56,7 @@ internal class AdapterRequest(val text: String? = null, val image: ByteArray? = 
             // By what the bytes are: a client's word for them is often only its default
             if (isImage(body)) return AdapterRequest(image = body)
             if (isSound(body)) return AdapterRequest(audio = body)
-            if (type.startsWith("image/") || type.startsWith("audio/")) throw BadRequest(415, "that is no ${type.substringBefore('/')} amie reads (png, jpeg, gif, bmp; wav, aiff, au)")
+            if (type.startsWith("image/") || type.startsWith("audio/")) throw BadRequest(415, "that is no ${type.substringBefore('/')} Vektor reads (png, jpeg, gif, bmp; wav, aiff, au)")
             val sent = try {
                 Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString()
             } catch (e: java.nio.charset.CharacterCodingException) {
@@ -181,7 +181,7 @@ internal object ModelAdapter {
     }
 
     private fun <T> file(bytes: ByteArray, kind: String, block: (File) -> T): T {
-        val file = kotlin.io.path.createTempFile("amie-adapter", ".$kind").toFile()
+        val file = kotlin.io.path.createTempFile("vektor-adapter", ".$kind").toFile()
         try {
             file.writeBytes(bytes)
             return block(file)

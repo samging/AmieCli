@@ -8,12 +8,12 @@ import java.io.File
  * The files AmieConversion reads and writes, and who runs each:
  *
  * ```
- * model.onnx ──AOTI4onnx─┐               ┌─pt2Topte─────▶ model.pte + model.ptd   ExecuTorch: initModOptim
- * model.pt ────PyTorch───┼▶ program.pt2 ─┼─pt2ToMlmodel─▶ model.mlpackage         CoreML (macOS): initMod
- * model.gguf ──llm2pte───┘               └─AOTInductor──▶ compiled .pt2           AOTInductor (libtorch): initMod
+ * model.onnx ──AOTI4onnx─┐               ┌─pt2Topte─────▶ model.pte + model.ptd   ExecuTorch: initModelOptimized
+ * model.pt ────PyTorch───┼▶ program.pt2 ─┼─pt2ToMlmodel─▶ model.mlpackage         CoreML (macOS): initModel
+ * model.gguf ──llm2pte───┘               └─AOTInductor──▶ compiled .pt2           AOTInductor (libtorch): initModel
  * ```
  * A GGUF is no [ModelFile]: [GgufPrograms] converts it.
- * initModOptim converts to a .pte and runs it; convertMod writes any of them; initMod runs what convertMod wrote that
+ * initModelOptimized converts to a .pte and runs it; convertModel writes any of them; initModel runs what convertModel wrote that
  * is no .pte. A `.pte`, an `.mlpackage` and an AOTInductor `.pt2` are compiled: nothing converts out of them.
  */
 enum class ModelFile(
@@ -26,7 +26,7 @@ enum class ModelFile(
     ONNX("onnx", "onnx", "ONNX"),
     /** torch.export's ExportedProgram: what every converter of AmieConversion shares */
     PROGRAM("pt2", "pt2", "an ExportedProgram (.pt2)"),
-    /** What torch.jit.save wrote; initMod runs it as it is, and it converts to the others */
+    /** What torch.jit.save wrote; initModel runs it as it is, and it converts to the others */
     TORCHSCRIPT("pt", "pt", "TorchScript (.pt)"),
     /** An ExecuTorch program; its weights in a `.ptd` beside it */
     PTE("pte", "pte", "ExecuTorch (.pte + .ptd)"),
@@ -53,14 +53,14 @@ enum class ModelFile(
         AOTI -> Target.AOTI
     }
 
-    /** Whether initModOptim takes a model given as this file: converted to a .pte on the way, or a .pte as it is */
+    /** Whether initModelOptimized takes a model given as this file: converted to a .pte on the way, or a .pte as it is */
     val opens: Boolean get() = this == ONNX || this == PROGRAM || this == TORCHSCRIPT || this == PTE
 
-    /** Whether initMod runs this file as it is: the converted formats that are no .pte */
-    val runsOnInitMod: Boolean get() = this == COREML || this == AOTI
+    /** Whether initModel runs this file as it is: the converted formats that are no .pte */
+    val runsOnInitModel: Boolean get() = this == COREML || this == AOTI
 
     companion object {
-        /** What convertMod can write */
+        /** What convertModel can write */
         val targets: List<ModelFile> = listOf(PROGRAM, PTE, COREML, AOTI)
 
         /** A model file by its extension, and a `.pt2` by its content (an AOTInductor package or an ExportedProgram); null for others */

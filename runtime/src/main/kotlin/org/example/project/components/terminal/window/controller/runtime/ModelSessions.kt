@@ -4,7 +4,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.En
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.PoolKey
 import vektor.Ask
-import org.example.project.components.terminal.initMod.InitMod
+import org.example.project.components.terminal.initModel.InitModel
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners
 import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One open intent model: the encoder and the exported head behind the `inference / getStatus / close` interface.
- * Every `initMod("name")` makes one, and the Models page lists them so any of them can be terminated there.
+ * Every `initModel("name")` makes one, and the Models page lists them so any of them can be terminated there.
  */
 class ModelSession internal constructor(
     val id: Int,
@@ -143,7 +143,7 @@ object ModelSessions {
     val all: List<ModelSession> @Synchronized get() = sessions.values.toList()
 
     /** Opens the model a session answers with, from the module as it is on disk; the tests hand in their own */
-    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitMod(it, BertOpeners.all).create() }
+    internal var opener: (String) -> InteractionModel = { if (TextModels.has(it)) TextModels.open(it) else InitModel(it, BertOpeners.all).create() }
 
     /**
      * The open sessions of [name] answer with the model as it is on disk now: for each, a new model is opened on
@@ -160,7 +160,7 @@ object ModelSessions {
         var swapped = 0
         open.forEach { session ->
             if (session.keepTexts && !keepTexts) {
-                logInternal("model $name (#${session.id}): the model keeps no texts any more, so the session on the old head is closed; the next initMod opens the new one")
+                logInternal("model $name (#${session.id}): the model keeps no texts any more, so the session on the old head is closed; the next initModel opens the new one")
                 session.close()
                 return@forEach
             }
@@ -190,7 +190,7 @@ object ModelSessions {
         val existing = sessions.values.firstOrNull { it.name == name && it.gpu == gpu && !it.closed }
         if (existing != null) {
             existing.log.add("open", "reused: a model has one session")
-            logInternal("initMod: '$name' is already open as session #${existing.id}, that one is used")
+            logInternal("initModel: '$name' is already open as session #${existing.id}, that one is used")
             return existing to false
         }
         // What is said to a text model, and what it says, stay out of its log ([LogTexts]). It is no module, so it isn't looked for among them
@@ -202,13 +202,13 @@ object ModelSessions {
     }
 
     /**
-     * The session of [key], a model run another way than initMod runs it ("qwen3-0.6b (executorch)"): the open one, or
+     * The session of [key], a model run another way than initModel runs it ("qwen3-0.6b (executorch)"): the open one, or
      * one on what [open] makes. One session a key, as one a model
      */
     fun acquire(key: String, kind: String, logFile: File, open: () -> InteractionModel): Pair<ModelSession, Boolean> {
         synchronized(this) { sessions.values.firstOrNull { it.name == key && !it.closed } }?.let { existing ->
             existing.log.add("open", "reused: a model has one session")
-            logInternal("initModOptim: '$key' is already open as session #${existing.id}, that one is used")
+            logInternal("initModelOptimized: '$key' is already open as session #${existing.id}, that one is used")
             return existing to false
         }
         val session = ModelSession(ids.incrementAndGet(), key, open(), kind, logFile, keepTexts = LogTexts.on, keepAnswers = LogTexts.on)

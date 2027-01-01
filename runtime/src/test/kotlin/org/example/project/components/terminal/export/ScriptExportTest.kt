@@ -62,9 +62,9 @@ class ScriptExportTest {
 
     @Test
     fun whatCantGoIsAProblemUnlessItIsAllowed() {
-        val code = "initMod(\"no-such-model\")\ninitMod(pick())\nval password = \"hunter2\"\ngroup(\"nobody\")\ntemplate(\"gone\")"
+        val code = "initModel(\"no-such-model\")\ninitModel(pick())\nval password = \"hunter2\"\ngroup(\"nobody\")\ntemplate(\"gone\")"
         val problems = plan(code).problems.joinToString("\n")
-        for (part in listOf("no-such-model", "line 2: initMod(…) names a model only when it runs", "line 3 of the script holds", "group 'nobody' isn't in env", "template 'gone' isn't saved here")) assertTrue(part in problems, "$part in\n$problems")
+        for (part in listOf("no-such-model", "line 2: initModel(…) names a model only when it runs", "line 3 of the script holds", "group 'nobody' isn't in env", "template 'gone' isn't saved here")) assertTrue(part in problems, "$part in\n$problems")
         assertEquals(plan(code).problems, plan(code, ExportOptions(allowMissing = true)).manifest.missing)
     }
 
@@ -72,7 +72,7 @@ class ScriptExportTest {
     fun aModelGoesWithoutWhatItWasAsked() {
         buildTopics(name)
         File(moduleDir(name), "incoming.jsonl").writeText("{\"text\": \"private\"}\n")
-        val plan = plan("initMod(\"$name\")", ExportOptions(allowMissing = true))
+        val plan = plan("initModel(\"$name\")", ExportOptions(allowMissing = true))
         val models = plan.copies.map { it.to } + plan.generated.keys
         assertTrue(models.any { it.endsWith("$name/model.onnx") } && models.any { it.endsWith("$name/module.json") }, models.toString())
         assertTrue(models.none { "incoming" in it })
@@ -111,7 +111,7 @@ class ScriptExportTest {
 
     @Test
     fun aTemplateIsFoundByItsIdAndKeepsItWhenSavedAgain() {
-        val made = ScriptTemplates.save("$name t", "initMod(\"m\"); group(\"g\") // initMod(\"no\")\n")
+        val made = ScriptTemplates.save("$name t", "initModel(\"m\"); group(\"g\") // initModel(\"no\")\n")
         assertEquals(listOf("model m", "group g"), made.uses)
         val again = ScriptTemplates.save("${name.uppercase()} T", "log(1)\nlog(2)\n")
         assertEquals(made.id to 2, again.id to again.lines)

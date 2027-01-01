@@ -19,7 +19,7 @@ import java.nio.file.StandardCopyOption
 
 /**
  * The models `vektor onnx merge` made: each is a group of the models in it. A merge is kept among the models, in
- * AMP/models/onnx/<name> ([keep]), where `model list` and initMod find it as any other; one that is only somewhere else is
+ * AMP/models/onnx/<name> ([keep]), where `model list` and initModel find it as any other; one that is only somewhere else is
  * remembered by its path in AMP/merges.json. What it holds is read from the record beside it ([OnnxMerges.recordOf]),
  * so one that was deleted or lost its record is no longer listed.
  */
@@ -41,7 +41,7 @@ object MergedGraphs {
         val debugParams: Map<String, JsonElement> = emptyMap(), val checkRules: Map<String, JsonElement> = emptyMap(),
     )
 
-    /** [how] is chain or parallel, [runtime] what initModOptim ran it on when it was merged, [parts] in the order they were joined */
+    /** [how] is chain or parallel, [runtime] what initModelOptimized ran it on when it was merged, [parts] in the order they were joined */
     data class Merged(
         val name: String, val file: File, val how: String, val parts: List<Part>, val nodes: Int, val runtime: String, val createdAt: String,
         val sha256: String = "", val inputs: List<String> = emptyList(), val outputs: List<String> = emptyList(),
@@ -67,7 +67,7 @@ object MergedGraphs {
         return found.filter { it.sha256 !in kept || inModels(it.file) }.sortedWith(compareBy({ it.name }, { it.file.path }))
     }
 
-    /** Whether [file] is in a model's folder of AMP/models/onnx, where the Models list and initMod find it */
+    /** Whether [file] is in a model's folder of AMP/models/onnx, where the Models list and initModel find it */
     fun inModels(file: File): Boolean = folderOf(file) != null
 
     /** The model folder of AMP/models/onnx that [file] is in */
@@ -182,8 +182,9 @@ object MergedGraphs {
         val file = model.absoluteFile
         // Among the models it goes by its folder's name, as they do, unless it shares the folder
         val name = folderOf(file)?.takeIf { dir -> dir.treeFiles().count { it.extension == "onnx" } == 1 }?.name ?: model.nameWithoutExtension
+        // initModOptim is the key of the records made before 2027, when the call had that name
         Merged(
-            name, file, merged.word("how"), parts, (merged["nodes"] as? JsonPrimitive)?.intOrNull ?: 0, merged.word("initModOptim"), merged.word("createdAt"),
+            name, file, merged.word("how"), parts, (merged["nodes"] as? JsonPrimitive)?.intOrNull ?: 0, merged.word("initModelOptimized").ifEmpty { merged.word("initModOptim") }, merged.word("createdAt"),
             merged.word("sha256"), merged.words("inputs"), merged.words("outputs"),
         )
     }.getOrNull()

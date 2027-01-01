@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Vektor</title>
+<meta name="description" content="The learn book of the Vektor interpreter: the prompt, scripts, models, groups, packages, envs, templates and serving, chapter by chapter.">
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f6f7;
+    --text: #1a1a1a;
+    --text-soft: #5f6368;
+    --line: #e6e6e8;
+    --accent: #1a1a1a;
+    --code-bg: #f3f3f4;
+    --code-text: #1f2328;
+    --nav-width: 240px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212;
+      --bg-soft: #181818;
+      --text: #ececec;
+      --text-soft: #a0a0a5;
+      --line: #2a2a2d;
+      --accent: #ececec;
+      --code-bg: #1c1c1f;
+      --code-text: #e6e6e6;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121212;
+    --bg-soft: #181818;
+    --text: #ececec;
+    --text-soft: #a0a0a5;
+    --line: #2a2a2d;
+    --accent: #ececec;
+    --code-bg: #1c1c1f;
+    --code-text: #e6e6e6;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--text); }
+  header {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 14px 24px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  header .name { font-weight: 600; letter-spacing: -0.01em; }
+  header .sub { color: var(--text-soft); font-size: 14px; }
+  .layout { display: flex; min-height: calc(100vh - 53px); }
+  nav {
+    width: var(--nav-width); flex: none;
+    position: sticky; top: 53px; align-self: flex-start;
+    max-height: calc(100vh - 53px); overflow-y: auto;
+    padding: 24px 12px 24px 24px;
+    border-right: 1px solid var(--line);
+  }
+  nav p { margin: 0 0 8px; padding-left: 12px; font-size: 12px; color: var(--text-soft); }
+  nav ol { list-style: none; margin: 0 0 20px; padding: 0; }
+  nav li a {
+    display: block; padding: 6px 12px; border-radius: 6px;
+    font-size: 14px; color: var(--text-soft); text-decoration: none;
+  }
+  nav li a:hover { background: var(--bg-soft); color: var(--text); }
+  nav li a.current { background: var(--bg-soft); color: var(--text); }
+  main { flex: 1; min-width: 0; padding: 32px 24px 96px; }
+  main > * { max-width: 760px; }
+  h1 { font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 8px; font-weight: 600; }
+  h2 { font-size: 24px; line-height: 1.25; letter-spacing: -0.015em; margin: 64px 0 12px; padding-top: 24px; border-top: 1px solid var(--line); font-weight: 600; }
+  h2:first-of-type { margin-top: 24px; border-top: 0; padding-top: 0; }
+  h3 { font-size: 17px; margin: 32px 0 8px; font-weight: 600; }
+  p { margin: 0 0 14px; }
+  .lead { color: var(--text-soft); font-size: 18px; margin-bottom: 24px; }
+  pre {
+    background: var(--code-bg); color: var(--code-text);
+    border-radius: 8px; padding: 14px 16px; margin: 0 0 16px;
+    overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  code { font-family: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+  p code, li code, td code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre.banner { line-height: 1.2; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 16px; font-size: 14.5px; }
+  th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--text-soft); }
+  td:first-child { white-space: nowrap; }
+  ul, ol.steps { margin: 0 0 14px; padding-left: 22px; }
+  li { margin-bottom: 4px; }
+  .note { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; color: var(--text-soft); margin: 0 0 16px; }
+  @media (max-width: 860px) {
+    .layout { display: block; }
+    nav { position: static; width: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+    nav ol { display: flex; flex-wrap: wrap; gap: 2px; }
+    main { padding: 24px 16px 64px; }
+    h1 { font-size: 26px; }
+    td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="name">Vektor</span>
+  <span class="sub">The learn book</span>
+</header>
+<div class="layout">
+<nav aria-label="Chapters">
+  <p>Chapters</p>
+  <ol>
+    <li><a href="#welcome">What Vektor is</a></li>
+    <li><a href="#install">Install and the first run</a></li>
+    <li><a href="#prompt">The prompt</a></li>
+    <li><a href="#lines">The first lines of script</a></li>
+    <li><a href="#scripts">Scripts in files</a></li>
+    <li><a href="#models">Train a model</a></li>
+    <li><a href="#groups">Groups</a></li>
+    <li><a href="#packages">Packages</a></li>
+    <li><a href="#envs">Envs</a></li>
+    <li><a href="#templates">Templates and the background</a></li>
+    <li><a href="#serving">Serve a model</a></li>
+    <li><a href="#hub">Models from the Hub</a></li>
+    <li><a href="#housekeeping">Sessions and housekeeping</a></li>
+    <li><a href="#style">Style guide: sessions and scopes</a></li>
+    <li><a href="#errors">When something goes wrong</a></li>
+    <li><a href="#reference">Reference</a></li>
+    <li><a href="#inside">Inside Vektor</a></li>
+  </ol>
+</nav>
+<main>
+
+<h1>Learn Vektor</h1>
+<p class="lead">An interpreter for scripts that train, ask and serve intent models, from the first line at the prompt to a model served over HTTP, one chapter at a time. Every example runs as it is written.</p>
+
+<h2 id="welcome">What Vektor is</h2>
+<pre class="banner"> ______     __    __     __     ______
+/\  __ \   /\ "-./  \   /\ \   /\  ___\
+\ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
+ \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
+  \/_/\/_/   \/_/  \/_/   \/_/   \/_____/</pre>
+<p>Vektor trains small intent models on your own labeled text, runs them, groups them, serves them over HTTP and scripts all of it in Kotlin. A script is <code>main.kts</code>, and the functions it calls (<code>initModel</code>, <code>modelBuilder</code>, <code>group</code>, <code>database</code>, <code>log</code> and the rest) are in scope with nothing to import.</p>
+<p>It works the way the Python interpreter does: a prompt where each line runs as you type it, script files, <code>-c</code> for a line of code, and a command for every feature. Everything a script makes lives in one folder, the AMP, so a model built by one script is there for the next, and a package added at the command line opens in a script.</p>
+<p>Vektor is open source under the Apache License, Version 2.0. The full text is the LICENSE file at the root of the repository; <code>vektor --version</code> says so too.</p>
+
+<h2 id="install">Install and the first run</h2>
+<p>The install script builds the interpreter and puts it on the PATH: the distribution under <code>~/.local/lib/vektor</code>, and <code>~/.local/bin/vektor</code> linked to it. The command was <code>vektor</code> before; that name still runs it.</p>
+<pre>$ vektor/install.sh
+Building vektor...
+Installed vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64 at /Users/me/.local/bin/vektor</pre>
+<p><code>--prefix /usr/local</code> installs it for every user (build as yourself first, then <code>sudo</code> it with <code>--no-build</code>); <code>--uninstall</code> takes it out again. A JDK 25 is needed, to run as well as to build, and <code>vektor</code> finds one on its own: <code>VEKTOR_JAVA_HOME</code>, <code>JAVA_HOME</code> when it is one, the Mac's <code>java_home</code>, Homebrew's <code>openjdk@25</code>, sdkman's, <code>/usr/lib/jvm</code>, or one Gradle downloaded.</p>
+<p>From the checkout, the launcher at the root of the repository runs it without installing, building it the first time and again whenever the sources changed:</p>
+<pre>./vektor --version
+vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
+vektor is open source under the Apache License 2.0: see LICENSE.</pre>
+<p>Built by hand, <code>./gradlew :vektor:installDist</code> at the repository root leaves it in <code>vektor/build/install/vektor</code>, the folder the install script copies. The rest of this book writes <code>vektor</code> for any of these.</p>
+<h3>The AMP folder</h3>
+<p>Everything Vektor knows is in one folder, the AMP: models, envs, packages, templates, the log. By default:</p>
+<table>
+  <tr><th>Where</th><th>Folder</th></tr>
+  <tr><td>macOS</td><td><code>~/Library/Application Support/Vektor/AMP</code></td></tr>
+  <tr><td>Windows</td><td><code>%APPDATA%\Vektor\AMP</code></td></tr>
+  <tr><td>Elsewhere</td><td><code>~/.local/share/vektor/AMP</code></td></tr>
+</table>
+<p>Another folder is one option away: <code>vektor --amp ~/scratch/amp</code>, or the environment variable <code>VEKTOR_AMP_DIR</code>. A folder that doesn't exist yet is made, empty, which is a fine way to try things without touching the default one. The main menu says which AMP is in use.</p>
+<p>Intent models train on a BERT encoder, read from <code>AMP/models/bert</code>, or from the folder <code>VEKTOR_MODELS_DIR</code> names. A scratch AMP needs one or the other before its first build.</p>
+<h3>The first run</h3>
+<pre>$ vektor
+ ______     __    __     __     ______
+/\  __ \   /\ "-./  \   /\ \   /\  ___\
+\ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
+ \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
+  \/_/\/_/   \/_/  \/_/   \/_/   \/_____/
+vektor 1.0.0 (Kotlin 2.1.0) on OpenJDK 64-Bit Server VM 21.0.5, Mac OS X aarch64
+:help  :ui  :api  :docs  :quit
+&gt;&gt;&gt; log("hello")
+hello
+&gt;&gt;&gt; :quit</pre>
+<p><code>vektor -h</code> prints the whole command line, and every command prints its own help with <code>--help</code>.</p>
+
+<h2 id="prompt">The prompt</h2>
+<p>At <code>&gt;&gt;&gt;</code> each line is a piece of script, run in one interpreter kept from line to line. What a line defines (a <code>val</code>, a <code>fun</code>, a <code>class</code>, an <code>import</code>) is there for the lines after it. The value a line ends with is printed.</p>
+<pre>&gt;&gt;&gt; val texts = listOf("turn the lights on", "is it raining")
+&gt;&gt;&gt; texts.size
+2
+&gt;&gt;&gt; fun shout(s: String) = s.uppercase() + "!"
+&gt;&gt;&gt; shout(texts.first())
+TURN THE LIGHTS ON!</pre>
+<p>A line that isn't whole waits at <code>...</code> for the rest. A block whose brackets are closed is sent by a blank line, so a <code>for</code> or a function over several lines goes in as one piece:</p>
+<pre>&gt;&gt;&gt; for (t in texts) {
+...     log(t.length)
+... }
+...
+18
+13</pre>
+<p>Lines are edited and recalled with the arrow keys, and the history lives in <code>~/.vektor_history</code> between runs. Ctrl-C stops the line that is running, or drops the block being typed. Ctrl-D leaves, as <code>:quit</code> does.</p>
+<h3>The prompt's own commands</h3>
+<p>A line that starts with a colon is for the prompt itself, not the script:</p>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>:help</code></td><td>These commands</td></tr>
+  <tr><td><code>:api [word]</code></td><td>The script's functions, with the word in their name or description: <code>:api group</code></td></tr>
+  <tr><td><code>:docs</code></td><td>This book, in the browser</td></tr>
+  <tr><td><code>:env [name]</code></td><td>The env the lines run in; with a name, that env from now on</td></tr>
+  <tr><td><code>:load file.kts</code></td><td>Runs the file's lines here, so what it defines stays</td></tr>
+  <tr><td><code>:session</code></td><td>Every open session: models, groups, packages, templates in the background</td></tr>
+  <tr><td><code>:config [x.jar]</code></td><td>Package config files: every jar's and whether each is filled in, or one jar's keys; <code>key=value</code> sets keys; <code>:config --help</code> lists all of it</td></tr>
+  <tr><td><code>:setup x.jar</code></td><td>Asks for each config key of the jar with its hint; Enter keeps a value</td></tr>
+  <tr><td><code>:terminate x</code></td><td>Closes the model or session named x, or <code>#id</code>; <code>:terminate all</code> closes every one</td></tr>
+  <tr><td><code>:runs</code></td><td>The recorded runs of <code>main.kts</code>, <code>AMP/pluginDir/runs.jsonl</code></td></tr>
+  <tr><td><code>:reset</code></td><td>Forgets what the lines typed here defined</td></tr>
+  <tr><td><code>:clear</code></td><td>Clears the screen</td></tr>
+  <tr><td><code>:ui</code></td><td>The interface <code>vektor</code> opens with: sessions, models, groups, packages and the machine's memory, with the arrow keys or the mouse</td></tr>
+  <tr><td><code>:quit</code></td><td>Leaves; <code>:exit</code>, <code>:q</code> and Ctrl-D do too</td></tr>
+</table>
+<p><code>help</code>, <code>help(group)</code>, <code>quit</code> and <code>exit</code> work without the colon too, with or without the parentheses, as they do at Python's prompt. A line that starts with <code>vektor</code> and a space is Vektor's own command line, run right here: <code>vektor env new prod</code>, <code>vektor model list</code>, <code>vektor hf search bert</code>. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey and errors are red; a piped output or <code>NO_COLOR</code> in the environment leaves everything plain.</p>
+<p><code>:api</code> is the fastest way to find a function. The description of each comes from the list the script API is generated from, so what it says is what the function does:</p>
+<pre>&gt;&gt;&gt; :api vote
+fun group(name: String): ModelSwarm
+    The models of a group opened together: predict is the best score across them, vote the label most give, ...</pre>
+
+<h2 id="lines">The first lines of script</h2>
+<p>The console has levels. <code>log</code> and <code>info</code> are the script's own output, <code>data</code> is what it produced, <code>error</code> is a problem. Internal lines, the engine's own, are hidden unless Vektor runs with <code>-v</code>.</p>
+<pre>&gt;&gt;&gt; log("hello from vektor")
+hello from vektor
+&gt;&gt;&gt; data(mapOf("lights" to 0.9f, "weather" to 0.1f))
+lights: 0.9
+weather: 0.1
+&gt;&gt;&gt; error("how a problem looks")
+how a problem looks</pre>
+<p>Errors go to standard error, everything else to standard output, so a script's results can be piped and its complaints still reach the terminal. Every line also goes to <code>AMP/logs.txt</code>.</p>
+<h3>Ask a model</h3>
+<p>A model is opened by name with <code>initModel</code>, which gives a session: one per model, kept open until it is closed. Every session answers through the same three calls.</p>
+<pre>&gt;&gt;&gt; val m = initModel("intents")
+&gt;&gt;&gt; m.predict("switch off the kitchen light")
+lights
+&gt;&gt;&gt; m.scores("is it going to rain")
+{weather=0.93, lights=0.04, greeting=0.03}
+&gt;&gt;&gt; m.answer("good morning")
+greeting:0.97</pre>
+<table>
+  <tr><th>Call</th><th>Returns</th></tr>
+  <tr><td><code>predict(text)</code></td><td>The best label, nothing else; throws when the model answers nothing</td></tr>
+  <tr><td><code>scores(text)</code></td><td>Every label with its score, best first, a <code>Map&lt;String, Float&gt;</code></td></tr>
+  <tr><td><code>predictions(text)</code></td><td>The answers as <code>Prediction(label, score)</code>, in the model's order</td></tr>
+  <tr><td><code>inference(text)</code>, <code>run(text)</code></td><td>The raw lines the model answers, <code>label:score</code></td></tr>
+  <tr><td><code>answer(text)</code></td><td>The first raw answer as it came, or null</td></tr>
+  <tr><td><code>answer(question, about = text)</code></td><td>A question answering model: the words of the text that answer it, <code>Berlin:0.98</code></td></tr>
+</table>
+<p>Each call runs the model once, so ask once and keep the result. The chapter on models trains the <code>intents</code> model these lines use.</p>
+<h3>A confidence gate</h3>
+<p>The scores let a script say "not sure" instead of guessing:</p>
+<pre>&gt;&gt;&gt; val threshold = 0.5f
+&gt;&gt;&gt; for (text in listOf("turn the lights on", "asdf qwerty")) {
+...     val (label, score) = m.scores(text).entries.first()
+...     if (score &lt; threshold) log("$text: not sure ($label ${"%.2f".format(score)})")
+...     else log("$text: $label ${"%.2f".format(score)}")
+... }
+...
+turn the lights on: lights 0.97
+asdf qwerty: not sure (greeting 0.41)</pre>
+<h3>A model for one block</h3>
+<p><code>sessionMod</code> gives a snapshot of a model's head, kept in memory and gone when the block ends. Inside the block its functions need no name in front, and what the block ends on is what the call returns:</p>
+<pre>&gt;&gt;&gt; val answers = sessionMod("intents") {
+...     listOf("hello there", "lights off").map { predict(it) }
+... }
+...
+&gt;&gt;&gt; answers
+[greeting, lights]</pre>
+
+<h2 id="scripts">Scripts in files</h2>
+<p>A file of script runs as <code>main.kts</code>, with the same API in scope and nothing to import:</p>
+<pre>// label.kts
+val m = initModel("intents")
+val lines = generateSequence { input() }        // standard input, a line at a time, until it ends
+lines.forEach { log("${m.predict(it)}\t$it") }</pre>
+<pre>$ printf 'lights off\nis it raining\n' | vektor label.kts
+lights	lights off
+weather	is it raining</pre>
+<p>The forms of a run:</p>
+<table>
+  <tr><th>Command line</th><th>What happens</th></tr>
+  <tr><td><code>vektor label.kts</code></td><td>Runs the file</td></tr>
+  <tr><td><code>vektor label.kts a b</code></td><td>With arguments, read as <code>System.getProperty("vektor.args")</code>, one a line</td></tr>
+  <tr><td><code>vektor -c 'log(initModel("intents").predict("hi"))'</code></td><td>Runs the code given</td></tr>
+  <tr><td><code>vektor -i label.kts</code></td><td>Runs it, then opens the prompt with its models still open and its values defined</td></tr>
+  <tr><td><code>vektor -e prod label.kts</code></td><td>In the env <code>prod</code>, over the one the script names</td></tr>
+  <tr><td><code>vektor -v label.kts</code></td><td>With the internal lines: the env sourcing, a build's phases, what the run used</td></tr>
+  <tr><td><code>vektor run label.kts</code></td><td>The same as the bare file</td></tr>
+  <tr><td><code>vektor new reader</code></td><td>A project: <code>AMP/projects/reader</code>, a group of templates run in order in an env named <code>reader</code> (<a href="#projects">projects</a>)</td></tr>
+  <tr><td><code>vektor run reader</code></td><td>Runs the project by its name, as a starter or a template by its title</td></tr>
+</table>
+<p>Standard output carries the console, standard error the errors, with the script's line in front:</p>
+<pre>$ vektor bad.kts
+main.kts:2:5: Unresolved reference: initMode
+$ echo $?
+1</pre>
+<p>The exit code is 0 when the script finished, 1 when it failed, and 2 for a command line Vektor can't read. A script that leaves a model serving keeps the process up until Ctrl-C.</p>
+<p><code>-i</code> is the way to work on a script: run it, then poke at what it built from the prompt, and <code>:load</code> runs a file into the prompt the same way without leaving.</p>
+
+<h2 id="models">Train a model</h2>
+<p>An intent model is trained from a csv with a text column and a label column, whatever they are called. A handful of rows for each label is enough to start; more rows make a better model.</p>
+<pre>text,label
+turn the lights on,lights
+switch off the kitchen light,lights
+lights out please,lights
+is it going to rain,weather
+what's the weather like today,weather
+will it be sunny tomorrow,weather
+hello there,greeting
+good morning,greeting
+hi how are you,greeting</pre>
+<p>The command does the whole thing and prints the validation:</p>
+<pre>$ vektor model build intents.csv --name intents
+Building intents: embedding 9 rows, training, exporting
+accuracy 1.00  macro F1 1.00
+label     precision  recall  f1  support
+greeting  1.00       1.00    1.00  3
+lights    1.00       1.00    1.00  3
+weather   1.00       1.00    1.00  3</pre>
+<p>The model is in <code>AMP/models/intents/intents</code>, ready for <code>initModel("intents")</code>. Validated on a split of its own rows by default, it validates on a test file instead with <code>--test test.csv</code>.</p>
+<p>The same build as script, which is what the command runs for you. <code>intents.csv</code> stands for your own file: <code>readFile()</code> finds it as given, relative to the folder Vektor was started in, then in <code>AMP/</code>, then in <code>AMP/pluginDir/</code>. A new AMP folder has <code>sample-intents.csv</code> to try.</p>
+<pre>val train = readFile(File("intents.csv"))          // the text and label columns are inferred
+relate(train, File("intents-test.csv"))          // optional: a test file to validate on
+val built = modelBuilder("intents", train)  // embeds with BERT, trains a small head, exports ONNX
+built.modelStatus()                         // precision, recall, F1 for each label</pre>
+<p>A file named in a script is looked up as given, then in the AMP folder, then in <code>AMP/pluginDir</code>.</p>
+<p><code>log(readFile(File("x.csv")))</code>, <code>logInfo(readFile(File("x.csv")))</code> or <code>readFile(File("x.csv")).info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether Vektor reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
+<pre>&gt;&gt;&gt; log(readFile(File("demo.csv")))
+&lt;class 'DataSource'&gt; demo.csv
+RangeIndex: 5 entries, 0 to 4
+Data columns (total 4 columns):
+ #   Column  Non-Null Count  Dtype    Role
+---  ------  --------------  -----    ----
+ 0   id      5 non-null      int64
+ 1   text    5 non-null      object   text
+ 2   label   5 non-null      object   label
+ 3   score   4 non-null      float64
+dtypes: float64(1), int64(1), object(2)
+file size: 135 bytes
+labels (3): greet 2, bye 2, time 1</pre>
+<h3>Look at what was built</h3>
+<pre>$ vektor model list
+intent    intents    3 labels    v1
+$ vektor model validate intents
+$ vektor model metric intents --last
+$ vektor model info intents
+$ vektor model remove intents</pre>
+<p><code>validate</code> prints the stored validation again; <code>info</code> the labels, the encoder, the version, how it was trained, the groups it is in and where it is served, if anywhere. In script, <code>validateMetrics("intents")</code>, <code>confusionMatrix("intents")</code> and <code>mistakes("intents")</code> show the same as tables.</p>
+<h3>Teach it more</h3>
+<p>A trained model learns from new rows without starting over. Rows of labels it knows correct it, a label it doesn't know gets an output of its own, and what it knew is replayed so it keeps it. The model before stays as a version.</p>
+<pre>&gt;&gt;&gt; fineTune("intents", readFile(File("more.csv")))
+&gt;&gt;&gt; versions("intents")
+&gt;&gt;&gt; rollback("intents", 1)</pre>
+<p><code>buildOptions</code> opens the rest: your own head architectures, cross-validation over folds, calibration so the scores mean what they say, and a search over candidates. <code>:api buildOptions</code> lists what it takes.</p>
+
+<h2 id="groups">Groups</h2>
+<p>A group is a named set of models, kept in the env, that is asked as one. <code>vote</code> is the label most of them give, <code>predict</code> the best score across them, <code>each</code> every model's own answer.</p>
+<pre>$ vektor group add house intents dummy
+$ vektor group list
+house    intents, dummy    env default
+$ vektor group open house "turn the lights on"
+intents: lights
+dummy: lights
+vote: lights</pre>
+<p>Without texts, <code>group open</code> reads them from standard input, a line each. <code>group remove house dummy</code> takes a model out, and without a model removes the group.</p>
+<p>In script:</p>
+<pre>&gt;&gt;&gt; val swarm = group("house")
+&gt;&gt;&gt; swarm.vote("is it raining")
+weather
+&gt;&gt;&gt; swarm.each("is it raining")
+{intents=weather, dummy=weather}
+&gt;&gt;&gt; swarm.close()</pre>
+<p>Opening a group opens a session of each model; closing the swarm closes the ones it opened.</p>
+
+<h2 id="packages">Packages</h2>
+<p>A package is a jar with a class that answers text, kept in <code>AMP/pluginDir</code>. It is opened like a model, by its file name, and asked with <code>run</code> or <code>answer</code>, since it has no labels of its own:</p>
+<pre>$ vektor package search google
+6 jars in samging/jar-jar matching 'google'
+$ vektor package add spotify.jar
+$ vektor package add ~/build/greeter.jar
+greeter.jar: Greeter 1.2, a package class found
+$ vektor package test greeter.jar
+$ vektor package info greeter.jar
+$ vektor package setup spotify.jar
+    clientId: 
+    clientSecret: </pre>
+<p>A jar's settings are files in <code>AMP/pluginDir/config/&lt;jar&gt;/</code>. <code>vektor package setup</code> asks for each key with the hint the file gives, Enter keeping a value, and offers the values another jar already has, so one Google client fills every Google package. <code>vektor package config spotify.jar clientId=abc</code> sets a key from a script, <code>--all-jars</code> sets it for every jar with that file, and <code>vektor package config</code> alone shows every jar's files and whether each is filled in.</p>
+<pre>&gt;&gt;&gt; val greeter = initModel("greeter.jar")
+&gt;&gt;&gt; greeter.answer("hello")
+Hello to you</pre>
+<p><code>add</code> checks that the jar has a package class before copying it in. <code>test</code> runs the tests the jar declares in <code>META-INF/vektor/package.json</code>, or one call with "hello" when it declares none. <code>info</code> says what the jar is, where it came from, whether it opens here and how its last test went.</p>
+<h3 id="writing-packages">Writing a package: run and close</h3>
+<p>A package class fulfils the <code>VektorPackage</code> interface: <code>List&lt;String&gt; run(String)</code> and <code>close()</code>, both required, and a public no-arg constructor. Implementing the interface is the easiest way, but any class with the same methods qualifies, so a jar needs no Vektor library to compile against:</p>
+<table>
+  <tr><th>Member</th><th>What Vektor does with it</th></tr>
+  <tr><td>The no-arg constructor</td><td>Every <code>initModel("x.jar")</code> makes a new instance, in a class loader of its own</td></tr>
+  <tr><td><code>configure(File dir)</code>, if there</td><td>Called after the constructor with <code>AMP/pluginDir/config/&lt;jar&gt;/</code>; <code>Path</code>, <code>String</code> and <code>Map</code> work too</td></tr>
+  <tr><td><code>List&lt;String&gt; run(String text)</code></td><td>What <code>.run</code> and <code>.answer</code> call; each element is one line</td></tr>
+  <tr><td><code>void close()</code></td><td>Called once, by <code>.close()</code>, <code>:terminate</code> or the end of a scope, to release what <code>run</code> opened; then the class loader is dropped</td></tr>
+</table>
+<pre>public class Greeter {
+    public java.util.List&lt;String&gt; run(String text) {
+        return java.util.List.of("Hello to you");
+    }
+
+    public void close() {}
+}</pre>
+<p>Two sessions of one jar never share an instance or a static field. <code>run</code> runs on Vektor's <code>vektor-package-call</code> thread while the script waits; Ctrl-C interrupts it, and an exception it throws becomes the script's error. The classes must be compiled for Java 21 or older, and a Kotlin package can rely on Vektor's own standard library. When a jar has several classes that fit, <code>"entry"</code> in its <code>META-INF/vektor/package.json</code> names the one.</p>
+<h3 id="github-packages">Packages from GitHub</h3>
+<p>A script asks for a jar in a GitHub repository with <code>github:</code>. Vektor downloads it, checks it as <code>package add</code> does, and keeps it in <code>AMP/pluginDir</code> with where it came from:</p>
+<pre>&gt;&gt;&gt; val notes = initModel("github:samging/jar-jar/memory.jar")
+&gt;&gt;&gt; notes.answer("help")
+remember &lt;text&gt;  keeps it
+&gt;&gt;&gt; val files = initModel("files.jar")</pre>
+<p>A plain name like <code>files.jar</code> is looked for in the env, <code>AMP/pluginDir</code>, as a path, and last in the repositories of <code>AMP/github.json</code>, which starts with <code>samging/jar-jar</code>. <code>@main</code>, a tag or a commit after the name pins a version, and a release's assets are found too. A <code>github:</code> open downloads again only when the file changed; a plain name uses the copy already in <code>AMP/pluginDir</code>. A private repository needs <code>GITHUB_TOKEN</code> or a <code>"token"</code> in <code>AMP/github.json</code>; without one the jar is reported as not found. <code>vektor package search</code> lists what those repositories hold, and <code>vektor package add &lt;x.jar&gt;</code> downloads one by its name.</p>
+<p>To upload a jar, check it with <code>vektor package add</code> and <code>vektor package test</code>, then open a pull request that adds it at the top of samging/jar-jar. Its Check jars workflow first checks every jar the way Vektor checks a download, running none of its code, then opens each one as <code>vektor package test</code> does: it calls <code>run()</code> with every test the jar declares and then <code>close()</code>. The jar is there for everyone once the pull request is merged.</p>
+<h3>Maven packages</h3>
+<p>A library from Maven Central goes into the env, so a script can import it:</p>
+<pre>$ vektor package maven org.jsoup:jsoup:1.17.2
+$ vektor package list</pre>
+<pre>&gt;&gt;&gt; import org.jsoup.Jsoup
+&gt;&gt;&gt; Jsoup.parse("&lt;p&gt;hi&lt;/p&gt;").text()
+hi</pre>
+<p>In a script file the same is one line, read before the script compiles: <code>implementation("org.jsoup:jsoup:1.17.2")</code>. What was ever imported into an env is kept in its lock file, like a virtualenv.</p>
+
+<h2 id="envs">Envs</h2>
+<p>An env is a folder under <code>AMP/env</code> holding its Maven packages and its groups. Scripts run in <code>default</code> unless told otherwise. A second env keeps one project's packages away from another's.</p>
+<pre>$ vektor env new prod
+$ vektor env list
+default    2 packages    1 group    AMP/env/default
+prod       0 packages    0 groups   AMP/env/prod
+$ vektor env show prod</pre>
+<p>Three ways to run in an env:</p>
+<ul>
+  <li><code>vektor -e prod script.kts</code>, or <code>-e prod</code> before any command, for this run.</li>
+  <li><code>:env prod</code> at the prompt, for the lines after it.</li>
+  <li><code>vektor env use prod</code>, which rewrites the <code>environment(...)</code> line of the saved <code>main.kts</code> in <code>AMP/pluginDir</code>, or makes one with it.</li>
+</ul>
+<p>A script names its own env with <code>environment(SettingsEnv("prod"))</code>, read before it compiles; <code>-e</code> wins over it.</p>
+
+<h2 id="templates">Templates and the background</h2>
+<p>A template is a script saved under a name in <code>AMP/templates</code>: the starters that come with Vektor, and the scripts you save.</p>
+<pre>$ vektor template list
+Hello: log at every level          first steps, starter
+Train a model from a csv           models, starter
+Serve a model and call it          serving, starter
+$ vektor template show "Train a model from a csv"
+$ vektor template run "Train a model from a csv"</pre>
+<p><code>export</code> turns a template into a bundle that runs on its own, a folder with a <code>run.jar</code>:</p>
+<pre>$ vektor template save reader ~/reader.kts     keeps the file as the template "reader"; a name taken is saved again
+$ vektor template edit reader                  opens it in $VISUAL or $EDITOR, or prints the path when neither is set
+$ vektor template delete reader                removes it</pre>
+<pre>$ vektor template export talk --out ~/bundles/talk
+$ java -jar ~/bundles/talk/run.jar</pre>
+<p>The bundle carries the env's Maven jars and the package jars the script uses. <code>--no-jars</code> leaves them out, for a bundle to send where they are already, or to keep it small: <code>require.txt</code> then lists each file with the path to put it at under the bundle (a Maven jar from Maven Central or the exporting machine's <code>AMP/env/caches</code>, a package jar from its <code>AMP/pluginDir</code>), <code>run.jar --check</code> says which are still missing, and a run with a Maven jar missing fetches it from Maven Central when it can reach it; with a package jar missing it stops and names it.</p>
+<pre>$ vektor template export talk --out ~/bundles/talk --no-jars
+$ cat ~/bundles/talk/require.txt
+$ java -jar ~/bundles/talk/run.jar --check</pre>
+<h3 id="projects">Templates grouped into a project</h3>
+<p>The templates are what you write; a project groups them. <code>vektor template new</code> makes a template and opens it in <code>$VISUAL</code> or <code>$EDITOR</code> (with neither set, it prints the file's path to open yourself), and <code>--project</code> puts it at the end of a project, running in the project's env:</p>
+<pre>$ vektor new house                                    a project: AMP/projects/house, in an env named house
+$ vektor template new reader --project house          writes the template "reader", the first of house
+$ vektor template new notifier --project house        and "notifier", the second
+$ vektor template edit reader                         opens it again
+$ vektor project show house
+project: house  env: house
+  1. reader  3 lines
+  2. notifier  3 lines
+$ vektor run house
+house: 1/2 reader
+house: 2/2 notifier</pre>
+<p><code>vektor run house</code> runs the templates one after another in the env <code>house</code>, then the project's own <code>main.kts</code> when you wrote more in it than the line <code>vektor new</code> puts there, and stops at the first that fails. Background templates they start are waited for, and a model one of them left serving keeps the run up, as with a single script.</p>
+<p>A template can be in several projects, and taking one out of a project leaves the template itself in <code>AMP/templates</code>:</p>
+<pre>$ vektor new garden reader notifier                   a project made with two templates already in it
+$ vektor project add house speaker                    puts "speaker" at the end of house
+$ vektor project add house speaker --at 1             moves it to the front
+$ vektor project remove house notifier                takes it out of house
+$ vektor project edit house                           the order itself, templates.txt, in your editor
+$ vektor project list</pre>
+<p>The order is <code>AMP/projects/&lt;name&gt;/templates.txt</code>, one template id a line, so it can be edited by hand too.</p>
+
+<h3>A template in the background</h3>
+<p>A script can start a template beside itself and talk to it. The template reads its caller's lines with <code>input()</code> and answers with <code>output(...)</code>; the caller sends and receives.</p>
+<pre>// the template, saved as "reader"
+val model = initModel("intents")
+while (true) {
+    val text = input() ?: break        // null once the caller closes its input
+    output(model.predict(text))
+}</pre>
+<pre>&gt;&gt;&gt; val job = coroutineTemplate("reader")
+&gt;&gt;&gt; job.send("turn the lights on")
+&gt;&gt;&gt; job.receive()
+lights
+&gt;&gt;&gt; job.closeInput()
+&gt;&gt;&gt; job.await()
+finished</pre>
+<p>By delegation the same template is called like a function, started on the first call and reused after:</p>
+<pre>&gt;&gt;&gt; val reader by template("reader")
+&gt;&gt;&gt; reader("is it raining")
+weather
+&gt;&gt;&gt; reader.close()</pre>
+<p>A template that fails makes the call throw, with its name and its error, so a failure never passes for an answer. <code>:session</code> lists the runs in the background, and a script that ends waits for the ones it started.</p>
+
+<h2 id="serving">Serve a model</h2>
+<p>A model served answers over HTTP. The command keeps the process up until Ctrl-C:</p>
+<pre>$ vektor model serve intents --port 8765
+Serving intents at http://127.0.0.1:8765/models/intents/predict
+Serving. Stop with Ctrl-C or SIGTERM.</pre>
+<p>From another terminal:</p>
+<pre>$ curl -X POST http://127.0.0.1:8765/models/intents/predict -d '{"text": "turn the lights on"}'
+lights:0.97
+$ curl 'http://127.0.0.1:8765/models/intents/predict?text=is+it+raining'</pre>
+<p>Every request is appended to the model's <code>incoming.jsonl</code>. In script, <code>serve("intents", port = 8765)</code> returns the address or null when it couldn't start, and <code>stopServing("intents")</code> ends it; a script that leaves a model serving keeps Vektor running after its last line.</p>
+
+<h2 id="hub">Models from the Hub</h2>
+<p>Models of the Hugging Face Hub that run here, ONNX among them, are searched, looked at and imported into <code>AMP/models/imported</code>:</p>
+<pre>$ vektor hf search sentiment --format onnx
+$ vektor hf search whisper --task asr --limit 5
+$ vektor hf search qwen --size 100M-1B
+$ vektor hf info onnx-community/whisper-tiny.en
+$ vektor hf import onnx-community/whisper-tiny.en --model-name whisper-tiny</pre>
+<pre>&gt;&gt;&gt; val whisper = initModel("whisper-tiny")
+&gt;&gt;&gt; huggingFace.search("bert", format = "onnx")
+&gt;&gt;&gt; val m = importFromHuggingFace("owner/repo")</pre>
+<p>The tasks narrow a search: text-classification, ner, tts, asr, embeddings and more; <code>info</code> says which files run here and which one an import takes. A repo with several files that run here (a full <code>model.onnx</code> beside quantized and fp16 ones, say) is picked at the terminal with the arrow keys: the same list, the one import takes under the cursor, up and down move it, Enter imports, <code>n</code> leaves. <code>--take 3</code> picks for a pipe or a script. A gated repo needs <code>HF_TOKEN</code> in the environment. An ONNX, TorchScript or TensorFlow model already on disk is opened by its path with <code>importModel(File("/path/model.onnx"))</code>.</p>
+<h3 id="pairs">Encoder and decoder pairs</h3>
+<p>A sequence-to-sequence export (T5, BART, Marian translation, Whisper) is two ONNX files in one folder, <code>encoder_model.onnx</code> with <code>decoder_model.onnx</code> and often <code>decoder_with_past_model.onnx</code>. Neither answers a text alone: the encoder turns the input into hidden states, the decoder takes those with the ids written so far and gives the next token's scores, one step at a time. The import offers every encoder and decoder of the folder as a numbered menu, the companion files beneath, and at a terminal waits for the choice:</p>
+<pre>$ vektor hf import google-t5/t5-small
+google-t5/t5-small is an encoder and decoder pair; the import takes the files marked:
+  encoders
+  [x]  1  onnx/encoder_model.onnx (134.9 MB)
+> [ ]  2  onnx/encoder_model_quantized.onnx (33.9 MB)
+  decoders
+  [x]  3  onnx/decoder_model.onnx (221.7 MB)
+  [ ]  4  onnx/decoder_model_merged.onnx (221.9 MB)
+  [ ]  5  onnx/decoder_model_merged_quantized.onnx (56.0 MB)
+  [ ]  6  onnx/decoder_model_quantized.onnx (55.7 MB)
+  [x]  7  onnx/decoder_with_past_model.onnx (209.7 MB)
+  [ ]  8  onnx/decoder_with_past_model_quantized.onnx (52.7 MB)
+  with: config.json, generation_config.json, spiece.model, tokenizer.json, tokenizer_config.json
+Take 1 3 7, 568.3 MB
+up and down move, space takes or leaves a file, Enter imports, n leaves</pre>
+<p>The marked files are the default: the full variant, with the merged decoder left out when the plain and the with-past ones are there. Space takes or leaves the file under the cursor, the quantized ones here, at least one encoder and one decoder; the size line follows. <code>--take "2 6 8"</code> picks for a pipe or a script's <code>importFromHuggingFace("…")</code>, which otherwise take the marked files without asking.</p>
+<p><code>initModel("opus-mt-en-de")</code> then opens both sessions, and the script wires them. <code>.inference</code>, <code>.predict</code> and <code>.answer</code> refuse on a pair, saying how.</p>
+<table>
+  <tr><th>Member</th><th>What it is</th><th>Comes from</th></tr>
+  <tr><td><code>m.encoder</code></td><td>The encoder session, run with tensors: <code>.inputs</code>, <code>.outputs</code>, <code>.run(mapOf(…))</code></td><td><code>encoder_model.onnx</code></td></tr>
+  <tr><td><code>m.decoder</code></td><td>The decoder session, the same way</td><td><code>decoder_model.onnx</code></td></tr>
+  <tr><td><code>m.decoderWithPast</code></td><td>The decoder that takes the past attention state back, or null when the export has none</td><td><code>decoder_with_past_model.onnx</code></td></tr>
+  <tr><td><code>m.tokens(text)</code></td><td>The token ids and the attention mask of a text, as <code>.ids</code> and <code>.mask</code></td><td><code>tokenizer.json</code> beside the models</td></tr>
+  <tr><td><code>m.text(ids)</code></td><td>The words of a list of ids</td><td>The same tokenizer</td></tr>
+  <tr><td><code>m.startToken</code></td><td>The id the decoder starts from, or null when no config names one</td><td><code>decoder_start_token_id</code>, else <code>bos_token_id</code>, of <code>generation_config.json</code>, then <code>config.json</code></td></tr>
+  <tr><td><code>m.endToken</code></td><td>The id that ends the decoding, or null</td><td><code>eos_token_id</code> of the same files</td></tr>
+  <tr><td><code>m.encode(text)</code>, <code>m.encode(file)</code></td><td>The encoder run: a text through the tokenizer, or an audio or image file through the preprocessor; <code>.hidden</code> the states, <code>.mask</code> the text's mask</td><td><code>tokenizer.json</code>, or <code>preprocessor_config.json</code></td></tr>
+  <tr><td><code>m.decoderFeeds(encoded, ids)</code></td><td>The decoder's inputs for one step: the ids so far, the hidden states, and the encoder's mask when the decoder names one</td><td><code>m.decoder.inputs</code></td></tr>
+  <tr><td><code>m.startTokens(encoded?, vararg tokens)</code></td><td>The ids the decoder starts from: the start id and the forced ones after it, each replaceable by a name the config knows: a language (<code>"de"</code>), a task (<code>"translate"</code>, <code>"transcribe"</code>), <code>"timestamps"</code> or <code>"notimestamps"</code>. A language left open and not named is detected from the encoding, else English</td><td><code>forced_decoder_ids</code>, <code>lang_to_id</code>, <code>task_to_id</code>, <code>no_timestamps_token_id</code> of the config files</td></tr>
+  <tr><td><code>m.preprocessor</code></td><td>The <code>preprocessor_config.json</code> as JSON: sampling rate, mel bins, image size, mean and std</td><td>That file</td></tr>
+  <tr><td><code>m.abilities</code></td><td><code>encoder</code>, <code>decoder</code>, and <code>decoderWithPast</code>, <code>tokens</code>, <code>startToken</code> when the folder has them; <code>text</code>, <code>audio</code> or <code>image</code> for what the encoder takes</td><td>The folder</td></tr>
+  <tr><td><code>m.getStatus()</code>, <code>m.close()</code></td><td>Each session's status by name; every session closed</td><td>Both sessions</td></tr>
+</table>
+<p>What the encoder takes is read off the folder: a text pair has no <code>preprocessor_config.json</code> and takes text through its tokenizer; one whose file names a feature extractor (Whisper) takes an audio file, wav or aiff at any rate, turned into the log-mel spectrogram that file describes; one naming an image processor (TrOCR, Donut, Nougat) takes an image file, resized and normalized as it says. <code>encode</code> does whichever applies, and <code>decoderFeeds</code> fills the decoder's inputs by their names, Marian's <code>encoder_attention_mask</code> among them. The same greedy loop then translates or transcribes:</p>
+<pre>&gt;&gt;&gt; val m = initModel("t5-small")               // or "whisper-tiny", with a wav in place of the text
+&gt;&gt;&gt; val e = m.encode("translate English to German: The house is wonderful.")
+&gt;&gt;&gt; val starts = m.startTokens(e)               // Whisper: start, language (detected, or startTokens(e, "de")), transcribe, no timestamps
+&gt;&gt;&gt; val ids = starts.toMutableList()
+&gt;&gt;&gt; for (i in 1..40) {
+...     val logits = m.decoder.run(m.decoderFeeds(e, ids.toLongArray())).getValue("logits")   // [1, ids so far, vocabulary]
+...     val vocab = logits.shape.last().toInt()
+...     val last = logits.floats().takeLast(vocab)                 // the scores at the last place
+...     val best = last.indices.maxBy { last[it] }
+...     if (best.toLong() == m.endToken) break
+...     ids.add(best.toLong())
+... }
+&gt;&gt;&gt; log(m.text(ids.drop(starts.size).toLongArray()))
+Das Haus ist wunderbar.</pre>
+<p>The sessions are still there raw: <code>m.tokens(text)</code> and <code>m.encoder.run(mapOf("input_ids" to t.ids, "attention_mask" to t.mask))</code> are what <code>encode(text)</code> does, and <code>m.encoder.inputs</code> names what a file becomes (<code>input_ids</code>, <code>input_features</code>, <code>pixel_values</code>). Running the whole id list each step is simple, not fast. A faster loop runs <code>m.decoder</code> once, then <code>m.decoderWithPast</code> with each step's <code>present.*</code> outputs fed back as its <code>past_key_values.*</code> inputs, which its <code>.inputs</code> name.</p>
+
+<h3 id="text-optim">Text models on ExecuTorch</h3>
+<p>A text model of <code>AMP/models/text</code>, an ONNX Runtime GenAI build imported from the Hub (a repo with a <code>genai_config.json</code>), runs on ONNX Runtime with <code>initModel</code>. <code>initModelOptimized</code> runs it on ExecuTorch instead: its program is exported once from the Hugging Face weights it was built from (the KV cache inside the program, 1024 tokens, int4 linear layers), kept in <code>AMP/models/ptdPte/&lt;name&gt;</code>, and answers with the same tokenizer and chat format. qwen3-0.6b answers 60 tokens in 1.1 s there, 2.6 s on ONNX Runtime.</p>
+<pre>&gt;&gt;&gt; val q = initModelOptimized("qwen3-0.6b")                                   // weights the app knows
+&gt;&gt;&gt; val t = initModelOptimized("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")  // any other: name the weights it was built from
+&gt;&gt;&gt; log(t.inference("""{"messages":[{"role":"user","content":"Name three colors."}],"max_tokens":40}""").first())
+Sure, here are three colors: 1. Red - a bright and vibrant color that represents passion, energy, and excitement. …</pre>
+<p>The first open downloads the weights, exports (two to twelve minutes) and checks the program against the original weights in float32. A broken program (another vocabulary, NaN, logits far from the original's) is removed and the model opens on ONNX Runtime, the reason in the console. One that works but answers less like the original is kept, and says so each time it opens: <code>initModelOptimized: warning: smollm2-135m-instruct: its int4 program answers less like the original …</code>. A gated repo (Llama, Gemma) needs <code>HF_TOKEN</code> and its licence accepted on the Hub.</p>
+<table>
+  <tr><th>Family</th><th>Tested</th><th>Runs</th></tr>
+  <tr><td>Qwen2.5, Qwen3</td><td>Qwen2.5-0.5B-Instruct, Qwen3-0.6B</td><td>Yes</td></tr>
+  <tr><td>SmolLM2</td><td>360M-Instruct; 135M-Instruct</td><td>Yes; 135M with a warning</td></tr>
+  <tr><td>Llama architecture</td><td>TinyLlama-1.1B-Chat</td><td>Yes</td></tr>
+  <tr><td>OLMo-2</td><td>OLMo-2-0425-1B-Instruct</td><td>Yes</td></tr>
+  <tr><td>GPT-NeoX</td><td>Pythia-160M</td><td>Yes, a base model: it continues text</td></tr>
+  <tr><td>GPT-2, LFM2</td><td>gpt2, LFM2-350M</td><td>No: torch.export can't trace their layers</td></tr>
+  <tr><td>OPT</td><td>opt-125m</td><td>No: its repo has no <code>tokenizer.json</code></td></tr>
+</table>
+<p>Very roughly 65,000 Hugging Face models of the families that run have under 2B parameters (Qwen2.5 and Qwen3 ~38,000, the Llama architecture ~22,000, GPT-NeoX ~4,600, OLMo-2 ~500). Exporting needs RAM: the original weights are loaded in float32, about 4 bytes a parameter (OLMo-2 1B peaked at 5.0 GB, Qwen2.5 1.5B passed 6 GB); the program that runs needs far less. The full list is <code>AmieConversion/llm2pte/SUPPORTED_MODELS.txt</code> in the repository.</p>
+
+<p>A GGUF needs no weights from elsewhere: <code>initModelOptimized(importFromHuggingFace("unsloth/gemma-3-270m-it-GGUF"))</code> converts it once and opens it. <code>convertModel("gemma", vektor.convert.MLPACKAGE)</code> makes a CoreML model of it, <code>AOTI</code> an AOTInductor package, and both chat with <code>initModel</code>. A text generator's full-precision ONNX file converts as well, without its cache, so the GGUF's <code>.pte</code> is the faster one.</p>
+
+<h2 id="housekeeping">Sessions and housekeeping</h2>
+<p>Whatever a script opens is a session: a model, a group, a package, a template in the background. Sessions stay open after the line that opened them, which is what makes the second <code>predict</code> fast.</p>
+<pre>&gt;&gt;&gt; :session
+#1  intents  model    running  opened 14:02:11
+#2  house    group    running  opened 14:05:40
+&gt;&gt;&gt; :terminate house
+&gt;&gt;&gt; :terminate all</pre>
+<p>From the command line, <code>vektor session list</code> shows the sessions of that process, and <code>vektor session runs</code> the recorded runs of <code>main.kts</code>.</p>
+<h3>Scope functions</h3>
+<p>A block decides how long what it opens lives. A function that is one scope is written <code>fun label(text: String) = ortClosable { initModel("x").predict(text) }</code>. Everywhere else, also inside a function with its own <code>if</code> and <code>return</code>, take what the block gives with <code>val … by</code>:</p>
+<table>
+  <tr><th>Block</th><th>What it opens is</th></tr>
+  <tr><td><code>val label by ortClosable { }</code></td><td>Closed with the block: <code>val label by ortClosable { initModel("x").predict(text) }</code></td></tr>
+  <tr><td><code>val m by ortStatic("name") { }</code></td><td>Kept across runs under that name: <code>val m by ortStatic("name") { initModel("x") }</code>, or <code>val m by ortStatic("name").lazy { initModel("x") }</code> to open it at its first use</td></tr>
+  <tr><td><code>val m by ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
+  <tr><td><code>val m by ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
+  <tr><td><code>val label by ortAsync { }</code></td><td>Run in the background</td></tr>
+</table>
+<pre>&gt;&gt;&gt; val labels by ortClosable {
+...     val m = initModel("intents")
+...     listOf("hi", "lights off").map { m.predict(it) }
+... }
+&gt;&gt;&gt; labels
+[greeting, lights]</pre>
+<p>Every answer a model gives is a console line of its own, which is what you want for a few questions and too much when a script asks thousands to measure a model. <code>quietly { }</code> runs its block without those lines; the script's own <code>log</code> lines show as always, and the session logs still record every answer:</p>
+<pre>&gt;&gt;&gt; val right = quietly {
+...     val m = sessionMod("intents")
+...     sourceFile(File("intents-test.csv")).second.values.count { (text, label) -&gt; m.predict(text) == label }
+... }
+&gt;&gt;&gt; log("$right right")
+412 right</pre>
+<h3>Data and the shell</h3>
+<p>A Postgres database named in <code>AMP/databases.json</code> is one call away, and so is the login shell:</p>
+<pre>&gt;&gt;&gt; val db = database("main")
+&gt;&gt;&gt; db.print("select label, count(*) from answers group by label")
+&gt;&gt;&gt; shell("ls ~/data").out</pre>
+
+<h2 id="style">Style guide: sessions and scopes</h2>
+<p>How to write a script so that what it opens lives exactly as long as it is needed. Every example here is a template of the project <code>ort-scopes</code>, which runs in an env of its own, so you can read and run them without touching anything else:</p>
+<pre>$ vektor project show ort-scopes
+$ vektor template show "ort 2: lazy function in ortClosable"
+$ vektor template run "ort 1: ortClosable"
+$ vektor run ort-scopes                       all seven, in order; each leaves nothing open</pre>
+<table>
+  <tr><th>Template</th><th>Shows</th></tr>
+  <tr><td><code>ort 1: ortClosable</code></td><td>What the block opens is closed when it ends, however it ends; a handle kept past it fails as closed; a session open before the block is used and left open</td></tr>
+  <tr><td><code>ort 2: lazy function in ortClosable</code></td><td><code>val label by template("Function: label a text")</code>: nothing opens until the first call, every call after reuses the model, and the model is closed when the block ends</td></tr>
+  <tr><td><code>ort 3: sessionMod</code></td><td>A snapshot to ask, with no session of the model: gone with the run, with <code>close()</code>, or with its block</td></tr>
+  <tr><td><code>ort 4: ortStatic and ortLimited</code></td><td>Kept across runs under a name until <code>ortScopes.free</code>; at most n with <code>ortLimited</code></td></tr>
+  <tr><td><code>ort 5: ortRequired</code></td><td>Kept while an open model needs it, freed by itself after</td></tr>
+  <tr><td><code>ort 6: ortAsync</code></td><td><code>ortClosable</code> on a thread of its own, a job to <code>await()</code></td></tr>
+  <tr><td><code>ort 7: ExecuTorch in scopes</code></td><td>The same scopes hold <code>initModelOptimized</code> programs and converted CoreML / AOTI models</td></tr>
+  <tr><td><code>ort 8: models behind interfaces, a swarm</code></td><td>An interface, an abstract class holding a lazily opened model, and a swarm that is itself the interface; which scope closes them</td></tr>
+</table>
+
+<h3 id="style-memory">What a scope gives back, and when</h3>
+<p>Every scope that closes sessions (an <code>ortClosable</code> or <code>ortAsync</code> block ending, <code>ortScopes.free</code>, <code>freeAll</code>, <code>ortLimited</code> making room, <code>ortRequired</code> letting go) says so, with the memory read from the kernel right before and after each close and the time each close returned, to the millisecond:</p>
+<pre>closed when ortClosable 'swarm' ended: 3 sessions closed 21:15:15.200 -&gt; 21:15:15.243; resident 978.4 MB -&gt; 701.4 MB (-277.0 MB), footprint 936.4 MB -&gt; 659.0 MB (-277.4 MB)
+  21:15:15.227  model assistant-router #3, closed in 2.0 ms: resident +0.5 MB, footprint +0.5 MB, heap +2.9 MB
+  21:15:15.229  model vektor-actions #2, closed in 0.5 ms: resident +0.2 MB, footprint +0.2 MB, heap -0.0 MB
+  21:15:15.243  model dummy #1, closed in 14.1 ms: resident -277.7 MB, footprint -278.1 MB, heap -0.0 MB</pre>
+<ul>
+  <li><strong>Footprint</strong> is what Activity Monitor calls Memory, and the figure to watch; resident can lag when macOS has compressed pages.</li>
+  <li><strong>Native memory goes inside the close.</strong> ONNX Runtime gives its session back at once. Intent models share one encoder (bge, about 275 MB): it goes on the line of the last model that used it.</li>
+  <li><strong>The JVM heap goes later.</strong> What the Java side made for a model (a tokenizer's parse, say) is garbage after the close and is given back at the next collection, which is not forced, so the heap figure doesn't fall at the close.</li>
+  <li><strong>ExecuTorch keeps about 120 MB</strong> of its XNNPACK state after the first program has run, for the whole process; a second program reuses it, so it doesn't grow. The program's weights are mapped from the <code>.ptd</code> file and are not in the footprint.</li>
+  <li>A model closed by your own <code>close()</code> or <code>use { }</code> is no scope's, and says only that it closed.</li>
+</ul>
+
+<h3>Which one</h3>
+<table>
+  <tr><th>You want</th><th>Write</th></tr>
+  <tr><td>Ask a model a few times and be done</td><td><code>val answers by ortClosable { val m = initModel("x"); ... }</code></td></tr>
+  <tr><td>Ask a model, never change it, and not hold its session</td><td><code>sessionMod("x") { predict(text) }</code></td></tr>
+  <tr><td>A model behind a function, opened only if the function is called</td><td><code>val label by ortClosable { val f by template("name"); f(text) }</code></td></tr>
+  <tr><td>Open it once and keep it for every run of the script</td><td><code>val m by ortStatic("name") { initModel("x") }</code>, freed with <code>ortScopes.free("name")</code></td></tr>
+  <tr><td>Several opened in a loop, only the newest kept</td><td><code>val m by ortLimited("name", n) { ... }</code></td></tr>
+  <tr><td>Keep it only while a group or another model uses it</td><td><code>val m by ortRequired("name") { ... }</code></td></tr>
+  <tr><td>Work in the background while the script goes on</td><td><code>val label by ortAsync { ... }</code>; reading <code>label</code> waits</td></tr>
+</table>
+
+<h3>Rules</h3>
+<ul>
+  <li><strong>Open inside a block.</strong> A bare <code>initModel</code> outside every block stays open until the run ends or you terminate it; that is fine at the prompt and wasteful in a script that runs again and again.</li>
+  <li><strong>Return values, not handles.</strong> The block's last value is what it returns: return the answers. A model handle returned from <code>ortClosable</code> is closed by the time you hold it.</li>
+  <li><strong>The innermost block decides.</strong> <code>ortStatic</code> inside <code>ortClosable</code> keeps what it opens; <code>ortClosable</code> inside <code>ortStatic</code> closes what it opens.</li>
+  <li><strong>A model is open once.</strong> <code>initModel("x")</code> and <code>initModelOptimized("x")</code> give the session already open on <code>x</code>. A block closes only what it opened, so a model open before the block survives it. Closing a model closes it for everyone holding it.</li>
+  <li><strong>In a class, the scope is where the model opens.</strong> An object that opens its model lazily belongs to the block in force at its first use, not where the object was made. Make the object and ask it first inside the block that should own it; give the class a <code>close()</code> that closes only what it opened, and a swarm a <code>close()</code> that closes its members (<code>ort 8</code>).</li>
+  <li><strong>Lazy means by.</strong> <code>by template(...)</code> starts nothing until the first call. Inside <code>ortClosable</code>, the template ends with the block and what it opened is closed.</li>
+  <li><strong>Name kept scopes for what they hold</strong> (<code>"search"</code>, <code>"embeddings"</code>), and free them by that name: <code>ortScopes.print()</code> lists them, <code>ortScopes.free("name")</code> and <code>ortScopes.freeAll()</code> return how many sessions they closed.</li>
+  <li><strong>Leave nothing behind.</strong> A script that ends with <code>ortScopes.freeAll()</code>, or uses only <code>ortClosable</code> and <code>sessionMod</code>, leaves no session open; <code>:session</code> shows what is.</li>
+  <li><strong>Many answers, no noise.</strong> Wrap a loop of thousands of asks in <code>quietly { }</code>.</li>
+</ul>
+
+<h3 id="style-internals">Inside: how a model takes memory and gives it back</h3>
+<p>Measured on this machine (macOS, footprint read from the kernel after each step):</p>
+<table>
+  <tr><th>Step</th><th>Footprint</th><th>Where it lives</th></tr>
+  <tr><td>ONNX Runtime library and its environment (<code>OrtSessions.env</code>, once per process)</td><td>+8 MB, never freed</td><td>native</td></tr>
+  <tr><td>Tokenizer library (DJL, Rust; once per process)</td><td>+12 MB, never freed</td><td>native</td></tr>
+  <tr><td>First <code>initModel("dummy")</code>: the bge encoder (415 MB file) and the head</td><td>+570 MB</td><td>native, ORT</td></tr>
+  <tr><td>A second intent model on the same encoder</td><td>+0.2 MB</td><td>the encoder is shared</td></tr>
+  <tr><td>Answers: 1, then 50, then a 400-token text</td><td>+0.8, +5.3, +13.6 MB</td><td>ORT's arena, kept until the session closes</td></tr>
+  <tr><td>Close a model while another still uses the encoder</td><td>&plusmn;0 MB</td><td>only the small head goes</td></tr>
+  <tr><td>Close the last model on the encoder</td><td>&minus;277 MB, inside the close</td><td>the encoder session is freed</td></tr>
+  <tr><td>Open and close again, any number of times</td><td>+275 / &minus;275 MB</td><td>the same memory, reused</td></tr>
+  <tr><td>What the first open leaves after its close</td><td>~293 MB</td><td>held by ONNX Runtime from loading and optimizing the model, reused by the next open; the system allocator holds none of it (asked to give back: 0 MB)</td></tr>
+  <tr><td>ExecuTorch: first program run</td><td>+122 MB, kept</td><td>XNNPACK state for the process, reused; weights are mapped from the <code>.ptd</code></td></tr>
+  <tr><td>Opening a model with a 34 MB tokenizer.json (mmBERT)</td><td>+274 MB of Java garbage</td><td>JVM heap, given back at the next collection</td></tr>
+</table>
+<p>How it goes in the code, from the call to the native free:</p>
+<pre>initModel("x")
+  ModelSessions.acquire(x)          one session per model: the open one is returned (new = false)
+    onnxModel(head)                 OrtSessions.open: OrtEnvironment.createSession on an ORT thread
+    SharedEncoders.acquire(bge)     loads the encoder once, counts its holders; ModelPool lists it as providing "encoder bge"
+  OrtScopes.opened(session, new)    ModelPool.addSession; the block in force (ThreadLocal) owns it when it is new
+
+block ends / ortScopes.free / ortLimited makes room / ortRequired lets go
+  OrtScope.freeOwned -&gt; ModelPool.releaseOwned -&gt; ModelPool.closeSessions   (the report: kernel memory before/after each close)
+    SessionControls.close -&gt; ModelSession.close -&gt; onnxModel.close
+      ManagedSession.cancel         terminates runs in flight (RunOptions.setTerminate), waits for them, then OrtSession.close
+      SharedEncoders.release        holders - 1; the last holder closes the encoder's OrtSession: its memory goes here</pre>
+<ul>
+  <li><strong>Native memory goes at <code>OrtSession.close</code></strong>, synchronously, once no run is in flight; a run still going closes the session when it ends.</li>
+  <li><strong>Each session keeps an arena</strong> for its activations: it grows with the longest text asked and goes with the session.</li>
+  <li><strong>Tensors are native too</strong>: every <code>OnnxTensor</code> and <code>OrtSession.Result</code> is closed after its run (<code>use { }</code> in the code); one kept open holds its memory until then.</li>
+  <li><strong>The JVM side</strong> (strings, a tokenizer's parse) is given back only by a garbage collection, which nothing forces.</li>
+</ul>
+
+<h3 id="style-types">Classes and interfaces, as Vektor's own are written</h3>
+<table>
+  <tr><th>Type</th><th>Kind</th><th>What it is for</th></tr>
+  <tr><td><code>ModelAnswers</code></td><td>interface</td><td>What a model can be asked (<code>inference</code>; <code>predict</code>, <code>scores</code>, <code>answer</code> as default methods) and nothing that closes or changes it. <code>SessionMod</code> is only this</td></tr>
+  <tr><td><code>InteractionModel</code></td><td>interface: <code>ModelAnswers, AutoCloseable</code></td><td>A model that can be closed. <code>ModelSession</code>, <code>NativeModel</code>, <code>DjlModel</code>, <code>onnxModel</code>, <code>LiveModel</code> implement it: a function written against it takes any of them</td></tr>
+  <tr><td><code>ModelSwarm</code></td><td>class</td><td>A group asked as one (<code>group("name")</code>), holding the sessions it was opened over</td></tr>
+  <tr><td><code>SessionPool</code> / <code>ModelPool</code></td><td>interface / its one object</td><td>Every open session: what it provides and needs (<code>PoolKey</code>), how it closes (<code>SessionControls</code>), its owner</td></tr>
+  <tr><td><code>PoolOwner</code></td><td>interface</td><td>What can own sessions</td></tr>
+  <tr><td><code>OrtScope</code></td><td>sealed class: <code>PoolOwner</code></td><td><code>ClosableScope</code>, <code>StaticScope</code>, <code>RequiredScope</code>, <code>LimitedScope</code>, <code>TimedScope</code>, each overriding what it keeps (<code>keeps</code>), what it does on a timer (<code>onTimer</code>) or when it takes one more (<code>afterAdmit</code>)</td></tr>
+  <tr><td><code>SharedEncoders</code></td><td>object</td><td>One encoder per folder, counted by holders: the last <code>release</code> closes it</td></tr>
+</table>
+<p>Write your own the same way:</p>
+<ul>
+  <li><strong>The narrowest interface a caller needs.</strong> A function that only asks takes <code>ModelAnswers</code>; one that also closes takes <code>InteractionModel</code>. Your own interface (a <code>Classifier</code>) extends <code>AutoCloseable</code> when it holds a model.</li>
+  <li><strong>The abstract class holds the model, the interface says what is asked.</strong> Open the model lazily; <code>close()</code> closes only what was opened.</li>
+  <li><strong>A swarm is the interface it groups</strong> (a composite): it answers by asking its members and its <code>close()</code> closes them, as <code>ModelSwarm</code> does.</li>
+  <li><strong>A shared thing is counted, not owned</strong>: acquire and release with a holder count, as <code>SharedEncoders</code> does, so closing one user never pulls it from another.</li>
+  <li><strong>A kind with fixed variants is a sealed class</strong>, as <code>OrtScope</code>, so a <code>when</code> over it covers them all.</li>
+  <li><strong>The scope owns, the object doesn't.</strong> A lazily opened model belongs to the block in force when it opens: make the object and ask it first inside the block that should own it.</li>
+</ul>
+
+<h3 id="style-scripts">The scripts</h3>
+<p>The eight templates of the project <code>ort-scopes</code>, as they are in <code>AMP/templates</code>:</p>
+<h4 id="style-script-1">ort 1: ortClosable</h4>
+<pre>// ortClosable: what the block opens is closed when the block ends, however it ends (an exception too).
+// The block&#x27;s last value is what ortClosable returns.
+
+// A model open before a block is used in it and left open: start with dummy closed, so the block opens it.
+initModel(&quot;dummy&quot;).close()
+
+val handle by ortClosable(&quot;one question&quot;) {
+    val m = initModel(&quot;dummy&quot;)               // opened here, so it belongs to this block
+    log(&quot;the block answered ${m.predict(&quot;turn the lights on&quot;)}&quot;)
+    m                                        // the handle, kept past the block on purpose
+}
+
+// The session is gone: a handle kept past its block fails as closed.
+try {
+    handle.predict(&quot;hello there&quot;)
+} catch (e: IllegalStateException) {
+    log(&quot;after the block: ${e.message}&quot;)
+}
+
+// Open before the block: used inside and left open after it.
+val outside = initModel(&quot;dummy&quot;)
+val inside by ortClosable { initModel(&quot;dummy&quot;).predict(&quot;good morning&quot;) }  // the same session: a model has one
+log(&quot;still open after the block: ${outside.predict(&quot;what is the weather&quot;)}&quot;)
+outside.close()</pre>
+<h4 id="style-script-2">ort 2: lazy function in ortClosable</h4>
+<pre>// The lazy one: a template called like a function. `by template(...)` opens nothing yet; the template starts on
+// the first call, opens its model then, and keeps it for every call after. In ortClosable the template ends with
+// the block, and the model it opened is closed with it.
+// &quot;Function: label a text&quot; is a saved template: it reads a line with input(), answers with output(model.predict(...)).
+
+val answers by ortClosable(&quot;lazy label&quot;) {
+    val label by template(&quot;Function: label a text&quot;)      // nothing runs and nothing is open yet
+    log(&quot;before the first call: ${templateRuns.active.size} template(s) running&quot;)
+    val first = label(&quot;turn the lights on&quot;)              // starts the template, which opens dummy
+    log(&quot;after the first call: ${templateRuns.active.size} template(s) running&quot;)
+    listOf(first) + listOf(&quot;good morning&quot;, &quot;what is the weather&quot;).map { label(it) }   // the same run, the same model
+}
+log(&quot;answers: $answers&quot;)
+log(&quot;after the block: ${templateRuns.active.size} template(s) running, and its model is closed&quot;)</pre>
+<h4 id="style-script-3">ort 3: sessionMod</h4>
+<pre>// sessionMod: a model to ask and nothing more, a snapshot of the head it has now. It needs no session of the model,
+// can&#x27;t train or change it, and a fine-tune after it doesn&#x27;t reach it. It goes when the run ends, or with close().
+
+val m = sessionMod(&quot;dummy&quot;)
+log(&quot;$m: ${m.predict(&quot;turn the lights on&quot;)}&quot;)
+
+// `by` works as well: a second one on the same head shares the snapshot.
+val same by sessionMod(&quot;dummy&quot;)
+log(same.answer(&quot;what is the weather&quot;).orEmpty())
+
+// As a block: the model&#x27;s functions with no name in front, gone when the block ends; the block&#x27;s value returns.
+val counts = sessionMod(&quot;dummy&quot;) {
+    listOf(&quot;hello there&quot;, &quot;lights off&quot;, &quot;hi&quot;).map { predict(it) }.groupingBy { it }.eachCount()
+}
+log(&quot;labels asked in the block: $counts&quot;)
+m.close()</pre>
+<h4 id="style-script-4">ort 4: ortStatic and ortLimited</h4>
+<pre>// Kept scopes: what the block opens outlives the block and the run, under the block&#x27;s name, until it is freed.
+//   ortStatic(&quot;name&quot;)      kept until ortScopes.free(&quot;name&quot;), freeAll() or terminate
+//   ortLimited(&quot;name&quot;, n)  kept like ortStatic, at most n sessions: one more closes the oldest
+// A run again of the same block gets what is kept, so only the first run pays for opening it.
+
+val search by ortStatic(&quot;search&quot;) { initModel(&quot;dummy&quot;) }
+log(search.predict(&quot;what&#x27;s the weather&quot;))
+ortScopes.print().forEach { log(it) }   // search: model dummy #..
+
+// An ortClosable around it doesn&#x27;t close it: the innermost block decides, and it is ortStatic&#x27;s.
+val hello by ortClosable {
+    val again by ortStatic(&quot;search&quot;) { initModel(&quot;dummy&quot;) }
+    again.predict(&quot;hello&quot;)
+}
+log(&quot;still kept: ${search.predict(&quot;lights on&quot;)}&quot;)
+
+// At most two under &quot;pool&quot;. A model has one session, so this takes dummy over from &quot;search&quot;;
+// packages and ONNX files are new on every call, so for them the pool fills up and the oldest goes.
+val pooled by ortLimited(&quot;pool&quot;, 2) { initModel(&quot;dummy&quot;) }
+ortScopes.print().forEach { log(it) }
+
+// Freeing: one name, or all of them; each returns how many sessions it closed.
+log(&quot;freed ${ortScopes.free(&quot;pool&quot;)} from pool&quot;)
+log(&quot;freed ${ortScopes.freeAll()} more; nothing is kept now&quot;)</pre>
+<h4 id="style-script-5">ort 5: ortRequired</h4>
+<pre>// ortRequired(&quot;name&quot;): kept like ortStatic only while an open model outside the required scopes needs what it holds
+// (a group over the model, say). Once none needs it, it is freed by itself, and its block opens it again when next run.
+
+val recent by ortRequired(&quot;recent&quot;) { initModel(&quot;dummy&quot;) }
+log(recent.predict(&quot;hello there&quot;))
+ortScopes.print().forEach { log(it) }
+log(&quot;freed ${ortScopes.free(&quot;recent&quot;)}&quot;)</pre>
+<h4 id="style-script-6">ort 6: ortAsync</h4>
+<pre>// ortAsync: ortClosable on a thread of its own. The script goes on at once, and reading the value waits for it (and
+// rethrows the block&#x27;s failure). What the block opens is closed when the block ends. It ends with the script, and with
+// an ortClosable around the call. Without `by` the call gives the job itself, to cancel() it or ask its state.
+
+val labels by ortAsync {
+    val m = initModel(&quot;dummy&quot;)
+    listOf(&quot;turn the lights on&quot;, &quot;good morning&quot;).map { m.predict(it) }
+}
+log(&quot;the script goes on while the block runs&quot;)
+log(&quot;the block answered $labels; its model is closed&quot;)</pre>
+<h4 id="style-script-7">ort 7: ExecuTorch in scopes</h4>
+<pre>// The same scopes hold ExecuTorch programs (initModelOptimized) and CoreML / AOTI models (initModel of a converted model).
+// A program is open once: asking again gives the open one. In ortClosable it is closed when the block ends,
+// unless it was open before the block.
+
+val embedding by ortClosable(&quot;executorch&quot;) {
+    val m = initModelOptimized(&quot;mmbert-embed-32k-2d-matryoshka&quot;)  // kept in AMP/models/ptdPte, not converted again
+    m.inference(&quot;hello world&quot;)
+}
+log(&quot;answered $embedding; the program is closed&quot;)
+
+// Kept across runs instead, then freed:
+val kept by ortStatic(&quot;embeddings&quot;) { initModelOptimized(&quot;mmbert-embed-32k-2d-matryoshka&quot;) }
+log(kept.inference(&quot;good morning&quot;).toString())
+log(&quot;freed ${ortScopes.free(&quot;embeddings&quot;)}&quot;)</pre>
+<h4 id="style-script-8">ort 8: models behind interfaces, a swarm</h4>
+<pre>import vektor.InteractionModel
+// Models behind your own types: an interface, an abstract class that holds the model, implementations, and a
+// swarm that is itself the interface, so code that takes a Classifier takes one model or many alike.
+//
+// Who closes a model held in an object: the scope in force when the model OPENS, not where the object was made.
+// The abstract class opens its model lazily (on the first label()), so the block around that first call owns it.
+
+interface Classifier : AutoCloseable {
+    val name: String
+    fun label(text: String): String
+    fun confidence(text: String): Float
+}
+
+abstract class ModelClassifier(final override val name: String) : Classifier {
+    private var opened: InteractionModel? = null
+    // Opened on first use, in whatever block is in force then
+    protected val model: InteractionModel get() = opened ?: initModel(name).also { opened = it }
+    override fun label(text: String) = model.predict(text)
+    override fun confidence(text: String) = model.scores(text).values.maxOrNull() ?: 0f
+    // Closes it only if it was opened: a lazy model never asked opens nothing to close
+    override fun close() { opened?.close(); opened = null }
+}
+
+class Intents : ModelClassifier(&quot;dummy&quot;)
+class Actions : ModelClassifier(&quot;vektor-actions&quot;)
+class Router : ModelClassifier(&quot;assistant-router&quot;)
+
+// A swarm is a Classifier too: it answers with the member most sure of itself, and closes them all.
+class Swarm(private val members: List&lt;Classifier&gt;) : Classifier {
+    override val name = members.joinToString(&quot;+&quot;) { it.name }
+    private fun best(text: String) = members.maxBy { it.confidence(text) }
+    override fun label(text: String) = best(text).let { &quot;${it.name}:${it.label(text)}&quot; }
+    override fun confidence(text: String) = members.maxOf { it.confidence(text) }
+    override fun close() = members.forEach { it.close() }
+}
+
+// Code written against the interface: it neither knows nor cares whether c is one model or a swarm.
+fun report(c: Classifier, texts: List&lt;String&gt;) = texts.map { &quot;${c.name}: $it -&gt; ${c.label(it)}&quot; }
+
+val texts = listOf(&quot;turn the lights on&quot;, &quot;open the browser&quot;, &quot;what is the weather&quot;)
+
+// What the close report shows for intent models: their heads are small, the encoder under them (bert:bge, ~275 MB)
+// is shared, and it is given back the moment the last model using it closes, on that model&#x27;s line.
+
+// 1. In ortClosable: the members open on their first label() inside the block, so the block owns them and closes
+//    them when it ends; its report says when each went and what memory it gave back.
+val lines by ortClosable(&quot;swarm&quot;) {
+    val swarm: Classifier = Swarm(listOf(Intents(), Actions(), Router()))
+    report(swarm, texts)
+}
+lines.forEach { log(it) }
+
+// 2. Kept across runs: the swarm is made and first asked inside ortStatic, so its models are the scope&#x27;s until freed.
+//    A type of your own goes by .lazy: the block runs at the first use of kept.
+val kept: Classifier by ortStatic(&quot;classifiers&quot;).lazy { Swarm(listOf(Intents(), Router())).also { it.label(&quot;warm up&quot;) } }
+report(kept, texts.take(1)).forEach { log(it) }
+log(&quot;freed ${ortScopes.free(&quot;classifiers&quot;)}&quot;)
+
+// 3. use { }: the object closes its models itself, block or no block (a close of your own, so no scope report).
+Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
+
+// The trap: a lazy model asked for the first time OUTSIDE any block belongs to no block and stays open until
+// close() or the end of the run. Made inside a block but first asked after it ends is the same.</pre>
+
+
+<h2 id="errors">When something goes wrong</h2>
+<p><code>initModel</code> and <code>database</code> throw when what they name isn't there, so a script doesn't go on without data. Wrap what may be missing:</p>
+<pre>val m = runCatching { initModel("intents") }.getOrElse { e -&gt;
+    error("no intents model yet (${e.message}); building one")
+    modelBuilder("intents", readFile(File("intents.csv")))
+    initModel("intents")
+}</pre>
+<p><code>importModel</code>, <code>importPlugin</code> and the save and load of states never throw: they log one error line and return nothing, so test their value.</p>
+<p>At the prompt an error prints and the prompt comes back, with everything defined before it still there. In a file the run stops, the line is on standard error and the exit code is 1. <code>handleBy(handler) { }</code> runs a block on after an error with the handler's value, and <code>errorLog()</code> is what the local text model makes of the last one.</p>
+<p>When a build or a run does something you didn't expect, <code>-v</code> shows the internal lines: which env was sourced, the build's phases, what the run used.</p>
+
+<h2 id="reference">Reference</h2>
+<h3>The command line</h3>
+<pre>vektor [options] [script.kts [args] | -c code | command ...]
+
+  -c code          runs the code
+  -i               the prompt after the script, with its values defined
+  -e, --env name   the env to run in
+  --amp folder     the AMP folder, over VEKTOR_AMP_DIR and the default
+  -v, --verbose    the internal lines too
+  -q, --quiet      no banner at the prompt
+  --version, -V    the version and the license line
+  -h, --help       this; vektor &lt;command&gt; --help for a command</pre>
+<h3>The commands</h3>
+<table>
+  <tr><th>Command</th><th>Actions</th></tr>
+  <tr><td><code>model</code></td><td><code>list</code>, <code>build &lt;csv&gt; --name n [--test csv]</code>, <code>validate &lt;n&gt;</code>, <code>metric &lt;n&gt; [--last] [--file]</code>, <code>serve &lt;n&gt; [--port]</code>, <code>info &lt;n&gt;</code></td></tr>
+  <tr><td><code>group</code></td><td><code>list</code>, <code>add &lt;group&gt; &lt;models&gt;</code>, <code>remove &lt;group&gt; [model]</code>, <code>open &lt;group&gt; [texts]</code>; <code>--env</code> for another env</td></tr>
+  <tr><td><code>package</code></td><td><code>list</code>, <code>add &lt;jar&gt;</code>, <code>maven &lt;coordinate&gt;</code>, <code>test &lt;jar&gt;</code>, <code>info &lt;jar&gt;</code></td></tr>
+  <tr><td><code>env</code></td><td><code>list</code>, <code>new &lt;name&gt;</code>, <code>use &lt;name&gt;</code>, <code>show &lt;name&gt;</code></td></tr>
+  <tr><td><code>template</code></td><td><code>list</code>, <code>new &lt;name&gt; [--project p]</code>, <code>show &lt;name&gt;</code>, <code>run &lt;name&gt;</code>, <code>edit &lt;name&gt;</code>, <code>save &lt;name&gt; &lt;file&gt;</code>, <code>delete &lt;name&gt;</code>, <code>export &lt;name&gt; --out &lt;folder&gt;</code></td></tr>
+  <tr><td><code>project</code></td><td><code>list</code>, <code>show &lt;p&gt;</code>, <code>new &lt;p&gt; [templates]</code>, <code>add &lt;p&gt; &lt;templates&gt; [--at n]</code>, <code>remove &lt;p&gt; &lt;template&gt;</code>, <code>run &lt;p&gt;</code>, <code>edit &lt;p&gt;</code></td></tr>
+  <tr><td><code>session</code></td><td><code>list</code>, <code>runs</code>, <code>terminate &lt;name | #id | all&gt;</code></td></tr>
+  <tr><td><code>hf</code></td><td><code>search &lt;query&gt; [--format] [--task] [--limit]</code>, <code>info &lt;repo&gt;</code>, <code>import &lt;repo&gt; [--model-name]</code></td></tr>
+  <tr><td><code>run</code></td><td><code>run &lt;file&gt; [args]</code></td></tr>
+  <tr><td><code>docs</code></td><td>This book; <code>docs path</code> prints where it is</td></tr>
+</table>
+<h3>The script API in brief</h3>
+<table>
+  <tr><th>Call</th><th>What it does</th></tr>
+  <tr><td><code>log</code>, <code>info</code>, <code>error</code>, <code>data</code></td><td>A console line at that level; lists, maps and answers printed as such</td></tr>
+  <tr><td><code>readFile</code>, <code>relate</code></td><td>A labeled csv; a test file for it</td></tr>
+  <tr><td><code>modelBuilder</code>, <code>buildOptions</code></td><td>Trains and exports an intent model, with options</td></tr>
+  <tr><td><code>fineTune</code>, <code>calibrate</code>, <code>versions</code>, <code>rollback</code></td><td>Teaches a model more, makes its scores honest, the heads it had</td></tr>
+  <tr><td><code>validateMetrics</code>, <code>confusionMatrix</code>, <code>mistakes</code>, <code>suspects</code></td><td>The stored validation as tables</td></tr>
+  <tr><td><code>initModel</code>, <code>sessionMod</code></td><td>A session of a model, a package or an imported model; one for a block</td></tr>
+  <tr><td><code>group</code></td><td>The models of a group asked together</td></tr>
+  <tr><td><code>importFromHuggingFace</code>, <code>importModel</code></td><td>A model of the Hub; one from a <code>File</code>. An encoder and decoder pair opens as <code>.encoder</code> and <code>.decoder</code> (<a href="#pairs">pairs</a>)</td></tr>
+  <tr><td><code>openModel</code>, <code>initModelForce</code></td><td>The model without its tests: <code>openModel</code> opens only what <code>initModel</code> marked as checked, <code>initModelForce</code> anything, with no check at all. <code>openModelOptimized</code> and <code>initModelOptimizedForce</code> do the same on ExecuTorch</td></tr>
+  <tr><td><code>initModelOptimized</code>, <code>convertModel</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand, <code>convertModel("name", vektor.convert.PTE)</code>, or to <code>PT2</code>, <code>MLPACKAGE</code>, <code>AOTI</code></td></tr>
+  <tr><td><code>serve</code>, <code>stopServing</code></td><td>A model over HTTP</td></tr>
+  <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
+  <tr><td><code>database</code>, <code>shell</code>, <code>shellScript</code></td><td>Postgres; the login shell</td></tr>
+  <tr><td><code>implementation</code>, <code>environment</code></td><td>A Maven package into the env; the env to run in</td></tr>
+  <tr><td><code>coroutineTemplate</code>, <code>template</code>, <code>input</code>, <code>output</code></td><td>A template in the background, and the two ends of its conversation</td></tr>
+  <tr><td><code>handleBy</code>, <code>errorLog</code></td><td>Running on after an error; what the text model makes of one</td></tr>
+</table>
+<p><code>:api</code> at the prompt has every function with its signature, and the scripting guide in the repository, <code>docs/sandbox-scripting.md</code>, has the rest.</p>
+<h3>Exit codes</h3>
+<table>
+  <tr><th>Code</th><th>Meaning</th></tr>
+  <tr><td>0</td><td>The script finished, or the command did what it was asked</td></tr>
+  <tr><td>1</td><td>The script failed, or the command couldn't</td></tr>
+  <tr><td>2</td><td>A command line Vektor can't read</td></tr>
+</table>
+
+<h2 id="inside">Inside Vektor</h2>
+<p>Vektor is a Gradle module, <code>vektor</code>, and reimplements nothing: the script engine, the model groups, the packages, the envs, the templates, the Hub imports and the model server live in the engine module it depends on, <code>runtime</code>, reached through one facade there, <code>HeadlessVektor</code>, the script runtime for a program with no window. No UI toolkit is on its class path.</p>
+<p>The sources are short. <code>Main.kt</code> is the entry point and the exit codes, <code>CommandLine.kt</code> reads the command line, <code>Repl.kt</code> is the prompt, <code>ScriptRun.kt</code> runs a file as <code>main.kts</code>, and <code>Commands.kt</code>, <code>ModelCommands.kt</code> and <code>Learn.kt</code> are the commands. <code>jdk.sh</code> is the JDK 25 lookup, spliced into the built <code>bin/vektor</code> and sourced by the launcher, and <code>install.sh</code> the install onto the PATH. The tests run against a folder of their own, never your AMP.</p>
+<p>Vektor is open source under the Apache License, Version 2.0: you can use it, modify it and build on it, in closed programs too, as long as you keep its license and notices. Its text is the LICENSE file at the root of the repository.</p>
+
+</main>
+</div>
+<script>
+  // Marks the chapter in view in the navigation
+  const links = Array.from(document.querySelectorAll('nav a'));
+  const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const seen = new Map();
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => seen.set(e.target.id, e.isIntersecting));
+    const first = Array.from(byId.keys()).find(id => seen.get(id));
+    if (!first) return;
+    links.forEach(a => a.classList.toggle('current', a === byId.get(first)));
+  }, { rootMargin: '-53px 0px -70% 0px' });
+  byId.forEach((a, id) => { const h = document.getElementById(id); if (h) observer.observe(h); });
+</script>
+</body>
+</html>

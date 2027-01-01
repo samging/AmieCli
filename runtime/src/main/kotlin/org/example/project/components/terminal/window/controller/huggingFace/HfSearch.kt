@@ -20,7 +20,7 @@ import kotlinx.serialization.json.longOrNull
  * What a search looks for by format, and which repos it keeps of what the Hub answers. Every [HfFormat] is one
  * ([SingleFormat], made for each by [allSearchFormats]), so a new format is searchable with nothing added here;
  * besides them, no format filter at all ([AnyFormat], the default: every type of model, each format marked with whether
- * initMod runs it) or only the formats initMod runs ([AllSupported]).
+ * initModel runs it) or only the formats initModel runs ([AllSupported]).
  */
 interface HfSearchFormat {
     /** What the page shows */
@@ -47,7 +47,7 @@ interface HfSearchFormat {
         override fun isNamed(word: String) = super.isNamed(word) || word in format.aliases
     }
 
-    /** Only the formats initMod opens: each one's tags asked and merged, the repos with none of them left out */
+    /** Only the formats initModel opens: each one's tags asked and merged, the repos with none of them left out */
     object AllSupported : HfSearchFormat {
         private val aliases = setOf("all-supported", "runnable")
         override val label = "Supported only"
@@ -283,19 +283,19 @@ class HfSearchRunner(
 }
 
 /**
- * `huggingFace` in a script, beside `importFromHub("owner/repo")`, which brings one in: huggingFace.search("bert") finds
+ * `huggingFace` in a script, beside `importFromHuggingFace("owner/repo")`, which brings one in: huggingFace.search("bert") finds
  * models of the Hub of every type, foreign formats too, huggingFace.search("bert", format = "onnx") those of one format,
- * format = "supported" those initMod runs, and huggingFace.search("", task = "text-to-speech") the ones of a task. [say] prints at
+ * format = "supported" those initModel runs, and huggingFace.search("", task = "text-to-speech") the ones of a task. [say] prints at
  * the script's info level.
  */
 class HuggingFaceScript(private val say: (String) -> Unit) {
     /**
      * The repo ids of up to [limit] models matching [text], the most downloaded first, in [format]: all, the default,
-     * for every type of model; supported for only those initMod runs; or one format, onnx, torchscript, tensorflow,
-     * tflite, gguf (which initModOptim runs), or safetensors, pytorch-weights, keras, which nothing runs yet and of [task] (the Hub's pipeline tag, such as text-to-speech or
+     * for every type of model; supported for only those initModel runs; or one format, onnx, torchscript, tensorflow,
+     * tflite, gguf (which initModelOptimized runs), or safetensors, pytorch-weights, keras, which nothing runs yet and of [task] (the Hub's pipeline tag, such as text-to-speech or
      * text-classification, a word for it such as tts or ner, or any, the default); each found one is printed with its
      * task, downloads and formats. Blank [text] lists the most downloaded of the format and task. Pass an id to
-     * importFromHub("…") to bring it in
+     * importFromHuggingFace("…") to bring it in
      */
     fun search(text: String = "", format: String = "all", limit: Int = 20, task: String = "any", size: String? = null): List<String> {
         val s = size?.let { HfSize.parse(it) ?: throw HfException(HfProblem.BAD_INPUT, "huggingFace.search: size is ${HfSize.FORMS}, not \"$it\"") }

@@ -216,7 +216,7 @@ class MetricsReport(val modelName: String, val runs: List<MetricsRun>) {
 
     /**
      * The level its tables and charts are written at: internal for the report a build prints by itself, the
-     * script's own level once a script asks for it (validateMetrics, metricsChart, ...), so amie shows it without -v
+     * script's own level once a script asks for it (validateMetrics, metricsChart, ...), so Vektor shows it without -v
      */
     private var level: LogLevel = LogLevel.INTERNAL
 

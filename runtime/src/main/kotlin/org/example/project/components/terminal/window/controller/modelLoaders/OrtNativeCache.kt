@@ -14,14 +14,14 @@ import java.nio.file.StandardCopyOption
  * into `AMP/cache/ort/` instead, named by the platform and the library's size so a new ORT version gets a new copy,
  * and ORT is told where with its `onnxruntime.native.path` property before it loads. Anything that goes wrong here
  * (a folder that can't be written, a platform the jar has no library for) leaves ORT to unpack as it always did.
- * `-Damie.ort.cache=false` leaves it to ORT too, to compare.
+ * `-Dvektor.ort.cache=false` leaves it to ORT too, to compare.
  */
 internal object OrtNativeCache {
     private const val PROPERTY = "onnxruntime.native.path"
 
     /** Sets ORT's native path to the cached copy, unpacking it first when it isn't there; does nothing when it can't */
     fun point(cacheRoot: File = File(getDirectory().toString(), "cache/ort")) {
-        if (System.getProperty("amie.ort.cache") == "false" || System.getProperty(PROPERTY) != null) return
+        if (System.getProperty("vektor.ort.cache") == "false" || System.getProperty(PROPERTY) != null) return
         val dir = prepare(cacheRoot) ?: return
         System.setProperty(PROPERTY, dir.absolutePath)
     }

@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.metrics
 
+import org.example.project.FormerName
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.models.mixUps
@@ -26,11 +27,11 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ModelCard {
     /** The line the card begins with; the Guide tab, like any markdown viewer, doesn't show it */
-    const val BEGIN = "<!-- amie:model-card: written again after every run of the model; your own text goes outside these two lines -->"
+    const val BEGIN = "<!-- vektor:model-card: written again after every run of the model; your own text goes outside these two lines -->"
     /** The line it ends with */
-    const val END = "<!-- /amie:model-card -->"
+    const val END = "<!-- /vektor:model-card -->"
     // A begin line is found by its start, so a reworded one still counts
-    private const val BEGIN_TAG = "<!-- amie:model-card"
+    private const val BEGIN_TAG = "<!-- vektor:model-card"
     // Labels named in a line of rows per label; the rest are counted
     private const val LABELS_SHOWN = 12
 
@@ -93,8 +94,8 @@ object ModelCard {
      */
     fun render(guide: String, card: List<String>): String? {
         val lines = guide.split("\n")
-        val begins = lines.indices.filter { lines[it].trim().startsWith(BEGIN_TAG) }
-        val ends = lines.indices.filter { lines[it].trim() == END }
+        val begins = lines.indices.filter { lines[it].trim().let { line -> line.startsWith(BEGIN_TAG) || line.startsWith(FormerName.marker(BEGIN_TAG)) } }
+        val ends = lines.indices.filter { lines[it].trim() in setOf(END, FormerName.marker(END)) }
         val block = listOf(BEGIN) + card + END
         return when {
             begins.isEmpty() && ends.isEmpty() -> when {

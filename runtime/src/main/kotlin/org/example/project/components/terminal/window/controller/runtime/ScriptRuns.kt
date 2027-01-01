@@ -107,7 +107,7 @@ object ScriptRuns {
     /**
      * Runs [block], which runs the script [code], as one run. Run again, a script takes over what its last run left
      * open, so a script has one row however often it runs. The [SessionMod]s it took go when it ends; what it opened
-     * with initMod stays open, as ever, and with it the row.
+     * with initModel stays open, as ever, and with it the row.
      */
     fun <T> track(code: String, block: () -> T): T {
         val (name, template) = nameOf(code)

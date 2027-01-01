@@ -35,7 +35,7 @@ import vektor.longs
 import vektor.floats
 
 /**
- * A fixed, untrainable ONNX model with the same interface as initMod: inference(text), getStatus(), close().
+ * A fixed, untrainable ONNX model with the same interface as initModel: inference(text), getStatus(), close().
  * Transformer models (an input_ids input) tokenize with the tokenizer.json next to the model;
  * a model with an image input takes the path of a photo; other models read the text as comma-separated numbers for a
  * [batch, n] float input.
@@ -90,7 +90,7 @@ class onnxModel(private val path: Path, homes: List<File> = emptyList()) : model
         if (generator == null && ModelText.takesText(session.inputNames)) {
             reader = TextReader(shownName, homes, { inputs }, { outputs })
             // It opens all the same: it answers tensors, and a text whose ids the caller gives
-            if (tokenizer == null) logInternal("initMod: ${ModelText.noTokenizer(shownName, homes)}", LogLevel.INFO)
+            if (tokenizer == null) logInternal("initModel: ${ModelText.noTokenizer(shownName, homes)}", LogLevel.INFO)
         }
         managed = session
         logInternal("importModelOnnx: '$name' read, ${session.inputNames} -> ${session.outputs.keys}, labels ${labels.size}")

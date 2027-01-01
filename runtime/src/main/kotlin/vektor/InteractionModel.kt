@@ -98,7 +98,7 @@ interface ModelAnswers {
 interface InteractionModel : ModelAnswers, AutoCloseable {
     override fun close()
 
-    /** `val model by ortStatic("sentiment") { initMod("sst2") }`: the model itself, open by then; `.lazy { }` opens it at its first use */
+    /** `val model by ortStatic("sentiment") { initModel("sst2") }`: the model itself, open by then; `.lazy { }` opens it at its first use */
     operator fun getValue(thisRef: Any?, property: KProperty<*>): InteractionModel = this
 
     /** The tensors it takes: name, shape and type. Empty for a model that takes text only */

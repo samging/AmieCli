@@ -12,13 +12,13 @@ import java.net.ServerSocket
 data class Requirement(val name: String, val detail: String, val ok: Boolean? = null)
 
 /**
- * What an exported model needs before `initMod` or Listen can succeed, checked on disk: the encoder folder with
+ * What an exported model needs before `initModel` or Listen can succeed, checked on disk: the encoder folder with
  * its ONNX model, tokenizer and config, the head's ONNX file, the shapes agreeing with the manifest, the runtime
  * this app has, and the port it would serve on. Every line is cheap to compute except the port, which is probed
  * by binding it for an instant when the model is not already listening.
  */
 object ModelRequirements {
-    /** What keeps the model from running at all: the lines of [ofModel] that are not met. `initMod` refuses on any */
+    /** What keeps the model from running at all: the lines of [ofModel] that are not met. `initModel` refuses on any */
     fun blockers(dir: File, manifest: ModuleManifest): List<Requirement> = ofModel(dir, manifest).filter { it.ok == false }
 
     /** What the model itself needs, whatever serves it: its encoder folder and files, its head, and the labels of its outputs */

@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.ModelUsage
-import org.example.project.components.terminal.window.controller.script.HeadlessAmie
+import org.example.project.components.terminal.window.controller.script.HeadlessVektor
 import org.example.project.components.terminal.window.controller.runtime.Served
 import org.example.project.getDirectory
 import java.io.File
@@ -23,7 +23,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * The sessions of every process that uses amie with the same AMP folder, live, for the interpreter to show and stop
+ * The sessions of every process that uses Vektor with the same AMP folder, live, for the interpreter to show and stop
  * while those processes keep running. Each such process (a program that uses the library, `vektor run`, the prompt) answers
  * on a Unix domain socket of its own, `<pid>.sock` in [dir], and `vektor session list` asks each one.
  *
@@ -44,7 +44,7 @@ object LiveSessions {
         val runs: Int = 0, val running: Int = 0, val runMillis: Long? = null, val usedBy: List<String> = emptyList(),
     )
 
-    /** [models] is null from a process of an earlier amie, which doesn't say; [pooled] is what its session pool holds, by name */
+    /** [models] is null from a process of an earlier vektor, which doesn't say; [pooled] is what its session pool holds, by name */
     @Serializable
     data class Process(
         val pid: Long, val label: String, val startedAt: String, val sessions: List<Row>,
@@ -74,7 +74,7 @@ object LiveSessions {
     fun dir(amp: File = File(getDirectory().toString())): File {
         val preferred = File(amp, "live")
         val dir = if (File(preferred, "${Long.MAX_VALUE}.sock").path.length <= MOST) preferred
-            else File("/tmp", "amie-${System.getProperty("user.name").orEmpty().take(16)}-${digest(amp.absoluteFile.normalize().path)}")
+            else File("/tmp", "vektor-${System.getProperty("user.name").orEmpty().take(16)}-${digest(amp.absoluteFile.normalize().path)}")
         if (!dir.isDirectory) {
             dir.mkdirs()
             runCatching { Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------")) }
@@ -86,7 +86,7 @@ object LiveSessions {
     fun socket(): File = File(dir(), "$pid.sock")
 
     /**
-     * Answers on this process's socket from now on, as [what] (`library demo.Main`, `vektor run main.kts`, `amie prompt`);
+     * Answers on this process's socket from now on, as [what] (`library demo.Main`, `vektor run main.kts`, `vektor prompt`);
      * once per process, a later call only renames it. False when the socket can't be opened, which leaves the process
      * as it was: only the interpreter's view of it is missing then
      */
@@ -99,7 +99,7 @@ object LiveSessions {
             file.delete()
             val channel = ServerSocketChannel.open(StandardProtocolFamily.UNIX).apply { bind(UnixDomainSocketAddress.of(file.toPath())) }
             server = channel
-            Thread({ serve(channel) }, "amie-live").apply { isDaemon = true }.start()
+            Thread({ serve(channel) }, "vektor-live").apply { isDaemon = true }.start()
             Runtime.getRuntime().addShutdownHook(Thread { stop() })
             true
         } catch (e: Exception) {
@@ -118,7 +118,7 @@ object LiveSessions {
     }
 
     /** This process as [list] shows it */
-    fun here(): Process = Process(pid, label, startedAt, HeadlessAmie.listSessions().map { s ->
+    fun here(): Process = Process(pid, label, startedAt, HeadlessVektor.listSessions().map { s ->
         Row(s.id, s.owner, s.kind, s.scope.orEmpty(), s.running, s.openedAt.toString(), s.key)
     }, ModelUsage.now().map { m ->
         Model(m.key, m.name, m.kind, m.took?.bytes ?: 0, m.took?.measuredBytes != null, m.took?.fileBytes ?: 0, m.runs, m.running, m.runMillis, m.usedBy)
@@ -137,7 +137,7 @@ object LiveSessions {
         return ask(file, "terminate ${what.replace("\n", " ")}")?.let { runCatching { json.decodeFromString<Closed>(it).closed }.getOrNull() }
     }
 
-    /** What answers in this process, and in every other that says so: one of an earlier amie doesn't, and is left out */
+    /** What answers in this process, and in every other that says so: one of an earlier vektor doesn't, and is left out */
     fun served(): List<Served.Process> = listOf(servedHere()) + sockets().filter { it.first != pid }.mapNotNull { (_, file) ->
         ask(file, "served")?.let { runCatching { json.decodeFromString<Served.Process>(it) }.getOrNull() }
     }.sortedBy { it.pid }
@@ -181,7 +181,7 @@ object LiveSessions {
         request == "list" -> json.encodeToString(here())
         request.startsWith("terminate ") -> {
             val what = request.removePrefix("terminate ").trim()
-            val closed = if (what.equals("all", ignoreCase = true)) HeadlessAmie.terminateAll() else HeadlessAmie.terminate(what)
+            val closed = if (what.equals("all", ignoreCase = true)) HeadlessVektor.terminateAll() else HeadlessVektor.terminate(what)
             logInternal("live sessions: the interpreter closed '$what' here ($closed)")
             json.encodeToString(Closed(closed))
         }

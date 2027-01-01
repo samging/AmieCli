@@ -27,27 +27,27 @@ import vektor.count
 import vektor.array
 import ai.onnxruntime.OnnxJavaType
 
-/** initMod refused a model because it failed its check: [reason] says how */
+/** initModel refused a model because it failed its check: [reason] says how */
 class ModelCheckFailedException(val model: String, val reason: String, recorded: Boolean) : IllegalStateException(
-    "initMod(\"$model\") won't run it: it failed its check, $reason. " +
+    "initModel(\"$model\") won't run it: it failed its check, $reason. " +
         (if (recorded) "It failed when it was checked before and its files have not changed since; " else "") +
         "AMP/models/${ModelChecks.FILE} records it. It is checked again once its files change, or with vektor model check $model",
 )
 
-/** openMod was given a model that isn't marked as checked, for the reason [why]: it runs no tests, so it doesn't open it */
-class ModelNotCheckedException(val model: String, why: String, caller: String = "openMod", checks: String = "initMod") : IllegalStateException(
+/** openModel was given a model that isn't marked as checked, for the reason [why]: it runs no tests, so it doesn't open it */
+class ModelNotCheckedException(val model: String, why: String, caller: String = "openModel", checks: String = "initModel") : IllegalStateException(
     "$caller(\"$model\") opens only what is marked as checked in AMP/models/${ModelChecks.FILE}, and $why. $checks(\"$model\") checks it and marks it",
 )
 
 /**
- * Every model initMod opens is checked before it is handed over, once for the files it has: it must open, take what
+ * Every model initModel opens is checked before it is handed over, once for the files it has: it must open, take what
  * it says it takes (zeros in the shapes it declares, a text that fits its kind), answer something that is not NaN,
  * and, as the last step, answer in the background as a listener or a template would ask it. A model that passes is
  * recorded as checked in `AMP/models/checks.json` and opens at once from then on; one that fails is closed, recorded
- * as failed with the reason, and every initMod of it is refused without opening it until its files change (a new
+ * as failed with the reason, and every initModel of it is refused without opening it until its files change (a new
  * build, a new import, its quantized version) or `vektor model check <name>` checks it again.
  *
- * openMod reads that mark and tests nothing: a model that hasn't it is refused ([requireChecked]).
+ * openModel reads that mark and tests nothing: a model that hasn't it is refused ([requireChecked]).
  *
  * What is checked is the model's own files ([Target]): the folder of an intent, text, speech or imported model, or
  * the file a path names. Logs and dot files are left out of its stamp, so asking a model never makes it look changed.
@@ -56,8 +56,8 @@ class ModelNotCheckedException(val model: String, why: String, caller: String = 
 object ModelChecks {
     const val FILE = "checks.json"
 
-    /** How long the background answer of the last step may take, in seconds (`-Damie.check.timeout`) */
-    val timeoutSeconds: Long get() = System.getProperty("amie.check.timeout")?.toLongOrNull()?.takeIf { it > 0 } ?: 60
+    /** How long the background answer of the last step may take, in seconds (`-Dvektor.check.timeout`) */
+    val timeoutSeconds: Long get() = System.getProperty("vektor.check.timeout")?.toLongOrNull()?.takeIf { it > 0 } ?: 60
 
     /** Where the records are; tests hand in another */
     @Volatile internal var file: () -> File = { File(ModelFolders.amp.root, FILE) }
@@ -79,7 +79,7 @@ object ModelChecks {
         val millis: Long = 0,
         /** The [RULES] it was checked by; a record of before they were counted is 1 */
         val rules: Int = 1,
-        /** What initModOptim runs of it: the .pte, null for ONNX Runtime; only in a record of its own ([OPTIM]) */
+        /** What initModelOptimized runs of it: the .pte, null for ONNX Runtime; only in a record of its own ([OPTIM]) */
         val program: String? = null,
         /** What the program's files were then */
         val programStamp: String? = null,
@@ -99,7 +99,7 @@ object ModelChecks {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
     /**
-     * The model initMod opens for [name], in the order it looks: a package jar (null: not checked), an intent model,
+     * The model initModel opens for [name], in the order it looks: a package jar (null: not checked), an intent model,
      * a text model, a speech model, an imported one, a path; a name that is none of those (a bundled model) is kept by
      * its name alone
      */
@@ -130,7 +130,7 @@ object ModelChecks {
         return n
     }
 
-    private fun String.fileCall(path: String) = if (this == "adapter") "adapter(name, File(\"$path\"))" else if (this == "convertMod") "convertMod(File(\"$path\"), …)" else "$this(File(\"$path\"))"
+    private fun String.fileCall(path: String) = if (this == "adapter") "adapter(name, File(\"$path\"))" else if (this == "convertModel") "convertModel(File(\"$path\"), …)" else "$this(File(\"$path\"))"
 
     /** What [target]'s files are now: their paths, sizes and times, hashed. Logs, dot files and this file are left out */
     fun stampOf(target: Target): String {
@@ -154,7 +154,7 @@ object ModelChecks {
     /** The record of [target] when it still holds for its files as they are now */
     fun currentRecord(target: Target): Record? = recordOf(target)?.takeIf { (it.passed || it.rules == RULES) && it.stamp == stampOf(target) }
 
-    /** Throws when [target] failed its check and its files are as they were then: initMod doesn't open it */
+    /** Throws when [target] failed its check and its files are as they were then: initModel doesn't open it */
     fun refuseIfFailed(target: Target) {
         val record = currentRecord(target) ?: return
         if (!record.passed) throw ModelCheckFailedException(target.name, record.reason ?: "for a reason not recorded", recorded = true)
@@ -163,7 +163,7 @@ object ModelChecks {
     /** Whether [target] is marked as checked and its files are still the ones that were */
     fun isChecked(target: Target): Boolean = currentRecord(target)?.passed == true
 
-    /** Throws when [target] isn't marked as checked, or its files aren't the ones that were: openMod doesn't open it */
+    /** Throws when [target] isn't marked as checked, or its files aren't the ones that were: openModel doesn't open it */
     fun requireChecked(target: Target) {
         if (!isChecked(target)) throw ModelNotCheckedException(target.name, whyNot(target))
     }
@@ -176,10 +176,10 @@ object ModelChecks {
         }
     }
 
-    /** The key prefix of what initModOptim made of a model: its [Record.program], in place of digesting and planning it again */
+    /** The key prefix of what initModelOptimized made of a model: its [Record.program], in place of digesting and planning it again */
     internal const val OPTIM = "optim:"
 
-    /** Marks [target] as what initModOptim opened, running [program], its .pte and the .ptd files; none is ONNX Runtime, for [reason] */
+    /** Marks [target] as what initModelOptimized opened, running [program], its .pte and the .ptd files; none is ONNX Runtime, for [reason] */
     internal fun optimized(target: Target, program: List<File>, reason: String? = null) = record(target, Record(
         target.name, CHECKED, stampOf(target), Instant.now().toString(), reason, rules = RULES,
         program = program.firstOrNull()?.absolutePath, programStamp = stampOf(program).takeIf { program.isNotEmpty() }))
@@ -189,7 +189,7 @@ object ModelChecks {
     /**
      * [model], opened for [target], once it is known to pass: at once when it passed for these files, else after the
      * check, which is recorded. A model that fails is closed and [ModelCheckFailedException] thrown. [say] hears the first pass.
-     * [before] is a check of the caller's own, run first and recorded with the rest (initModOptim compares a converted
+     * [before] is a check of the caller's own, run first and recorded with the rest (initModelOptimized compares a converted
      * model with its source there): its steps go to the list, it returns the reason it failed, null when it passed
      */
     fun checked(target: Target, model: InteractionModel, say: (String) -> Unit, before: ((MutableList<String>) -> String?)? = null): InteractionModel {
@@ -210,7 +210,7 @@ object ModelChecks {
             runCatching { model.close() }
             throw ModelCheckFailedException(target.name, reason, recorded = false)
         }
-        say("initMod: ${target.name} passed its check in $millis ms (${steps.joinToString("; ")}); recorded as checked in AMP/models/$FILE")
+        say("initModel: ${target.name} passed its check in $millis ms (${steps.joinToString("; ")}); recorded as checked in AMP/models/$FILE")
         return model
     }
 
@@ -218,7 +218,7 @@ object ModelChecks {
     fun failed(target: Target, reason: String, steps: List<String> = emptyList()) =
         record(target, Record(target.name, FAILED, stampOf(target), Instant.now().toString(), reason, steps, rules = RULES))
 
-    /** Forgets [target]'s record, so the next initMod checks it again; whether there was one */
+    /** Forgets [target]'s record, so the next initModel checks it again; whether there was one */
     fun forget(target: Target): Boolean = update { it - target.key }.let { (before, _) -> target.key in before }
 
     /**

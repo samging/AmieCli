@@ -238,7 +238,7 @@ class BertOnnxModel(val modelPath: String) : ModelInterface {
         return session.metadata
     }
 }
-fun initAmie(text: String): List<String> {
+fun namedEntities(text: String): List<String> {
     val inst = BertOnnxModel(BundledModels.ner)
     try {
         return inst.sayHello(text)
@@ -247,7 +247,7 @@ fun initAmie(text: String): List<String> {
     }
 }
 
-// initMod itself is in the initMod package; the models it opens on BERT are BertOpeners'
+// initModel itself is in the initModel package; the models it opens on BERT are BertOpeners'
 
 /**
  * The model [manifest] describes, on the head [openHead] opens: text -> shared encoder -> pooling -> head. The head is
@@ -283,7 +283,7 @@ internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> M
             check(!closed) { "model $name is closed" }
             if (head.isCancelled) {
                 head = openHead()
-                logInternal("initMod: '$name' head was cancelled, opened again as #${head.id}")
+                logInternal("initModel: '$name' head was cancelled, opened again as #${head.id}")
             }
             return head
         }
@@ -302,7 +302,7 @@ internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> M
             val pooled = synchronized(encoder) {
                 encoder.sayHello(text)
                 val hidden = encoder.getContextTensor() ?: return emptyList<String>().also {
-                    logInternal("initMod: '$name' encoder returned no hidden state", LogLevel.ERROR)
+                    logInternal("initModel: '$name' encoder returned no hidden state", LogLevel.ERROR)
                 }
                 @Suppress("UNCHECKED_CAST")
                 meanPooling(hidden.value as Array<Array<FloatArray>>)

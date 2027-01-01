@@ -3,7 +3,7 @@ package vektor
 import kotlin.reflect.KProperty
 
 /**
- * `val label by ortClosable("once") { initMod("sst2").predict(text) }`: what a block gives, taken by delegation. A model has its
+ * `val label by ortClosable("once") { initModel("sst2").predict(text) }`: what a block gives, taken by delegation. A model has its
  * own ([InteractionModel.getValue]), and these are for the answers of one: a text, a list, a number, a yes or no, an array.
  * One for any type would take the value of a `by lazy` for itself, and one for a map Kotlin's own `by map`; a value of
  * another type goes by `.lazy { }`. A script has the same ones in its header ([HEADER])

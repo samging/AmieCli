@@ -110,9 +110,9 @@ data class EnvPlan(
     val imports: List<String>,
 ) {
     companion object {
-        // `amie.` is optional: the sandbox prelude exposes implementation/dependency (and environment for SettingsEnv) prefix-free
-        private val importCall = Regex("""(?<![\w.])(?:amie\.)?(?:import|implementation|dependency)\(\s*"([^"]+)"\s*\)""")
-        private val settingsCall = Regex("""(?<![\w.])(?:amie\.)?(?:import|environment)\(\s*SettingsEnv\(([^)]*)\)\s*\)""")
+        // `vektor.` is optional: the sandbox prelude exposes implementation/dependency (and environment for SettingsEnv) prefix-free
+        private val importCall = Regex("""(?<![\w.])(?:vektor\.)?(?:import|implementation|dependency)\(\s*"([^"]+)"\s*\)""")
+        private val settingsCall = Regex("""(?<![\w.])(?:vektor\.)?(?:import|environment)\(\s*SettingsEnv\(([^)]*)\)\s*\)""")
         private val stringArg = Regex("""(?:(\w+)\s*=\s*)?"([^"]*)"""")
 
         /**
@@ -326,7 +326,7 @@ class ScriptEnvironment internal constructor(
         loader?.let { (files, cl) -> if (files == jars) return cl }
         // Its engine is the compiler with these jars: what still runs on it keeps it, nothing else does
         loader?.let { (_, old) -> ScriptEngineCache.forget(old) }
-        return URLClassLoader("amie-env-$name", jars.map { it.toURI().toURL() }.toTypedArray(), parent).also { loader = jars to it }
+        return URLClassLoader("vektor-env-$name", jars.map { it.toURI().toURL() }.toTypedArray(), parent).also { loader = jars to it }
     }
 
     val libsDir: File get() = File(dir, "libs")

@@ -14,7 +14,7 @@ data class LoadedEncoder(val path: String, val holders: Int, val sizeBytes: Long
 
 /**
  * The encoders in memory, one per folder however many sessions use it. An encoder is the heavy part of a model
- * (hundreds of MB loaded by ORT outside the heap, the head is a few KB), so every `initMod`, Listen, validation
+ * (hundreds of MB loaded by ORT outside the heap, the head is a few KB), so every `initModel`, Listen, validation
  * and build that used to load its own copy acquires the shared one here and releases it when it closes; the
  * last release closes it. Callers synchronize on the encoder while they run a text through it, as it keeps the
  * last hidden state between `sayHello` and `getContextTensor`.

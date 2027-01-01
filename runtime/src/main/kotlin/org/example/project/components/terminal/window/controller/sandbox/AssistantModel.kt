@@ -42,7 +42,7 @@ internal interface ScriptAnswerer {
 internal class NotOpened(message: String) : Exception(message)
 
 /**
- * handleBy's model: one of AMP/models/text, opened as initMod opens it ([ModelSessions.acquire]), so it is listed
+ * handleBy's model: one of AMP/models/text, opened as initModel opens it ([ModelSessions.acquire]), so it is listed
  * under Still open, counted in a run's memory and ended by Terminate. What it opens it keeps in the timed scope
  * [SCOPE], a timed one, which scripts no longer have: freed once nothing has asked it for [IDLE_SECONDS], freed first when memory runs short
  * (MemoryWatch). A session a script had open already is used and left to it.
@@ -117,7 +117,7 @@ internal fun memoryShort(model: String, needed: Long, free: (settled: Boolean) -
 }
 
 /**
- * The env the script declares and what it gives: its packages, its model groups and the models initMod opens. Read
+ * The env the script declares and what it gives: its packages, its model groups and the models initModel opens. Read
  * from AMP's folders, so off the UI thread; [errors] is what handleBy was asked about.
  */
 internal fun readScriptContext(script: String, errors: List<String>): ScriptContext {

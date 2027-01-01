@@ -61,7 +61,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.im
 data class ExportOptions(
     // Write the bundle even though something could not be included, recording it in the manifest and the README
     val allowMissing: Boolean = false,
-    // Look for a jar on the Amie server or GitHub when it isn't on this machine
+    // Look for a jar on the Vektor server or GitHub when it isn't on this machine
     val fetchJars: Boolean = true,
     val modelsRoot: File = BundledModels.root,
     // The app's own jars and class folders; empty takes the running app's
@@ -181,9 +181,9 @@ object ScriptExporter {
     /** The bundle's folder name for a script's [name] */
     fun folderName(name: String): String = name.trim().replace(Regex("""[^A-Za-z0-9._-]+"""), "-").trim('-').ifEmpty { "script" } + "-bundle"
 
-    /** The first bundle folder for [name] under ~/amie-bundles that isn't taken: where Export… and exportScript put one by default */
+    /** The first bundle folder for [name] under ~/vektor-bundles that isn't taken: where Export… and exportScript put one by default */
     fun freeFolder(name: String): File {
-        val base = File(System.getProperty("user.home"), "amie-bundles")
+        val base = File(System.getProperty("user.home"), "vektor-bundles")
         val folder = folderName(name)
         return generateSequence(1) { it + 1 }.map { File(base, if (it == 1) folder else "$folder-$it") }.first { !it.exists() }
     }
@@ -363,8 +363,8 @@ object ScriptExporter {
         val encoders = linkedSetOf<File>()
         val models = mutableListOf<BundleModel>()
         val aotiModels = linkedMapOf<String, AotiModel>()
-        // The names the script opens on the aoti runtime: none, initMod opens every model on ort.
-        // TODO: aoti is a third-party runtime, configured later; its models are found here again once initMod opens on it
+        // The names the script opens on the aoti runtime: none, initModel opens every model on ort.
+        // TODO: aoti is a third-party runtime, configured later; its models are found here again once initModel opens on it
         val aotiNames: Set<String> = emptySet()
         val templates = linkedSetOf<String>()
         val templateNames = linkedMapOf<String, String>()
@@ -593,7 +593,7 @@ object ScriptExporter {
         fun keylessServing(model: String, file: File): String {
             val serving = runCatching { json.parseToJsonElement(file.readText()).jsonObject }.getOrElse { return "{}" }
             val key = serving["apiKey"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.contentOrNull ?: return file.readText()
-            val variable = "AMIE_SERVE_${envName(model)}_KEY"
+            val variable = "VEKTOR_SERVE_${envName(model)}_KEY"
             val name = if (key.startsWith(Secrets.PREFIX)) key.removePrefix(Secrets.PREFIX) else variable
             secret(name, "the key callers of model '$model' send as Authorization: Bearer")
             return json.encodeToString(JsonElement.serializer(), JsonObject(serving + ("apiKey" to JsonPrimitive(Secrets.PREFIX + name))))

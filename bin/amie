@@ -1,3 +1,0 @@
-#!/bin/sh
-# The name of the command before it was vektor
-exec "$(dirname "$0")/vektor" "$@"

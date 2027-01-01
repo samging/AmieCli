@@ -27,9 +27,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.example.project.amp.ModelFolders
-import org.example.project.components.terminal.initMod.InitMod
-import org.example.project.components.terminal.initModOptim.InitModOptim
-import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.initModel.InitModel
+import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.conversion.OptimOptions
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners
 import vektor.InteractionModel
@@ -45,7 +45,7 @@ import org.example.project.util.Secrets
 data class AdapterSettings(
     val name: String,
     val model: String,
-    /** The model on ExecuTorch when it can be, as initModOptim opens it */
+    /** The model on ExecuTorch when it can be, as initModelOptimized opens it */
     val optim: Boolean = false,
     val host: String = "127.0.0.1",
     val port: Int = 8770,
@@ -229,7 +229,7 @@ object Adapters {
     private val threads = AtomicInteger()
     // More threads than [ASKED_AT_ONCE]: how an adapter is and a change of its model don't wait for long answers
     private val executor by lazy {
-        ThreadPoolExecutor(64, 64, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "amie-adapter-${threads.incrementAndGet()}").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
+        ThreadPoolExecutor(64, 64, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "vektor-adapter-${threads.incrementAndGet()}").apply { isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
     }
     private val asking = Semaphore(ASKED_AT_ONCE, true)
 
@@ -280,7 +280,7 @@ object Adapters {
         if (open.values.none { "${it.settings.host}:${it.settings.port}" == key }) {
             servers.remove(key)
             // The requests running get their answer
-            Thread({ server.stop(10) }, "amie-adapter-stop").apply { isDaemon = true }.start()
+            Thread({ server.stop(10) }, "vektor-adapter-stop").apply { isDaemon = true }.start()
         }
         logInternal("adapter '${adapter.name}': closed after ${adapter.requests} requests")
     }
@@ -307,12 +307,12 @@ object Adapters {
 
     // ---- Opening a model
 
-    /** [name] as initMod or initModOptim opens it, checked as they check it, and held by no script */
+    /** [name] as initModel or initModelOptimized opens it, checked as they check it, and held by no script */
     private fun openModel(name: String, optim: Boolean): Adapter.Opened {
         val say: (String) -> Unit = { logInternal(it) }
         var note: String? = null
         if (optim) {
-            when (val made = InitModOptim.open(name, OptimOptions(), say)) {
+            when (val made = InitModelOptimized.open(name, OptimOptions(), say)) {
                 is Optimized.OnExecuTorch -> return Adapter.Opened(made.model, own = made.model.handedOut())
                 is Optimized.TextOnExecuTorch -> return Adapter.Opened(made.session, own = made.new)
                 is Optimized.OnOnnxRuntime -> note = "runs on ONNX Runtime, not ExecuTorch: ${made.reasons.joinToString("; ")}".also { logInternal("adapter: '$name' $it") }
@@ -321,7 +321,7 @@ object Adapters {
         val target = ModelChecks.targetOf(name) ?: throw IllegalArgumentException("'$name' is a package: an adapter takes a model")
         ModelChecks.refuseIfFailed(target)
         val opened = when {
-            hasModule(name) -> Adapter.Opened(InitMod(name, BertOpeners.all).create(), own = true)
+            hasModule(name) -> Adapter.Opened(InitModel(name, BertOpeners.all).create(), own = true)
             !TextModels.has(name) && ImportedModels.has(name) -> Adapter.Opened(ImportedModels.open(name = name), own = true)
             !TextModels.has(name) && ImportedModels.looksLikePath(name) -> Adapter.Opened(ImportedModels.open(path = ImportedModels.expand(name)), own = true)
             else -> ModelSessions.acquire(name).let { (session, new) -> Adapter.Opened(session, own = new) }
@@ -370,7 +370,7 @@ object Adapters {
         val key = settings.apiKey?.let(Secrets::resolve) ?: return null
         val sent = headers.getFirst("Authorization").orEmpty().removePrefix("Bearer ").trim()
         if (key.isNotBlank() && MessageDigest.isEqual(key.toByteArray(), sent.toByteArray())) return null
-        exchange.responseHeaders.set("WWW-Authenticate", "Bearer realm=\"amie\"")
+        exchange.responseHeaders.set("WWW-Authenticate", "Bearer realm=\"vektor\"")
         return 401 to error("send the key as the header Authorization: Bearer <key>")
     }
 

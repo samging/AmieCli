@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 /** What calls itself, given something that never ends: it stops, and says so, and never overflows the stack */
 class RecursionTest {
     private val stamp = System.nanoTime()
-    private val group = "amie.loop$stamp"
+    private val group = "vektor.loop$stamp"
     private val cache = File(envRoot, "caches/modules-2/files-2.1/$group")
     private val said = Collections.synchronizedList(ArrayList<String>())
 

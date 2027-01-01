@@ -57,7 +57,7 @@ object QuantizedVersions {
                 val parts = listOf(file) + file.parentFile.listFiles { f -> f.name == "${file.name}.data" || f.name.startsWith("${file.name}_data") }.orEmpty()
                 parts.forEach { part -> if (part.delete()) discarded += part }
             }
-            say("initMod: ${keep.relativeToOrSelf(dir).invariantSeparatorsPath} is the quantized version (${versionOf(keep).second}), so it is the model now; " +
+            say("initModel: ${keep.relativeToOrSelf(dir).invariantSeparatorsPath} is the quantized version (${versionOf(keep).second}), so it is the model now; " +
                 "${old.joinToString { it.relativeToOrSelf(dir).invariantSeparatorsPath }} discarded")
         }
         if (discarded.isNotEmpty()) forget(dir, discarded)
@@ -74,7 +74,7 @@ object QuantizedVersions {
         runCatching {
             if (sealed) file.setWritable(true, true)
             ImportedList.write(dir, source.copy(files = source.files.filter { it.path !in gone }))
-        }.onFailure { logInternal("initMod: source.json of ${dir.name} could not be updated: ${it.message}") }
+        }.onFailure { logInternal("initModel: source.json of ${dir.name} could not be updated: ${it.message}") }
         if (sealed) file.setWritable(false, false)
     }
 }

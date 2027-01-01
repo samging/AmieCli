@@ -31,8 +31,8 @@ data class ProgramFiles(val pte: File, val data: List<File>, val tokens: Int = P
  * ```
  * model.gguf ──▶ config, tokenizer, weights ──▶ program.pt2 ──▶ model.pte (+ .ptd)
  * ```
- * The header has all of it: the architecture, the tokenizer, the chat template. initModOptim runs the .pte, convertMod
- * writes the .pt2, the .pte, and for initMod a CoreML model or an AOTInductor package ([compiled]). A program is kept in `AMP/models/ptdPte/<name>` with its tokenizer and made again only when the
+ * The header has all of it: the architecture, the tokenizer, the chat template. initModelOptimized runs the .pte, convertModel
+ * writes the .pt2, the .pte, and for initModel a CoreML model or an AOTInductor package ([compiled]). A program is kept in `AMP/models/ptdPte/<name>` with its tokenizer and made again only when the
  * GGUF changes; it is checked once against the GGUF's own weights in float32, which are deleted after.
  */
 object GgufPrograms {
@@ -51,7 +51,7 @@ object GgufPrograms {
     private const val ROUTE = "gguf -> pt2 -> pte (llm2pte 2: custom sdpa and kv cache, 8w embeddings, sensitive layers in float)"
 
     private const val PICTURES = "gguf + mmproj -> pte (pictures 1: custom sdpa and kv cache, 8w embeddings)"
-    /** Said after the route of a program that initModOptimForce made without the comparison: only it opens one, initModOptim makes it again and compares */
+    /** Said after the route of a program that initModelOptimizedForce made without the comparison: only it opens one, initModelOptimized makes it again and compares */
     const val UNTESTED = ", not tested"
 
     internal val NOT_TESTED = Verification(true, null, listOf("not tested"), null)
@@ -65,7 +65,7 @@ object GgufPrograms {
     /** Every way a GGUF is converted now: a program made another way is made again */
     val ROUTES = "$ROUTE|$PICTURES"
 
-    /** What [what] names when it is a GGUF: a file or a folder by its path, or an import that has no format initMod runs; else null */
+    /** What [what] names when it is a GGUF: a file or a folder by its path, or an import that has no format initModel runs; else null */
     fun find(what: String): Gguf? {
         val name = what.trim()
         if (name.endsWith(".gguf", ignoreCase = true)) return Gguf(File(name).name.dropLast(5), ImportedModels.expand(name).absoluteFile)
@@ -75,7 +75,7 @@ object GgufPrograms {
             ?.takeIf { folders.none { (type, _) -> type !in setOf(ModelFolders.ModelType.GGUF, ModelFolders.ModelType.PT2, ModelFolders.ModelType.PTD_PTE) } }
             ?: ImportedModels.expand(name).takeIf { ImportedModels.looksLikePath(name) && it.isDirectory } ?: return null
         val scan = ImportedModels.scanPath(own)
-        // A folder with a model initMod runs is that model; weights nothing runs (safetensors) don't hide a GGUF
+        // A folder with a model initModel runs is that model; weights nothing runs (safetensors) don't hide a GGUF
         if (scan.candidates.any { it.format.supported }) return null
         return scan.candidates.firstOrNull { it.format == ModelFormat.GGUF }?.let { Gguf(own.name, it.file.absoluteFile) }
     }
@@ -219,18 +219,18 @@ object GgufPrograms {
 
     private fun plainBits(bits: String) = if (bits == "8da8w") "8 bits" else "4 bits"
 
-    /** convertMod of a GGUF, for texts of [asked] tokens with the answer: in [output] (a file or a folder) or in `AMP/models/<type>/<name>` */
+    /** convertModel of a GGUF, for texts of [asked] tokens with the answer: in [output] (a file or a folder) or in `AMP/models/<type>/<name>` */
     internal fun convert(gguf: Gguf, target: ModelFile, output: File?, asked: Int?, say: (String) -> Unit): ConvertedModel {
-        require(gguf.file.isFile) { "convertMod: no GGUF at ${gguf.file.path}" }
+        require(gguf.file.isFile) { "convertModel: no GGUF at ${gguf.file.path}" }
         val given = output?.let { ImportedModels.expand(it.path) }
         val out = when {
             given == null -> File(ConvertedHome.homeOf(ModelFolders.amp, ModelConversions.typeOf(target), gguf.name), "${gguf.name}.${target.extension}")
             given.extension.equals(target.extension, ignoreCase = true) -> given
-            given.extension.isNotEmpty() && !given.isDirectory -> throw IllegalArgumentException("convertMod: ${given.name} is no .${target.extension} file; give one, or a folder")
+            given.extension.isNotEmpty() && !given.isDirectory -> throw IllegalArgumentException("convertModel: ${given.name} is no .${target.extension} file; give one, or a folder")
             else -> File(given, "${gguf.name}.${target.extension}")
         }.absoluteFile
         if (target == ModelFile.PTE) {
-            val kept = pteOf(gguf, "convertMod", say, asked)
+            val kept = pteOf(gguf, "convertModel", say, asked)
             if (given == null) return ConvertedModel(kept.pte, target, listOf(kept.pte) + kept.data, listOf("checked against ${gguf.file.name}"))
             out.parentFile.mkdirs()
             // The program finds its weights by key, so they may be named for the file they go with
@@ -253,7 +253,7 @@ object GgufPrograms {
                     val llm = ModelConversions.pipeline.languageModels
                     step(0)
                     val read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
-                    require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertMod: ${gguf.name} is a ${read.architecture}, of two programs in one: vektor.convert.PTE makes them, there is no .pt2 of it" }
+                    require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: vektor.convert.PTE makes them, there is no .pt2 of it" }
                     step(1)
                     val tokens = ProgramLength.of(gguf.name, asked, ProgramLength.configIn(File(work, "source")))
                     val seconds = llm.exportProgram(read.source, File(work, out.name).toPath(), tokens, bitsOf(read.parameters))
@@ -262,17 +262,17 @@ object GgufPrograms {
                     record(gguf, "pt2", listOf(out), bitsOf(read.parameters), tokens, seconds, null)
                 }
             } catch (e: ConversionException) {
-                throw IllegalStateException("convertMod(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
+                throw IllegalStateException("convertModel(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
             } finally {
                 work.deleteTree()
             }
-            say("${gguf.name}: wrote ${out.path}; an ExportedProgram runs on no runtime here, convertMod(\"${gguf.name}\", vektor.convert.PTE) makes the program that does")
+            say("${gguf.name}: wrote ${out.path}; an ExportedProgram runs on no runtime here, convertModel(\"${gguf.name}\", vektor.convert.PTE) makes the program that does")
             ConvertedModel(out, target, listOf(out), listOf("wrote ${out.name}"))
         }
     }
 
     /**
-     * [gguf] as [target], CoreML or an AOTInductor package, which initMod opens as a text model. They have none of ExecuTorch's
+     * [gguf] as [target], CoreML or an AOTInductor package, which initModel opens as a text model. They have none of ExecuTorch's
      * kernels, so its program is of standard operators with the weights in float, and keeps nothing between two tokens: each
      * reads the whole text of [tokens] again. The way for a small model; a big one is faster and smaller as a .pte
      */
@@ -282,7 +282,7 @@ object GgufPrograms {
             say("${gguf.name}: kept, not converted: ${out.path}")
             return@locked ConvertedModel(out, target, listOf(out), listOf("kept, not converted"))
         }
-        ModelConversions.runtimeMissing(target)?.let { throw IllegalStateException("convertMod(\"${gguf.name}\"): ${target.label} can't be made here, it couldn't be checked: $it") }
+        ModelConversions.runtimeMissing(target)?.let { throw IllegalStateException("convertModel(\"${gguf.name}\"): ${target.label} can't be made here, it couldn't be checked: $it") }
         val work = File(out.parentFile, ".gguf-${gguf.name}")
         work.deleteTree()
         val began = System.nanoTime()
@@ -291,9 +291,9 @@ object GgufPrograms {
                 val llm = ModelConversions.pipeline.languageModels
                 step(0)
                 val read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
-                require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertMod: ${gguf.name} is a ${read.architecture}, of two programs in one: only vektor.convert.PTE holds both" }
+                require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: only vektor.convert.PTE holds both" }
                 require(read.parameters <= EIGHT_BITS_UP_TO) {
-                    "convertMod: ${gguf.name} has ${read.parameters / 1_000_000}M parameters; ${target.label} would hold them in float, which is made for up to ${EIGHT_BITS_UP_TO / 1_000_000}M. vektor.convert.PTE keeps them in 4 bits" }
+                    "convertModel: ${gguf.name} has ${read.parameters / 1_000_000}M parameters; ${target.label} would hold them in float, which is made for up to ${EIGHT_BITS_UP_TO / 1_000_000}M. vektor.convert.PTE keeps them in 4 bits" }
                 if (PicturePrograms.projectorOf(gguf.file) != null) say("${gguf.name}: as ${target.label} it is a text model, without its pictures; vektor.convert.PTE has them")
                 ProgramLength.of(gguf.name, tokens, ProgramLength.configIn(File(work, "source")))
                 step(1)
@@ -308,7 +308,7 @@ object GgufPrograms {
                 pt2.delete()
                 step(3)
                 val logits = ModelConversions.load(made.toFile()).use { plainLogits(it, reference.ids, tokens) }
-                LanguageModels.works(logits, reference).let { if (!it.passed) throw IllegalStateException("convertMod(\"${gguf.name}\"): the converted model is wrong, ${it.reason}; nothing was kept") }
+                LanguageModels.works(logits, reference).let { if (!it.passed) throw IllegalStateException("convertModel(\"${gguf.name}\"): the converted model is wrong, ${it.reason}; nothing was kept") }
                 LanguageModels.check(logits, reference)
             }
             val warning = check.reason?.let { "it answers less like the GGUF ($it): expect answers that differ from it" }
@@ -320,7 +320,7 @@ object GgufPrograms {
             checks.forEach { say("${gguf.name}: $it") }
             ConvertedModel(out, target, listOf(out), checks)
         } catch (e: ConversionException) {
-            throw IllegalStateException("convertMod(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
+            throw IllegalStateException("convertModel(\"${gguf.name}\"): ${e.message?.let(::plain)}", e)
         } finally {
             work.deleteTree()
         }

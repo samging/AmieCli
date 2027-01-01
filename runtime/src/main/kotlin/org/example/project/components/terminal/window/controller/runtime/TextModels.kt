@@ -32,7 +32,7 @@ import ai.onnxruntime.OnnxValue
 
 /**
  * The text generation models of AMP/models/text/<name>: ONNX Runtime GenAI exports (a genai_config.json, a decoder
- * and a tokenizer.json), run on the app's own ONNX Runtime. initMod("name") opens one as any other model, so it is
+ * and a tokenizer.json), run on the app's own ONNX Runtime. initModel("name") opens one as any other model, so it is
  * in the Still open list, counted in a run's memory, ended by Terminate and by the ortClosable block around it.
  */
 object TextModels {
@@ -64,7 +64,7 @@ object TextModels {
  * What a text model runs, one step at a time: [step] reads tokens at a position into what it keeps (its KV cache) and
  * gives the logits of the last of them. The chat format, the sampling and the tokenizer are [TextModel]'s, the same
  * whatever runs under them: ONNX Runtime ([OrtDecoder], the GenAI export as it is) or ExecuTorch (a program with its
- * cache inside, from initModOptim)
+ * cache inside, from initModelOptimized)
  */
 interface Decoder : AutoCloseable {
     /** "onnxruntime", "executorch" */
@@ -426,7 +426,7 @@ class TextModel internal constructor(
     private val setup: TextSetup,
     decoder: Decoder,
 ) : InteractionModel {
-    /** A GenAI export of AMP/models/text, on ONNX Runtime unless [decoder] makes it another Decoder (initModOptim's) */
+    /** A GenAI export of AMP/models/text, on ONNX Runtime unless [decoder] makes it another Decoder (initModelOptimized's) */
     internal constructor(name: String, dir: File, decoder: ((kotlinx.serialization.json.JsonObject) -> Decoder)? = null) :
         this(name, TextSetup.genai(dir), genaiDecoder(name, dir, decoder))
 

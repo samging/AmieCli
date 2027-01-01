@@ -14,7 +14,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.example.project.components.terminal.initMod.InitMod
+import org.example.project.components.terminal.initModel.InitModel
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.BertOpeners
 import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -249,7 +249,7 @@ object ModelServer {
     val listening: List<String> get() = listeners.keys.sorted()
 
     private val threads = AtomicInteger()
-    private val executor = Executors.newFixedThreadPool(4) { Thread(it, "amie-serve-${threads.incrementAndGet()}").apply { isDaemon = true } }
+    private val executor = Executors.newFixedThreadPool(4) { Thread(it, "vektor-serve-${threads.incrementAndGet()}").apply { isDaemon = true } }
     private val servers = ConcurrentHashMap<String, HttpServer>()
     private val listeners = ConcurrentHashMap<String, Listener>()
 
@@ -261,7 +261,7 @@ object ModelServer {
     fun lastRequestAt(name: String): Instant? = listeners[name]?.lastRequestAt?.get()?.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
 
     /** Opens the module's session and starts listening; the setting is saved so it resumes on the next start */
-    fun start(name: String, settings: ServingSettings = readServing(name)): Boolean = start(name, settings) { InitMod(name, BertOpeners.all).create() }
+    fun start(name: String, settings: ServingSettings = readServing(name)): Boolean = start(name, settings) { InitModel(name, BertOpeners.all).create() }
 
     // [open] makes the model that answers, now and again after every new head; the tests hand in one of their own
     @Synchronized
@@ -417,7 +417,7 @@ object ModelServer {
                     return
                 }
                 if (settings.apiKey != null && !keyMatches(Secrets.resolve(settings.apiKey), exchange.requestHeaders.getFirst("Authorization"))) {
-                    exchange.responseHeaders.add("WWW-Authenticate", "Bearer realm=\"amie\"")
+                    exchange.responseHeaders.add("WWW-Authenticate", "Bearer realm=\"vektor\"")
                     return refuse(listener, exchange, 401, "send the key as the header Authorization: Bearer <key>", method)
                 }
                 // A lesson changes the model, so from another machine it needs a key; this machine's own are taken as before
@@ -659,7 +659,7 @@ object ModelServer {
 
     private val retrains = ConcurrentHashMap<String, RetrainJob>()
     // One at a time: a fine-tune takes the encoder and the build progress, which the page shows, for itself
-    private val retrainExecutor = Executors.newSingleThreadExecutor { Thread(it, "amie-retrain").apply { isDaemon = true } }
+    private val retrainExecutor = Executors.newSingleThreadExecutor { Thread(it, "vektor-retrain").apply { isDaemon = true } }
 
     /** The embedder a retrain fine-tunes with: the model's encoder unless the tests hand in one of their own */
     internal var embedderFor: (String) -> Embedder? = { null }

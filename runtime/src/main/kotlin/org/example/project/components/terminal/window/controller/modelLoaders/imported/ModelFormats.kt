@@ -13,7 +13,7 @@ import java.util.zip.ZipFile
  * natives come on first use.
  *
  * A format says itself which files are its own ([claims]), and [order] places it: a scan takes the lowest first, so the
- * supported formats come before the [Foreign] ones. Those are found and imported, but initMod has no loader for them
+ * supported formats come before the [Foreign] ones. Those are found and imported, but initModel has no loader for them
  * yet, so it warns and stops at their TODO (ModelSupport). Each is an object of its own, loaded on its first use: the
  * foreign ones only when a file of theirs turns up or a source.json names one, see [Companion.foreign].
  */
@@ -61,7 +61,7 @@ sealed interface ModelFormat {
     }
 
     /**
-     * CoreML: an `.mlpackage` folder (or an `.mlmodel`, or a compiled `.mlmodelc`), as convertMod writes it, on
+     * CoreML: an `.mlpackage` folder (or an `.mlmodel`, or a compiled `.mlmodelc`), as convertModel writes it, on
      * AmieConversion's CoreML runtime (macOS)
      */
     data object COREML : ModelFormat {
@@ -73,7 +73,7 @@ sealed interface ModelFormat {
     }
 
     /**
-     * An AOTInductor package, as convertMod writes it, on AmieConversion's AOTI runtime (libtorch). A `.pt2` is told by
+     * An AOTInductor package, as convertModel writes it, on AmieConversion's AOTI runtime (libtorch). A `.pt2` is told by
      * what is inside it: an ExportedProgram is a `.pt2` too, and runs on no runtime as it is
      */
     data object AOTI : ModelFormat {
@@ -83,7 +83,7 @@ sealed interface ModelFormat {
         override val order = 5
     }
 
-    /** A format initMod knows of but does not run yet: found, imported and listed, then warned of and refused */
+    /** A format initModel knows of but does not run yet: found, imported and listed, then warned of and refused */
     sealed interface Foreign : ModelFormat {
         override val supported: Boolean get() = false
         override val engine: String get() = "no engine yet"
@@ -122,7 +122,7 @@ sealed interface ModelFormat {
 
     companion object {
         /**
-         * The formats initMod opens, in their order. Built on the first call, not with this companion: a format's own
+         * The formats initModel opens, in their order. Built on the first call, not with this companion: a format's own
          * object loads this interface first, and a list built then would hold that object before it is there, a null
          */
         val supportedFormats: List<ModelFormat> by lazy {
@@ -226,8 +226,8 @@ object ModelFormats {
     /** The folders that are one CoreML model each: found as a model, never walked into */
     val coremlFolders = setOf("mlpackage", "mlmodelc")
 
-    const val PROGRAM = "an ExportedProgram (.pt2), which no runtime runs as it is: initModOptim converts it to a .pte and runs that, convertMod to CoreML"
-    const val PTE = "an ExecuTorch program (.pte): initModOptim runs it"
+    const val PROGRAM = "an ExportedProgram (.pt2), which no runtime runs as it is: initModelOptimized converts it to a .pte and runs that, convertModel to CoreML"
+    const val PTE = "an ExecuTorch program (.pte): initModelOptimized runs it"
 
     /**
      * The format of one file or folder; a [RefusedFile] when it is a model no engine here runs, null when it isn't a
@@ -249,7 +249,7 @@ object ModelFormats {
             extension == "pb" -> RefusedFile(file, "a frozen TensorFlow graph: TensorFlow is opened as a SavedModel folder (saved_model.pb and variables/) only")
             extension in torchExtensions -> when (torchKind(file)) {
                 TorchKind.SCRIPT -> ModelFormat.TORCHSCRIPT.candidate(file)
-                // Weights saved with torch.save, not a TorchScript model: foreign, initMod warns of them
+                // Weights saved with torch.save, not a TorchScript model: foreign, initModel warns of them
                 TorchKind.WEIGHTS -> ModelFormat.PYTORCH_WEIGHTS.candidate(file)
                 TorchKind.UNREADABLE -> RefusedFile(file, "not a TorchScript archive (a TorchScript file is a zip with the model's code in it)")
             }

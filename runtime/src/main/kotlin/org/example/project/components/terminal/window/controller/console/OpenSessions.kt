@@ -60,7 +60,7 @@ internal fun openSessions(): List<SessionInfo> =
     }
 
 /**
- * The name initMod knows the model of [file] by: its folder's in AMP/models, whatever the file in it is called; outside
+ * The name initModel knows the model of [file] by: its folder's in AMP/models, whatever the file in it is called; outside
  * AMP what the file goes by
  */
 internal fun modelOf(file: File): String {

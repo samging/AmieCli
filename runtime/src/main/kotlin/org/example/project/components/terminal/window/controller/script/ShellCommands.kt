@@ -83,7 +83,7 @@ object ShellCommands {
 
     init {
         // Commands still running when the app exits go with it
-        runCatching { Runtime.getRuntime().addShutdownHook(Thread({ stopAll() }, "amie-shell-exit")) }
+        runCatching { Runtime.getRuntime().addShutdownHook(Thread({ stopAll() }, "vektor-shell-exit")) }
     }
 
     fun shell(command: String, dir: String?, timeoutSeconds: Int, env: Map<String, String>, log: (String, LogLevel) -> Unit): ShellResult {
@@ -105,7 +105,7 @@ object ShellCommands {
 
     /** Ends every command still running and what it started; the app's exit does this */
     fun stopAll() {
-        running.toList().map { process -> thread(name = "amie-shell-stop") { destroyTree(process) } }.forEach { it.join() }
+        running.toList().map { process -> thread(name = "vektor-shell-stop") { destroyTree(process) } }.forEach { it.join() }
     }
 
     /** A command through the person's shell; a login shell, so their PATH and tools work */

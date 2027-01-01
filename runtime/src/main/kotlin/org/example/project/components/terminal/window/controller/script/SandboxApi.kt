@@ -3,7 +3,7 @@ package org.example.project.components.terminal.window.controller.script
 /**
  * The script API as the editor sees it: one entry per public member of [ScriptLogger] (keep them in sync).
  * Feeds three things: the completion dropdown, the API colour in the highlighter and the prelude that
- * lets a script call `log("hi")` or `readFile(File("train.csv"))` without the `amie.` prefix.
+ * lets a script call `log("hi")` or `readFile(File("train.csv"))` without the `vektor.` prefix.
  */
 object SandboxApi {
 
@@ -13,7 +13,7 @@ object SandboxApi {
     data class Param(val name: String, val type: String, val default: String? = null)
 
     /**
-     * [target] is the `amie` member the prelude delegate calls (null when the name gets no top-level delegate,
+     * [target] is the `vektor` member the prelude delegate calls (null when the name gets no top-level delegate,
      * like `import`, which the script parser would read as an import directive at the start of a statement).
      */
     data class Entry(
@@ -26,7 +26,7 @@ object SandboxApi {
         val aliasOf: String? = null,
         /** The type parameters of a generic function, which its delegate declares: `T` for `fun <T> ortClosable` */
         val typeParams: List<String> = emptyList(),
-        /** A member of a model, reached as `m.name` or inside the block of a sessionMod: it has no delegate and no `amie.` */
+        /** A member of a model, reached as `m.name` or inside the block of a sessionMod: it has no delegate and no `vektor.` */
         val member: Boolean = false,
         /** The name that took this one's place: the dropdown leaves the entry out, and its delegate is deprecated too, so a saved script still runs */
         val deprecated: String? = null,
@@ -46,7 +46,7 @@ object SandboxApi {
          */
         val insert: String
             get() {
-                val callable = if (target == null && aliasOf == null && !member) "amie.$name" else name
+                val callable = if (target == null && aliasOf == null && !member) "vektor.$name" else name
                 if (kind == Kind.PROPERTY) return callable
                 val required = params.filter { it.default == null }
                 val block = required.lastOrNull()?.takeIf { BLOCK in it.type } ?: return callable + if (required.firstOrNull()?.type == STRING) "(\"\")" else "()"
@@ -68,17 +68,17 @@ object SandboxApi {
                 }
             }
 
-        /** The prelude line delegating to `amie`, or null when the name is not exposed prefix-free */
+        /** The prelude line delegating to `vektor`, or null when the name is not exposed prefix-free */
         fun delegate(): String? {
             val member = target ?: return null
             return when (kind) {
-                Kind.PROPERTY -> "val $name get() = amie.$member"
+                Kind.PROPERTY -> "val $name get() = vektor.$member"
                 Kind.FUNCTION -> {
                     val declared = params.joinToString(", ") { p -> "${p.name}: ${p.type}" + (p.default?.let { " = $it" } ?: "") }
                     val passed = params.joinToString(", ") { it.name }
                     val generics = if (typeParams.isEmpty()) "" else typeParams.joinToString(", ", "<", "> ")
                     val note = deprecated?.let { "@Suppress(\"DEPRECATION\") @Deprecated(\"$name is $it now\") " }.orEmpty()
-                    "${note}fun $generics$name($declared) = amie.$member($passed)"
+                    "${note}fun $generics$name($declared) = vektor.$member($passed)"
                 }
             }
         }
@@ -141,29 +141,29 @@ object SandboxApi {
         fn("info", "Prints any value as info lines, a list one element a line", Param("message", ANY)),
         fn("error", "Prints any value as error lines, a list one element a line", Param("message", ANY)),
         fn("data", "Prints any value as data lines, a list one element a line", Param("message", ANY)),
-        fn("initAmie", "Named entities with the bundled BERT NER model: one tag per token (O, B-PER, I-ORG…), printed and returned; a one-off call, initMod() keeps the model open", Param("text", STRING), returns = "List<String>"),
-        fn("initMod", "Opens the default interaction model", returns = INTERACTION_MODEL),
-        fn("initMod", "The session of the module modelBuilder exported to AMP/models/intents/<modelName>: the one already open on it, else a new one; one that lacks something it needs is refused, naming it. A new instance of a package jar when the name ends in .jar (local, else fetched from the Amie server or the GitHub repositories of AMP/github.json; \"github:owner/repo/x.jar[@ref]\" takes it from that repository). A fetched jar is kept only when it has a package class. A model: .predict(text) is the label, .scores(text) every label with its score, .run(text) the raw label:score lines. A package: .run(text) is every answer of its run(text), .answer(text) the first, null when none. After those, a model of AMP/models/<type>/<name> (a Hugging Face repo or a folder copied in) or, as initMod(File(\"/path/model.pt\")), a model file: ONNX, TorchScript or a TensorFlow SavedModel, text in with its tokenizer.json, labels from its config.json, a question answered from a text through .answer(question, about = text), an embedding model's vector through .answer(text) { v -> … }, and .answer(text, tokens = { t -> ids }) for a model without a tokenizer.json, tensors through .inputs, .outputs and .run(floatArrayOf(…)). A folder of several formats opens its ONNX, else the format its source.json names, else the first that runs here. What convertMod wrote that is no .pte runs too: an .mlpackage on CoreML (macOS), an AOTInductor .pt2 on libtorch", Param("modelName", STRING), returns = INTERACTION_MODEL),
-        fn("initMod", "The same for a model file or folder: initMod(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
-        fn("openMod", "The model as initMod opens it, without its tests: it reads the mark in AMP/models/checks.json and opens only what is marked as checked. One never checked, failed, or changed since is refused: initMod checks it and marks it", Param("modelName", STRING), returns = INTERACTION_MODEL),
-        fn("openMod", "The same for a model file or folder: openMod(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
-        fn("initModOptim", "The model on ExecuTorch when it can be (an 8-bit ONNX stays on ONNX Runtime, which runs it many times faster): AmieConversion digests it (ONNX IR and opset, inputs, outputs, operators), its rules plan the route, and it is converted (ONNX -> .pt2 -> .pte + .ptd, a .pt2 -> .pte + .ptd, a .pte as it is; kept in AMP/models/ptdPte/<name> and converted again only when its source really changed) or, for ONNX they rule out, opened on ONNX Runtime as initMod does, saying why. The first open checks it against its source and as initMod checks hers. It answers as initMod's models do, text in with its tokenizer; its shapes are fixed by the conversion (inputShape for the first input, else batch 1 and sequenceLength tokens). backend \"xnnpack\" or \"portable\", dtype \"float32\", \"float16\" or \"bfloat16\"",
+        fn("namedEntities", "Named entities with the bundled BERT NER model: one tag per token (O, B-PER, I-ORG…), printed and returned; a one-off call, initModel() keeps the model open", Param("text", STRING), returns = "List<String>"),
+        fn("initModel", "Opens the default interaction model", returns = INTERACTION_MODEL),
+        fn("initModel", "The session of the module modelBuilder exported to AMP/models/intents/<modelName>: the one already open on it, else a new one; one that lacks something it needs is refused, naming it. A new instance of a package jar when the name ends in .jar (local, else fetched from the Vektor server or the GitHub repositories of AMP/github.json; \"github:owner/repo/x.jar[@ref]\" takes it from that repository). A fetched jar is kept only when it has a package class. A model: .predict(text) is the label, .scores(text) every label with its score, .run(text) the raw label:score lines. A package: .run(text) is every answer of its run(text), .answer(text) the first, null when none. After those, a model of AMP/models/<type>/<name> (a Hugging Face repo or a folder copied in) or, as initModel(File(\"/path/model.pt\")), a model file: ONNX, TorchScript or a TensorFlow SavedModel, text in with its tokenizer.json, labels from its config.json, a question answered from a text through .answer(question, about = text), an embedding model's vector through .answer(text) { v -> … }, and .answer(text, tokens = { t -> ids }) for a model without a tokenizer.json, tensors through .inputs, .outputs and .run(floatArrayOf(…)). A folder of several formats opens its ONNX, else the format its source.json names, else the first that runs here. What convertModel wrote that is no .pte runs too: an .mlpackage on CoreML (macOS), an AOTInductor .pt2 on libtorch", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("initModel", "The same for a model file or folder: initModel(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
+        fn("openModel", "The model as initModel opens it, without its tests: it reads the mark in AMP/models/checks.json and opens only what is marked as checked. One never checked, failed, or changed since is refused: initModel checks it and marks it", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("openModel", "The same for a model file or folder: openModel(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
+        fn("initModelOptimized", "The model on ExecuTorch when it can be (an 8-bit ONNX stays on ONNX Runtime, which runs it many times faster): AmieConversion digests it (ONNX IR and opset, inputs, outputs, operators), its rules plan the route, and it is converted (ONNX -> .pt2 -> .pte + .ptd, a .pt2 -> .pte + .ptd, a .pte as it is; kept in AMP/models/ptdPte/<name> and converted again only when its source really changed) or, for ONNX they rule out, opened on ONNX Runtime as initModel does, saying why. The first open checks it against its source and as initModel checks hers. It answers as initModel's models do, text in with its tokenizer; its shapes are fixed by the conversion (inputShape for the first input, else batch 1 and sequenceLength tokens). backend \"xnnpack\" or \"portable\", dtype \"float32\", \"float16\" or \"bfloat16\"",
             Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("initModOptim", "The same for a model file or folder: initModOptim(File(\"model.onnx\"))",
+        fn("initModelOptimized", "The same for a model file or folder: initModelOptimized(File(\"model.onnx\"))",
             Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("openModOptim", "What initModOptim made of the model with the same options, opened without the digest, the conversion and the tests; refused when AMP/models/checks.json doesn't mark it as checked, or it has changed since",
+        fn("openModelOptimized", "What initModelOptimized made of the model with the same options, opened without the digest, the conversion and the tests; refused when AMP/models/checks.json doesn't mark it as checked, or it has changed since",
             Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("openModOptim", "The same for a model file or folder: openModOptim(File(\"model.onnx\"))",
+        fn("openModelOptimized", "The same for a model file or folder: openModelOptimized(File(\"model.onnx\"))",
             Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("initModForce", "The model as initMod opens it with no check at all: no test and no look at AMP/models/checks.json, so also one that failed there or whose test crashed. For a model you know is fine; it asks nothing and marks nothing", Param("modelName", STRING), returns = INTERACTION_MODEL),
-        fn("initModForce", "The same for a model file or folder: initModForce(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
-        fn("initModOptimForce", "initModOptim with no check at all: the program is neither compared with its source nor tested, and one that failed before is made again and opened; it marks nothing",
+        fn("initModelForce", "The model as initModel opens it with no check at all: no test and no look at AMP/models/checks.json, so also one that failed there or whose test crashed. For a model you know is fine; it asks nothing and marks nothing", Param("modelName", STRING), returns = INTERACTION_MODEL),
+        fn("initModelForce", "The same for a model file or folder: initModelForce(File(\"model.onnx\"))", Param("model", FILE), returns = INTERACTION_MODEL),
+        fn("initModelOptimizedForce", "initModelOptimized with no check at all: the program is neither compared with its source nor tested, and one that failed before is made again and opened; it marks nothing",
             Param("modelName", STRING), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("initModOptimForce", "The same for a model file or folder: initModOptimForce(File(\"model.onnx\"))",
+        fn("initModelOptimizedForce", "The same for a model file or folder: initModelOptimizedForce(File(\"model.onnx\"))",
             Param("model", FILE), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = INTERACTION_MODEL),
-        fn("convertMod", "A model (ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand with AmieConversion to vektor.convert.PT2 (ExportedProgram), PTE (ExecuTorch + .ptd), MLPACKAGE (CoreML) or AOTI (AOTInductor), written to output (a file or folder) or kept in AMP/models/<type>/<name> (converted again only when its source really changed, every change in AMP/models/changes.log), and checked: .file, .files",
+        fn("convertModel", "A model (ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand with AmieConversion to vektor.convert.PT2 (ExportedProgram), PTE (ExecuTorch + .ptd), MLPACKAGE (CoreML) or AOTI (AOTInductor), written to output (a file or folder) or kept in AMP/models/<type>/<name> (converted again only when its source really changed, every change in AMP/models/changes.log), and checked: .file, .files",
             Param("what", STRING), Param("to", "vektor.convert"), Param("output", "$FILE?", "null"), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = "org.example.project.components.terminal.conversion.ConvertedModel"),
-        fn("convertMod", "The same for a model file: convertMod(File(\"ok.onnx\"), vektor.convert.PTE, output = File(\"out\"))",
+        fn("convertModel", "The same for a model file: convertModel(File(\"ok.onnx\"), vektor.convert.PTE, output = File(\"out\"))",
             Param("what", FILE), Param("to", "vektor.convert"), Param("output", "$FILE?", "null"), Param("inputShape", "kotlin.LongArray?", "null"), Param("backend", STRING, "\"xnnpack\""), Param("dtype", STRING, "\"float32\""), Param("sequenceLength", "kotlin.Int", "128"), returns = "org.example.project.components.terminal.conversion.ConvertedModel"),
         fn("sessionMod", "A model to ask and nothing more: a snapshot of the head it has now. .predict(text), .scores(text), .run(text), .answer(text), .predictions(text), .version, .labels. It trains nothing, changes nothing, needs no session of the model and stays on its head when the model is trained again; it goes when the run ends, or with .close(). val m by sessionMod(\"name\") works too", Param("modelName", STRING), returns = SESSION_MOD),
         fn("sessionMod", "The same for one block, the model's functions at hand: sessionMod(\"name\") { predict(\"text\") }. It goes when the block ends; returns the block's value",
@@ -174,32 +174,34 @@ object SandboxApi {
         prop("packages", JAR_PACKAGES, "Package jar sessions: packages.available(), packages.fetch(\"x.jar\"), packages.print(), packages.closeAll(); packages.github() the jars of the GitHub repositories in AMP/github.json (packages.github(\"owner/repo\") one repository), packages.check(\"x.jar\") whether a jar has a package class (no code of it runs); packages.meta(\"x.jar\") what the jar says it needs (config files, env, Java, tests); packages.config(\"x.jar\") the keys and values of its config files, packages.setConfig(\"x.jar\", \"key\" to \"value\") sets keys in the file that has them; packages.test(\"x.jar\") runs the tests it declares on a fresh session and prints the report"),
         fn("group", "The swarm of a model group of the env, the models asked together: .predict(text) the best label across them, .scores(text) each label's best score, .each(text) every model's label, .vote(text) the label most models give, .ask(text) every raw answer, .combined(text) each model's labels with the merge and the vote from one asking, .close()", Param("name", STRING), returns = MODEL_SWARM),
         prop("groups", MODEL_GROUPS, "The model groups of the envs: groups.print(), groups.names(), groups.create(\"name\", listOf(\"a\", \"b\")), groups.add(\"name\", \"model\"), groups.remove(\"name\", \"model\"), groups.delete(\"name\"), groups.closeAll()"),
-        fn("importFromHub", "A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or huggingface.co address; returns the name, so initMod(importFromHub(\"owner/repo\")) opens it. The first call downloads the file the Models page would pick (a plain model.onnx when there is one) with its config and tokenizer files; later calls find the folder and ask nothing. name is the folder's name, blank for the repo's last part; a private or gated repo needs HF_TOKEN in the app's environment", Param("repo", STRING), Param("name", STRING, "\"\""), returns = STRING),
-        fn("importFromHub", "The models a JSON file describes, each imported by its repo and name: {\"models\": [{\"repo\": \"owner/name\", \"name\": \"mine\"}, \"owner/other\"]}; returns their names in the file's order. Those that can't be had are named in the exception, once the rest are in", Param("models", "java.io.File"), returns = "List<String>"),
-        prop("huggingFace", HUGGING_FACE, "The Hugging Face Hub searched for models initMod opens: huggingFace.search(\"bert\", format = \"onnx\") the repo ids, the most downloaded first, each printed with its task, downloads and formats; format is onnx, torchscript, tensorflow, tflite or all (the default), limit how many (20), task a Hugging Face task such as text-to-speech or text-classification (or a word for it: tts, ner, embeddings) or any (the default). An id goes on to importFromHub(\"…\")"),
+        fn("importFromHuggingFace", "A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or huggingface.co address; returns the name, so initModel(importFromHuggingFace(\"owner/repo\")) opens it. The first call downloads the file the Models page would pick (a plain model.onnx when there is one) with its config and tokenizer files; later calls find the folder and ask nothing. name is the folder's name, blank for the repo's last part; a private or gated repo needs HF_TOKEN in the app's environment", Param("repo", STRING), Param("name", STRING, "\"\""), returns = STRING),
+        fn("importFromHuggingFace", "The models a JSON file describes, each imported by its repo and name: {\"models\": [{\"repo\": \"owner/name\", \"name\": \"mine\"}, \"owner/other\"]}; returns their names in the file's order. Those that can't be had are named in the exception, once the rest are in", Param("models", "java.io.File"), returns = "List<String>"),
+        prop("huggingFace", HUGGING_FACE, "The Hugging Face Hub searched for models initModel opens: huggingFace.search(\"bert\", format = \"onnx\") the repo ids, the most downloaded first, each printed with its task, downloads and formats; format is onnx, torchscript, tensorflow, tflite or all (the default), limit how many (20), task a Hugging Face task such as text-to-speech or text-classification (or a word for it: tts, ner, embeddings) or any (the default). An id goes on to importFromHuggingFace(\"…\")"),
         fn("saveState", "Stores a JSON text as the saved state <name> on this machine (AMP/states/<name>.json)", Param("name", STRING), Param("json", STRING)),
         fn("loadState", "The JSON text of the saved state <name>, null when there is none", Param("name", STRING), returns = "String?"),
         fn("listStates", "Names of the saved states on this machine", returns = "List<String>"),
-        fn("importModelOnnx", "A fixed ONNX model with initMod's interface; its session is managed by sessions", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
-        fn("importModel", "Any model file or folder with initMod's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a TensorFlow SavedModel folder, or a folder holding one such as a Hugging Face repo. Text in when a tokenizer.json is next to it, labels from its config.json, tensors through .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)) and .run(mapOf(\"name\" to values)). PyTorch's and TensorFlow's natives are downloaded on first use. TFLite, frozen graphs and weights alone are refused with what would work: an error line and null", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
+        fn("importModelOnnx", "A fixed ONNX model with initModel's interface; its session is managed by sessions", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
+        fn("importModel", "Any model file or folder with initModel's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a TensorFlow SavedModel folder, or a folder holding one such as a Hugging Face repo. Text in when a tokenizer.json is next to it, labels from its config.json, tensors through .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)) and .run(mapOf(\"name\" to values)). PyTorch's and TensorFlow's natives are downloaded on first use. TFLite, frozen graphs and weights alone are refused with what would work: an error line and null", Param("file", FILE), returns = "$INTERACTION_MODEL?"),
+        prop("convert", "org.example.project.components.terminal.window.controller.script.ConvertTargets", "What convertModel converts to: vektor.convert.PTE, PT2, MLPACKAGE or AOTI"),
+        fn("terminate", "Closes every session open of a model by its name, or the one of a #id, or all for \"all\"; how many closed", Param("what", STRING), returns = "Int"),
         prop("sessions", ORT_SESSIONS, "Global ORT sessions: sessions.print(), sessions.cancel(\"name\"), sessions.cancelAll()"),
         fn("ortSessions", "Reads every open ORT session: inputs, outputs, runs and whether it is busy", returns = "List<String>"),
         fn("quietly", "Runs the block without the console line each model answer writes, for asking a model thousands of times to measure it; the script's own log lines show as always. Returns the block's value",
             Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortClosable", "What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a handle kept past it fails as closed. A template started in the block works inside it and ends with it, and what it opened closes too. A session open before the block is used and left open. Returns the block's value, by delegation too: val label by ortClosable(\"one\") { initMod(\"sst2\").predict(text) }",
+        fn("ortClosable", "What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a handle kept past it fails as closed. A template started in the block works inside it and ends with it, and what it opened closes too. A session open before the block is used and left open. Returns the block's value, by delegation too: val label by ortClosable(\"one\") { initModel(\"sst2\").predict(text) }",
             Param("name", STRING, "\"closable\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortClosable", "ortClosable by delegation, its block run at the first use, once: nothing opens for a value that is never used. val label by ortClosable(\"one\").lazy { initMod(\"sst2\").predict(text) }", Param("name", STRING, "\"closable\""), returns = ORT_LATER),
+        fn("ortClosable", "ortClosable by delegation, its block run at the first use, once: nothing opens for a value that is never used. val label by ortClosable(\"one\").lazy { initModel(\"sst2\").predict(text) }", Param("name", STRING, "\"closable\""), returns = ORT_LATER),
         fn("ortAsync", "ortClosable run in the background: the block runs on a thread of its own and the call returns a job at once. What the block opens is closed when it ends, however it ends, and a template started in it ends with it. The job ends with the script, however that ends, and with an ortClosable block around the call: .await() is the block's value and rethrows its failure, .await(millis) waits that long at most (null if it hasn't ended), .done, .state, .cancel(). By delegation, val label by ortAsync(\"label\") { ... }, reading label waits for the value",
             Param("name", STRING, "\"async\""), Param("block", "() -> T"), returns = "$ORT_JOB<T>", typeParams = listOf("T")),
-        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value, by delegation too, open at that line: val model by ortStatic(\"sentiment\") { initMod(\"sst2\") }",
+        fn("ortStatic", "What the block opens stays open across runs until it is terminated or freed, and a session open before the block is kept too. Returns the block's value, by delegation too, open at that line: val model by ortStatic(\"sentiment\") { initModel(\"sst2\") }",
             Param("name", STRING, "\"static\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortStatic", "ortStatic by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortStatic(\"sentiment\").lazy { initMod(\"sst2\") }", Param("name", STRING, "\"static\""), returns = ORT_LATER),
+        fn("ortStatic", "ortStatic by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortStatic(\"sentiment\").lazy { initModel(\"sst2\") }", Param("name", STRING, "\"static\""), returns = ORT_LATER),
         fn("ortRequired", "Kept like ortStatic while an open model outside the required scopes needs what it holds (a group over a model opened in the block, say); other sessions, such as a package, neither keep nor free it. Once no model needs it, it is freed and the block opens it again when next run; a model asked after what it needs is gone fails with an error naming it. Returns the block's value",
             Param("name", STRING, "\"required\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortRequired", "ortRequired by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortRequired(\"shared\").lazy { initMod(\"sst2\") }", Param("name", STRING, "\"required\""), returns = ORT_LATER),
+        fn("ortRequired", "ortRequired by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortRequired(\"shared\").lazy { initModel(\"sst2\") }", Param("name", STRING, "\"required\""), returns = ORT_LATER),
         fn("ortLimited", "Kept like ortStatic, at most max sessions under the name: when one more is opened the oldest is closed first. Returns the block's value",
             Param("name", STRING), Param("max", "Int"), Param("block", "() -> T"), returns = "T", typeParams = listOf("T")),
-        fn("ortLimited", "ortLimited by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortLimited(\"three\", 3).lazy { initMod(\"sst2\") }", Param("name", STRING), Param("max", "Int"), returns = ORT_LATER),
+        fn("ortLimited", "ortLimited by delegation, its block run at the first use, once: nothing opens for a value that is never used. val model by ortLimited(\"three\", 3).lazy { initModel(\"sst2\") }", Param("name", STRING), Param("max", "Int"), returns = ORT_LATER),
         fn("ortForever", "The name ortStatic had before: a saved script still runs, and the console says the new name",
             Param("name", STRING, "\"static\""), Param("block", "() -> T"), returns = "T", typeParams = listOf("T"), deprecated = "ortStatic"),
         prop("ortScopes", ORT_SCOPES, "What the static, timed and limited blocks keep: ortScopes.print(), ortScopes.free(\"name\") closes what one holds, ortScopes.freeAll() what all of them hold; both return how many were closed"),
@@ -278,7 +280,7 @@ object SandboxApi {
             Param("command", STRING), Param("dir", "$FILE?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
         fn("shellScript", "Runs a script file (~/ works) with its arguments passed one by one, never joined into a command line: directly when it is executable, through your shell otherwise. Returns what shell returns",
             Param("file", FILE), Param("args", "List<String>", "emptyList()"), Param("dir", "$FILE?", "null"), Param("timeoutSeconds", "Int", "120"), Param("env", "Map<String, String>", "emptyMap()"), returns = SHELL_RESULT),
-        fn("exportJvm", "Exports a script as a bundle that runs without the app, as Export… does: main.kts, a template's name or id, or a File, into a new or empty folder (the first free one under ~/amie-bundles when none is given). What can't be included stops it unless anyway = true; planOnly only says what would go in; compiled = false carries the text and the compiler. Returns the bundle's folder, null when nothing was written",
+        fn("exportJvm", "Exports a script as a bundle that runs without the app, as Export… does: main.kts, a template's name or id, or a File, into a new or empty folder (the first free one under ~/vektor-bundles when none is given). What can't be included stops it unless anyway = true; planOnly only says what would go in; compiled = false carries the text and the compiler. Returns the bundle's folder, null when nothing was written",
             Param("script", STRING, "\"main.kts\""), Param("to", "$FILE?", "null"), Param("anyway", "Boolean", "false"), Param("planOnly", "Boolean", "false"), Param("compiled", "Boolean", "true"), returns = "$FILE?"),
         fn("exportJvm", "The same for a script file",
             Param("script", FILE), Param("to", "$FILE?", "null"), Param("anyway", "Boolean", "false"), Param("planOnly", "Boolean", "false"), Param("compiled", "Boolean", "true"), returns = "$FILE?"),
@@ -303,7 +305,7 @@ object SandboxApi {
         fn("output", "The same for any value, as its text: a list one element a line", Param("value", ANY)),
         // prelude-only aliases: `import` cannot be a top-level function name in a script
         fn("dependency", "Alias of implementation: adds \"group:module:version\" or a jar file name to the environment", Param("notation", STRING), target = "implementation", aliasOf = "implementation"),
-        fn("environment", "Alias of amie.import(SettingsEnv(...)): selects the package environment the script is sourced with", Param("it", SETTINGS_ENV), target = "import", aliasOf = "import"),
+        fn("environment", "Alias of vektor.import(SettingsEnv(...)): selects the package environment the script is sourced with", Param("it", SETTINGS_ENV), target = "import", aliasOf = "import"),
     )
 
     private val text = Param("text", STRING)
@@ -322,14 +324,14 @@ object SandboxApi {
         member("inBackground", "Asks on a thread of its own and returns at once with a job: .await() is the raw answers, .await(millis) waits that long at most, .done, .state, .cancel(). It waits its turn among the background answers and ends with the script, its ortClosable block or the model", text, returns = MODEL_JOB),
     )
 
-    /** What initMod("name") gives: the answers, the tensors of a model from a file, and the session's close */
+    /** What initModel("name") gives: the answers, the tensors of a model from a file, and the session's close */
     val sessionEntries: List<Entry> = answerEntries + listOf(
         memberProp("inputs", "List<vektor.TensorSpec>", "The tensors a model from a file takes: name, shape (-1 open) and type; empty for a model that takes text only"),
         memberProp("outputs", "List<vektor.TensorSpec>", "The tensors it gives; a TorchScript model knows them after its first run"),
         member("run", "A model from a file run on floats as its one input, in the shape it declares: every output by name", Param("values", "FloatArray"), returns = "Map<String, $TENSOR>"),
         member("run", "The same on longs, such as token ids", Param("values", "LongArray"), returns = "Map<String, $TENSOR>"),
         member("run", "One value per input name: an array in the shape the input declares, or tensorOf(values, shape)", Param("feeds", "Map<String, Any>"), returns = "Map<String, $TENSOR>"),
-        member("close", "Closes the session; the next initMod opens a new one"),
+        member("close", "Closes the session; the next initModel opens a new one"),
     )
 
     /** What sessionMod("name") gives: the answers, what head it is, and letting go */
@@ -361,7 +363,7 @@ object SandboxApi {
 
     /**
      * The members of the model standing before [start] in [code]: after `m.` for an `m` the script took with sessionMod
-     * or initMod (not a package's, which has no labels), and inside the block of a sessionMod. Empty anywhere else.
+     * or initModel (not a package's, which has no labels), and inside the block of a sessionMod. Empty anywhere else.
      */
     fun membersAt(code: String, start: Int, prefix: String): List<Entry> {
         val before = code.substring(0, start)
@@ -369,7 +371,7 @@ object SandboxApi {
         val members = when {
             owner == null -> if (inSharedBlock(before)) sharedEntries else emptyList()
             takenAs(owner, before, "(?:sessionMod|sharedModel)") -> sharedEntries
-            takenAs(owner, before, """initMod(?!\(\s*"[^"]*\.jar")""") -> sessionEntries
+            takenAs(owner, before, """initModel(?!\(\s*"[^"]*\.jar")""") -> sessionEntries
             else -> emptyList()
         }
         // One row a name, as the top-level list has it: run(text) for the run overloads
@@ -377,9 +379,9 @@ object SandboxApi {
     }
 
     /** The object itself, offered by the dropdown and coloured like the API */
-    const val RECEIVER = "amie"
+    const val RECEIVER = "vektor"
 
-    val receiverEntry = Entry(RECEIVER, Kind.PROPERTY, "The script API object; every name here is also reachable as amie.name", returns = "ScriptLogger", target = null)
+    val receiverEntry = Entry(RECEIVER, Kind.PROPERTY, "The script API object; every name here is also reachable as vektor.name", returns = "ScriptLogger", target = null)
 
     val names: Set<String> = entries.map { it.name }.toSet()
     val functionNames: Set<String> = entries.filter { it.kind == Kind.FUNCTION }.map { it.name }.toSet()
@@ -398,7 +400,7 @@ object SandboxApi {
     }
 
     /**
-     * The overload a script writes most: one that takes something over none (initMod("") over initMod()), then one whose
+     * The overload a script writes most: one that takes something over none (initModel("") over initModel()), then one whose
      * first argument is a text, since it inserts with its quotes (info(""), import("")), then the one listed first
      */
     private fun likeliest(overloads: List<Entry>): Entry {
@@ -407,8 +409,8 @@ object SandboxApi {
     }
 
     /**
-     * Top-level declarations placed after `val amie = ...` in the assembled script so every API member can be
-     * called without the prefix. Overloads each get a delegate; defaults are kept; `amie.` still works.
+     * Top-level declarations placed after `val vektor = ...` in the assembled script so every API member can be
+     * called without the prefix. Overloads each get a delegate; defaults are kept; `vektor.` still works.
      */
     fun prelude(): String =
         (entries.mapNotNull { it.delegate() }.distinct() + vektor.ByValue.HEADER).joinToString("\n", postfix = "\n")

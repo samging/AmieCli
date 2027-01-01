@@ -44,7 +44,7 @@ data class ScriptTemplate(
 object ScriptTemplates {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
     private val idChars = Regex("[^a-z0-9]+")
-    private val opens = Regex("""\b(initMod|sessionMod|sharedModel|group)\(\s*"([^"]+)"\s*\)""")
+    private val opens = Regex("""\b(initModel|sessionMod|sharedModel|group)\(\s*"([^"]+)"\s*\)""")
 
     fun dir(): File = File(getDirectory().toString(), "templates")
 

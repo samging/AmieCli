@@ -153,7 +153,7 @@ object SharedModels {
     /** A [SessionMod] on the head [modelName] has now, on the snapshot of that head when there is one */
     fun take(modelName: String): SessionMod {
         val name = modelName.trim()
-        require(!name.endsWith(".jar", ignoreCase = true)) { "sessionMod takes a model, not a package: a jar has no head to keep; initMod(\"$name\") opens it" }
+        require(!name.endsWith(".jar", ignoreCase = true)) { "sessionMod takes a model, not a package: a jar has no head to keep; initModel(\"$name\") opens it" }
         // Read under the lock a write of the model holds, so the head and its labels are of one moment
         val (manifest, file, head) = ModuleLocks.locked(name) {
             val (dir, manifest) = readModule(name) ?: throw IllegalArgumentException("model '$name' not found in ${modulesDir.absolutePath}")

@@ -3,8 +3,8 @@ package org.example.project.components.terminal.window.controller.script
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
-import org.example.project.components.terminal.initModOptim.InitModOptim
-import org.example.project.components.terminal.initModOptim.Optimized
+import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.OptimOptions
 import org.example.project.components.terminal.conversion.NativeModel
@@ -100,40 +100,40 @@ interface ScriptLogger : vektor.ByValue {
     fun data(message: Any?) = data(consoleText(message))
     /**
      * Named entities in the text with the bundled BERT NER model: one tag per token (O, B-PER, I-ORG, …), printed
-     * and returned. A one-off: the model is opened and closed for the call. For many texts open it once with initMod()
+     * and returned. A one-off: the model is opened and closed for the call. For many texts open it once with initModel()
      */
-    fun initAmie(text: String): List<String>
-    fun initMod() : InteractionModel
+    fun namedEntities(text: String): List<String>
+    fun initModel() : InteractionModel
     /**
      * The session of the ONNX module modelBuilder exported to AMP/models/intents/<modelName>: the one already open on it
      * when there is one, else a new one. For a name ending in .jar, a new instance of that package jar every
-     * call (env, AMP/pluginDir, a path, or fetched from the Amie server), called with run(text) / answer(text)
-     * Whisper and the voices are models too: initMod("whisper") and initMod("voice") are the ones speech.properties
-     * names, initMod("whisper-base.en") a folder of its models. .answer(wav) says what was said, .answer(text) where
+     * call (env, AMP/pluginDir, a path, or fetched from the Vektor server), called with run(text) / answer(text)
+     * Whisper and the voices are models too: initModel("whisper") and initModel("voice") are the ones speech.properties
+     * names, initModel("whisper-base.en") a folder of its models. .answer(wav) says what was said, .answer(text) where
      * the spoken text is; one session each, held by the block around it and ended by Terminate like any other.
-     * After those, a model brought in from outside: initMod("<name>") opens AMP/models/<type>/<name>, a Hugging Face
-     * repo or a folder copied in, and initMod(File("/path/model.pt")) a model file or folder, as importModel does.
+     * After those, a model brought in from outside: initModel("<name>") opens AMP/models/<type>/<name>, a Hugging Face
+     * repo or a folder copied in, and initModel(File("/path/model.pt")) a model file or folder, as importModel does.
      * ONNX runs on the bundled runtime, TorchScript (.pt, .pth, .torchscript) on PyTorch and a TensorFlow SavedModel
      * folder on TensorFlow, whose natives are downloaded on their first use on a machine; a folder of several formats
      * opens its ONNX, else the format its source.json names, else the first that runs here, and says which. Such a
      * model takes text when a tokenizer.json is next to it, answers the labels of its config.json, and takes tensors:
      * .inputs, .outputs, .run(floatArrayOf(…)), .run(longArrayOf(…)), .run(mapOf("name" to values)). Each call opens a
      * new one. TFLite and frozen graphs are refused, with what would work. Foreign formats brought in from the Hub
-     * (Safetensors, PyTorch weights, Keras H5) are not supported yet: initMod warns of them and stops (a TODO). A GGUF is
-     * initModOptim's, which converts it.
+     * (Safetensors, PyTorch weights, Keras H5) are not supported yet: initModel warns of them and stops (a TODO). A GGUF is
+     * initModelOptimized's, which converts it.
      * Every kind is listed on the Models page, where any session can be terminated. One that lacks something it
      * needs is refused, with everything it lacks in the message: nothing of it is opened.
      * Every model is checked the first time it opens with the files it has (ModelChecks): zeros in the shapes it
      * declares, a text of its kind, and an answer in the background. One that passes is recorded as checked in
-     * AMP/models/checks.json and opens at once after; one that fails is closed and refused, now and on every initMod,
+     * AMP/models/checks.json and opens at once after; one that fails is closed and refused, now and on every initModel,
      * until its files change or `vektor model check <name>` checks it again.
-     * initMod converts nothing: ONNX runs on ONNX Runtime as it is, and what convertMod wrote that is no .pte on
+     * initModel converts nothing: ONNX runs on ONNX Runtime as it is, and what convertModel wrote that is no .pte on
      * AmieConversion's runtimes: a CoreML .mlpackage (macOS) and an AOTInductor .pt2 (libtorch), checked like any
-     * other model. A .pte is initModOptim's, which converts to ExecuTorch and runs it
+     * other model. A .pte is initModelOptimized's, which converts to ExecuTorch and runs it
      */
-    fun initMod(modelName: String): InteractionModel = checkedOpen(ModelChecks.nameOnly(modelName, "initMod"))
-    /** The model file or folder [model], or a package jar, opened as the other initMod opens a name: initMod(File("model.onnx")) */
-    fun initMod(model: File): InteractionModel = checkedOpen(pathOf(model))
+    fun initModel(modelName: String): InteractionModel = checkedOpen(ModelChecks.nameOnly(modelName, "initModel"))
+    /** The model file or folder [model], or a package jar, opened as the other initModel opens a name: initModel(File("model.onnx")) */
+    fun initModel(model: File): InteractionModel = checkedOpen(pathOf(model))
 
     /** [file] as the rest of the app names a model outside AMP: its whole path, ~/ at home */
     private fun pathOf(file: File): String = ImportedModels.expand(file.path).absolutePath
@@ -145,38 +145,38 @@ interface ScriptLogger : vektor.ByValue {
         val target = ModelChecks.targetOf(name) ?: kotlin.error("no check target for $name")
         ModelChecks.refuseIfFailed(target)
         val model = opened(name)
-        // Marked as checked: no tests, as openMod. Opening can change its files (a quantized version takes the full one's place): the target is looked at again
+        // Marked as checked: no tests, as openModel. Opening can change its files (a quantized version takes the full one's place): the target is looked at again
         return ModelChecks.checked(ModelChecks.targetOf(name) ?: target, model, say = { log(it) })
     }
     /**
-     * The model [modelName] names, as initMod opens it but without its tests: it reads the mark in AMP/models/checks.json
+     * The model [modelName] names, as initModel opens it but without its tests: it reads the mark in AMP/models/checks.json
      * and opens what is marked as checked. A model that was never checked, failed, or whose files have changed since is
-     * refused (ModelNotCheckedException): initMod checks it and marks it. The mark is of this machine's AMP folder
+     * refused (ModelNotCheckedException): initModel checks it and marks it. The mark is of this machine's AMP folder
      */
-    fun openMod(modelName: String): InteractionModel = markedOpen(ModelChecks.nameOnly(modelName, "openMod"))
-    /** The model file or folder [model], opened as the other openMod opens a name */
-    fun openMod(model: File): InteractionModel = markedOpen(pathOf(model))
+    fun openModel(modelName: String): InteractionModel = markedOpen(ModelChecks.nameOnly(modelName, "openModel"))
+    /** The model file or folder [model], opened as the other openModel opens a name */
+    fun openModel(model: File): InteractionModel = markedOpen(pathOf(model))
 
     private fun markedOpen(name: String): InteractionModel {
-        val target = ModelChecks.targetOf(name) ?: throw IllegalArgumentException("openMod(\"$name\"): a package jar is code, which is never checked; initMod(\"$name\") opens it")
+        val target = ModelChecks.targetOf(name) ?: throw IllegalArgumentException("openModel(\"$name\"): a package jar is code, which is never checked; initModel(\"$name\") opens it")
         ModelChecks.requireChecked(target)
         return opened(name)
     }
 
     /**
      * The model [modelName] names opened with no check at all: no test, no look at AMP/models/checks.json, so also one that
-     * failed there or whose test crashed. For a model you know is fine. It asks nothing and marks nothing: initMod still tests it
+     * failed there or whose test crashed. For a model you know is fine. It asks nothing and marks nothing: initModel still tests it
      */
-    fun initModForce(modelName: String): InteractionModel = forcedOpen(ModelChecks.nameOnly(modelName, "initModForce"))
-    /** The model file or folder [model], opened as the other initModForce opens a name */
-    fun initModForce(model: File): InteractionModel = forcedOpen(pathOf(model))
+    fun initModelForce(modelName: String): InteractionModel = forcedOpen(ModelChecks.nameOnly(modelName, "initModelForce"))
+    /** The model file or folder [model], opened as the other initModelForce opens a name */
+    fun initModelForce(model: File): InteractionModel = forcedOpen(pathOf(model))
 
     private fun forcedOpen(name: String): InteractionModel = if (name.endsWith(".jar", ignoreCase = true)) checkedOpen(name) else opened(name)
 
     /** The model of [name], held by the block around the call; nothing is checked here */
     private fun opened(name: String): InteractionModel {
         val builtHere = hasModule(name) || TextModels.has(name)
-        // A format initMod does not run yet is warned of in the script's own console before it stops at its TODO
+        // A format initModel does not run yet is warned of in the script's own console before it stops at its TODO
         val warn: (String) -> Unit = { log(it, LogLevel.ERROR) }
         return when {
             !builtHere && ImportedModels.has(name) -> ImportedModels.held(ImportedModels.open(name = name, warn = warn))
@@ -192,73 +192,73 @@ interface ScriptLogger : vektor.ByValue {
      * ExecuTorch when it can be; an 8-bit ONNX stays on ONNX Runtime, which runs it many times faster. AmieConversion digests it (the ONNX IR and opset, its inputs, outputs and operators) and
      * its rules plan the route; a `when` on the plan converts it (ONNX -> .pt2 -> .pte + .ptd, .pt2 -> .pte + .ptd, a .pte
      * as it is; kept in AMP/models/ptdPte/<name> and never converted again while its source is unchanged) or, for ONNX the rules or the converter rule out, opens it on ONNX
-     * Runtime as initMod does and says why. The first open of a program checks it: it must answer as its source does
-     * (ONNX on ONNX Runtime, a .pt2 in PyTorch), then pass the checks initMod runs (AMP/models/checks.json). It answers as
-     * initMod's models do; its shapes are fixed by the conversion: [inputShape] for the first input, else the rules' sizes
+     * Runtime as initModel does and says why. The first open of a program checks it: it must answer as its source does
+     * (ONNX on ONNX Runtime, a .pt2 in PyTorch), then pass the checks initModel runs (AMP/models/checks.json). It answers as
+     * initModel's models do; its shapes are fixed by the conversion: [inputShape] for the first input, else the rules' sizes
      * for open dimensions (batch 1, [sequenceLength] tokens). [backend] is "xnnpack" or "portable", [dtype] "float32",
      * "float16" or "bfloat16". A GGUF (Gemma 3, Qwen, Llama, SmolLM...), imported or a File, is a text model: converted
      * once (GGUF -> .pt2 -> .pte), checked against its own weights, then it chats with answer(text)
      */
-    fun initModOptim(
+    fun initModelOptimized(
         modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
-    ): InteractionModel = optimOpen(ModelChecks.nameOnly(modelName, "initModOptim"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
-    /** The model file or folder [model], opened as the other initModOptim opens a name: initModOptim(File("gemma.gguf")) */
-    fun initModOptim(
+    ): InteractionModel = optimOpen(ModelChecks.nameOnly(modelName, "initModelOptimized"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** The model file or folder [model], opened as the other initModelOptimized opens a name: initModelOptimized(File("gemma.gguf")) */
+    fun initModelOptimized(
         model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
     ): InteractionModel = optimOpen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
     private fun optimOpen(modelName: String, options: OptimOptions, from: String?): InteractionModel = when (val opened = try {
-        InitModOptim.open(modelName, options, say = { log(it) }, from = from)
+        InitModelOptimized.open(modelName, options, say = { log(it) }, from = from)
     } catch (e: ModelCheckFailedException) {
-        // A text model whose program is broken runs as initMod runs it (one only less exact runs, with a warning)
+        // A text model whose program is broken runs as initModel runs it (one only less exact runs, with a warning)
         if (!TextModels.has(modelName)) throw e
-        log("initModOptim: $modelName runs on ONNX Runtime, not ExecuTorch: ${e.reason}")
+        log("initModelOptimized: $modelName runs on ONNX Runtime, not ExecuTorch: ${e.reason}")
         return checkedOpen(modelName)
     }) {
         is Optimized.OnOnnxRuntime -> {
-            log("initModOptim: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
+            log("initModelOptimized: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
             checkedOpen(modelName)
         }
         else -> onExecuTorch(modelName, opened)
     }
     /**
-     * What initModOptim made of [modelName] with the same options, opened again without its tests: it reads the mark in
-     * AMP/models/checks.json, and digests, converts and compares nothing. What initModOptim runs on ONNX Runtime is opened as
-     * openMod does. Refused (ModelNotCheckedException) without the mark, or when the model or its program has changed since
+     * What initModelOptimized made of [modelName] with the same options, opened again without its tests: it reads the mark in
+     * AMP/models/checks.json, and digests, converts and compares nothing. What initModelOptimized runs on ONNX Runtime is opened as
+     * openModel does. Refused (ModelNotCheckedException) without the mark, or when the model or its program has changed since
      */
-    fun openModOptim(
+    fun openModelOptimized(
         modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
-    ): InteractionModel = optimReopen(ModelChecks.nameOnly(modelName, "openModOptim"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
-    /** What initModOptim made of the file or folder [model], opened as the other openModOptim opens a name */
-    fun openModOptim(
+    ): InteractionModel = optimReopen(ModelChecks.nameOnly(modelName, "openModelOptimized"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** What initModelOptimized made of the file or folder [model], opened as the other openModelOptimized opens a name */
+    fun openModelOptimized(
         model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
     ): InteractionModel = optimReopen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
-    private fun optimReopen(modelName: String, options: OptimOptions, from: String?): InteractionModel = InitModOptim.reopen(modelName, options, say = { log(it.replaceFirst("initModOptim:", "openModOptim:")) }, from = from)
+    private fun optimReopen(modelName: String, options: OptimOptions, from: String?): InteractionModel = InitModelOptimized.reopen(modelName, options, say = { log(it.replaceFirst("initModelOptimized:", "openModelOptimized:")) }, from = from)
         ?.let { onExecuTorch(modelName, it) } ?: markedOpen(modelName)
 
     /**
-     * initModOptim with no check at all: its program is not compared with its source and not tested, and one that failed
-     * before is made again and opened. It asks nothing and marks nothing: initModOptim still tests it. What can't be
-     * converted runs on ONNX Runtime, as initModForce opens it
+     * initModelOptimized with no check at all: its program is not compared with its source and not tested, and one that failed
+     * before is made again and opened. It asks nothing and marks nothing: initModelOptimized still tests it. What can't be
+     * converted runs on ONNX Runtime, as initModelForce opens it
      */
-    fun initModOptimForce(
+    fun initModelOptimizedForce(
         modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
-    ): InteractionModel = optimForced(ModelChecks.nameOnly(modelName, "initModOptimForce"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
-    /** The model file or folder [model], opened as the other initModOptimForce opens a name */
-    fun initModOptimForce(
+    ): InteractionModel = optimForced(ModelChecks.nameOnly(modelName, "initModelOptimizedForce"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** The model file or folder [model], opened as the other initModelOptimizedForce opens a name */
+    fun initModelOptimizedForce(
         model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
         from: String? = null,
     ): InteractionModel = optimForced(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
-    private fun optimForced(modelName: String, options: OptimOptions, from: String?): InteractionModel = InitModOptim.force(modelName, options, say = { log(it.replaceFirst("initModOptim:", "initModOptimForce:")) }, from = from).let { opened ->
+    private fun optimForced(modelName: String, options: OptimOptions, from: String?): InteractionModel = InitModelOptimized.force(modelName, options, say = { log(it.replaceFirst("initModelOptimized:", "initModelOptimizedForce:")) }, from = from).let { opened ->
         if (opened !is Optimized.OnOnnxRuntime) onExecuTorch(modelName, opened) else {
-            log("initModOptimForce: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
+            log("initModelOptimizedForce: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
             forcedOpen(modelName)
         }
     }
@@ -273,22 +273,22 @@ interface ScriptLogger : vektor.ByValue {
     }
 
     private fun cpuOnly(modelName: String) {
-        if (Engine.current.gpu) log("initModOptim: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initMod runs an ONNX model on it")
+        if (Engine.current.gpu) log("initModelOptimized: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initModel runs an ONNX model on it")
     }
 
     /**
      * [what] (an imported model by its name, or a File: ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand [to] vektor.convert.PT2 (an
      * ExportedProgram), PTE (ExecuTorch, with its weights in a .ptd beside it), MLPACKAGE (CoreML) or AOTI (an
      * AOTInductor package), with AmieConversion. Written to [output], a file or a folder, else kept in AMP/models/<type>/<name> (ptdPte, pt2, mlpackage, aoti), converted only when its source really changed; checked before it is
-     * returned (it runs and must answer as its source does). initModOptim converts on its own: this is for the files
+     * returned (it runs and must answer as its source does). initModelOptimized converts on its own: this is for the files
      */
-    fun convertMod(
+    fun convertModel(
         what: String, to: vektor.convert, output: File? = null, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
-    ): ConvertedModel = ModelConversions.convert(ModelChecks.nameOnly(what, "convertMod"), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertMod: $it") }
-    /** The model file [what] converted as the other convertMod converts a name: convertMod(File("ok.onnx"), vektor.convert.PTE, output = File("out")) */
-    fun convertMod(
+    ): ConvertedModel = ModelConversions.convert(ModelChecks.nameOnly(what, "convertModel"), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertModel: $it") }
+    /** The model file [what] converted as the other convertModel converts a name: convertModel(File("ok.onnx"), vektor.convert.PTE, output = File("out")) */
+    fun convertModel(
         what: File, to: vektor.convert, output: File? = null, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
-    ): ConvertedModel = ModelConversions.convert(pathOf(what), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertMod: $it") }
+    ): ConvertedModel = ModelConversions.convert(pathOf(what), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertModel: $it") }
     /**
      * Whether AMP has a model of that name, built, a text model, a speech model or one imported into
      * AMP/models/<type>: if (!hasModel("x")) modelBuilder("x", data)
@@ -336,23 +336,23 @@ interface ScriptLogger : vektor.ByValue {
     val groups: ModelGroups get() = ModelGroups
     /**
      * A model of the Hugging Face Hub as AMP/models/<type>/<name>, by its repo id (owner/name) or its huggingface.co
-     * address; returns the name, so initMod(importFromHub("owner/repo")) opens it. The first call downloads what the
+     * address; returns the name, so initModel(importFromHuggingFace("owner/repo")) opens it. The first call downloads what the
      * Models page would pick, a plain model.onnx when there is one, with the config and tokenizer files beside it; once
      * the folder is there a call asks nothing of the network. [name] is the folder's name, blank for the repo's last
      * part. A private or gated repo needs HF_TOKEN in the app's environment. A repo that can't be read, has nothing
      * that runs here or doesn't fit on the disk is refused with the reason in the message
      */
-    fun importFromHub(repo: String, name: String = ""): String = HfImports.ensure(repo, name, say = { log(it) })
+    fun importFromHuggingFace(repo: String, name: String = ""): String = HfImports.ensure(repo, name, say = { log(it) })
     /**
-     * The models a JSON file describes, each imported as the other importFromHub does: {"models": [{"repo": "owner/name",
+     * The models a JSON file describes, each imported as the other importFromHuggingFace does: {"models": [{"repo": "owner/name",
      * "name": "mine"}, "owner/other"]}. Returns their names in the file's order; those that can't be had are named in the
      * exception, once the rest are in
      */
-    fun importFromHub(models: File): List<String> = HfImports.ensureAll(models, say = { log(it) })
+    fun importFromHuggingFace(models: File): List<String> = HfImports.ensureAll(models, say = { log(it) })
     /**
-     * The Hub searched for models initMod opens: huggingFace.search("bert", format = "onnx") the repo ids, the most
+     * The Hub searched for models initModel opens: huggingFace.search("bert", format = "onnx") the repo ids, the most
      * downloaded first, each printed with its task, downloads and formats; format is onnx, torchscript, tensorflow,
-     * tflite or all. An id goes on to importFromHub("…")
+     * tflite or all. An id goes on to importFromHuggingFace("…")
      */
     val huggingFace: HuggingFaceScript get() = HuggingFaceScript { log(it) }
     /**
@@ -377,14 +377,14 @@ interface ScriptLogger : vektor.ByValue {
 
     /**
      * Default no-op implementations for optional script actions
-     * A fixed ONNX model with initMod's interface (inference, getStatus, close); its session is managed by OrtSessions
+     * A fixed ONNX model with initModel's interface (inference, getStatus, close); its session is managed by OrtSessions
      */
     fun importModelOnnx(file: File): InteractionModel? = runCatching { openOnnxModel(Path.of(pathOf(file))) }.getOrNull()?.let { model ->
         OrtSessions.find("onnx:${model.name}").lastOrNull()?.let { session -> ScriptRuns.opened("ort:${session.id}") }
         OrtScopes.opened(model, "ONNX ${model.name}") { model.ortSession }
     }
     /**
-     * Any model file or folder, with initMod's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a
+     * Any model file or folder, with initModel's interface: an .onnx file, a TorchScript file (.pt, .pth, .torchscript), a
      * TensorFlow SavedModel folder (saved_model.pb and variables/), or a folder holding one, such as a Hugging Face repo
      * with onnx/model.onnx. It takes text when a tokenizer.json is next to it or a folder up, answers the labels of its
      * config.json, and takes tensors: .inputs and .outputs say what, .run(floatArrayOf(…)), .run(longArrayOf(…)) and
@@ -396,17 +396,21 @@ interface ScriptLogger : vektor.ByValue {
     fun importModel(file: File): InteractionModel? = runCatching { ImportedModels.held(ImportedModels.open(path = ImportedModels.expand(file.path))) }
         .onFailure { log("importModel: ${it.message ?: it.cause?.message ?: it.javaClass.simpleName}", LogLevel.ERROR) }
         .getOrNull()
+    /** What convertModel converts to, for a script, where `vektor` is this API and not the package: vektor.convert.PTE */
+    val convert: ConvertTargets get() = ConvertTargets
     /** Global ORT sessions: sessions.print(), sessions.cancel("name"), sessions.cancelAll() */
     val sessions: OrtSessions get() = OrtSessions
+    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: vektor.terminate("sst2") */
+    fun terminate(what: String): Int = org.vektor.api.VInterp.terminate(what)
     /** Internal reader of every open ORT session: inputs, outputs, runs and whether it is busy */
     fun ortSessions(): List<String> = OrtSessions.print()
     /**
      * What the block opens is for that block alone: closed when it ends, however it ends, the last opened first, so a
      * handle kept past it fails as closed. A session open before the block is used and left open. Returns the block's value,
-     * by delegation too: val label by ortClosable("one") { initMod("sst2").predict(text) }
+     * by delegation too: val label by ortClosable("one") { initModel("sst2").predict(text) }
      */
     fun <T> ortClosable(name: String = "closable", block: () -> T): T = OrtScopes.closable(name, block)
-    /** val label by ortClosable("one").lazy { initMod("sst2").predict(text) }: the block runs at the first use of label */
+    /** val label by ortClosable("one").lazy { initModel("sst2").predict(text) }: the block runs at the first use of label */
     fun ortClosable(name: String = "closable"): OrtLater = OrtLater(object : OrtLater.Scope { override fun <T> run(block: () -> T): T = ortClosable(name, block) })
     /**
      * Runs the block without the console line each model answer writes, for asking a model thousands of times to
@@ -423,15 +427,15 @@ interface ScriptLogger : vektor.ByValue {
     /**
      * What the block opens stays open across runs until it is terminated or freed, and a session open before the block
      * is kept too, also from a closable around it. Returns the block's value, by delegation too, open at that line:
-     * val model by ortStatic("sentiment") { initMod("sst2") }
+     * val model by ortStatic("sentiment") { initModel("sst2") }
      */
     fun <T> ortStatic(name: String = "static", block: () -> T): T = OrtScopes.static(name, block)
-    /** ortStatic of a block that gives a model, which `val model by ortStatic(…) { initMod("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
+    /** ortStatic of a block that gives a model, which `val model by ortStatic(…) { initModel("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
     @JvmSynthetic
     @OptIn(kotlin.experimental.ExperimentalTypeInference::class)
     @OverloadResolutionByLambdaReturnType
     fun <M : InteractionModel> ortStatic(name: CharSequence, block: () -> M): M = OrtScopes.static(name.toString(), block)
-    /** val model by ortStatic("sentiment").lazy { initMod("sst2") }: nothing opens until the first use of model */
+    /** val model by ortStatic("sentiment").lazy { initModel("sst2") }: nothing opens until the first use of model */
     fun ortStatic(name: String = "static"): OrtLater = OrtLater(object : OrtLater.Scope { override fun <T> run(block: () -> T): T = ortStatic(name, block) })
     /**
      * Kept like ortStatic while an open model outside the required scopes needs what it holds, such as a group over a
@@ -440,7 +444,7 @@ interface ScriptLogger : vektor.ByValue {
      * needs was freed or terminated fails with an error that names what is missing and why. Returns the block's value
      */
     fun <T> ortRequired(name: String = "required", block: () -> T): T = OrtScopes.required(name, block)
-    /** ortRequired of a block that gives a model, which `val model by ortRequired(…) { initMod("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
+    /** ortRequired of a block that gives a model, which `val model by ortRequired(…) { initModel("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
     @JvmSynthetic
     @OptIn(kotlin.experimental.ExperimentalTypeInference::class)
     @OverloadResolutionByLambdaReturnType
@@ -452,7 +456,7 @@ interface ScriptLogger : vektor.ByValue {
      * Returns the block's value
      */
     fun <T> ortLimited(name: String, max: Int, block: () -> T): T = OrtScopes.limited(name, max, block)
-    /** ortLimited of a block that gives a model, which `val model by ortLimited(…) { initMod("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
+    /** ortLimited of a block that gives a model, which `val model by ortLimited(…) { initModel("sst2") }` takes too. The name's type is only what lets the compiler tell the two apart by what the block gives */
     @JvmSynthetic
     @OptIn(kotlin.experimental.ExperimentalTypeInference::class)
     @OverloadResolutionByLambdaReturnType
@@ -560,11 +564,11 @@ interface ScriptLogger : vektor.ByValue {
      * Rows of the file keyed by row index (header excluded) with their count; a named column keeps only that cell per row
      */
     fun sourceFile(file: File, column: String = ""): Pair<Int, Map<Int, List<String>>> = readSourceFile(file.path, column)
-    /** Labeled data file with its text/label columns inferred: val train = amie.readFile(File("train.csv")) */
+    /** Labeled data file with its text/label columns inferred: val train = vektor.readFile(File("train.csv")) */
     fun readFile(file: File): DataSource? = DataSource.read(file.path)
     /** Logs the file as pandas' df.info() lays it out: `logInfo(readFile(File("x.csv")))`, the same as `log(source("x.csv"))` */
     fun logInfo(source: DataSource?) = log(source.info(), if (source == null) LogLevel.ERROR else LogLevel.INFO)
-    /** Gives the model a test file to validate on after training on train: amie.relate(train, File("test.csv")) */
+    /** Gives the model a test file to validate on after training on train: vektor.relate(train, File("test.csv")) */
     fun relate(train: DataSource?, test: File): DataSource? = train?.relate(test)
         ?: null.also { logInternal("relate: no training source to relate $test to", LogLevel.ERROR) }
     fun modelBuilder(modelName: String, data: DataSource?): ModelCreationalInterface = modelBuilder(modelName, BuildOptions()) { data ?: emptyList<String>() }
@@ -604,7 +608,7 @@ interface ScriptLogger : vektor.ByValue {
             fineTuneClassifier(modelName, parseLabeledData(data), dataName = source?.name, options = options,
                 validation = source?.related?.samples(), validationName = source?.related?.name)
         }.onFailure { log("fineTune: '$modelName' was not fine-tuned: ${it.message ?: it.javaClass.simpleName}", LogLevel.ERROR) }.getOrNull()
-        if (file != null) log("fineTune: '$modelName' saved, initMod(\"$modelName\") answers with it")
+        if (file != null) log("fineTune: '$modelName' saved, initModel(\"$modelName\") answers with it")
         return object : ModelCreationalInterface() {
             override val modelName: String? = if (file != null) modelName else null
         }
@@ -735,7 +739,7 @@ interface ScriptLogger : vektor.ByValue {
         ShellCommands.shell(command, dir?.path, timeoutSeconds, env, this::log)
     /**
      * Exports a script as a bundle that runs without the app, as Export… over the editor does. [script] is main.kts, a
-     * template's name or id, or a File; [to] a new or empty folder (~/ works), the first free one under ~/amie-bundles
+     * template's name or id, or a File; [to] a new or empty folder (~/ works), the first free one under ~/vektor-bundles
      * when none is given. What can't be included stops it unless [anyway], which writes it and says so in its README;
      * [planOnly] only says what would go in; [compiled] false carries the text and the Kotlin compiler instead of classes.
      * The console says what goes in and where it went. Returns the bundle's folder, null when nothing was written
@@ -797,7 +801,7 @@ interface ScriptLogger : vektor.ByValue {
      * {"inputs"} or a file's bytes, and gives the model what it takes, encoded its way. a.use("yolov10n") puts another
      * model behind it while it answers: requests running end on the model before, none is refused, and one that doesn't
      * open leaves the old answering. keep = true leaves the model before in memory to go back to at once; a.use(model)
-     * takes one the script has open. [optim] opens it as initModOptim does; [path] is where it answers, such as the path a serve() had;
+     * takes one the script has open. [optim] opens it as initModelOptimized does; [path] is where it answers, such as the path a serve() had;
      * [fields] are the application's own names, mapOf("review" to "text"). `vektor adapter use vision yolov10n` changes it
      * from another terminal. An adapter of that name already open changes to [modelName]. a.close() stops it
      */

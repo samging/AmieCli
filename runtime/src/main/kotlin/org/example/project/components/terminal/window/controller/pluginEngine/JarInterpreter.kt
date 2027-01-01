@@ -10,8 +10,8 @@ import java.util.jar.JarFile
 
 /**
  * Runs a plugin jar's static run() or main(), for importPlugin("plugJar.jar"). Scripts open package jars with
- * initMod("x.jar") instead, which makes an instance they can call with text.
- * A jar is looked up in the current env first (imported with amie.import("plugJar.jar")), then as a path or in AMP/pluginDir,
+ * initModel("x.jar") instead, which makes an instance they can call with text.
+ * A jar is looked up in the current env first (imported with vektor.import("plugJar.jar")), then as a path or in AMP/pluginDir,
  * and loaded over the env's classpath so it can use the packages the env sourced.
  */
 class JarInterpreter {
@@ -75,17 +75,17 @@ class JarInterpreter {
         val file = env?.localJar(jarFile)
             ?: (env?.jarSearchPath(jarFile) ?: listOf(File(jarFile))).firstOrNull { it.isFile }
         if (file == null) {
-            logInternal("jar $jarFile not found; import it with amie.import(\"$jarFile\")", LogLevel.ERROR)
+            logInternal("jar $jarFile not found; import it with vektor.import(\"$jarFile\")", LogLevel.ERROR)
             return null
         }
         val parent = env?.classLoader(JarInterpreter::class.java.classLoader) ?: JarInterpreter::class.java.classLoader
         // The jar's config folder is the first root, so its configuration files resolve as resources; the
-        // metadata's templates are written there first, and amie.package.config names it
+        // metadata's templates are written there first, and vektor.package.config names it
         val configDir = PackageMetadata.configDir(file.name)
         PackageMetadata.prepareConfig(file.name, PackageMetadata.read(file))
-        System.setProperty("amie.package.config", configDir.absolutePath)
-        System.setProperty("amie.package.config.${file.name.removeSuffix(".jar")}", configDir.absolutePath)
-        val loader = URLClassLoader("amie-jar-${file.name}", arrayOf(configDir.toURI().toURL(), file.toURI().toURL()), parent)
+        PackageMetadata.say("vektor.package.config", configDir.absolutePath)
+        PackageMetadata.say("vektor.package.config.${file.name.removeSuffix(".jar")}", configDir.absolutePath)
+        val loader = URLClassLoader("vektor-jar-${file.name}", arrayOf(configDir.toURI().toURL(), file.toURI().toURL()), parent)
         logInternal("jar ${file.name}: loaded from ${file.absolutePath}, config in ${configDir.absolutePath}")
         return (file to loader).also { loaded[key(jarFile)] = it }
     }

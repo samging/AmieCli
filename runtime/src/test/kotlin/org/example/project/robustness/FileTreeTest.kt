@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 /** Folders with symbolic links in them, to the outside and to themselves: nothing outside is touched, and every walk ends */
 class FileTreeTest {
-    private val home = Files.createTempDirectory("amie-trees").toFile()
+    private val home = Files.createTempDirectory("vektor-trees").toFile()
     private val inside = File(home, "amp").apply { mkdirs() }
     private val outside = File(home, "mine").apply { mkdirs() }
     private val precious = File(outside, "weights.bin").apply { writeText("precious") }

@@ -78,10 +78,10 @@ object ScriptEngineCache {
      * Makes the engine and runs one line through it on a daemon thread at the lowest priority, so the first Run finds
      * the compiler loaded instead of waiting for it (seconds on a slow machine; what it saves and costs is in
      * docs/troubleshooting.md, slow hardware). The line gets bindings of its own, disposed after, so nothing of it
-     * stays in the engine a run then uses. A run waits for it to end, and once a run has its engine the warm-up does nothing, as they share the engine. Off with `-Damie.prewarm=false`.
+     * stays in the engine a run then uses. A run waits for it to end, and once a run has its engine the warm-up does nothing, as they share the engine. Off with `-Dvektor.prewarm=false`.
      */
     fun prewarm(): Thread? {
-        if (System.getProperty("amie.prewarm") == "false") return null
+        if (System.getProperty("vektor.prewarm") == "false") return null
         return Thread({
             synchronized(warmUp) {
                 if (!taken) runCatching {
@@ -90,7 +90,7 @@ object ScriptEngineCache {
                     TemplateRuns.releaseEngine(bindings)
                 }
             }
-        }, "amie-script-prewarm").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+        }, "vektor-script-prewarm").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
 }
 
@@ -133,12 +133,12 @@ internal fun movedImports(code: String): List<MovedImport> =
 
 /**
  * What the engine evaluates: the user's import directives first (they must lead the file), then the ScriptLogger
- * import and `val amie`, then the SandboxApi prelude so the API is callable without the prefix, then the rest of
+ * import and `val vektor`, then the SandboxApi prelude so the API is callable without the prefix, then the rest of
  * the user's code with its import lines blanked so its line numbers keep their spacing. main.kts stays the raw code.
- * With [providedAmie] there is no `val amie` line: a script compiled to classes for a bundle gets `amie` as a provided
+ * With [providedVektor] there is no `val vektor` line: a script compiled to classes for a bundle gets `vektor` as a provided
  * property, a parameter of the class's constructor, so the line is one shorter.
  */
-internal fun assembleScript(code: String, providedAmie: Boolean = false): String {
+internal fun assembleScript(code: String, providedVektor: Boolean = false): String {
     val lines = code.lines()
     val imports = lines.filter { importDirective.matches(it) }
     val body = lines.joinToString("\n") { if (importDirective.matches(it)) "" else it }
@@ -148,7 +148,7 @@ internal fun assembleScript(code: String, providedAmie: Boolean = false): String
         // A script that imports another class of that name (okio's File) means its own
         defaultImports.filter { given -> imported.none { it == given || it == "${given.substringBeforeLast('.')}.*" || (it.substringAfter(" as ", it.substringAfterLast('.')).trim() == given.substringAfterLast('.')) } }.forEach { append("import ").append(it).append('\n') }
         append("import org.example.project.components.terminal.window.controller.script.ScriptLogger\n")
-        if (!providedAmie) append("val amie = bindings[\"logger\"] as ScriptLogger\n")
+        if (!providedVektor) append("val vektor = bindings[\"logger\"] as ScriptLogger\n")
         append(SandboxApi.prelude())
         // environment(SettingsEnv("name")) as the scripting guide writes it: the class by its bare name, the profile optional
         append("fun SettingsEnv(envName: String, activeProfile: String = \"$DEFAULT_PROFILE\") = ")
@@ -214,12 +214,12 @@ internal object ScriptRunner {
 
     /**
      * One run of [code] compiled to [scriptClass], what a compiled bundle does instead of [run]: the class was made
-     * from assembleScript(code, providedAmie = true), so its constructor takes the ScriptLogger and runs the script.
+     * from assembleScript(code, providedVektor = true), so its constructor takes the ScriptLogger and runs the script.
      * [env] is sourced already and is the parent of the class's loader. Null when it finished, else its first error
      * in one line, the places named in [file]'s lines; every error is a console line by then.
      */
     fun runCompiled(code: String, scriptClass: Class<*>, env: ScriptEnvironment, file: String = "main.kts"): String? {
-        val assembled = assembleScript(code, providedAmie = true)
+        val assembled = assembleScript(code, providedVektor = true)
         val header = ScriptErrors.headerLines(code, assembled)
         return try {
             val loggerObj = SandboxLogger(env, null, CoroutineScope(Dispatchers.IO))
@@ -237,8 +237,8 @@ internal object ScriptRunner {
         }
     }
 
-    /** Runs a compiled script: its one constructor takes `amie`, the ScriptLogger, and the script's body is the constructor */
-    fun instantiate(scriptClass: Class<*>, amie: ScriptLogger): Any = scriptClass.constructors.single().newInstance(amie)
+    /** Runs a compiled script: its one constructor takes `vektor`, the ScriptLogger, and the script's body is the constructor */
+    fun instantiate(scriptClass: Class<*>, vektor: ScriptLogger): Any = scriptClass.constructors.single().newInstance(vektor)
 
     /** What [run] does before the script's first line, for a bundle's --check: null when it compiles, else its first error */
     fun compile(code: String, rewrite: (String) -> String = { it }): String? {

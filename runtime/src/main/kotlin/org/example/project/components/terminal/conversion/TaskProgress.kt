@@ -29,7 +29,7 @@ object TaskProgress {
     }
 
     private const val AGAIN_SECONDS = 30L
-    private val clock by lazy { Executors.newSingleThreadScheduledExecutor { Thread(it, "amie-progress").apply { isDaemon = true } } }
+    private val clock by lazy { Executors.newSingleThreadScheduledExecutor { Thread(it, "vektor-progress").apply { isDaemon = true } } }
 
     private fun say(line: String) = logInternal(line, LogLevel.INFO)
 

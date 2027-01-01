@@ -1,6 +1,6 @@
 package org.example.project.sandbox
 
-import org.example.project.components.terminal.initMod.ModelFixtures
+import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
 import vektor.*
 import org.example.project.components.terminal.window.controller.ResponseDto

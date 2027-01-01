@@ -12,7 +12,7 @@ import java.io.File
 data class DataStructure(val textColumn: String, val labelColumn: String)
 
 /**
- * A labeled data file: val train = amie.readFile(File("train.csv")); amie.relate(train, File("test.csv")).
+ * A labeled data file: val train = vektor.readFile(File("train.csv")); vektor.relate(train, File("test.csv")).
  * The related test file is what modelBuilder validates on instead of splitting the training data.
  * Relations are kept in AMP/relations.json, so reading train.csv again brings its test file back.
  */
@@ -53,7 +53,7 @@ class DataSource internal constructor(
 
     /**
      * The file as pandas' `df.info()` lays a DataFrame out: the entries, each column with its non-null count and dtype
-     * (int64, float64, bool or object, read off its values) and the role amie gave it, the dtypes, the size, and the
+     * (int64, float64, bool or object, read off its values) and the role Vektor gave it, the dtypes, the size, and the
      * labels with their rows. What `log(readFile(File("x.csv")))` prints
      */
     fun info(): String {
@@ -144,7 +144,7 @@ class DataSource internal constructor(
 
         /**
          * Says where [path] was looked for and, when AMP holds csv files, the ones whose names come closest: a data file
-         * is found as given (from the folder amie was started in), in AMP/ or in AMP/pluginDir/
+         * is found as given (from the folder Vektor was started in), in AMP/ or in AMP/pluginDir/
          */
         internal fun notFound(path: String): String {
             val amp = File(getDirectory().toString())

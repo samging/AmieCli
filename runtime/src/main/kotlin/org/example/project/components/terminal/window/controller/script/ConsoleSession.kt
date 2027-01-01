@@ -25,7 +25,7 @@ import javax.script.ScriptEngineManager
 /**
  * The console's interpreter: the lines typed at the console run one after another in one Kotlin script engine that is
  * kept from line to line, so what a line defines (`val x = 12`, a fun, a class, an import) is there for the next, as in
- * a REPL. The engine's first snippet is the header every script gets, [assembleScript] of nothing: the imports, `amie`
+ * a REPL. The engine's first snippet is the header every script gets, [assembleScript] of nothing: the imports, `vektor`
  * and the prelude, so a line calls the API as main.kts does. A line is then compiled as it was typed, and the value it
  * ends with is printed ([shown]).
  *
@@ -34,7 +34,7 @@ import javax.script.ScriptEngineManager
  * its own, and every line it compiles and runs goes there.
  *
  * Each line is still a run of its own (TemplateRuns.startLine), listed while it goes and ended by terminate console;
- * the one `amie` the engine holds answers for the line running now ([BackgroundLogger.run]). A line waits until the
+ * the one `vektor` the engine holds answers for the line running now ([BackgroundLogger.run]). A line waits until the
  * ones typed before it have ended ([queued]), so `val x = 1` and then `log(x)` run in that order however fast they
  * come. The definitions are forgotten by [reset], and when the env changes under them: the engine compiles against
  * the env's classloader, so a line in another env starts a new one. A line that goes on after it was stopped, a loop
@@ -151,7 +151,7 @@ internal object ConsoleSession {
     }
 
     private suspend fun open(run: TemplateRun, loader: ClassLoader, scope: CoroutineScope): Live {
-        val thread = Executors.newSingleThreadExecutor { task -> Thread(task, "amie-console").apply { isDaemon = true } }.asCoroutineDispatcher()
+        val thread = Executors.newSingleThreadExecutor { task -> Thread(task, "vektor-console").apply { isDaemon = true } }.asCoroutineDispatcher()
         val logger = BackgroundLogger(SandboxLogger(run.env, ScriptEngineCache.gradleEngine, scope), run)
         return try {
             withContext(thread) {
