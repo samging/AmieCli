@@ -244,7 +244,8 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             "served" -> runCommandLine("served $rest")
             "graph" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the model's name or its file, :graph x")) else runCommandLine("onnx view $rest")
             "docs" -> LearnBook.openInBrowser(LearnBook.writeToAmp())
-            "terminate" -> println(terminate(rest))
+            // Said as a line of code that fails is: the exception with its name
+            "terminate" -> try { println(terminate(rest)) } catch (e: IllegalStateException) { System.err.println(Style.error("${e.javaClass.simpleName}: ${e.message}")) }
             "runs" -> HeadlessVektor.readRecentRuns().ifEmpty { listOf("No runs yet") }.forEach(::println)
             "clear" -> clearScreen()
             "ui" -> if (terminal?.let(HomeScreen::fits) == true) toInterface = true
@@ -268,7 +269,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             ":config x.jar key=value..." to "sets the keys in the file that has them; a key no file has is refused unless --add",
             ":config x.jar key=value --all-jars" to "the same keys for every jar with a file of that name, as the Google packages share google.properties",
             ":config x.jar --file f --from path" to "copies a file in, such as a credentials JSON",
-            ":config x.jar --edit" to "opens its files in \$VISUAL or \$EDITOR, else the Mac's text editor",
+            ":config x.jar --edit" to "opens its files in \$VISUAL or \$EDITOR, else nano",
             ":setup x.jar" to "asks for each key at the terminal; Enter keeps a value, - empties it, and it offers values another jar already has",
             "packages.config(\"x.jar\")" to "in a script, the keys and values of its .properties files, file name to key to value",
             "packages.setConfig(\"x.jar\", \"k\" to \"v\")" to "in a script, sets keys in the file that has them; returns the keys no file has",

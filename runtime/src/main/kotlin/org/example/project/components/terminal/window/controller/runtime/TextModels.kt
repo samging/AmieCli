@@ -16,6 +16,8 @@ import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import org.example.project.components.terminal.window.controller.modelLoaders.ManagedSession
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
+import org.example.project.components.terminal.window.controller.modelLoaders.OnnxLastScores
+import org.example.project.components.terminal.window.controller.modelLoaders.OrtBinding
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ModelText
 import java.io.File
@@ -82,6 +84,12 @@ interface Decoder : AutoCloseable {
     /** Reads [tokens], the first at [position], and returns the next token's logits after the last of them */
     fun step(tokens: LongArray, position: Int): FloatArray
 
+    /** Reads [tokens] as [step] does when more of the prompt follows: nobody asks what comes after them */
+    fun skim(tokens: LongArray, position: Int) { step(tokens, position) }
+
+    /** How many tokens of a prompt it reads at once at most */
+    val stride: Int get() = TextModels.promptChunk
+
     /** Forgets what it read: the next step starts a new text at position 0 */
     fun reset()
 }
@@ -102,7 +110,8 @@ internal interface Rewriter : Decoder {
  * `past_key_values.*`, in the type the graph declares (float16 for a q4f16 export, Phi-3's GenAI builds). What it fills
  * is what the graph takes: `input_ids`, and when it has them `attention_mask`, `position_ids`, `cache_position` and a
  * merged decoder's `use_cache_branch`. A graph with no cache inputs is given the whole text again at every step.
- * [owns] says whether closing it closes [session]: an imported model shares its own session with it
+ * On the GPU they stay there from run to run ([OrtBinding]), and only the last token's scores are made when the graph
+ * can ([OnnxLastScores]). [owns] says whether closing it closes [session]: an imported model shares its own session with it
  */
 internal class OrtDecoder(private val name: String, private val session: ManagedSession, private val owns: Boolean = true) : Decoder {
     constructor(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) :
@@ -112,6 +121,12 @@ internal class OrtDecoder(private val name: String, private val session: Managed
     private val layers = session.inputNames.filter { it.startsWith("past_key_values") || it.startsWith("past.") }
     private val known = setOf("input_ids", "attention_mask", "position_ids", "cache_position", "use_cache_branch")
     private var previous: OrtSession.Result? = null
+
+    // The same on the GPU, each cache input with the output of the run before that it takes
+    private val carried = layers.associateWith(::presentOf).filterValues { it in session.outputs }
+    private val staysOnGpu = session.gpu && layers.isNotEmpty() && carried.size == layers.size && OrtBinding.available
+    private var kept: OrtBinding.Kept? = null
+    private val scores: String = if ("logits" in session.outputs) "logits" else session.outputs.keys.first()
 
     /** What was read so far: a decoder that reads it all again each step runs it whole */
     private var history = LongArray(0)
@@ -138,53 +153,75 @@ internal class OrtDecoder(private val name: String, private val session: Managed
      */
     private var again = layers.isEmpty()
 
-    override fun step(tokens: LongArray, position: Int): FloatArray {
+    override fun step(tokens: LongArray, position: Int): FloatArray = read(tokens, position, scored = true)!!
+
+    override fun skim(tokens: LongArray, position: Int) { read(tokens, position, scored = false) }
+
+    // A GPU reads a long run at once faster than two short ones, as long as it doesn't make the scores of all of it
+    override val stride: Int get() = if (staysOnGpu && !again && session.givesLastScores) maxOf(GPU_STRIDE, TextModels.promptChunk) else TextModels.promptChunk
+
+    private fun read(tokens: LongArray, position: Int, scored: Boolean): FloatArray? {
+        if (session.isCancelled) throw CancellationException("the answer of $name was stopped: its session #${session.id} is closed")
         val all = history + tokens
         if (!again) try {
-            return run(tokens, position, previous).also { history = all }
+            return (if (staysOnGpu) runOnGpu(tokens, position, scored) else run(tokens, position, previous, scored)).also { history = all }
         } catch (e: ai.onnxruntime.OrtException) {
-            if (previous == null || "re-use buffer" !in e.message.orEmpty()) throw e
+            if ((previous == null && kept == null) || "re-use buffer" !in e.message.orEmpty()) throw e
             again = true
-            previous?.close()
-            previous = null
+            forget()
             logInternal("text model $name: its cache can't be fed back (${e.message?.substringAfter("Shape mismatch")?.take(60)}…); each step reads the whole text again")
         }
         history = all
-        return run(all, 0, null)
+        // The step that is asked for scores reads it all
+        return if (scored) run(all, 0, null, true) else null
     }
 
-    /** One run of [read] at [start], the keys and values of [kept] as its past (none: an empty cache) */
-    private fun run(read: LongArray, start: Int, kept: OrtSession.Result?): FloatArray {
+    /** What a run of [read] at [start] is fed beside the cache, which is [cached] or empty */
+    private fun texts(read: LongArray, start: Int, cached: Boolean, into: MutableMap<String, OnnxTensor>) {
         val total = start + read.size
         val n = read.size.toLong()
+        into["input_ids"] = OrtFeeds.tensor(read, longArrayOf(1, n), type("input_ids"), "input_ids")
+        if ("attention_mask" in session.inputNames) into["attention_mask"] = OrtFeeds.tensor(LongArray(total) { 1 }, longArrayOf(1, total.toLong()), type("attention_mask"), "attention_mask")
+        if ("position_ids" in session.inputNames) into["position_ids"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(1, n), type("position_ids"), "position_ids")
+        if ("cache_position" in session.inputNames) into["cache_position"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(n), type("cache_position"), "cache_position")
+        if ("use_cache_branch" in session.inputNames) into["use_cache_branch"] = OrtFeeds.tensor(booleanArrayOf(cached), longArrayOf(1), type("use_cache_branch"), "use_cache_branch")
+    }
+
+    /** One run of [read] at [start], its keys and values staying on the GPU for the next */
+    private fun runOnGpu(read: LongArray, start: Int, scored: Boolean): FloatArray? {
+        val before = kept
+        val feeds = LinkedHashMap<String, OnnxTensor>()
+        val given = try {
+            texts(read, start, before != null, feeds)
+            if (before == null) layers.forEach { feeds[it] = emptyLayer(it) }
+            if (session.givesLastScores) feeds[OnnxLastScores.FROM] = OrtFeeds.tensor(longArrayOf(-1), longArrayOf(1), ai.onnxruntime.OnnxJavaType.INT64)
+            session.runKept(feeds, before, carried, carried.values, scores.takeIf { scored })
+        } finally {
+            feeds.values.forEach { it.close() }
+        }
+        kept = given.kept
+        before?.close()
+        return given.last
+    }
+
+    /** One run of [read] at [start], the keys and values of [past] as its past (none: an empty cache) */
+    private fun run(read: LongArray, start: Int, past: OrtSession.Result?, scored: Boolean): FloatArray? {
         val tensors = LinkedHashMap<String, OnnxTensor>()
         val fresh = HashSet<String>()
-        try {
-            tensors["input_ids"] = OrtFeeds.tensor(read, longArrayOf(1, n), type("input_ids"), "input_ids")
-            if ("attention_mask" in session.inputNames) tensors["attention_mask"] = OrtFeeds.tensor(LongArray(total) { 1 }, longArrayOf(1, total.toLong()), type("attention_mask"), "attention_mask")
-            if ("position_ids" in session.inputNames) tensors["position_ids"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(1, n), type("position_ids"), "position_ids")
-            if ("cache_position" in session.inputNames) tensors["cache_position"] = OrtFeeds.tensor(LongArray(read.size) { start + it.toLong() }, longArrayOf(n), type("cache_position"), "cache_position")
-            if ("use_cache_branch" in session.inputNames) tensors["use_cache_branch"] = OrtFeeds.tensor(booleanArrayOf(kept != null), longArrayOf(1), type("use_cache_branch"), "use_cache_branch")
-            layers.forEach { layer ->
-                val carried = kept?.get(presentOf(layer))?.orElse(null) as? OnnxTensor
-                tensors[layer] = carried ?: emptyLayer(layer).also { fresh += layer }
-            }
-        } catch (e: Throwable) {
-            tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
-            throw e
-        }
+        fun free() = tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
         val result = try {
+            texts(read, start, past != null, tensors)
+            layers.forEach { layer ->
+                val from = past?.get(presentOf(layer))?.orElse(null) as? OnnxTensor
+                tensors[layer] = from ?: emptyLayer(layer).also { fresh += layer }
+            }
             session.run(tensors)
         } finally {
-            tensors.forEach { (key, tensor) -> if (key !in layers || key in fresh) tensor.close() }
+            free()
         }
         try {
-            val logitsTensor = (result.get("logits").orElse(null) ?: result.get(0)) as OnnxTensor
-            // A float16 output is upcast by ONNX Runtime's getFloatBuffer
-            val logits = logitsTensor.floatBuffer
-            val size = logits.remaining() / read.size
-            val row = FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
-            kept?.close()
+            val row = if (scored) lastRow(result, read.size) else null
+            past?.close()
             if (again) result.close() else previous = result
             return row
         } catch (e: Throwable) {
@@ -193,15 +230,28 @@ internal class OrtDecoder(private val name: String, private val session: Managed
         }
     }
 
+    private fun lastRow(result: OrtSession.Result, rows: Int): FloatArray {
+        // A float16 output is upcast by ONNX Runtime's getFloatBuffer
+        val logits = ((result.get("logits").orElse(null) ?: result.get(0)) as OnnxTensor).floatBuffer
+        val size = logits.remaining() / rows
+        return FloatArray(size).also { logits.position(logits.remaining() - size + logits.position()); logits.get(it) }
+    }
+
     /** `past_key_values.0.key` comes back as `present.0.key`; `past.0.key` as `present.0.key` */
     private fun presentOf(layer: String): String = when {
         layer.startsWith("past_key_values") -> layer.replaceFirst("past_key_values", "present")
         else -> layer.replaceFirst("past", "present")
     }
 
-    override fun reset() {
+    private fun forget() {
         previous?.close()
         previous = null
+        kept?.close()
+        kept = null
+    }
+
+    override fun reset() {
+        forget()
         history = LongArray(0)
     }
 
@@ -220,6 +270,11 @@ internal class OrtDecoder(private val name: String, private val session: Managed
     override fun close() {
         reset()
         if (owns) session.cancel()
+    }
+
+    private companion object {
+        /** More gave nothing: 2,109 tokens took 0.32 s by 512, 0.43 by 1,024 and 0.39 in one run */
+        const val GPU_STRIDE = 512
     }
 }
 
@@ -579,11 +634,15 @@ class TextModel internal constructor(
                 if (Thread.currentThread().isInterrupted) throw CancellationException("the answer of $name was stopped")
                 // The prompt is read in parts into the kept keys and values, its last token alone: only that run's
                 // logits are read, one row
-                val step = if (input.size == 1) input else input.copyOfRange(0, minOf(TextModels.promptChunk, input.size - 1))
-                val logits = steps.step(step, seen)
-                seen += step.size
-                input = input.copyOfRange(step.size, input.size)
-                if (input.isNotEmpty()) continue
+                if (input.size > 1) {
+                    val part = input.copyOfRange(0, minOf(steps.stride, input.size - 1))
+                    steps.skim(part, seen)
+                    seen += part.size
+                    input = input.copyOfRange(part.size, input.size)
+                    continue
+                }
+                val logits = steps.step(input, seen)
+                seen += 1
                 tables?.not?.let { logits[it] = Float.NEGATIVE_INFINITY }
                 // A page says the same word as often as it does, and a corrected text as often as the one it is of
                 val next = if (tiles.isEmpty() && rewriter == null) choose(logits, temperature, made) else choose(logits, temperature, emptyList())
@@ -608,8 +667,8 @@ class TextModel internal constructor(
             val i = id.toInt()
             logits[i] = if (logits[i] > 0) logits[i] / REPEAT_PENALTY else logits[i] * REPEAT_PENALTY
         }
-        if (temperature <= 0.0) return logits.indices.maxBy { logits[it] }.toLong()
-        val best = logits.indices.sortedByDescending { logits[it] }.take(TOP_K)
+        val best = best(logits, if (temperature <= 0.0) 1 else TOP_K)
+        if (temperature <= 0.0) return best.first().toLong()
         val weights = best.map { exp((logits[it] - logits[best.first()]) / temperature) }
         var draw = Random.nextDouble(weights.sum())
         best.forEachIndexed { index, id ->
@@ -672,6 +731,23 @@ class TextModel internal constructor(
                 ?.let { runCatching { Json.parseToJsonElement(it.readText()).jsonObject }.getOrNull() } ?: return false
             val made = (config["architectures"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
             return made.any { it.endsWith("ForCausalLM") || it.endsWith("LMHeadModel") } && config["vocab_size"]?.jsonPrimitive?.intOrNull?.toLong() == words
+        }
+
+        /**
+         * The places of the [count] highest of [scores], the highest first and of equals the first. Read once over
+         * with the best so far beside it: sorting a vocabulary for every word took longer than the model did
+         */
+        fun best(scores: FloatArray, count: Int): List<Int> {
+            val places = IntArray(minOf(count, scores.size))
+            var held = 0
+            for (i in scores.indices) {
+                val score = scores[i]
+                if (held == places.size && score <= scores[places[held - 1]]) continue
+                var at = if (held < places.size) held++ else held - 1
+                while (at > 0 && scores[places[at - 1]] < score) { places[at] = places[at - 1]; at-- }
+                places[at] = i
+            }
+            return places.toList()
         }
 
         const val DEFAULT_TOKENS = 256

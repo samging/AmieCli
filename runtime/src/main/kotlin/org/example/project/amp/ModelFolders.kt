@@ -48,7 +48,10 @@ class ModelFolders(val amp: File) {
         SAFETENSORS("safetensors", "Safetensors", setOf("safetensors")),
         PT_WEIGHTS("ptWeights", "PyTorch weights", setOf("pytorch-weights")),
         GGUF("gguf", "GGUF", setOf("gguf")),
-        KERAS("keras", "Keras H5", setOf("keras"));
+        KERAS("keras", "Keras H5", setOf("keras")),
+
+        /** Programs for a Mac's GPU, beside those of [PTD_PTE]. Last: whatever else a model is in goes before it */
+        MLX("mlx", "ExecuTorch for MLX (.pte)", setOf("mlx"));
 
         companion object {
             /** The type of a format word (`onnx`, `torchscript`, `coreml`, `pytorch-weights`, ...); null for one of none */

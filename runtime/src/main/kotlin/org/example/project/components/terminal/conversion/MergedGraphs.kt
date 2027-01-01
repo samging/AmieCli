@@ -210,16 +210,21 @@ object MergedGraphs {
 
     /** Why the record of the merge called [name], or at that path, can't be read, after an edit by hand; null when that isn't it */
     fun problem(name: String): String? {
-        val model = File(name).let { f -> if (f.extension in setOf("onnx", "json")) File(f.absoluteFile.parentFile, f.nameWithoutExtension + ".onnx") else null }
-            ?: folders.typeDir(ModelFolders.ModelType.ONNX).let { File(it, name) }.listFiles { f -> f.extension == "onnx" }?.singleOrNull() ?: return null
-        val record = OnnxMerges.recordOf(model)
-        if (!model.isFile || !record.isFile) return null
+        val record = recordAt(name) ?: return null
         return try {
             (json.parseToJsonElement(record.readText()) as? JsonObject)?.get("models")?.let { parts(it as JsonObject) }
             null
         } catch (e: IllegalArgumentException) {
             "${record.path} can't be read: ${e.message?.lineSequence()?.first()}"
         }
+    }
+
+    /** The record beside the model called [name], or at that path, whether or not it can be read; null when there is none */
+    fun recordAt(name: String): File? {
+        val model = File(name).let { f -> if (f.extension in setOf("onnx", "json")) File(f.absoluteFile.parentFile, f.nameWithoutExtension + ".onnx") else null }
+            ?: folders.typeDir(ModelFolders.ModelType.ONNX).let { File(it, name) }.listFiles { f -> f.extension == "onnx" }?.singleOrNull() ?: return null
+        val record = OnnxMerges.recordOf(model)
+        return record.takeIf { model.isFile && it.isFile }
     }
 
     /** The merge [name] says: one's name, or the path of its .onnx or its .json record; empty when there is none */

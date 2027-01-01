@@ -6,6 +6,10 @@ import org.example.project.components.terminal.window.controller.console.flushLo
 import org.example.project.components.terminal.window.controller.console.headlessConsole
 import org.example.project.components.terminal.window.controller.console.openSessions
 import org.example.project.components.terminal.window.controller.console.terminateAllSessions
+import org.example.project.components.terminal.window.controller.models.KIND_ASYNC
+import org.example.project.components.terminal.window.controller.models.KIND_JOB
+import org.example.project.components.terminal.window.controller.models.KIND_TEMPLATE
+import org.example.project.components.terminal.window.controller.models.SessionInfo
 import org.example.project.components.terminal.window.controller.pluginEngine.JarPackages
 import org.example.project.components.terminal.window.controller.sandbox.SandboxRuns
 import org.example.project.getDirectory
@@ -73,7 +77,8 @@ object HeadlessVektor {
 
     /**
      * Closes the sessions of [what]: a model's name as initModel takes it, which is every session open of that model, on
-     * whatever runtime; a name as the list shows it; a #id, which every kind counts for itself; or a key. How many it found
+     * whatever runtime; a name as the list shows it; a #id, which every kind counts for itself; or a key. How many it found.
+     * A model that is answering stays open and goes on: an IllegalStateException says so, once the idle ones are closed
      */
     fun terminate(what: String): Int {
         val asked = what.trim()
@@ -82,15 +87,36 @@ object HeadlessVektor {
         val found = open.filter { s -> s.key == asked }.ifEmpty {
             open.filter { s -> (id != null && s.id == id) || s.owner.equals(asked, ignoreCase = true) || s.model.equals(asked, ignoreCase = true) }
         }
-        found.forEach { s -> runCatching { s.terminate() } }
-        return found.size
+        return closeIdle(found)
     }
 
-    /** Closes every session and cancels every background template, as Terminate all does; how many were open */
+    /**
+     * Closes every session and cancels every background template, as Terminate all does; how many were open. With a model
+     * that is answering among them, the idle models alone are closed and an IllegalStateException names the others
+     */
     fun terminateAll(): Int {
-        val before = openSessions().size
+        val open = openSessions()
+        if (open.any(::answering)) return closeIdle(open)
         terminateAllSessions()
-        return before
+        return open.size
+    }
+
+    /** What works in the background and is no model: it always runs, and terminate is how it is stopped */
+    private val BACKGROUND = setOf(KIND_TEMPLATE, KIND_JOB, KIND_ASYNC)
+
+    private fun answering(session: SessionInfo) = session.running && session.kind !in BACKGROUND
+
+    private fun closeIdle(found: List<SessionInfo>): Int {
+        val answering = found.filter(::answering)
+        // An answer in the background goes by its model's name: to stop it would end the model's run after all
+        val closing = if (answering.isEmpty()) found else found.filter { !it.running && it.kind !in BACKGROUND }
+        closing.forEach { s -> runCatching { s.terminate() } }
+        check(answering.isEmpty()) {
+            answering.joinToString { "'${it.owner}' (#${it.id})" } + (if (answering.size == 1) " is" else " are") +
+                " answering and can't be terminated now: the run goes on. Terminate again once it has ended" +
+                (if (closing.isEmpty()) "" else "; closed: ${closing.joinToString { "'${it.owner}' (#${it.id})" }}")
+        }
+        return found.size
     }
 
     /**

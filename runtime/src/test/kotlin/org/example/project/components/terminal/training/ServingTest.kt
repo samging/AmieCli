@@ -53,6 +53,9 @@ class ServingTest {
         assertTrue(ModelServer.isListening(name) && ModelServer.anyListening && name in ModelServer.listening)
         // What it was asked is there to label, and the access log holds no text
         assertEquals(3, LabelQueue.served(moduleDir(name)).size)
+        // Its line is written once the answer is sent, so the one who asked may look before it is there
+        val until = System.nanoTime() + 10_000_000_000
+        while (listOf("\t400\t", "\t405\t").any { status -> AccessLog.tail(name).none { status in it } } && System.nanoTime() < until) Thread.sleep(10)
         val log = AccessLog.tail(name)
         assertTrue(log.none { "bright lamp" in it || "hello" in it } && log.any { "\t400\t" in it }, log.joinToString("\n"))
         ModelServer.stop(name)

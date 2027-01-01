@@ -42,7 +42,8 @@ class ShellCommandsTest {
     fun aCommandPastItsTimeIsStoppedWithWhatItStarted() {
         assumeFalse(windows)
         val begun = System.nanoTime()
-        val late = shell("echo begun; sleep 30 & sleep 30; echo never", timeout = 1)
+        // A login shell alone takes over a second to start on a build machine
+        val late = shell("echo begun; sleep 30 & sleep 30; echo never", timeout = 4)
         assertTrue(late.timedOut && !late.ok && (System.nanoTime() - begun) / 1e9 < 10)
         assertEquals("begun", late.out)
         assertTrue("timed out" in late.failure)

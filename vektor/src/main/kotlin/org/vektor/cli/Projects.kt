@@ -73,12 +73,26 @@ object ProjectTemplates {
     }
 }
 
-/** Opens [file] in $VISUAL or $EDITOR and waits; false when there is none or no terminal, so the caller prints the path */
+/** The editor the terminal names, $VISUAL or else $EDITOR, one that is empty as good as unset; nano where neither is. Null when that isn't here either */
+internal fun editorCommand(env: (String) -> String? = System::getenv): String? =
+    listOf("VISUAL", "EDITOR").firstNotNullOfOrNull { env(it)?.takeIf(String::isNotBlank) }
+        ?: "nano".takeIf { nano -> env("PATH").orEmpty().split(File.pathSeparator).any { File(it, nano).canExecute() } }
+
+/** Opens [file] in the terminal's editor ([editorCommand]) and waits; false when there is none or no terminal, so the caller prints the path */
 internal fun openInEditor(file: File): Boolean? {
-    val editor = (System.getenv("VISUAL") ?: System.getenv("EDITOR"))?.takeIf { it.isNotBlank() }
+    val editor = editorCommand()
     if (editor == null || System.console() == null) return false
     val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + file.path)
     return if (code == 0) true else null
+}
+
+/** Opens [paths] in the terminal's editor ([editorCommand]) and waits; false without one or without a terminal. An editor that failed is an [IllegalStateException] */
+internal fun editFiles(paths: List<String>): Boolean {
+    val editor = editorCommand()
+    if (editor == null || System.console() == null && Repl.currentTerminal == null) return false
+    val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + paths)
+    check(code == 0) { "$editor left with $code" }
+    return true
 }
 
 /** `vektor project`: projects as groups of templates */

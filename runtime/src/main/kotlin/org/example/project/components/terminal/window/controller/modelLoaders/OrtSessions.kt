@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.withLock
 
 /**
  * Every ORT session in the app: created and run on background threads, listed by print(), cancelled by cancel()/cancelAll().
@@ -50,21 +51,40 @@ object OrtSessions {
     fun open(name: String, path: String, gpu: Boolean = false): ManagedSession {
         val threads = Engine.current.threads
         if (!gpu) return opened(name, path) { sessionOptions(threads).use { env.createSession(path, it) } }
-        return opened(name, path, gpu = true) {
+        val cut = AtomicBoolean()
+        return opened(name, path, gpu = true, cut = cut) {
             try {
-                sessionOptions(threads).use { options -> onGpu(options); env.createSession(path, options) }
+                OrtBinding.turn.withLock {
+                    withLastScores(name, path, threads)?.also { cut.set(true) } ?: sessionOptions(threads).use { options -> onGpu(options); env.createSession(path, options) }
+                }
             } catch (e: Exception) {
                 throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message}. Without --gpu it runs on the CPU", e)
             }
         }
     }
 
-    // Operators WebGPU doesn't have run on the CPU, which ORT warns of on standard error for every model
+    /** The model opened with the input that asks for the last scores alone; null when it isn't one that can have it */
+    private fun withLastScores(name: String, path: String, threads: Int?): OrtSession? {
+        val file = java.io.File(path).absoluteFile
+        val graph = OnnxLastScores.of(file) ?: return null
+        return runCatching {
+            sessionOptions(threads).use { options ->
+                onGpu(options)
+                // Its weights beside it are found from the file's folder, which a graph in memory doesn't say
+                options.addConfigEntry("session.model_external_initializers_file_folder_path", file.parent)
+                env.createSession(graph, options)
+            }
+        }.onFailure { logInternal("ort: $name is opened as it is, every token's scores with it (${it.message})", LogLevel.INTERNAL) }.getOrNull()
+    }
+
+    // Operators WebGPU doesn't have run on the CPU, which ORT warns of on standard error for every model. Its buffers
+    // are used again as soon as a run gives them back: a fifth faster than the default, a text's keys and values being
+    // one token longer at every run, and no more memory
     private fun onGpu(options: OrtSession.SessionOptions) {
         env
         check(OrtProvider.WEBGPU in OrtEnvironment.getAvailableProviders()) { "this build of ONNX Runtime has no WebGPU" }
         options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR)
-        options.addWebGPU(emptyMap())
+        options.addWebGPU(mapOf("storageBufferCacheMode" to "lazyRelease"))
     }
 
     /** The same from the bytes of a model, whatever [path], which only says where they came from, holds by now */
@@ -99,14 +119,14 @@ object OrtSessions {
     internal fun intraOpThreads(property: String? = System.getProperty("vektor.ort.threads")): Int? =
         property?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-    private fun opened(name: String, path: String, gpu: Boolean = false, create: () -> OrtSession): ManagedSession {
+    private fun opened(name: String, path: String, gpu: Boolean = false, cut: AtomicBoolean = AtomicBoolean(), create: () -> OrtSession): ManagedSession {
         // A big model takes seconds to read from a cold disk with nothing said: shown as a step, with its size
         val bytes = weightBytes(path)
         val (session, grew) = ModelMemory.measuring { if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
         else org.example.project.components.terminal.conversion.TaskProgress.track(
             "loading ${name.substringAfter(':')} (%.1f GB)".format(java.util.Locale.US, bytes / 1e9), listOf("ONNX Runtime reads its weights"),
         ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) } }
-        return ManagedSession(ids.incrementAndGet(), name, path, session, gpu).also {
+        return ManagedSession(ids.incrementAndGet(), name, path, session, gpu, cut.get()).also {
             ModelMemory.remember(it, grew, bytes)
             sessions[it.id] = it
             sessionsOpened.incrementAndGet()
@@ -187,7 +207,7 @@ object OrtSessions {
         .replace(Regex("""javaType=\w+,onnxType=ONNX_TENSOR_ELEMENT_DATA_TYPE_"""), "")
 }
 
-class ManagedSession internal constructor(val id: Int, val name: String, val path: String, private val session: OrtSession, val gpu: Boolean = false) {
+class ManagedSession internal constructor(val id: Int, val name: String, val path: String, private val session: OrtSession, val gpu: Boolean = false, private val cut: Boolean = false) {
     val openedAt: Instant = Instant.now()
     private val active = ConcurrentHashMap.newKeySet<OrtSession.RunOptions>()
     private val runCount = AtomicInteger()
@@ -196,7 +216,15 @@ class ManagedSession internal constructor(val id: Int, val name: String, val pat
     @Volatile private var closed = false
     private val released = AtomicBoolean()
 
-    val running: Int get() = active.size
+    /** The runs going on, or the answers: a text is written in many runs, and between two of them it is still being written */
+    val running: Int get() = maxOf(active.size, answers.get())
+    private val answers = AtomicInteger()
+
+    /** [block] makes one answer, in as many runs as it takes */
+    internal fun <T> answering(block: () -> T): T {
+        answers.incrementAndGet()
+        try { return block() } finally { answers.decrementAndGet() }
+    }
     val isCancelled: Boolean get() = closed
     val runs: Int get() = runCount.get()
     /** Time spent inside the native session over every run, in milliseconds */
@@ -213,11 +241,25 @@ class ManagedSession internal constructor(val id: Int, val name: String, val pat
     val inputNames: Set<String> get() = session.inputNames
     val metadata get() = session.metadata
 
+    /** Whether it can give the scores of the last token alone: [OnnxLastScores.FROM] is an input nobody has to feed */
+    internal val givesLastScores: Boolean get() = cut
+
     /** Runs the model in the background; cancel() terminates it and makes this throw CancellationException */
-    fun run(inputs: Map<String, OnnxTensor>): OrtSession.Result {
+    fun run(inputs: Map<String, OnnxTensor>): OrtSession.Result = running(unused = { it.close() }) { options ->
+        if (gpu) OrtBinding.turn.withLock { session.run(inputs, options) } else session.run(inputs, options)
+    }
+
+    // What runs kept on the GPU is the session's: it goes before it does
+    private val kept = ConcurrentHashMap.newKeySet<OrtBinding.Kept>()
+
+    /** A run whose outputs stay on the GPU until they are closed, or the session is: [OrtBinding.run] */
+    internal fun runKept(inputs: Map<String, OnnxTensor>, past: OrtBinding.Kept?, carried: Map<String, String>, keep: Collection<String>, scores: String?): OrtBinding.Given =
+        running(unused = { it.close() }) { options -> OrtBinding.run(session, options, inputs, past, carried, keep, scores, whenClosed = { kept -= it }).also { kept += it.kept } }
+
+    private fun <T> running(unused: (T) -> Unit, block: (OrtSession.RunOptions) -> T): T {
         if (closed) throw CancellationException("ort: session #$id '$name' was cancelled")
         val current = AtomicReference<OrtSession.RunOptions?>()
-        return OrtSessions.background("run $name", stop = { current.get()?.let(::terminate) }, unused = { it.close() }) {
+        return OrtSessions.background("run $name", stop = { current.get()?.let(::terminate) }, unused = unused) {
             val options = OrtSession.RunOptions()
             current.set(options)
             active += options
@@ -227,7 +269,7 @@ class ManagedSession internal constructor(val id: Int, val name: String, val pat
                 if (closed) throw CancellationException("ort: session #$id '$name' was cancelled")
                 runCount.incrementAndGet()
                 OrtSessions.totalRuns.incrementAndGet()
-                session.run(inputs, options).also {
+                block(options).also {
                     val took = System.nanoTime() - begun
                     runNanos.addAndGet(took)
                     OrtSessions.totalRunNanos.addAndGet(took)
@@ -251,6 +293,7 @@ class ManagedSession internal constructor(val id: Int, val name: String, val pat
 
     private fun release() {
         if (!released.compareAndSet(false, true)) return
+        kept.toList().forEach { left -> runCatching { left.close() } }
         runCatching { session.close() }.onFailure { logInternal("ort: session #$id '$name' could not be closed: ${it.message}", LogLevel.ERROR) }
     }
 

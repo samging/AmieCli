@@ -135,6 +135,7 @@ class MergeChecksTest {
     fun `debugParams that don't fit are answered with what does`() {
         fun problem(params: String) = edited("a", """"debugParams":{"one":$params}""").let { MergeDebug.run(it, "one", files(it)).walk.problem }.orEmpty()
         assertTrue("not 3 values" in problem("[1,2,3]"), problem("[1,2,3]"))
+        assertEquals("debugParams \"one\" of 'a', input takes [any, 4], not 2 values", problem("[1,2]"))
         assertTrue("no input x; it takes input" in problem("""{"x":[1]}"""))
         assertTrue("not all of one length" in problem("[[1,2],[3]]"))
         assertTrue("no list of values" in problem("3"))

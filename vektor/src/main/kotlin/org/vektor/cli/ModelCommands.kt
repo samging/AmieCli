@@ -15,6 +15,7 @@ import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.MergeChecks
 import org.example.project.components.terminal.conversion.MergeDebug
 import org.example.project.components.terminal.conversion.MergeRules
+import org.example.project.components.terminal.conversion.MergeTemplate
 import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.conversion.OnnxMerges
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -280,6 +281,8 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
     override val actions = listOf(
         "group list" to "every group and merged graph",
         "group info <merged>" to "what was merged into it",
+        "group json <merged> [<model>]" to "its record as JSON, with debugParams and checkRules to fill in; of one model with its name",
+        "group json <merged> --edit" to "opens the record in your editor",
         "group check <merged> [--offline] [--allow-finetuned]" to "checks it against the models it was made of, and by the checkRules of its record",
         "group debug --on <merged> [--paramsFrom <set>]" to "runs it model by model on the debugParams of its record",
         "group import <merged.onnx> [--name <name>]" to "adds a graph merged elsewhere",
@@ -290,7 +293,7 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
         "group open <group> [text...]" to "each model's answer, then the vote",
     )
     override val valued = setOf("--env", "--port", "--name", "--on", "--paramsFrom")
-    override val switches = setOf("--no-open", "--offline", "--allow-finetuned")
+    override val switches = setOf("--no-open", "--offline", "--allow-finetuned", "--edit")
 
     /** The one merged graph called [name]; null after saying why not */
     private fun merged(name: String): MergedGraphs.Merged? {
@@ -363,7 +366,7 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
     /** What goes into and out of each model of [m], for the set [asked] of its debugParams, or each of them */
     private fun debug(m: MergedGraphs.Merged, asked: String?): Int {
         val sets = MergeDebug.sets(m)
-        if (sets.isEmpty()) return fail("'${m.name}' has no debugParams; give a model of ${OnnxMerges.recordOf(m.file).shown} some: \"debugParams\": { \"one\": [] }")
+        if (sets.isEmpty()) return fail("'${m.name}' has no debugParams yet. group json ${m.name.quoted()} --edit puts them into its record and opens it: \"debugParams\": { \"one\": [] }")
         if (asked != null && asked !in sets) return fail("'${m.name}' has no debugParams \"$asked\", only ${sets.keys.joinToString { "\"$it\"" }}")
         val sources = MergeChecks.sources(m.parts.map { it.copy(parts = emptyList()) })
         sources.firstOrNull { it.file == null }?.let { return fail("${it.key}: ${it.problem}") }
@@ -384,6 +387,19 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
             run.compared.outputs.forEach { println("    ${if (it.same) "ok    " else "wrong "} ${said(it)}"); if (!it.same) wrong = true }
         }
         return if (wrong) Vektor.EXIT_ERROR else Vektor.EXIT_OK
+    }
+
+    /** The record of the merge [name] in an editor, the keys to fill in put there first; one broken by an edit before opens too */
+    private fun edit(name: String): Int {
+        val record = if (MergedGraphs.at(name).isEmpty()) MergedGraphs.recordAt(name) else merged(name)?.let { OnnxMerges.recordOf(it.file) } ?: return Vektor.EXIT_ERROR
+        if (record == null) return fail("No merged graph '$name'; group list names them")
+        MergeTemplate.fill(record)
+        if (!editFiles(listOf(record.path))) println(record.path)
+        else {
+            MergedGraphs.problem(record.path)?.let { return fail("$it. It is as you left it; group json ${name.quoted()} --edit opens it again") }
+            println("${record.shown} can be read. group debug --on ${name.quoted()} runs its debugParams, group check ${name.quoted()} holds it to its checkRules")
+        }
+        return Vektor.EXIT_OK
     }
 
     /** The merged graph called [name], else one of the models of the group of that name */
@@ -414,6 +430,16 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
                 }
                 "info" -> {
                     info(merged(flags.requireWord(0, "the merged graph's name") ?: return Vektor.EXIT_USAGE) ?: return Vektor.EXIT_ERROR)
+                    Vektor.EXIT_OK
+                }
+                "json" -> {
+                    val name = flags.requireWord(0, "the merged graph's name") ?: return Vektor.EXIT_USAGE
+                    if (flags.has("--edit")) return edit(name)
+                    val m = merged(name) ?: return Vektor.EXIT_ERROR
+                    val json = try { MergeTemplate.of(m, flags.words.getOrNull(1)) } catch (e: IllegalArgumentException) { return fail(e.message ?: "its record can't be read") }
+                    println(json)
+                    // Apart from the JSON, which may go into a file
+                    System.err.println(Style.dim("${OnnxMerges.recordOf(m.file).shown} is where it is; group json ${m.name.quoted()} --edit opens it"))
                     Vektor.EXIT_OK
                 }
                 "check" -> check(merged(flags.requireWord(0, "the merged graph's name") ?: return Vektor.EXIT_USAGE) ?: return Vektor.EXIT_ERROR, flags.has("--offline"), flags.has("--allow-finetuned"))

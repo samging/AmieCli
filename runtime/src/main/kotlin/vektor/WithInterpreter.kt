@@ -26,7 +26,9 @@ import java.util.function.Consumer
  * over its own: `fun main(args: Array<String>) = withInterpreter(*args) { ... }`. Without them the block runs on the
  * CPU, in the default env.
  *
- * - `--gpu`: the ONNX models the block opens run on the GPU. Where there is none, opening one fails and says so
+ * - `--gpu`: what the block opens runs on the GPU: an ONNX model through WebGPU (Metal, Direct3D 12 or Vulkan), and a text
+ *   model of [ScriptLogger.initModelOptimized] on MLX, on a Mac with Apple silicon. Where there is no GPU, opening an ONNX
+ *   model fails and says so; where there is no MLX, the text model runs on the CPU and says why
  * - `--threads N`: how many threads a model gets on the CPU; one per core otherwise
  * - `--env NAME`: the env, with its packages and groups
  * - `--amp DIR`: the AMP folder; one per process, so only before anything else used it
@@ -172,5 +174,5 @@ fun onLog(lines: Consumer<String>?) = VInterp.onLog(lines)
 /** The sessions open in this process, one line each, as `vektor session list` shows them */
 fun sessions(): List<String> = VInterp.sessions()
 
-/** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed */
+/** Closes every session open of the model [what] (`terminate("sst2")`), or the one of a `#id` or a name as [sessions] shows it, or all for `all`; how many closed. A model that is answering goes on and stays open: an IllegalStateException says so */
 fun terminate(what: String): Int = VInterp.terminate(what)

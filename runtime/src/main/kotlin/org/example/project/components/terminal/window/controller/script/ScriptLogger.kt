@@ -326,7 +326,8 @@ interface ScriptLogger : vektor.ByValue {
     }
 
     private fun onExecuTorch(modelName: String, opened: Optimized, call: String = "initModelOptimized"): InteractionModel {
-        cpuOnly(modelName, call)
+        // A text model has said itself where it runs and why
+        if (opened is Optimized.OnExecuTorch) cpuOnly(modelName, call)
         return when (opened) {
             is Optimized.OnExecuTorch -> opened.model
             is Optimized.TextOnExecuTorch -> OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") }
@@ -335,7 +336,7 @@ interface ScriptLogger : vektor.ByValue {
     }
 
     private fun cpuOnly(modelName: String, call: String) {
-        if (Engine.current.gpu) log("$call: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initModel runs an ONNX model on it")
+        if (Engine.current.gpu) log("$call: ${modelName.trim()} runs on the CPU, --gpu or not: on ExecuTorch only text models run on the GPU, those of a Mac with Apple silicon. initModel runs an ONNX model on it")
     }
 
     /**
@@ -462,7 +463,7 @@ interface ScriptLogger : vektor.ByValue {
     val convert: ConvertTargets get() = ConvertTargets
     /** Global ORT sessions: sessions.print(), sessions.cancel("name"), sessions.cancelAll() */
     val sessions: OrtSessions get() = OrtSessions
-    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: terminate("sst2") */
+    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: terminate("sst2"). A model that is answering goes on and stays open: an IllegalStateException says so */
     fun terminate(what: String): Int = org.vektor.api.VInterp.terminate(what)
     /** Internal reader of every open ORT session: inputs, outputs, runs and whether it is busy */
     fun ortSessions(): List<String> = OrtSessions.print()

@@ -355,7 +355,7 @@ object TemplatesCommand : Command("template", "Saved scripts") {
                 val t = findTemplate(flags) ?: return Vektor.EXIT_ERROR
                 val file = ScriptTemplates.file(t.id)
                 if (!file.isFile) return fail("The code of template '${t.name}' is gone from AMP/templates")
-                val editor = (System.getenv("VISUAL") ?: System.getenv("EDITOR"))?.takeIf { it.isNotBlank() }
+                val editor = editorCommand()
                 if (editor == null || System.console() == null) {
                     println(file.shown)
                     return Vektor.EXIT_OK
