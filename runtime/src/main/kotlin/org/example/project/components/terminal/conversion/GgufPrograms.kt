@@ -72,7 +72,7 @@ object GgufPrograms {
         val folders = runCatching { ModelFolders.amp.typesOf(name) }.getOrDefault(emptyList())
         val own = folders.firstOrNull { it.first == ModelFolders.ModelType.GGUF }?.second
             // One brought in as another format keeps that one; only what was made of the GGUF is beside it otherwise
-            ?.takeIf { folders.none { (type, _) -> type !in setOf(ModelFolders.ModelType.GGUF, ModelFolders.ModelType.PT2, ModelFolders.ModelType.PTD_PTE) } }
+            ?.takeIf { folders.none { (type, _) -> type !in setOf(ModelFolders.ModelType.GGUF, ModelFolders.ModelType.PT2, ModelFolders.ModelType.PTD_PTE, ModelFolders.ModelType.MLX) } }
             ?: ImportedModels.expand(name).takeIf { ImportedModels.looksLikePath(name) && it.isDirectory } ?: return null
         val scan = ImportedModels.scanPath(own)
         // A folder with a model initModel runs is that model; weights nothing runs (safetensors) don't hide a GGUF
@@ -361,7 +361,7 @@ object GgufPrograms {
     }
 
     /** What a text model reads beside its program */
-    private fun carry(from: File, to: File) {
+    internal fun carry(from: File, to: File) {
         to.mkdirs()
         // Of a program that read pictures, when this one doesn't
         File(to, PictureRules.FILE).delete()
@@ -370,7 +370,7 @@ object GgufPrograms {
     }
 
     /** A converter's failure as one line: what Python raised, without its trace */
-    private fun plain(message: String): String = message.substringBefore("\nTraceback").substringBefore("\n").replace(Regex("(RuntimeError|ValueError): "), "").replace(Regex("^amieconv\\.llm\\.\\w+ failed: |the unpack failed: "), "").replace("the unpack failed: ", "")
+    internal fun plain(message: String): String = message.substringBefore("\nTraceback").substringBefore("\n").replace(Regex("(RuntimeError|ValueError): "), "").replace(Regex("^amieconv\\.llm\\.\\w+ failed: |the unpack failed: "), "").replace("the unpack failed: ", "")
 
     /** The logits after the last of [ids], read in one run from position 0 */
     internal fun lastLogits(model: Model, ids: LongArray): FloatArray {

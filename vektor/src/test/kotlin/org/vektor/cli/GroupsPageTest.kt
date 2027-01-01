@@ -30,6 +30,8 @@ class GroupsPageTest {
         assertEquals(listOf("onnx", "view", both.path), CommandLine.split((offered["Graph"] as Act.Command).line))
         assertEquals(listOf("onnx", "view", left.path), CommandLine.split((offered["Graph of a"] as Act.Command).line))
         assertTrue("Graph of b" !in offered)
+        assertEquals(Act.Command("group json both"), offered["JSON"])
+        assertEquals(Act.Command("group json both --edit"), offered["Edit JSON"])
     }
 
     @Test
@@ -41,5 +43,14 @@ class GroupsPageTest {
     @Test
     fun `it draws with what was merged`() {
         for (width in listOf(60, 96, 200)) assertTrue(Home(listOf(page)).apply { open("Groups") }.draw(width, 30).plain().any { "both" in it && "merged graph" in it }, "$width")
+    }
+
+    @Test
+    fun `files open in the editor the terminal names, else in nano`() {
+        assertEquals("nvim", editorCommand(mapOf("VISUAL" to "", "EDITOR" to "nvim")::get))
+        assertEquals("code -w", editorCommand(mapOf("VISUAL" to "code -w", "EDITOR" to "nvim")::get))
+        assertEquals(null, editorCommand(mapOf("PATH" to dir.path)::get), "no nano there")
+        File(dir, "nano").apply { writeText("") }.setExecutable(true)
+        assertEquals("nano", editorCommand(mapOf("EDITOR" to " ", "PATH" to dir.path)::get))
     }
 }

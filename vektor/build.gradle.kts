@@ -46,7 +46,7 @@ dependencies {
     libraryRepo(project(path = ":runtime", configuration = "libraryRepoElements"))
     libraryRuntime(project(":runtime"))
     // The engine keeps its own dependencies to itself; these two the interpreter's code calls as well
-    implementation("modelrt:modelrt:0.3.8")
+    implementation("modelrt:modelrt:0.3.9")
     // Line editing and history at the REPL's prompt
     implementation("org.jline:jline:3.27.1")
     // The engine's loggers write through slf4j-simple, at the levels Output.install sets, into the log (NativeOutput)

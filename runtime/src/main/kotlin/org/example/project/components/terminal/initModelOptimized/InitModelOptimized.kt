@@ -7,11 +7,13 @@ import modelrt.runtime.ExecuTorchRuntime
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.ConvertedHome
 import org.example.project.components.terminal.conversion.GgufPrograms
+import org.example.project.components.terminal.conversion.MlxPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
 import org.example.project.components.terminal.conversion.ModelSource
 import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.conversion.OptimOptions
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
@@ -81,7 +83,7 @@ object InitModelOptimized {
      * marked as checked is opened as [reopen] does, without the digest, the plan and the tests; any other is made and marked
      */
     fun open(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null, by: OptimCall = OptimCall.OPTIMIZED): Optimized {
-        val mark = markOf(what, options, from)
+        val mark = markOf(what, options, from, by)
         if (mark != null) native(mark, what, options, say, by)?.let { return it }
         val made = try {
             make(what, options, say, from, by)
@@ -92,7 +94,7 @@ object InitModelOptimized {
         }
         if (mark != null) ModelChecks.optimized(mark, when (made) {
             is Optimized.OnExecuTorch -> made.model.files
-            is Optimized.TextOnExecuTorch -> programOf(what)
+            is Optimized.TextOnExecuTorch -> programOf(what, made.session)
             is Optimized.OnOnnxRuntime -> emptyList()
         }, (made as? Optimized.OnOnnxRuntime)?.reasons?.joinToString("; "))
         return made
@@ -107,7 +109,7 @@ object InitModelOptimized {
      */
     fun reopen(what: String, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}, from: String? = null, by: OptimCall = OptimCall.OPTIMIZED): Optimized? {
         fun refused(why: String): Nothing = throw ModelNotCheckedException(what.trim(), why, by.open, by.init)
-        val mark = markOf(what, options, from) ?: refused("there is no such model")
+        val mark = markOf(what, options, from, by) ?: refused("there is no such model")
         if (!ModelChecks.isChecked(mark)) refused(ModelChecks.whyNot(mark) + " with these options")
         val record = ModelChecks.recordOf(mark)!!
         if (record.program == null) return null
@@ -116,7 +118,7 @@ object InitModelOptimized {
     }
 
     /** What the mark of [what] opened with [options] is kept under; null for what is no model, which [make] refuses in its own words */
-    private fun markOf(what: String, options: OptimOptions, from: String?): ModelChecks.Target? {
+    private fun markOf(what: String, options: OptimOptions, from: String?, by: OptimCall): ModelChecks.Target? {
         val name = what.trim()
         val gguf = if (TextModels.has(name)) null else GgufPrograms.find(name)
         // How a text model is exported is part of it: a program of an older Vektor is made again, by initModelOptimized
@@ -125,7 +127,9 @@ object InitModelOptimized {
             gguf != null -> gguf.file to GgufPrograms.ROUTES
             else -> (ModelChecks.targetOf(name)?.files ?: return null) to ""
         }
-        val asked = listOf(options.inputShape?.contentToString().orEmpty(), options.backend.cliName, options.dtype.cliName, options.sequenceLength, options.dims.toSortedMap(), from?.trim().orEmpty(), how)
+        // On the GPU a text model is another program, checked on its own
+        val gpu = if (Engine.current.gpu && !by.bounded && how.isNotEmpty() && MlxPrograms.whyNot() == null) listOf(MlxPrograms.ROUTE) else emptyList()
+        val asked = listOf(options.inputShape?.contentToString().orEmpty(), options.backend.cliName, options.dtype.cliName, options.sequenceLength, options.dims.toSortedMap(), from?.trim().orEmpty(), how) + gpu
         return ModelChecks.Target(name, ModelChecks.OPTIM + runCatching { files.canonicalPath }.getOrDefault(files.absolutePath) + "|" + asked.joinToString("|"), files)
     }
 
@@ -162,9 +166,9 @@ object InitModelOptimized {
     }
 
     /** The .pte and .ptd files of the text model [what] */
-    private fun programOf(what: String): List<File> {
+    private fun programOf(what: String, session: ModelSession): List<File> {
         val name = if (TextModels.has(what.trim())) what.trim() else GgufPrograms.find(what)!!.name
-        return filesOf(File(ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name), "$name.pte"))
+        return filesOf(TextOptim.programOf(session, name))
     }
 
     private fun make(what: String, options: OptimOptions, say: (String) -> Unit, from: String?, by: OptimCall, force: Boolean = false): Optimized {

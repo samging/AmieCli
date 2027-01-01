@@ -9,6 +9,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.example.project.components.terminal.conversion.MergeTemplate
 import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.conversion.OnnxMerges
 
@@ -47,6 +48,44 @@ class MergedGraphsTest {
         val old = merged("x/old.onnx", "a", "b")
         File(old.parentFile, "old.json").apply { writeText(readText().replace("initModelOptimized", "initModOptim")) }
         assertEquals("executorch", MergedGraphs.read(old)!!.runtime)
+    }
+
+    @Test
+    fun `its record is shown to fill in, one of before the keys were too`() {
+        val chain = merged("x/chain.onnx", "left", "right")
+        val record = File(chain.parentFile, "chain.json")
+        record.writeText("""{"merged":{"file":"chain.onnx","how":"chain","nodes":4,"inputs":["x float[1, 4]"],"initModOptim":"executorch"},"models":{
+            "left":{"file":"/m/left.onnx","debugParams":{"mine":[[1,2]]},"checkRules":{"r":{"sum":1}}},
+            "right":{"file":"/tmp/dummy-merge/right.onnx","sha256":"3047b1c5","bytes":238,"initModOptim":"executorch","order":2,"prefix":"m2_","nodes":{"first":2,"count":2},
+                "inputs":{"features":{"name":null,"type":"float[1, 3]","from":{"model":"left","output":"features"}}},"outputs":{"scores":{"name":"m2_scores","type":"float[1, 2]"}}}}}""")
+        val before = record.readText()
+        val m = MergedGraphs.read(chain)!!
+        assertEquals("""
+            "right": {
+                "file": "/tmp/dummy-merge/right.onnx",
+                "sha256": "3047b1c5",
+                "bytes": 238,
+                "initModelOptimized": "executorch",
+                "order": 2,
+                "prefix": "m2_",
+                "nodes": { "first": 2, "count": 2 },
+                "inputs": {
+                    "features": { "name": null, "type": "float[1, 3]", "from": { "model": "left", "output": "features" } }
+                },
+                "outputs": {
+                    "scores": { "name": "m2_scores", "type": "float[1, 2]" }
+                },
+                "debugParams": { "one": [] },
+                "checkRules": {}
+            }""".trimIndent(), MergeTemplate.of(m, "right"))
+        assertTrue("\"debugParams\": { \"mine\": [[1, 2]] }" in MergeTemplate.of(m, "left"), "what was written stays")
+        assertTrue("left, right" in assertFailsWith<IllegalArgumentException> { MergeTemplate.of(m, "middle") }.message!!)
+        assertEquals(before, record.readText(), "shown, not written")
+        // The whole of it is a record again
+        record.writeText(MergeTemplate.of(m))
+        val again = MergedGraphs.read(chain)!!
+        assertEquals(listOf(setOf("mine"), setOf("one")), again.parts.map { it.debugParams.keys })
+        assertEquals(m.parts.last().inputs to "executorch", again.parts.last().inputs to again.runtime)
     }
 
     @Test

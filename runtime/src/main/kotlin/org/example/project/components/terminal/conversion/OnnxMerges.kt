@@ -118,7 +118,7 @@ object OnnxMerges {
             own += merged.models.getValue(key)
             // What it was merged from itself, when its record is still its own
             earlier(part.file, own["sha256"] as String)?.let { own["models"] = it }
-            own[DEBUG_PARAMS] = mapOf("one" to emptyList<Any>())
+            own[DEBUG_PARAMS] = NO_PARAMS
             own[CHECK_RULES] = emptyMap<String, Any>()
             key to own
         }
@@ -146,6 +146,9 @@ object OnnxMerges {
 
     internal const val DEBUG_PARAMS = "debugParams"
     internal const val CHECK_RULES = "checkRules"
+
+    /** What [DEBUG_PARAMS] is until someone writes into it: one set, all of it made up */
+    internal val NO_PARAMS = JsonObject(mapOf("one" to JsonArray(emptyList())))
 
     private fun earlier(file: File, sha256: String): JsonElement? = runCatching {
         val record = json.parseToJsonElement(recordOf(file).readText()).jsonObject

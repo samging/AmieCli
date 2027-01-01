@@ -126,6 +126,8 @@ object HomePages {
             Choice("Open", Act.Type("val model = initModelOptimized(File(${m.file.path.quoted()}))")),
             Choice("Check", command("group", "check", m.name)),
             Choice("Info", command("group", "info", m.name)),
+            Choice("JSON", command("group", "json", m.name)),
+            Choice("Edit JSON", command("group", "json", m.name, "--edit")),
         ) + listOfNotNull(Choice("Debug", command("group", "debug", "--on", m.name)).takeIf { m.parts.any { it.debugParams.isNotEmpty() } }) + m.parts.filter { it.file.isFile }.take(MOST_PARTS).map { Choice("Graph of ${it.key}", command("onnx", "view", it.file.path)) } + back,
     )
 
