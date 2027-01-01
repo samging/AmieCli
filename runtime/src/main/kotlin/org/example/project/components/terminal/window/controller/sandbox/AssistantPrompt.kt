@@ -127,7 +127,7 @@ internal object AssistantPrompt {
 
     /** What a script reaches for most: a line of their own before the rest when the whole API doesn't fit */
     private val everyday = setOf(
-        "log", "info", "error", "data", "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "convertModel", "sessionMod", "readFile", "sourceFile", "modelBuilder", "hasModel", "input", "output",
+        "log", "info", "error", "data", "initModel", "openModel", "initModelForce", "initModelOptimized", "openModelOptimized", "initModelOptimizedForce", "initModelBounded", "openModelBounded", "initModelBoundedForce", "convertModel", "sessionMod", "readFile", "sourceFile", "modelBuilder", "hasModel", "input", "output",
         "shell", "environment", "dependency", "implementation", "template", "coroutineTemplate", "group", "ortClosable", "serve",
     )
 

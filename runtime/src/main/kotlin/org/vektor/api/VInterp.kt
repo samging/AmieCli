@@ -21,7 +21,7 @@ import java.util.function.Consumer
 
 /**
  * A block of a program that asks vektor, for Java: it is given the interpreter's whole API, the [ScriptLogger] a
- * main.kts calls (initModel, initModelOptimized, sessionMod, group, importFromHuggingFace, ortClosable, modelBuilder, serve, ...)
+ * main.kts calls (initModel, initModelOptimized, initModelBounded, sessionMod, group, importFromHuggingFace, ortClosable, modelBuilder, serve, ...)
  */
 fun interface VektorBlock<T> {
     @Throws(Exception::class)
@@ -44,15 +44,16 @@ fun interface VektorBlock<T> {
  * `vektor session terminate <pid>#<id>` closes one in it.
  *
  * ```java
- * import vektor.InteractionModel;
- * import vektor.vektor;
+ * import static vektor.vektor.*;
  *
- * vektor.useAmp(new File("/path/to/AMP"));       // optional, before anything else: the app's AMP folder otherwise
- * String name = vektor.importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
- * try (InteractionModel m = vektor.initModel(name)) {
+ * import vektor.InteractionModel;
+ *
+ * useAmp(new File("/path/to/AMP"));       // optional, before anything else: the app's AMP folder otherwise
+ * String name = importFromHuggingFace("Xenova/distilbert-base-uncased-finetuned-sst-2-english", "sst2");
+ * try (InteractionModel m = initModel(name)) {
  *     System.out.println(m.predict("I love it"));   // POSITIVE
  * }
- * String label = withInterpreter(vektor -> vektor.initModel("sst2").predict("I love it"));  // import static vektor.vektor.withInterpreter
+ * String label = withInterpreter(api -> initModel("sst2").predict("I love it"));
  * ```
  */
 object VInterp {
@@ -138,6 +139,30 @@ object VInterp {
     /** The same for a model file or folder */
     @JvmStatic
     fun initModelOptimized(model: File): InteractionModel = script.initModelOptimized(model)
+
+    /** [initModelOptimized] with the program's weights mapped from a file, not in memory; refused when they can't be. A script's initModelBounded */
+    @JvmStatic
+    fun initModelBounded(name: String): InteractionModel = script.initModelBounded(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initModelBounded(model: File): InteractionModel = script.initModelBounded(model)
+
+    /** What [initModelBounded] or [initModelOptimized] made of the model, opened bounded without the tests; refused when it isn't marked as checked */
+    @JvmStatic
+    fun openModelBounded(name: String): InteractionModel = script.openModelBounded(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun openModelBounded(model: File): InteractionModel = script.openModelBounded(model)
+
+    /** [initModelBounded] with no check at all. A script's initModelBoundedForce */
+    @JvmStatic
+    fun initModelBoundedForce(name: String): InteractionModel = script.initModelBoundedForce(name)
+
+    /** The same for a model file or folder */
+    @JvmStatic
+    fun initModelBoundedForce(model: File): InteractionModel = script.initModelBoundedForce(model)
 
     /** What [initModelOptimized] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
     @JvmStatic

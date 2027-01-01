@@ -8,6 +8,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.En
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtSessions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -80,6 +81,34 @@ class WithInterpreterTest {
         for (wrong in listOf("--env=ml", "--name=job", "--cuda")) {
             assertTrue(wrong, runCatching { vektor.initModel("wi-open", wrong) }.exceptionOrNull() is IllegalArgumentException)
         }
+    }
+
+    /** The three bounded calls, imported and in a block. The small program needs ExecuTorch and no converters */
+    @Test
+    fun aProgramIsOpenedBounded() {
+        assumeTrue(modelrt.runtime.ExecuTorchRuntime.canBound && org.example.project.components.terminal.conversion.ModelConversions.runtimeMissing(org.example.project.components.terminal.conversion.ModelFile.PTE) == null)
+        val pte = File(VInterp.amp(), "models/ptdPte/wi-bounded/wi-bounded.pte").apply { parentFile.mkdirs(); writeBytes(WithInterpreterTest::class.java.getResource("/packs.pte")!!.readBytes()) }
+        fun InteractionModel.bounded() = use { (it as org.example.project.components.terminal.conversion.NativeModel).bounded && it.run(FloatArray(10)).isNotEmpty() }
+        // One after the other: a program is open once, and closed for everyone who has it
+        val calls = listOf<() -> InteractionModel>({ initModelBounded(pte) }, { initModelBounded("wi-bounded", "--threads", "2") }, { openModelBounded(pte) }, { openModelBounded("wi-bounded") },
+            { initModelBoundedForce(pte) }, { initModelBoundedForce("wi-bounded") })
+        calls.forEachIndexed { i, open -> assertTrue("call $i", open().bounded()) }
+        withInterpreter { assertTrue(initModelBounded(pte).bounded() && openModelBounded("wi-bounded").bounded() && initModelBoundedForce(pte).bounded()) }
+        assertFalse(initModelOptimized(pte).use { (it as org.example.project.components.terminal.conversion.NativeModel).bounded })
+    }
+
+    @Test
+    fun threadsReachExecuTorch() {
+        assumeTrue(modelrt.runtime.ExecuTorchRuntime.canBound && org.example.project.components.terminal.conversion.ModelConversions.runtimeMissing(org.example.project.components.terminal.conversion.ModelFile.PTE) == null)
+        val pte = File(VInterp.amp(), "models/ptdPte/wi-threads/wi-threads.pte").apply { parentFile.mkdirs(); writeBytes(WithInterpreterTest::class.java.getResource("/packs.pte")!!.readBytes()) }
+        fun InteractionModel.threads() = use { it.run(FloatArray(10)); (it.getStatus() as Map<*, *>)["threads"] }
+        val own = initModelOptimized(pte).threads()
+        assertEquals(1, initModelOptimized(pte, "--threads", "1").threads())
+        assertEquals(1, initModelBounded(pte, "--threads=1").threads())
+        assertEquals(1, withInterpreter("--threads", "1") { initModelOptimized(pte).threads() })
+        // One open already stays as it is, and the choice of one call is not the next one's
+        initModelOptimized(pte, "--threads", "1").use { open -> assertSame(open, initModelOptimized(pte)); assertEquals(1, (open.getStatus() as Map<*, *>)["threads"]) }
+        assertEquals(own, initModelOptimized(pte).threads())
     }
 
     @Test

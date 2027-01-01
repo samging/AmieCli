@@ -65,8 +65,8 @@ internal object PicturePrograms {
     data class Made(val read: modelrt.GgufSource, val files: List<java.nio.file.Path>, val check: modelrt.verify.Verification)
 
     /** Such a program as a text model's [PictureReader]: the KV cache is its own */
-    class Reader(files: ProgramFiles, override val rules: PictureRules) : PictureReader {
-        private val model: Model = ModelConversions.runners.loadPte(files.pte.toPath(), files.data.map { it.toPath() })
+    class Reader(files: ProgramFiles, override val rules: PictureRules, bounded: Boolean = false) : PictureReader {
+        private val model: Model = files.open(bounded)
         private val count = AtomicInteger()
         private var seen: List<FloatArray> = emptyList()
         private var next = 0

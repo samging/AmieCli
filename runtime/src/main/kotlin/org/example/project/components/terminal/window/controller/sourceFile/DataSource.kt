@@ -12,7 +12,7 @@ import java.io.File
 data class DataStructure(val textColumn: String, val labelColumn: String)
 
 /**
- * A labeled data file: val train = vektor.readFile(File("train.csv")); vektor.relate(train, File("test.csv")).
+ * A labeled data file: val train = readFile(File("train.csv")); relate(train, File("test.csv")).
  * The related test file is what modelBuilder validates on instead of splitting the training data.
  * Relations are kept in AMP/relations.json, so reading train.csv again brings its test file back.
  */

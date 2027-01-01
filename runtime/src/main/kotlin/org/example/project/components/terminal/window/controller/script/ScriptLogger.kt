@@ -4,6 +4,7 @@ import org.example.project.components.terminal.window.controller.modelLoaders.En
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
 import org.example.project.components.terminal.initModelOptimized.InitModelOptimized
+import org.example.project.components.terminal.initModelOptimized.OptimCall
 import org.example.project.components.terminal.initModelOptimized.Optimized
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.OptimOptions
@@ -256,6 +257,67 @@ interface ScriptLogger : vektor.ByValue {
         from: String? = null,
     ): InteractionModel = optimForced(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
+    /**
+     * The model on ExecuTorch as initModelOptimized opens it, with its memory bounded: what ExecuTorch packs of its weights is in
+     * a file and mapped from it, not in memory, so the system drops it when it needs the memory and reads it again. It answers
+     * the same. The first open writes the file, hidden beside the program in AMP/models/ptdPte/<name> and about as big as it,
+     * and later ones use it, in any process. Converted, checked and marked with initModelOptimized: what either did, the other
+     * takes. It never opens a model whose weights are in memory: one that runs on ONNX Runtime only, or has no room on the disk
+     * for the file, is refused with the reason. Converting a model the first time takes the memory it takes
+     */
+    fun initModelBounded(
+        modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedOpen(ModelChecks.nameOnly(modelName, "initModelBounded"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** The model file or folder [model], opened as the other initModelBounded opens a name: initModelBounded(File("gemma.gguf")) */
+    fun initModelBounded(
+        model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedOpen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+
+    private fun boundedOpen(modelName: String, options: OptimOptions, from: String?): InteractionModel =
+        bounded(modelName, InitModelOptimized.open(modelName, options, say = { log(it) }, from = from, by = OptimCall.BOUNDED))
+
+    /**
+     * What initModelBounded or initModelOptimized made of [modelName] with the same options, opened bounded without its tests, as
+     * openModelOptimized opens it. Refused (ModelNotCheckedException) without the mark, or when the model or its program has changed
+     */
+    fun openModelBounded(
+        modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedReopen(ModelChecks.nameOnly(modelName, "openModelBounded"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** The model file or folder [model], opened as the other openModelBounded opens a name */
+    fun openModelBounded(
+        model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedReopen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+
+    private fun boundedReopen(modelName: String, options: OptimOptions, from: String?): InteractionModel =
+        InitModelOptimized.reopen(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "openModelBounded:")) }, from = from, by = OptimCall.BOUNDED)
+            ?.let { bounded(modelName, it, "openModelBounded") } ?: throw notBounded(modelName, "openModelBounded", emptyList())
+
+    /** initModelBounded with no check at all, as initModelOptimizedForce is initModelOptimized with none: it asks nothing and marks nothing */
+    fun initModelBoundedForce(
+        modelName: String, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedForced(ModelChecks.nameOnly(modelName, "initModelBoundedForce"), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+    /** The model file or folder [model], opened as the other initModelBoundedForce opens a name */
+    fun initModelBoundedForce(
+        model: File, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
+        from: String? = null,
+    ): InteractionModel = boundedForced(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
+
+    private fun boundedForced(modelName: String, options: OptimOptions, from: String?): InteractionModel =
+        bounded(modelName, InitModelOptimized.force(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "initModelBoundedForce:")) }, from = from, by = OptimCall.BOUNDED), "initModelBoundedForce")
+
+    /** [opened], which is on ExecuTorch: anything else would have its weights in memory */
+    private fun bounded(modelName: String, opened: Optimized, call: String = "initModelBounded"): InteractionModel =
+        if (opened is Optimized.OnOnnxRuntime) throw notBounded(modelName, call, opened.reasons) else onExecuTorch(modelName, opened, call)
+
+    private fun notBounded(modelName: String, call: String, reasons: List<String>) = IllegalStateException(
+        "$call(\"$modelName\"): it can't be bounded, for it runs on ONNX Runtime, which keeps its weights in memory" +
+            (if (reasons.isEmpty()) "" else ": " + reasons.joinToString("; ")) + ". initModel opens it there")
+
     private fun optimForced(modelName: String, options: OptimOptions, from: String?): InteractionModel = InitModelOptimized.force(modelName, options, say = { log(it.replaceFirst("initModelOptimized:", "initModelOptimizedForce:")) }, from = from).let { opened ->
         if (opened !is Optimized.OnOnnxRuntime) onExecuTorch(modelName, opened) else {
             log("initModelOptimizedForce: ${opened.source.name} runs on ONNX Runtime, not ExecuTorch: ${opened.reasons.joinToString("; ")}")
@@ -263,8 +325,8 @@ interface ScriptLogger : vektor.ByValue {
         }
     }
 
-    private fun onExecuTorch(modelName: String, opened: Optimized): InteractionModel {
-        cpuOnly(modelName)
+    private fun onExecuTorch(modelName: String, opened: Optimized, call: String = "initModelOptimized"): InteractionModel {
+        cpuOnly(modelName, call)
         return when (opened) {
             is Optimized.OnExecuTorch -> opened.model
             is Optimized.TextOnExecuTorch -> OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") }
@@ -272,12 +334,12 @@ interface ScriptLogger : vektor.ByValue {
         }
     }
 
-    private fun cpuOnly(modelName: String) {
-        if (Engine.current.gpu) log("initModelOptimized: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initModel runs an ONNX model on it")
+    private fun cpuOnly(modelName: String, call: String) {
+        if (Engine.current.gpu) log("$call: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initModel runs an ONNX model on it")
     }
 
     /**
-     * [what] (an imported model by its name, or a File: ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand [to] vektor.convert.PT2 (an
+     * [what] (an imported model by its name, or a File: ONNX, a .pt2, a TorchScript .pt or a GGUF) converted by hand [to] convert.PT2 (an
      * ExportedProgram), PTE (ExecuTorch, with its weights in a .ptd beside it), MLPACKAGE (CoreML) or AOTI (an
      * AOTInductor package), with AmieConversion. Written to [output], a file or a folder, else kept in AMP/models/<type>/<name> (ptdPte, pt2, mlpackage, aoti), converted only when its source really changed; checked before it is
      * returned (it runs and must answer as its source does). initModelOptimized converts on its own: this is for the files
@@ -285,7 +347,7 @@ interface ScriptLogger : vektor.ByValue {
     fun convertModel(
         what: String, to: vektor.convert, output: File? = null, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
     ): ConvertedModel = ModelConversions.convert(ModelChecks.nameOnly(what, "convertModel"), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertModel: $it") }
-    /** The model file [what] converted as the other convertModel converts a name: convertModel(File("ok.onnx"), vektor.convert.PTE, output = File("out")) */
+    /** The model file [what] converted as the other convertModel converts a name: convertModel(File("ok.onnx"), convert.PTE, output = File("out")) */
     fun convertModel(
         what: File, to: vektor.convert, output: File? = null, inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128,
     ): ConvertedModel = ModelConversions.convert(pathOf(what), to, output, OptimOptions.of(inputShape, backend, dtype, sequenceLength)) { log("convertModel: $it") }
@@ -396,11 +458,11 @@ interface ScriptLogger : vektor.ByValue {
     fun importModel(file: File): InteractionModel? = runCatching { ImportedModels.held(ImportedModels.open(path = ImportedModels.expand(file.path))) }
         .onFailure { log("importModel: ${it.message ?: it.cause?.message ?: it.javaClass.simpleName}", LogLevel.ERROR) }
         .getOrNull()
-    /** What convertModel converts to, for a script, where `vektor` is this API and not the package: vektor.convert.PTE */
+    /** What convertModel converts to, for a script, where `vektor` is this API and not the package: convert.PTE */
     val convert: ConvertTargets get() = ConvertTargets
     /** Global ORT sessions: sessions.print(), sessions.cancel("name"), sessions.cancelAll() */
     val sessions: OrtSessions get() = OrtSessions
-    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: vektor.terminate("sst2") */
+    /** Closes every session open of the model [what], or the one of a `#id` or a name, or all for `all`; how many closed: terminate("sst2") */
     fun terminate(what: String): Int = org.vektor.api.VInterp.terminate(what)
     /** Internal reader of every open ORT session: inputs, outputs, runs and whether it is busy */
     fun ortSessions(): List<String> = OrtSessions.print()
@@ -564,11 +626,11 @@ interface ScriptLogger : vektor.ByValue {
      * Rows of the file keyed by row index (header excluded) with their count; a named column keeps only that cell per row
      */
     fun sourceFile(file: File, column: String = ""): Pair<Int, Map<Int, List<String>>> = readSourceFile(file.path, column)
-    /** Labeled data file with its text/label columns inferred: val train = vektor.readFile(File("train.csv")) */
+    /** Labeled data file with its text/label columns inferred: val train = readFile(File("train.csv")) */
     fun readFile(file: File): DataSource? = DataSource.read(file.path)
     /** Logs the file as pandas' df.info() lays it out: `logInfo(readFile(File("x.csv")))`, the same as `log(source("x.csv"))` */
     fun logInfo(source: DataSource?) = log(source.info(), if (source == null) LogLevel.ERROR else LogLevel.INFO)
-    /** Gives the model a test file to validate on after training on train: vektor.relate(train, File("test.csv")) */
+    /** Gives the model a test file to validate on after training on train: relate(train, File("test.csv")) */
     fun relate(train: DataSource?, test: File): DataSource? = train?.relate(test)
         ?: null.also { logInternal("relate: no training source to relate $test to", LogLevel.ERROR) }
     fun modelBuilder(modelName: String, data: DataSource?): ModelCreationalInterface = modelBuilder(modelName, BuildOptions()) { data ?: emptyList<String>() }

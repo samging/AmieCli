@@ -49,7 +49,7 @@ publishing {
 // The library as a Maven repository: vektor-runtime with its POM, and modelrt, which no public repository has. Its other
 // dependencies are Maven Central's, so a program's build settles their versions with its own
 // install.sh reads the version off this line
-val modelrt = "modelrt:modelrt:0.3.7"
+val modelrt = "modelrt:modelrt:0.3.8"
 val modelrtFiles = configurations.detachedConfiguration(dependencies.create(modelrt)).apply { isTransitive = false }
 val clearLibraryRepo = tasks.register<Delete>("clearLibraryRepo") { delete(layout.buildDirectory.dir("library-repo")) }
 tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(clearLibraryRepo) }

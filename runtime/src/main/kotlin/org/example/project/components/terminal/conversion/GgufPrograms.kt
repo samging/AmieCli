@@ -253,7 +253,7 @@ object GgufPrograms {
                     val llm = ModelConversions.pipeline.languageModels
                     step(0)
                     val read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
-                    require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: vektor.convert.PTE makes them, there is no .pt2 of it" }
+                    require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: convert.PTE makes them, there is no .pt2 of it" }
                     step(1)
                     val tokens = ProgramLength.of(gguf.name, asked, ProgramLength.configIn(File(work, "source")))
                     val seconds = llm.exportProgram(read.source, File(work, out.name).toPath(), tokens, bitsOf(read.parameters))
@@ -266,7 +266,7 @@ object GgufPrograms {
             } finally {
                 work.deleteTree()
             }
-            say("${gguf.name}: wrote ${out.path}; an ExportedProgram runs on no runtime here, convertModel(\"${gguf.name}\", vektor.convert.PTE) makes the program that does")
+            say("${gguf.name}: wrote ${out.path}; an ExportedProgram runs on no runtime here, convertModel(\"${gguf.name}\", convert.PTE) makes the program that does")
             ConvertedModel(out, target, listOf(out), listOf("wrote ${out.name}"))
         }
     }
@@ -291,10 +291,10 @@ object GgufPrograms {
                 val llm = ModelConversions.pipeline.languageModels
                 step(0)
                 val read = llm.unpack(gguf.file.toPath(), File(work, "source").toPath())
-                require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: only vektor.convert.PTE holds both" }
+                require(read.architecture !in PairPrograms.ARCHITECTURES) { "convertModel: ${gguf.name} is a ${read.architecture}, of two programs in one: only convert.PTE holds both" }
                 require(read.parameters <= EIGHT_BITS_UP_TO) {
-                    "convertModel: ${gguf.name} has ${read.parameters / 1_000_000}M parameters; ${target.label} would hold them in float, which is made for up to ${EIGHT_BITS_UP_TO / 1_000_000}M. vektor.convert.PTE keeps them in 4 bits" }
-                if (PicturePrograms.projectorOf(gguf.file) != null) say("${gguf.name}: as ${target.label} it is a text model, without its pictures; vektor.convert.PTE has them")
+                    "convertModel: ${gguf.name} has ${read.parameters / 1_000_000}M parameters; ${target.label} would hold them in float, which is made for up to ${EIGHT_BITS_UP_TO / 1_000_000}M. convert.PTE keeps them in 4 bits" }
+                if (PicturePrograms.projectorOf(gguf.file) != null) say("${gguf.name}: as ${target.label} it is a text model, without its pictures; convert.PTE has them")
                 ProgramLength.of(gguf.name, tokens, ProgramLength.configIn(File(work, "source")))
                 step(1)
                 val pt2 = File(work, "plain.pt2")

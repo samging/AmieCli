@@ -2,7 +2,7 @@ package org.example.project.components.terminal.window.controller.modelLoaders
 
 /**
  * What ONNX models run on: the CPU, or the [gpu] through ONNX Runtime's WebGPU (Metal on a Mac, Vulkan on Linux,
- * Direct3D on Windows), and how many [threads] a model gets on the CPU, null for one per core. It is chosen for a block
+ * Direct3D on Windows), and how many [threads] a model gets on the CPU, null for one per core (ExecuTorch: for the fast cores). It is chosen for a block
  * (`withInterpreter("--gpu") { }`) or for the whole process (`vektor --gpu`), and counts for the models opened there: one
  * open already stays where it is.
  *

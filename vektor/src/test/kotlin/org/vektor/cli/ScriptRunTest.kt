@@ -93,6 +93,14 @@ class ScriptRunTest {
     }
 
     @Test
+    fun `a script opens a model bounded by its name or its file`() {
+        val calls = listOf("initModelBounded", "openModelBounded", "initModelBoundedForce")
+        val script = calls.joinToString("\n") { """for (open in listOf({ $it("no-such") }, { $it(File("no/such.pte")) })) log("$it " + runCatching { open() }.exceptionOrNull()!!.message)""" }
+        assertEquals(Vektor.EXIT_OK, captured { ScriptRun.runCode(script, env = null, name = "-c") }, err.toString())
+        calls.forEach { call -> assertEquals(2, out.toString().lines().count { it.startsWith("$call ") }, "$out") }
+    }
+
+    @Test
     fun `what an ort block gives is taken by delegation`() {
         val script = """
             val label by ortClosable("one") { "a label" }

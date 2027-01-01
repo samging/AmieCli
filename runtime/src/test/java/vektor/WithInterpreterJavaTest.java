@@ -15,6 +15,9 @@ import static org.junit.Assert.assertTrue;
 import static vektor.Tensors.floats;
 import static vektor.Tensors.getShape;
 import static vektor.Tensors.tensorOf;
+import static vektor.vektor.initModelBounded;
+import static vektor.vektor.initModelBoundedForce;
+import static vektor.vektor.openModelBounded;
 import static vektor.vektor.withInterpreter;
 
 /** withInterpreter as a Java program calls it: the block first, the interpreter's options after it */
@@ -36,6 +39,18 @@ public class WithInterpreterJavaTest {
             assertFalse(vektor.sessions().isEmpty());
         }
         assertEquals(VInterp.amp(), vektor.amp());
+    }
+
+    @Test
+    public void theBoundedCallsAreStaticMethodsToo() {
+        for (org.junit.function.ThrowingRunnable call : List.<org.junit.function.ThrowingRunnable>of(
+                () -> initModelBounded("wi-java-nothing"), () -> initModelBoundedForce("wi-java-nothing"),
+                () -> initModelBounded(new java.io.File("nothing/there.pte")), () -> initModelBoundedForce(new java.io.File("nothing/there.pte")))) {
+            org.junit.Assert.assertThrows(IllegalArgumentException.class, call);
+        }
+        for (org.junit.function.ThrowingRunnable call : List.<org.junit.function.ThrowingRunnable>of(() -> openModelBounded("wi-java-nothing"), () -> openModelBounded(new java.io.File("nothing/there.pte")))) {
+            org.junit.Assert.assertThrows(org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException.class, call);
+        }
     }
 
     @Test

@@ -160,21 +160,22 @@ object ModelConversions {
     /**
      * [file] opened as initModel opens a model: on its runtime, as a [NativeModel] named [name] with the labels of
      * [homes]' config.json, listed as open until it is closed. The model already open on the same files is returned
-     * instead of a second one ([NativeSessions.acquire]); [NativeModel.handedOut] tells the two apart
+     * instead of a second one ([NativeSessions.acquire]); [NativeModel.handedOut] tells the two apart. [bounded]: a .pte with
+     * its weights mapped from a file ([BoundedPrograms]), another session than the one that has them in memory
      */
-    fun open(name: String, file: File, homes: List<File>, files: List<File> = listOf(file), source: ModelSource? = null, options: OptimOptions? = null): NativeModel =
-        NativeSessions.acquire(files) { load(name, file, homes, files, source, options) }
+    fun open(name: String, file: File, homes: List<File>, files: List<File> = listOf(file), source: ModelSource? = null, options: OptimOptions? = null, bounded: Boolean = false): NativeModel =
+        NativeSessions.acquire(files, bounded) { load(name, file, homes, files, source, options, bounded) }
 
-    private fun load(name: String, file: File, homes: List<File>, files: List<File>, source: ModelSource?, options: OptimOptions?): NativeModel {
+    private fun load(name: String, file: File, homes: List<File>, files: List<File>, source: ModelSource?, options: OptimOptions?, bounded: Boolean): NativeModel {
         val (native, grew) = try {
             // A .pte with the .ptd files it was given; anything else on the runtime of its format
-            ModelMemory.measuring { if (files.first().extension.equals("pte", true)) runners.loadPte(files.first().toPath(), ptdOf(files)) else load(file) }
+            ModelMemory.measuring { if (files.first().extension.equals("pte", true)) ProgramFiles(files.first(), ptdOf(files).map(Path::toFile)).open(bounded) else load(file) }
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
             throw IllegalStateException("$name: ${file.name} could not be loaded: ${e.message}", e)
         }
-        return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes).also {
+        return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes, bounded).also {
             // An .mlpackage is a folder
             ModelMemory.remember(it, grew, files.sumOf { f -> f.treeFiles().sumOf(File::length) })
         }
@@ -409,6 +410,7 @@ object ModelConversions {
         val dir = model.absoluteFile.parentFile
         files.forEach { it.deleteTree() }
         ConvertedHome.recordFile(model).delete()
+        BoundedPrograms.forgetOld(model)
         val left = dir.listFiles().orEmpty().filter { !it.name.startsWith(".") }
         if (left.all { it.isFile && it.name in SIDE_FILES }) dir.deleteTree()
         ModelFolders.amp.logChange("removed  ${shown(model)}: $why")
@@ -456,7 +458,7 @@ object ModelConversions {
     fun convert(what: String, to: vektor.convert, output: File? = null, options: OptimOptions = OptimOptions(), say: (String) -> Unit = {}): ConvertedModel {
         val target = to.file
         GgufPrograms.find(what)?.let { gguf ->
-            require(options.copy(sequenceLength = OptimOptions().sequenceLength) == OptimOptions()) { "convertModel(\"$what\", vektor.convert.$to): a GGUF takes no inputShape, backend or dtype" }
+            require(options.copy(sequenceLength = OptimOptions().sequenceLength) == OptimOptions()) { "convertModel(\"$what\", convert.$to): a GGUF takes no inputShape, backend or dtype" }
             // Its own default is another model's 128 tokens, which nobody means for a text model
             val tokens = options.sequenceLength.toInt().takeIf { it != OptimOptions().sequenceLength.toInt() }
             return GgufPrograms.convert(gguf, target, output, tokens, say)
@@ -467,7 +469,7 @@ object ModelConversions {
         val out = outputFile(source, target, output, options)
         // Refused before anything converts: what the digest rules out, and what can't run here (it can't be checked)
         val route = plan(source, options).route(target.target!!)
-        if (route is Route.Closed) throw IllegalStateException("convertModel(\"$what\", vektor.convert.$to): ${source.name} can't become ${target.label}: ${route.reasons.joinToString("; ")}")
+        if (route is Route.Closed) throw IllegalStateException("convertModel(\"$what\", convert.$to): ${source.name} can't become ${target.label}: ${route.reasons.joinToString("; ")}")
         val kept = kept(source, target, options, out.absoluteFile.parentFile, say, out.name)
         val files = kept.files
         val checks = ArrayList<String>()
@@ -482,7 +484,7 @@ object ModelConversions {
             }
             if (reason != null) {
                 discard(files, "it failed its check, $reason")
-                throw IllegalStateException("convertModel(\"$what\", vektor.convert.$to): the converted model is wrong, $reason; nothing was kept")
+                throw IllegalStateException("convertModel(\"$what\", convert.$to): the converted model is wrong, $reason; nothing was kept")
             }
         } else {
             checks += "an ExportedProgram runs on no runtime here; initModelOptimized(File(\"${out.path}\")) converts it on to a .pte and checks that"

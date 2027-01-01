@@ -40,25 +40,25 @@ import java.util.function.Consumer
 fun <T> withInterpreter(vararg arguments: String, block: ScriptLogger.() -> T): T =
     VInterp.within(InterpreterArguments.parse(arguments.asList())) { it.block() }
 
-/** The same for Java, the options after the block: `withInterpreter(vektor -> vektor.initModel("sst2").predict(text), "--gpu")` */
+/** The same for Java, the options after the block: `withInterpreter(api -> initModel("sst2").predict(text), "--gpu")` */
 @Throws(Exception::class)
 fun <T> withInterpreter(block: VektorBlock<T>, vararg arguments: String): T =
     VInterp.within(InterpreterArguments.parse(arguments.asList())) { block.run(it) }
 
-// The rest of the interpreter for a program that needs no block, called by the library's name: `vektor.initModel("sst2")`, in
-// Kotlin with no import, in Java with `import vektor.vektor`
+// The rest of the interpreter for a program that needs no block, each imported by its name and called bare, `initModel("sst2")`:
+// in Kotlin `import vektor.initModel`, in Java `import static vektor.vektor.initModel`
 
 /**
  * The model [name] names (in AMP/models), opened as a script's initModel opens
  * it: tested the first time and marked as checked in AMP/models/checks.json, and from then on opened as [openModel] does. It
- * stays open until it is closed: `vektor.initModel("sst2").use { println(it.predict("I love it")) }`.
+ * stays open until it is closed: `initModel("sst2").use { println(it.predict("I love it")) }`.
  *
  * [arguments] are the options of [withInterpreter] that say how a model runs: `--gpu`, `--threads N` and `--amp DIR`
  */
 fun initModel(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModel(name) }
 
-/** The same for a model file or folder: `vektor.initModel(File("model.onnx"))` */
+/** The same for a model file or folder: `initModel(File("model.onnx"))` */
 fun initModel(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModel(model) }
 
@@ -69,7 +69,7 @@ fun initModel(model: File, vararg arguments: String): InteractionModel =
 fun openModel(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModel(name) }
 
-/** The same for a model file or folder: `vektor.openModel(File("model.onnx"))` */
+/** The same for a model file or folder: `openModel(File("model.onnx"))` */
 fun openModel(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModel(model) }
 
@@ -77,7 +77,7 @@ fun openModel(model: File, vararg arguments: String): InteractionModel =
 fun initModelOptimized(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(name) }
 
-/** The same for a model file or folder: `vektor.initModelOptimized(File("model.onnx"))` */
+/** The same for a model file or folder: `initModelOptimized(File("model.onnx"))` */
 fun initModelOptimized(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(model) }
 
@@ -85,9 +85,29 @@ fun initModelOptimized(model: File, vararg arguments: String): InteractionModel 
 fun openModelOptimized(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(name) }
 
-/** The same for a model file or folder: `vektor.openModelOptimized(File("model.onnx"))` */
+/** The same for a model file or folder: `openModelOptimized(File("model.onnx"))` */
 fun openModelOptimized(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(model) }
+
+/**
+ * [initModelOptimized] with the program's memory bounded: its weights are mapped from a file beside it, which the system drops
+ * when it needs the memory and reads again. It answers the same. One that can't be bounded, since it runs on ONNX Runtime only or
+ * the disk has no room for the file, is refused with the reason
+ */
+fun initModelBounded(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBounded(name) }
+
+/** The same for a model file or folder: `initModelBounded(File("model.onnx"))` */
+fun initModelBounded(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBounded(model) }
+
+/** What [initModelBounded] or [initModelOptimized] made of the model, opened bounded without the tests; refused when it isn't marked as checked */
+fun openModelBounded(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelBounded(name) }
+
+/** The same for a model file or folder: `openModelBounded(File("model.onnx"))` */
+fun openModelBounded(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelBounded(model) }
 
 /**
  * The model [name] names, opened with no check at all: no test, and no look at the mark, so also one that failed or whose test
@@ -96,7 +116,7 @@ fun openModelOptimized(model: File, vararg arguments: String): InteractionModel 
 fun initModelForce(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelForce(name) }
 
-/** The same for a model file or folder: `vektor.initModelForce(File("model.onnx"))` */
+/** The same for a model file or folder: `initModelForce(File("model.onnx"))` */
 fun initModelForce(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelForce(model) }
 
@@ -104,9 +124,17 @@ fun initModelForce(model: File, vararg arguments: String): InteractionModel =
 fun initModelOptimizedForce(name: String, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(name) }
 
-/** The same for a model file or folder: `vektor.initModelOptimizedForce(File("model.onnx"))` */
+/** The same for a model file or folder: `initModelOptimizedForce(File("model.onnx"))` */
 fun initModelOptimizedForce(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(model) }
+
+/** [initModelBounded] with no check at all: its program is neither compared with its source nor tested */
+fun initModelBoundedForce(name: String, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBoundedForce(name) }
+
+/** The same for a model file or folder: `initModelBoundedForce(File("model.onnx"))` */
+fun initModelBoundedForce(model: File, vararg arguments: String): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBoundedForce(model) }
 
 /**
  * The Hugging Face [repo] (owner/name or its address) imported into AMP/models as [name], the repo's own when blank;
@@ -116,7 +144,7 @@ fun initModelOptimizedForce(model: File, vararg arguments: String): InteractionM
 fun importFromHuggingFace(repo: String, name: String = ""): String = VInterp.importFromHuggingFace(repo, name)
 
 /**
- * The models the JSON file [models] describes, each imported as above, `vektor.importFromHuggingFace(File("models.json"))`; the names to
+ * The models the JSON file [models] describes, each imported as above, `importFromHuggingFace(File("models.json"))`; the names to
  * open them by, in the file's order:
  *
  * ```json
