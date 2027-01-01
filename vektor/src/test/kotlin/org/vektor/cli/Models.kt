@@ -11,17 +11,32 @@ import kotlin.test.assertTrue
 /** What a command printed, and its exit code */
 class Printed(val code: Int, val out: String, val err: String)
 
-/** Runs [block] with its standard output and error kept, [input] for its standard input */
+private val streams = mutableListOf<Triple<InputStream, PrintStream, PrintStream>>()
+
+private fun use(s: Triple<InputStream, PrintStream, PrintStream>) { System.setIn(s.first); System.setOut(s.second); System.setErr(s.third) }
+
+/**
+ * Runs [block] with its standard output and error kept, [input] for its standard input. They are the process's, so of two that
+ * run at once (a server, and the command that stops it) the later one has them, until it ends, whichever ends first
+ */
 fun printed(input: String = "", block: () -> Int): Printed {
     val out = ByteArrayOutputStream()
     val err = ByteArrayOutputStream()
-    val before = Triple<InputStream, PrintStream, PrintStream>(System.`in`, System.out, System.err)
-    System.setIn(input.byteInputStream()); System.setOut(PrintStream(out, true)); System.setErr(PrintStream(err, true))
+    val own = Triple<InputStream, PrintStream, PrintStream>(input.byteInputStream(), PrintStream(out, true), PrintStream(err, true))
+    synchronized(streams) {
+        if (streams.isEmpty()) streams += Triple(System.`in`, System.out, System.err)
+        streams += own
+        use(own)
+    }
     try {
         val code = block()
         return Printed(code, out.toString(), err.toString())
     } finally {
-        System.setIn(before.first); System.setOut(before.second); System.setErr(before.third)
+        synchronized(streams) {
+            streams.remove(own)
+            use(streams.last())
+            if (streams.size == 1) streams.clear()
+        }
     }
 }
 
