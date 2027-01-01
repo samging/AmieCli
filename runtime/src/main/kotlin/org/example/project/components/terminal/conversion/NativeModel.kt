@@ -190,8 +190,7 @@ class NativeModel internal constructor(
         put("files", files.map { it.path })
         source?.let { put("source", it.file.path) }
         options?.let { put("backend", it.backend.cliName); put("dtype", it.dtype.cliName) }
-        if (runtime == "executorch") put("bounded", bounded)
-        (native as? Model)?.let { put("threads", it.threads) }
+        (native as? Model)?.let { putAll(it.details(bounded)) }
         put("trainable", false)
         put("text", takesText)
         put("inputs", inputs.map { "${it.name} ${it.type} ${it.shape}" })

@@ -67,6 +67,7 @@ internal object PicturePrograms {
     /** Such a program as a text model's [PictureReader]: the KV cache is its own */
     class Reader(files: ProgramFiles, override val rules: PictureRules, bounded: Boolean = false) : PictureReader {
         private val model: Model = files.open(bounded)
+        override val details = model.details(bounded)
         private val count = AtomicInteger()
         private var seen: List<FloatArray> = emptyList()
         private var next = 0

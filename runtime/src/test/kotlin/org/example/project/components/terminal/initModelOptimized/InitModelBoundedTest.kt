@@ -9,15 +9,21 @@ import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.ModelFile
 import org.example.project.components.terminal.conversion.NativeModel
 import org.example.project.components.terminal.conversion.NativeSessions
+import org.example.project.components.terminal.conversion.PairPrograms
+import org.example.project.components.terminal.conversion.PicturePrograms
+import org.example.project.components.terminal.conversion.ProgramFiles
 import org.example.project.components.terminal.initModel.ModelFixtures
 import org.example.project.components.terminal.initModel.ModelFixtures.LABELS
 import org.example.project.components.terminal.initModel.ModelFixtures.TEXT
 import org.example.project.components.terminal.window.controller.export.ScriptScan
+import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.example.project.components.terminal.window.controller.modules.OrtScopes
+import org.example.project.components.terminal.window.controller.runtime.Decoder
 import org.example.project.components.terminal.window.controller.runtime.ModelSessions
+import org.example.project.components.terminal.window.controller.runtime.PictureRules
 import org.example.project.components.terminal.window.controller.script.SandboxApi
 import org.junit.Assume.assumeTrue
 import vektor.InteractionModel
@@ -386,6 +392,19 @@ class InitModelBoundedTest {
         }
     }
 
+    /** What writes text says how it runs as every other program does; getStatus() of a text model takes it from here */
+    @Test
+    fun aTextProgramSaysItsThreadsAndWhetherItIsBounded() {
+        val files = ProgramFiles(program("bounded-details"), emptyList())
+        val rules = PictureRules(side = 32, longest = 64, tokens = 4, image = 9, mean = List(3) { 0.5 }, std = List(3) { 0.5 })
+        val kinds = mapOf<String, (Boolean) -> Decoder>(
+            "one that rewrites" to { PairPrograms.Writer(files, 0, it) }, "one that sees" to { PicturePrograms.Reader(files, rules, it) })
+        for ((kind, open) in kinds) for (bounded in listOf(false, true)) {
+            val said = Engine.with(Engine(threads = 1)) { open(bounded) }.use { it.details }
+            assertEquals(mapOf<String, Any>("bounded" to bounded, "threads" to 1), said, kind)
+        }
+    }
+
     // ---- With the converters ----
 
     @Test
@@ -423,9 +442,13 @@ class InitModelBoundedTest {
         assumeTrue("VEKTOR_TEST_GGUF names no .gguf; set it to run this", path != null)
         val ask = """{"messages":[{"role":"user","content":"What is the capital of France? ${"Think of the map of Europe. ".repeat(20)}"}],"temperature":0,"max_tokens":24}"""
         val gguf = File(path!!)
-        val expected = vektor.initModelOptimized(gguf).use { it.answer(ask) }
+        fun InteractionModel.says(key: String) = (getStatus() as Map<*, *>)[key]
+        val expected = vektor.initModelOptimized(gguf).use { assertEquals(false, it.says("bounded")); it.answer(ask) }
+        Engine.with(Engine(threads = 1)) { vektor.initModelOptimized(gguf) }.use { assertEquals(1, it.says("threads")) }
         vektor.initModelBounded(gguf).use { model ->
             assertEquals(expected, model.answer(ask))
+            assertEquals(true, model.says("bounded"))
+            assertTrue((model.says("threads") as Int) >= 1)
             assertTrue(ModelSessions.all.any { it.name.endsWith("(executorch, bounded)") })
             assertSame(model, vektor.initModelBounded(gguf))
         }

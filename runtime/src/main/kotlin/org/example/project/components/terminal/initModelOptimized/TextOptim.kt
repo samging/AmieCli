@@ -14,6 +14,7 @@ import org.example.project.components.terminal.conversion.PicturePrograms
 import org.example.project.components.terminal.conversion.ProgramFiles
 import org.example.project.components.terminal.conversion.ProgramLength
 import org.example.project.components.terminal.conversion.TaskProgress
+import org.example.project.components.terminal.conversion.details
 import org.example.project.components.terminal.conversion.open
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelCheckFailedException
 import org.example.project.components.terminal.window.controller.modelLoaders.ModelChecks
@@ -139,7 +140,7 @@ internal object TextOptim {
     /** The [ProgramDecoder] of the program in [files], closed with it */
     private fun decoderOf(files: ProgramFiles, capacity: Int, by: OptimCall): Decoder {
         val model: Model = files.open(by.bounded)
-        return ProgramDecoder(capacity, by.bounded, model::close) { model.run("forward", it.toList()) }
+        return ProgramDecoder(capacity, by.bounded, model.details(by.bounded), model::close) { model.run("forward", it.toList()) }
     }
 }
 
@@ -148,7 +149,10 @@ internal object TextOptim {
  * run answers a row of scores for every token it reads (1 MB each for a Gemma) in memory the program keeps, so a prompt is
  * read [TOKENS_AT_ONCE] tokens at a time, which is as fast as more, and a [bounded] one in smaller parts, which is a little slower
  */
-internal class ProgramDecoder(override val capacity: Int, bounded: Boolean = false, private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>) : Decoder {
+internal class ProgramDecoder(
+    override val capacity: Int, bounded: Boolean = false, override val details: Map<String, Any> = emptyMap(),
+    private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>,
+) : Decoder {
     private val atOnce = if (bounded) BOUNDED_TOKENS_AT_ONCE else TOKENS_AT_ONCE
     private val count = AtomicInteger()
     override val runtime = "executorch"
