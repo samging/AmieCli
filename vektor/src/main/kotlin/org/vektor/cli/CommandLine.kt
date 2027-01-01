@@ -16,7 +16,7 @@ data class Options(
     val env: String? = null,
     /** --amp: the AMP folder to work in; null for VEKTOR_AMP_DIR, else the default */
     val amp: String? = null,
-    /** --gpu: ONNX models on the GPU */
+    /** --gpu: ONNX models on the GPU, and text models of initModelOptimized where there is MLX */
     val gpu: Boolean = false,
     /** --threads: the threads a model gets on the CPU; null for one per core */
     val threads: Int? = null,
@@ -61,7 +61,7 @@ object CommandLine {
         "-i" to "opens the prompt after the script",
         "-e, --env NAME" to "the env to run in",
         "--amp DIR" to "the AMP folder",
-        "--gpu" to "ONNX models on the GPU",
+        "--gpu" to "models on the GPU: ONNX through WebGPU, text models of initModelOptimized on MLX (Apple silicon)",
         "--threads N" to "a model's CPU threads",
         "-v, --verbose" to "internal lines too",
         "-q, --quiet" to "no banner",

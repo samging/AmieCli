@@ -6,7 +6,8 @@
 # install.sh runs it as a process of its own, and a failure here is a warning only: vektor runs without the
 # converters (initModelOptimized then runs a model on ONNX Runtime and says why). They are installed, which takes about
 # 1.3 GB of Python packages (1.9 GB on a Mac, with CoreML's), only when asked: --envs has AmieConversion's setupEnvs.sh run the script each
-# converter's installer.txt names, side by side, and convert a small model with the result. It needs uv.
+# converter's installer.txt names, side by side, and convert a small model with the result. It needs uv. On a Mac with Apple
+# silicon that is llm2mlx too, another 1.3 GB, with which --gpu runs text models on MLX.
 #
 # Usage: sharedLibrariesImport.sh [--envs]
 set -u
@@ -85,6 +86,8 @@ if [ "$envs" = yes ]; then
     # CoreML is the Mac's
     converters="AOTI4onnx pt2Topte"
     [ "$(uname -s)" = Darwin ] && converters="$converters pt2ToMlmodel"
+    # MLX, for --gpu, is for Apple silicon only. Asked of the processor: under Rosetta uname says x86_64
+    if [ "$(uname -s)" = Darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then converters="$converters llm2mlx"; fi
     # shellcheck disable=SC2086
     bash "$ADDON_DIR/setupEnvs.sh" $converters || exit 1
     echo "The converters are installed in $ADDON_DIR." >&2

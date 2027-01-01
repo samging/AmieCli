@@ -7,7 +7,8 @@ package org.example.project.components.terminal.window.controller.modelLoaders
  * open already stays where it is.
  *
  * As the block of OrtScopes, the choice belongs to the thread, and an ortAsync block or a template carries it to its
- * own. The heads modelBuilder trains and their shared encoder stay on the CPU, and so does ExecuTorch (initModelOptimized)
+ * own. The heads modelBuilder trains and their shared encoder stay on the CPU. On ExecuTorch (initModelOptimized) the text
+ * models go to the GPU where there is MLX for it, on a Mac with Apple silicon, and say so where there isn't
  */
 data class Engine(val gpu: Boolean = false, val threads: Int? = null) {
     init {

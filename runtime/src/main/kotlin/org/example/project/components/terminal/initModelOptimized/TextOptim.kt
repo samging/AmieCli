@@ -8,6 +8,7 @@ import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.ConvertedHome
 import org.example.project.components.terminal.conversion.Gguf
 import org.example.project.components.terminal.conversion.GgufPrograms
+import org.example.project.components.terminal.conversion.MlxPrograms
 import org.example.project.components.terminal.conversion.ModelConversions
 import org.example.project.components.terminal.conversion.PairPrograms
 import org.example.project.components.terminal.conversion.PicturePrograms
@@ -53,6 +54,7 @@ internal object TextOptim {
     const val EXPORT = "llm2pte: custom sdpa and kv cache, 8da4w linear, 8w embeddings"
 
     fun open(name: String, origin: String?, say: (String) -> Unit, force: Boolean = false, by: OptimCall = OptimCall.OPTIMIZED): Pair<ModelSession, Boolean> =
+        onGpu(name, say, null, force, by) { MlxPrograms.of(name, originOf(name, origin, by)) } ?:
         ModelSessions.acquire(keyOf(name, by), "text model on ExecuTorch", File(TextModels.folder(name), "sessions.log")) {
             val pte = kept(name, origin, say, force, by)
             TextModel(name, TextModels.folder(name)) { decoderOf(pte, MAX_SEQ_LEN, by) }
@@ -60,6 +62,7 @@ internal object TextOptim {
 
     /** [gguf] on ExecuTorch ([GgufPrograms]), its program for [tokens] at least: a chat as its own template writes it, or text it goes on with */
     fun open(gguf: Gguf, say: (String) -> Unit, tokens: Int? = null, force: Boolean = false, by: OptimCall = OptimCall.OPTIMIZED): Pair<ModelSession, Boolean> {
+        onGpu(gguf.name, say, tokens, force, by) { MlxPrograms.of(gguf) }?.let { return it.keeping(gguf.name, tokens, by) }
         val dir = ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, gguf.name)
         return ModelSessions.acquire(keyOf(gguf.name, by), "GGUF on ExecuTorch", File(dir, "sessions.log")) {
             val files = GgufPrograms.pteOf(gguf, by.init, say, tokens, force)
@@ -68,11 +71,45 @@ internal object TextOptim {
             val decoder = if (File(dir, PictureRules.FILE).isFile) PicturePrograms.Reader(files, PictureRules.of(dir), by.bounded)
                 else if (PairPrograms.isIn(dir)) PairPrograms.Writer(files, PairPrograms.startOf(dir), by.bounded) else decoderOf(files, files.tokens, by)
             TextModel(gguf.name, setup, decoder)
-        }.also { (session, new) ->
-            val kept = if (new || tokens == null) null else (session.getStatus() as? Map<*, *>)?.get("tokens kept") as? Int
-            check(kept == null || kept >= tokens!!) { "${by.init}(\"${gguf.name}\"): it is open as #${session.id} with a program of $kept tokens; close that one to open it with sequenceLength = $tokens" }
+        }.keeping(gguf.name, tokens, by)
+    }
+
+    /** One open already keeps what it was opened for: refused when that is less than [tokens] */
+    private fun Pair<ModelSession, Boolean>.keeping(name: String, tokens: Int?, by: OptimCall): Pair<ModelSession, Boolean> = also { (session, new) ->
+        val kept = if (new || tokens == null) null else (session.getStatus() as? Map<*, *>)?.get("tokens kept") as? Int
+        check(kept == null || kept >= tokens!!) { "${by.init}(\"$name\"): it is open as #${session.id} with a program of $kept tokens; close that one to open it with sequenceLength = $tokens" }
+    }
+
+    /**
+     * [name] on the GPU of this Mac ([MlxPrograms]), when `--gpu` asks for it; null when it wasn't asked for or can't be, which
+     * [say] hears: it runs on the CPU then
+     */
+    private fun onGpu(name: String, say: (String) -> Unit, tokens: Int?, force: Boolean, by: OptimCall, origin: () -> MlxPrograms.Origin): Pair<ModelSession, Boolean>? {
+        if (!MlxPrograms.wanted(name, by.init, by.bounded, say)) return null
+        val dir = MlxPrograms.folderOf(name)
+        return try {
+            ModelSessions.acquire(gpuKeyOf(name), "text model on ExecuTorch, on the GPU", File(dir, "sessions.log")) {
+                val files = MlxPrograms.pteOf(origin(), by.init, say, tokens, force)
+                // A text model of the app's own has a tokenizer and a chat format of its own
+                val setup = if (TextModels.has(name)) null else TextSetup.hub(listOf(dir))
+                    ?: throw MlxPrograms.NotOnMlx("its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
+                val open = {
+                    val model = MlxPrograms.open(files)
+                    ProgramDecoder(files.tokens, details = MlxPrograms.details(), atOnce = ProgramDecoder.GPU_TOKENS_AT_ONCE, closes = model::close) { model.run("forward", it.toList()) }
+                }
+                if (setup == null) TextModel(name, TextModels.folder(name)) { open() } else TextModel(name, setup, open())
+            }
+        } catch (e: MlxPrograms.NotOnMlx) {
+            say("${by.init}: $name runs on the CPU, --gpu or not: ${e.why}")
+            null
         }
     }
+
+    private fun gpuKeyOf(name: String) = "$name (executorch, gpu)"
+
+    /** The program [session], one of [open]'s, runs: another file on the GPU than on the CPU */
+    fun programOf(session: ModelSession, name: String): File =
+        if (session.name == gpuKeyOf(name)) MlxPrograms.fileOf(name) else File(ConvertedHome.homeOf(ModelFolders.amp, ModelFolders.ModelType.PTD_PTE, name), "$name.pte")
 
     /** The session of [name]: a bounded one beside one that has its weights in memory */
     private fun keyOf(name: String, by: OptimCall) = if (by.bounded) "$name (executorch, bounded)" else "$name (executorch)"
@@ -140,7 +177,7 @@ internal object TextOptim {
     /** The [ProgramDecoder] of the program in [files], closed with it */
     private fun decoderOf(files: ProgramFiles, capacity: Int, by: OptimCall): Decoder {
         val model: Model = files.open(by.bounded)
-        return ProgramDecoder(capacity, by.bounded, model.details(by.bounded), model::close) { model.run("forward", it.toList()) }
+        return ProgramDecoder(capacity, by.bounded, model.details(by.bounded), closes = model::close) { model.run("forward", it.toList()) }
     }
 }
 
@@ -151,12 +188,13 @@ internal object TextOptim {
  */
 internal class ProgramDecoder(
     override val capacity: Int, bounded: Boolean = false, override val details: Map<String, Any> = emptyMap(),
+    private val atOnce: Int = if (bounded) BOUNDED_TOKENS_AT_ONCE else TOKENS_AT_ONCE,
     private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>,
 ) : Decoder {
-    private val atOnce = if (bounded) BOUNDED_TOKENS_AT_ONCE else TOKENS_AT_ONCE
     private val count = AtomicInteger()
     override val runtime = "executorch"
     override val runs: Int get() = count.get()
+    override val stride: Int get() = maxOf(atOnce, TextModels.promptChunk)
 
     override fun step(tokens: LongArray, position: Int): FloatArray {
         val last = (tokens.size - 1) / atOnce * atOnce
@@ -177,7 +215,7 @@ internal class ProgramDecoder(
         }
     }
 
-    // A static cache: what is past the position a new text starts at is masked by the positions it is given
+    // A static cache, and MLX's goes back to where a run starts: what is past the position a new text starts at is masked by the positions it is given
     override fun reset() {}
 
     override fun close() = closes()
@@ -185,5 +223,8 @@ internal class ProgramDecoder(
     companion object {
         const val TOKENS_AT_ONCE = 64
         const val BOUNDED_TOKENS_AT_ONCE = 32
+
+        /** On MLX, whose program answers for the last token only, a run of more is faster: as many as it takes (mlx.py's AT_ONCE) */
+        const val GPU_TOKENS_AT_ONCE = 512
     }
 }

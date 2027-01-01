@@ -37,7 +37,7 @@ again when the sources changed:
 ./vektor --version
 ```
 
-`vektor/install.sh --envs` also installs the converters `initModelOptimized` uses (about 1.3 GB, 1.9 GB on a Mac with CoreML's; needs
+`vektor/install.sh --envs` also installs the converters `initModelOptimized` uses (about 1.3 GB, 1.9 GB on a Mac with CoreML's, 3.2 GB on Apple silicon with MLX's too; needs
 [uv](https://docs.astral.sh/uv/)). Each converter's `installer.txt` names its install script and they run side by side; it
 says which worked, shows the end of the log of any that didn't, and converts a small model as a check. Without a checkout,
 `curl -sSf https://raw.githubusercontent.com/samging/AmieCli/main/vektor/install.sh | bash -s -- --envs` fetches the source first.
@@ -127,6 +127,20 @@ While it converts, the weights stay on the disk, in files of up to 1 GB, and end
 `gemma.1.ptd`...): converting Qwen3 0.6B takes 2.7 GB at most. Keep them together.
 A file split in parts, an architecture or a tokenizer the app doesn't know is refused with what it is. It needs `llm2pte`
 (`AmieConversion/setupEnvs.sh llm2pte`).
+
+**On the GPU.** `--gpu` (`vektor --gpu main.kts`, `withInterpreter("--gpu") { }`) has `initModelOptimized` run a text model, from a GGUF or its
+Hugging Face weights, on MLX, which is ExecuTorch's way to the GPU of a Mac with Apple silicon, M1 to M5:
+
+```kotlin
+withInterpreter("--gpu") {
+    println(initModelOptimized("gemma-3-270m-it-GGUF").predict("What is the capital of France?"))
+}
+```
+
+It is a program of its own, converted and checked on the first open and kept in `AMP/models/mlx/<name>`. It needs the converter
+`llm2mlx`, which `vektor/install.sh --envs` installs on such a Mac (`AmieConversion/setupEnvs.sh llm2mlx` does alone); no Xcode, and no environment variable.
+On an Intel Mac, Linux and Windows, or when MLX can't run the model, it runs on the CPU and the console says why. ONNX models
+take `initModel` and the same `--gpu`: WebGPU, on Metal, Direct3D 12 or Vulkan.
 
 **Its CPU threads.** A program runs on as many threads as the processor has fast cores, and on a Mac whose slow cores ExecuTorch
 takes for fast ones (an M5) on half as many again as the fast ones: 6 there. More made them wait for each other. `--threads N` says
@@ -556,6 +570,8 @@ option goes after `--`.
 ./vektor group list                                 every group of every env, and the graphs onnx merge made
 ./vektor group graph both                           opens the merged graph in the browser; of a group, one of its models' graphs
 ./vektor group info both                            what the merged graph's record says: its models, their files and SHA-256, their inputs and outputs
+./vektor group json both right                      the record itself, or one model's part of it, with empty debugParams and checkRules where it has none
+./vektor group json both --edit                      opens it in $VISUAL or $EDITOR, else nano, with those keys put in, and says what can't be read
 ./vektor group check both                           the files are the ones merged, each model is as its Hugging Face repo has it and no fine-tune, and
                                                   the merged graph answers as its models do; then your own checkRules; --offline, --allow-finetuned
 ./vektor group debug --on both --paramsFrom one     runs it model by model on the set "one" of its record's debugParams: what goes in, what
@@ -568,7 +584,7 @@ option goes after `--`.
 ./vektor group open weather "is it raining"         asks the group: each model's answer, then the vote; without texts, every line of standard input
 ```
 
-Each model in a merged graph's record (`both.json`, whose place `group info` says) has two keys for you to fill in:
+Each model in a merged graph's record (`both.json`; `group json both` shows it, `--edit` opens it) has two keys for you to fill in:
 
 ```json
 "right": {
@@ -601,7 +617,7 @@ Both stay when the graph is merged again with `--overwrite`, renamed or imported
 ./vektor package config spotify.jar clientId=abc    sets a key in the file that has it; a key the file lacks is refused
 ./vektor package config google-calendar.jar clientId=… clientSecret=… --all-jars   the same keys for every Google package
 ./vektor package config gmail-reader.jar --file service-account.json --from ~/Downloads/key.json   copies a file in
-./vektor package config spotify.jar --edit          opens its files in $VISUAL or $EDITOR, else the Mac's text editor
+./vektor package config spotify.jar --edit          opens its files in $VISUAL or $EDITOR, else nano
 ./vektor package setup google-drive.jar             asks for each key at the terminal; Enter keeps a value
 ```
 
@@ -795,9 +811,9 @@ file, inputs, outputs and nodes. The result is put into the models as well, as A
 ./vektor template run "Build a model"               runs it as main.kts
 ./vektor template export talk --out ~/bundles/talk  a bundle that runs on its own: java -jar run.jar
 ./vektor template export talk --out ~/b --no-jars   the same without the env's Maven jars and package jars; require.txt lists what to put where
-./vektor template new reader [--project house]      a new template, opened in $VISUAL or $EDITOR; --project puts it at the end of house
+./vektor template new reader [--project house]      a new template, opened in $VISUAL or $EDITOR, else nano; --project puts it at the end of house
 ./vektor template save reader ~/reader.kts          keeps the file as the template "reader" (a name taken is saved again)
-./vektor template edit reader                       opens it in $VISUAL or $EDITOR; prints the path when neither is set
+./vektor template edit reader                       opens it in $VISUAL or $EDITOR, else nano
 ./vektor template delete reader                     removes it
 ```
 
@@ -850,7 +866,7 @@ Runtime GenAI chat model: it lands in `AMP/models/text/<name>`, where `initModel
 ./vektor project add house speaker [--at 1]          puts a template at the end, or at place 1, moving one already in it
 ./vektor project remove house notifier               takes it out of the project; the template stays
 ./vektor project run house                           the same as ./vektor run house
-./vektor project edit house                          templates.txt, the order they run in, in $VISUAL or $EDITOR
+./vektor project edit house                          templates.txt, the order they run in, in $VISUAL or $EDITOR, else nano
 ```
 
 A project groups templates: `AMP/projects/<name>/templates.txt` holds their ids, one a line, in the order `vektor run`

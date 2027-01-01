@@ -326,7 +326,8 @@ interface ScriptLogger : vektor.ByValue {
     }
 
     private fun onExecuTorch(modelName: String, opened: Optimized, call: String = "initModelOptimized"): InteractionModel {
-        cpuOnly(modelName, call)
+        // A text model has said itself where it runs and why
+        if (opened is Optimized.OnExecuTorch) cpuOnly(modelName, call)
         return when (opened) {
             is Optimized.OnExecuTorch -> opened.model
             is Optimized.TextOnExecuTorch -> OrtScopes.opened(opened.session, opened.new).also { ScriptRuns.opened("model:${it.id}") }
@@ -335,7 +336,7 @@ interface ScriptLogger : vektor.ByValue {
     }
 
     private fun cpuOnly(modelName: String, call: String) {
-        if (Engine.current.gpu) log("$call: ${modelName.trim()} runs on the CPU, --gpu or not: ExecuTorch has no GPU here. initModel runs an ONNX model on it")
+        if (Engine.current.gpu) log("$call: ${modelName.trim()} runs on the CPU, --gpu or not: on ExecuTorch only text models run on the GPU, those of a Mac with Apple silicon. initModel runs an ONNX model on it")
     }
 
     /**

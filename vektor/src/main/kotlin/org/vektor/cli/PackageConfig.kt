@@ -250,23 +250,10 @@ internal object PackageConfigCli {
         println(INDENT + (if (code == 0) "" else Style.error("authorize left with $code. ")) + state(d))
     }
 
-    /** Opens the files in \$VISUAL or \$EDITOR, else the Mac's text editor; without a terminal, says where they are */
+    /** Opens the files in the terminal's editor ([editorCommand]); without a terminal, says where they are */
     private fun edit(files: List<Declared>): Int {
-        val paths = files.map { it.file.path }
-        val editor = (System.getenv("VISUAL") ?: System.getenv("EDITOR"))?.takeIf { it.isNotBlank() }
-        when {
-            System.console() == null && Repl.currentTerminal == null -> paths.forEach(::println)
-            editor != null -> {
-                val code = runAtTerminal(editor.split(' ').filter { it.isNotEmpty() } + paths)
-                if (code != 0) throw IllegalStateException("$editor left with $code")
-                files.forEach { println(it.file.name + "  " + state(it)) }
-            }
-            System.getProperty("os.name").startsWith("Mac") -> {
-                runAtTerminal(listOf("open", "-t") + paths)
-                println("Opened in the text editor: " + files.joinToString(", ") { it.file.name })
-            }
-            else -> paths.forEach(::println)
-        }
+        if (editFiles(files.map { it.file.path })) files.forEach { println(it.file.name + "  " + state(it)) }
+        else files.forEach { println(it.file.path) }
         return Vektor.EXIT_OK
     }
 
