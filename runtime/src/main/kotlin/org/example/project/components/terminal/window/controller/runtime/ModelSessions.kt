@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.runtime
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.components.terminal.window.controller.modules.ModelPool
 import org.example.project.components.terminal.window.controller.modules.PoolKey
@@ -38,7 +39,7 @@ class ModelSession internal constructor(
     val keepAnswers: Boolean = true,
     /** An intent model whose encoder's weights are mapped from a file (initModelBounded) */
     val bounded: Boolean = false,
-) : InteractionModel {
+) : InteractionModel, HoldsMemory {
     val openedAt: Instant = Instant.now()
     private val runningCount = AtomicInteger()
     private val runCount = AtomicInteger()
@@ -46,6 +47,7 @@ class ModelSession internal constructor(
 
     // The model behind the session, which a new head takes the place of while the session stays open ([swap])
     private val live = LiveModel(model)
+    override val holders: List<Any> get() = listOf(live.current)
 
     /** How many times a new head took the place of the one the session answered with */
     val headSwaps: Int get() = live.swaps

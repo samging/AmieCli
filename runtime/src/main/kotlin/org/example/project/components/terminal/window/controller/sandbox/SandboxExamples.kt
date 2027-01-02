@@ -268,7 +268,8 @@ object SandboxExamples {
         Example("Scope functions: ortClosable and ortStatic", "Housekeeping", """
             |// ortClosable frees what its block opens when the block ends, so a handle is good for that one block.
             |// ortStatic keeps what its block opens across runs, until ortScopes frees it or it is terminated.
-            |// ortRequired keeps it while an open model needs it (a group over it, say); ortLimited keeps at most so many.
+            |// ortRequired keeps it while an open model needs it (a group over it, say); ortLimited keeps at most so many,
+            |// ortBounded("name", "4 GB") at most so much memory.
             |
             |// A session open before a block is left as it is, so this starts with dummy closed.
             |initModel("dummy").close()

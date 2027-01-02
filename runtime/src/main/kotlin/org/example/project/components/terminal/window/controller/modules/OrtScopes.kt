@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import org.example.project.components.terminal.conversion.NativeModel
 import vektor.InteractionModel
 import org.example.project.components.terminal.window.controller.LogLevel
@@ -21,7 +22,7 @@ import java.util.concurrent.TimeUnit
  * `ortScopes.freeAll()` or Terminate: `ortStatic("name") { }` for good, packages included, `ortRequired("name") { }`
  * while a session outside the required scopes needs what it holds (freed once none does, opened again by its block
  * when next run), `ortLimited("name", max) { }` at most [max] sessions, the oldest closed first when one more is
- * opened. The timed kind, freed once nothing has used it for a while, is the app's own (the assistant's model), no
+ * opened, `ortBounded("name", "4 GB") { }` as many as that much memory holds. The timed kind, freed once nothing has used it for a while, is the app's own (the assistant's model), no
  * longer a script function. What is opened outside every block stays open as it always has.
  *
  * Each scope ([OrtScope] and its kinds) owns its sessions in the [SessionPool] and frees them through it, which tells
@@ -95,6 +96,13 @@ object OrtScopes {
         // A smaller max than before lets the oldest go now
         scope.afterAdmit()
         return within(scope, block)
+    }
+
+    /** See [BoundedScope]; [max] is "4 GB" or "512 MB" */
+    internal fun <T> bounded(name: String, max: String, block: () -> T): T {
+        val most = requireNotNull(ModelMemory.parse(max)) { "ortBounded '$name': max is an amount of memory such as \"4 GB\" or \"512 MB\", not \"$max\"" }
+        val scope = kept(name, "bounded") { BoundedScope(it, most) } as BoundedScope
+        return scope.during { within(scope, block) }
     }
 
     /**
@@ -185,7 +193,10 @@ object OrtScopes {
         val scope = blocks.get()?.peek()?.takeUnless { it is ClosableScope && it.ended } ?: return
         val before = pool.sessionOf(handle)?.owner as? OrtScope
         val said = when {
-            before === scope -> null
+            before === scope -> {
+                if (scope is BoundedScope) pool.renew(handle)
+                null
+            }
             scope.keeps -> {
                 pool.assignOwner(handle, scope)
                 when {
@@ -264,7 +275,7 @@ object OrtScopes {
     fun free(name: String): Int {
         val wanted = name.trim()
         val scope = synchronized(this) { kept[wanted] }
-            ?: return 0.also { logInternal("ortScopes: no static, required or limited scope '$wanted'", LogLevel.ERROR) }
+            ?: return 0.also { logInternal("ortScopes: no static, required, limited or bounded scope '$wanted'", LogLevel.ERROR) }
         return scope.freeOwned("freed with ortScopes.free(\"$wanted\")").also {
             synchronized(this) { rearm() }
             logInternal("ortScopes: '$wanted' freed, $it closed")

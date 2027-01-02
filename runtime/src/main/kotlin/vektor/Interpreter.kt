@@ -40,6 +40,13 @@ private val api: ScriptLogger get() = VInterp.script()
 /** The labeled csv [file], its text and label columns found: `readFile(File("train.csv"))`; null when it can't be read */
 fun readFile(file: File): DataSource? = api.readFile(file)
 
+/**
+ * The labeled texts [name] of github.com/samging/VektorData, downloaded once into AMP/datasets, its test rows related to it:
+ * `modelBuilder("house-commands", dataset("house-commands"))`. [update] downloads it again
+ */
+@JvmOverloads
+fun dataset(name: String, update: Boolean = false): DataSource = api.dataset(name, update)
+
 /** Gives [train] the file [test], which a model trained on it is measured on */
 fun relate(train: DataSource?, test: File): DataSource? = api.relate(train, test)
 

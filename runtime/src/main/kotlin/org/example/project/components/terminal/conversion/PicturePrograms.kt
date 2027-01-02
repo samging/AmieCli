@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import modelrt.LanguageModels
 import modelrt.runtime.Model
 import modelrt.runtime.Tensor
@@ -65,8 +66,9 @@ internal object PicturePrograms {
     data class Made(val read: modelrt.GgufSource, val files: List<java.nio.file.Path>, val check: modelrt.verify.Verification)
 
     /** Such a program as a text model's [PictureReader]: the KV cache is its own */
-    class Reader(files: ProgramFiles, override val rules: PictureRules, bounded: Boolean = false) : PictureReader {
-        private val model: Model = files.open(bounded)
+    class Reader(files: ProgramFiles, override val rules: PictureRules, bounded: Boolean = false) : PictureReader, HoldsMemory {
+        private val model: Model = files.openMeasured(bounded)
+        override val holders: List<Any> get() = listOf(model)
         override val details = model.details(bounded)
         private val count = AtomicInteger()
         private var seen: List<FloatArray> = emptyList()

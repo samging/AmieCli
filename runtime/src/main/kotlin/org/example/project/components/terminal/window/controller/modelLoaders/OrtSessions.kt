@@ -67,7 +67,7 @@ object OrtSessions {
     internal fun openBounded(name: String, path: String): ManagedSession {
         val threads = Engine.current.threads
         val packed = background("pack $name") { BoundedOnnx.packedOf(java.io.File(path), name.substringAfter(':')) }.path
-        return opened(name, packed) { sessionOptions(threads).use { BoundedOnnx.asItIs(it); env.createSession(packed, it) } }
+        return opened(name, packed, mapped = true) { sessionOptions(threads).use { BoundedOnnx.asItIs(it); env.createSession(packed, it) } }
     }
 
     /** The model opened with the input that asks for the last scores alone; null when it isn't one that can have it */
@@ -128,7 +128,7 @@ object OrtSessions {
     internal fun intraOpThreads(property: String? = System.getProperty("vektor.ort.threads")): Int? =
         property?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
-    private fun opened(name: String, path: String, gpu: Boolean = false, cut: AtomicBoolean = AtomicBoolean(), create: () -> OrtSession): ManagedSession {
+    private fun opened(name: String, path: String, gpu: Boolean = false, cut: AtomicBoolean = AtomicBoolean(), mapped: Boolean = false, create: () -> OrtSession): ManagedSession {
         // A big model takes seconds to read from a cold disk with nothing said: shown as a step, with its size
         val bytes = weightBytes(path)
         val (session, grew) = ModelMemory.measuring { if (bytes < BIG_MODEL_BYTES) background("open $name", unused = { it.close() }, block = create)
@@ -136,7 +136,7 @@ object OrtSessions {
             "loading ${name.substringAfter(':')} (%.1f GB)".format(java.util.Locale.US, bytes / 1e9), listOf("ONNX Runtime reads its weights"),
         ) { step -> step(0); background("open $name", unused = { it.close() }, block = create) } }
         return ManagedSession(ids.incrementAndGet(), name, path, session, gpu, cut.get()).also {
-            ModelMemory.remember(it, grew, bytes)
+            ModelMemory.remember(it, grew, bytes, mapped)
             sessions[it.id] = it
             sessionsOpened.incrementAndGet()
             logInternal("ort: session #${it.id} '$name' opened from $path${if (gpu) " on the GPU" else ""}")

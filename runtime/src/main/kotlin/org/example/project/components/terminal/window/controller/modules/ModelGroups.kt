@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -288,7 +289,8 @@ class ModelSwarm internal constructor(
     val id: Int,
     val group: ModelGroup,
     private val members: List<Pair<ModelSession, Boolean>>,
-) : InteractionModel {
+) : InteractionModel, HoldsMemory {
+    override val holders: List<Any> get() = models
     val name: String get() = group.name
     val models: List<ModelSession> get() = members.map { it.first }
 

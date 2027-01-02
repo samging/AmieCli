@@ -144,13 +144,13 @@ class DataSource internal constructor(
 
         /**
          * Says where [path] was looked for and, when AMP holds csv files, the ones whose names come closest: a data file
-         * is found as given (from the folder Vektor was started in), in AMP/ or in AMP/pluginDir/
+         * is found as given (from the folder Vektor was started in), in AMP/, in AMP/pluginDir/ or in AMP/datasets/
          */
         internal fun notFound(path: String): String {
             val amp = File(getDirectory().toString())
-            val where = if (File(path).isAbsolute) path else "${File(path).absoluteFile.parentFile.path}, ${amp.path} or ${File(amp, "pluginDir").path}"
+            val where = if (File(path).isAbsolute) path else "${File(path).absoluteFile.parentFile.path}, ${amp.path}, ${File(amp, "pluginDir").path} or ${File(amp, Datasets.FOLDER).path}"
             val stem = File(path).nameWithoutExtension.lowercase()
-            val csvs = (amp.listFiles().orEmpty().toList() + File(amp, "pluginDir").listFiles().orEmpty())
+            val csvs = (amp.listFiles().orEmpty().toList() + File(amp, "pluginDir").listFiles().orEmpty() + File(amp, Datasets.FOLDER).listFiles().orEmpty())
                 .filter { it.isFile && it.extension.equals("csv", ignoreCase = true) }.map { it.name }.distinct().sorted()
             val close = csvs.filter { n -> val s = n.substringBeforeLast('.').lowercase(); stem.isNotEmpty() && (stem in s || s in stem) }
             val shown = close.ifEmpty { csvs }.take(6)
@@ -158,11 +158,11 @@ class DataSource internal constructor(
                 "; AMP has ${shown.joinToString(", ")}" + (if (close.isEmpty() && csvs.size > shown.size) " and ${csvs.size - shown.size} more" else "")
         }
 
-        /** The file a data path names: as given, in AMP/, or in AMP/pluginDir/ */
+        /** The file a data path names: as given, in AMP/, in AMP/pluginDir/ or in AMP/datasets/ */
         fun locate(path: String): File? {
             val given = File(path)
             val amp = File(getDirectory().toString())
-            return (if (given.isAbsolute) listOf(given) else listOf(given, File(amp, path), File(amp, "pluginDir/$path")))
+            return (if (given.isAbsolute) listOf(given) else listOf(given, File(amp, path), File(amp, "pluginDir/$path"), File(amp, "${Datasets.FOLDER}/$path")))
                 .firstOrNull { it.isFile }
         }
 

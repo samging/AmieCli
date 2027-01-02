@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -31,8 +32,9 @@ internal object PairPrograms {
     fun startOf(dir: File): Long = said(dir, "decoder_start_token_id")?.toLongOrNull() ?: 0
 
     /** Such a program as a text model's [Rewriter] */
-    class Writer(files: ProgramFiles, override val start: Long, bounded: Boolean = false) : Rewriter {
-        private val model: Model = files.open(bounded)
+    class Writer(files: ProgramFiles, override val start: Long, bounded: Boolean = false) : Rewriter, HoldsMemory {
+        private val model: Model = files.openMeasured(bounded)
+        override val holders: List<Any> get() = listOf(model)
         override val details = model.details(bounded)
         private val count = AtomicInteger()
         private var read = FloatArray(0)

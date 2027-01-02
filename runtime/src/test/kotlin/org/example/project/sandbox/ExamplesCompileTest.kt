@@ -30,7 +30,7 @@ class ExamplesCompileTest {
     /** The style of the docs: a function that is one scope, fun ask(…) = ortClosable { … }, and val label by ortClosable { … } everywhere else */
     @Test
     fun `an ort block is a function or is taken by delegation`() {
-        val block = Regex("""\bort(?:Closable|Static|Required|Limited|Async)\b *(?:\([^()\n]*\))?(?:\.lazy)? *\{""")
+        val block = Regex("""\bort(?:Closable|Static|Required|Limited|Bounded|Async)\b *(?:\([^()\n]*\))?(?:\.lazy)? *\{""")
         val delegated = Regex("""\bfun (?:<\w+> )?\w+\(.*\)(?:: [\w<>?, ]+)? = $|\bval \w+(?:: [\w<>?, ]+)? by (?:[\w.]+(?:\(\))?\.)?$""")
         val texts = SandboxExamples.all.associate { it.title to it.code } +
             listOf("README.md", "vektor/README.md", "vektor/learn/index.html").associateWith { File("../$it").readText().replace("&quot;", "\"") }

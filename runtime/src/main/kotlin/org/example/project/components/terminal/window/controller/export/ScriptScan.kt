@@ -181,6 +181,7 @@ object ScriptScan {
                     shellCommands += first ?: "a script named when it runs (line $line)"
                 }
                 name == "forwardContext" -> usesEncoder = true
+                name == "dataset" -> usesNetwork = true
                 name == "modelBuilder" -> {
                     if (first != null) built += first else dynamicName("model")
                     usesEncoder = true

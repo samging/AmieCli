@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.conversion
 
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import modelrt.runtime.Model
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
@@ -61,3 +62,11 @@ internal fun Model.details(bounded: Boolean): Map<String, Any> = mapOf("bounded"
 /** The program, run on ExecuTorch on the CPU threads chosen here (`--threads N`); [bounded]: as [BoundedPrograms] does */
 internal fun ProgramFiles.open(bounded: Boolean): Model =
     if (bounded) BoundedPrograms.open(pte, data) else ModelConversions.runners.loadPte(pte.toPath(), data.map { it.toPath() }, Engine.current.threads)
+
+/** [open], and what it took of the memory noted: a text model's program, which is in no list of its own */
+internal fun ProgramFiles.openMeasured(bounded: Boolean): Model = measured(bounded) { open(bounded) }
+
+internal fun ProgramFiles.measured(mapped: Boolean = false, load: () -> Model): Model {
+    val (model, grew) = ModelMemory.measuring(load)
+    return model.also { ModelMemory.remember(it, grew, pte.length() + data.sumOf(File::length), mapped) }
+}

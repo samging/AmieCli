@@ -1,5 +1,8 @@
 package org.example.project.components.terminal.initModelOptimized
 
+import org.example.project.components.terminal.conversion.measured
+import org.example.project.components.terminal.conversion.openMeasured
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import modelrt.LanguageModels
 import modelrt.LlmSource
 import modelrt.runtime.Model
@@ -94,8 +97,8 @@ internal object TextOptim {
                 val setup = if (TextModels.has(name)) null else TextSetup.hub(listOf(dir))
                     ?: throw MlxPrograms.NotOnMlx("its tokenizer.json is gone from ${dir.path}; delete the folder to convert it again")
                 val open = {
-                    val model = MlxPrograms.open(files)
-                    ProgramDecoder(files.tokens, details = MlxPrograms.details(), atOnce = ProgramDecoder.GPU_TOKENS_AT_ONCE, closes = model::close) { model.run("forward", it.toList()) }
+                    val model = files.measured { MlxPrograms.open(files) }
+                    ProgramDecoder(files.tokens, details = MlxPrograms.details(), atOnce = ProgramDecoder.GPU_TOKENS_AT_ONCE, program = model, closes = model::close) { model.run("forward", it.toList()) }
                 }
                 if (setup == null) TextModel(name, TextModels.folder(name)) { open() } else TextModel(name, setup, open())
             }
@@ -176,8 +179,8 @@ internal object TextOptim {
 
     /** The [ProgramDecoder] of the program in [files], closed with it */
     private fun decoderOf(files: ProgramFiles, capacity: Int, by: OptimCall): Decoder {
-        val model: Model = files.open(by.bounded)
-        return ProgramDecoder(capacity, by.bounded, model.details(by.bounded), closes = model::close) { model.run("forward", it.toList()) }
+        val model: Model = files.openMeasured(by.bounded)
+        return ProgramDecoder(capacity, by.bounded, model.details(by.bounded), program = model, closes = model::close) { model.run("forward", it.toList()) }
     }
 }
 
@@ -189,8 +192,9 @@ internal object TextOptim {
 internal class ProgramDecoder(
     override val capacity: Int, bounded: Boolean = false, override val details: Map<String, Any> = emptyMap(),
     private val atOnce: Int = if (bounded) BOUNDED_TOKENS_AT_ONCE else TOKENS_AT_ONCE,
-    private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>,
-) : Decoder {
+    private val program: Any? = null, private val closes: () -> Unit = {}, private val run: (Array<Tensor>) -> List<Tensor>,
+) : Decoder, HoldsMemory {
+    override val holders: List<Any> get() = listOfNotNull(program)
     private val count = AtomicInteger()
     override val runtime = "executorch"
     override val runs: Int get() = count.get()
