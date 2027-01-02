@@ -59,11 +59,11 @@ class GpuTextTest {
 
     private fun <T> onGpu(block: () -> T): T = Engine.with(Engine(gpu = true), block)
 
-    // A build machine may have no GPU: what needs one is skipped there
+    // A build machine may have no GPU: what needs one is skipped there, unless VEKTOR_TEST_GPU=required says it has one
     private fun session(graph: ByteArray, name: String = "gpu-text"): ManagedSession {
         val file = dir.put("$name.onnx", graph)
         val opened = runCatching { OrtSessions.open(name, file.path, gpu = true) }
-        opened.exceptionOrNull()?.let { assumeTrue("no GPU here: ${it.message}", "can't be opened on the GPU" !in it.message.orEmpty()); throw it }
+        opened.exceptionOrNull()?.let { if (System.getenv("VEKTOR_TEST_GPU") == "required") throw it; assumeTrue("no GPU here: ${it.message}", "can't be opened on the GPU" !in it.message.orEmpty()); throw it }
         return opened.getOrThrow()
     }
 
@@ -135,6 +135,15 @@ class GpuTextTest {
                 repeat(2) { assertEquals(onCpu, write(model, prompt, 4), "and again after a reset") }
             }
         }
+    }
+
+    /** VEKTOR_TEST_GPU=none: a machine without a GPU, whose plugin is there and loads nonetheless */
+    @Test
+    fun `without a GPU it says so, and what to do`() {
+        assumeTrue(System.getenv("VEKTOR_TEST_GPU") == "none")
+        val why = assertFailsWith<IllegalStateException> { OrtSessions.open("nowhere", dir.put("nowhere.onnx", decoder()).path, gpu = true) }.message!!
+        assertContains(why, if (System.getProperty("os.name").startsWith("Linux")) "apt install libvulkan1" else "finds no GPU on this machine")
+        assertContains(why, "Without --gpu it runs on the CPU")
     }
 
     @Test

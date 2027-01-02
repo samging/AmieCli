@@ -58,7 +58,7 @@ object OrtSessions {
                     withLastScores(name, path, threads)?.also { cut.set(true) } ?: sessionOptions(threads).use { options -> onGpu(options); env.createSession(path, options) }
                 }
             } catch (e: Exception) {
-                throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message}. Without --gpu it runs on the CPU", e)
+                throw IllegalStateException("${name.substringAfter(':')} can't be opened on the GPU here: ${e.message?.trim()?.removeSuffix(".")}.${WebGpuPlugin.hint(e.message)} Without --gpu it runs on the CPU", e)
             }
         }
     }
@@ -82,9 +82,11 @@ object OrtSessions {
     // one token longer at every run, and no more memory
     private fun onGpu(options: OrtSession.SessionOptions) {
         env
-        check(OrtProvider.WEBGPU in OrtEnvironment.getAvailableProviders()) { "this build of ONNX Runtime has no WebGPU" }
         options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR)
-        options.addWebGPU(mapOf("storageBufferCacheMode" to "lazyRelease"))
+        val how = mapOf("storageBufferCacheMode" to "lazyRelease")
+        // Built in on a Mac; a plugin elsewhere
+        if (OrtProvider.WEBGPU in OrtEnvironment.getAvailableProviders() && WebGpuPlugin.given == null) options.addWebGPU(how)
+        else options.addExecutionProvider(listOf(WebGpuPlugin.device(env)), how)
     }
 
     /** The same from the bytes of a model, whatever [path], which only says where they came from, holds by now */

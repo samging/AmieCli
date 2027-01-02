@@ -50,3 +50,51 @@ jobs:
         with:
           name: test-reports-${{ matrix.os }}
           path: "*/build/reports/tests"
+
+  # --gpu where ONNX Runtime's WebGPU is a plugin. These machines have no GPU. On Linux Mesa's lavapipe, a Vulkan driver that computes on the
+  # CPU, stands in for one: it shows that the answers are right, not how fast they are. The plugin takes no such driver on Windows, so
+  # there only its download, that it loads and what it says without a GPU are tested, and no model
+  gpu:
+    name: GPU, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: vektor/fetchConversion.sh "$RUNNER_TEMP/AmieConversion"
+      - name: A Vulkan driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy mesa-vulkan-drivers libvulkan1 vulkan-tools
+          vulkaninfo --summary
+          ls -l /sys/class/drm /dev/dri || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: modelrt
+        working-directory: ${{ runner.temp }}/AmieConversion/kotlin
+        run: ./gradlew publishToMavenLocal --console=plain
+      - name: The GPU
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest' --tests '*WebGpuPluginTest' --console=plain
+        env:
+          VEKTOR_TEST_GPU: ${{ runner.os == 'Windows' && 'none' || 'required' }}
+      # The same as on Windows, and what to install: a machine whose Vulkan has no driver
+      - name: Linux without a Vulkan driver
+        if: runner.os == 'Linux'
+        run: ./gradlew :runtime:test --tests '*text.GpuTextTest.without a GPU*' --rerun --console=plain
+        env:
+          VEKTOR_TEST_GPU: none
+          VK_DRIVER_FILES: /nonexistent
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: gpu-reports-${{ matrix.os }}
+          path: "*/build/reports/tests"
