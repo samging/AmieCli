@@ -459,7 +459,7 @@ Serve a model and call it          serving, starter
 $ vektor template show "Train a model from a csv"
 $ vektor template run "Train a model from a csv"</pre>
 <p><code>export</code> turns a template into a bundle that runs on its own, a folder with a <code>run.jar</code>:</p>
-<pre>$ vektor template save reader ~/reader.kts     keeps the file as the template "reader"; a name taken is saved again
+<pre>$ vektor template save --name reader --path ~/reader.kts   keeps the file as the template "reader"; a name taken is saved again
 $ vektor template edit reader                  opens it in $VISUAL or $EDITOR, or prints the path when neither is set
 $ vektor template delete reader                removes it</pre>
 <pre>$ vektor template export talk --out ~/bundles/talk

@@ -352,7 +352,7 @@ the list, then to one thing, what is known of it and what can be done with it.
 | Up, Down, Tab, the wheel, or the mouse over a line | Moves to the line |
 | Enter, a click | Chooses it |
 | Right, Left | One screen in, one back; Esc goes back too, and so does a click on the way shown at the top |
-| Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `vektor model list` |
+| Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `model list` |
 | `/text` | Only the lines with that text; Esc shows all |
 | Ctrl-R | Reads the AMP folder again |
 | Ctrl-D, Ctrl-C twice | Leaves Vektor |
@@ -388,7 +388,9 @@ greeting
 
 Each line is a piece of script, run in one interpreter kept from line to line: what a line defines (`val`, `fun`,
 `class`, `import`) is there for the next, until `:reset`. A line that isn't whole waits at `...` for the rest; a blank
-line sends a block whose brackets are closed. The value a line ends with is printed. Lines are edited and recalled with
+line sends a block whose brackets are closed. A command of vektor runs there too, without `vektor` before it: `session list`,
+`model list`, `template save --name shout --path shout.kts`. A name you gave to a value of your own, `val model = ...`, is that value,
+and only with one of the command's actions after it, `model list`, the command. The value a line ends with is printed. Lines are edited and recalled with
 the arrow keys; the history is `~/.vektor_history`. Ctrl-C stops the line running or drops the block being typed, Ctrl-D
 leaves. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey, errors
 are red; a piped output or `NO_COLOR` in the environment leaves everything plain.
@@ -410,7 +412,7 @@ are red; a piped output or `NO_COLOR` in the environment leaves everything plain
 | `:clear` | Clears the screen |
 | `:quit` | Leaves (`:exit`, `:q`, Ctrl-D) |
 | `help`, `help(x)`, `quit` | The same without the colon, as python has them: `help(group)` is `:api group` |
-| `vektor model list` | A command line of Vektor, run here: `vektor env new prod`, `vektor hf search bert`, `vektor --help` |
+| `model list` | Any command of Vektor, run here: `session list`, `env new prod`, `hf search bert`. With `vektor` before it too, as `vektor --help` needs it |
 
 ## Scripts
 
@@ -540,6 +542,8 @@ try (InteractionModel m = initModel(name)) {       // checked on its first open
 | `initModelForce(name)`, `initModelOptimizedForce(name)` | The same with no check at all |
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
 | `importFromHuggingFace(File("models.json"))` | The models the file lists, `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`; their names, in its order. A `repo` may be the address of one file. Those that can't be had are named in the exception, once the rest are in |
+| `ortStatic`, `ortClosable`, `ortRequired`, `ortLimited`, `ortAsync` | How long what a block opens stays open. Import each by its name, `import vektor.ortScopes.ortStatic`, in Java `import static vektor.ortScopes.ortStatic`, and call it bare |
+| `ortScopes.print()`, `ortScopes.free(name)`, `ortScopes.freeAll()` | What those blocks keep, a line each; closes what one holds, or all of them: `import vektor.ortScopes` |
 | `sessions()` | What is open in this process, a line each |
 | `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"`. A model that is answering isn't cut off: it stays open and `terminate` throws an `IllegalStateException`. Asking a model that was terminated throws one too |
 
@@ -818,7 +822,7 @@ file, inputs, outputs and nodes. The result is put into the models as well, as A
 ./vektor template export talk --out ~/bundles/talk  a bundle that runs on its own: java -jar run.jar
 ./vektor template export talk --out ~/b --no-jars   the same without the env's Maven jars and package jars; require.txt lists what to put where
 ./vektor template new reader [--project house]      a new template, opened in $VISUAL or $EDITOR, else nano; --project puts it at the end of house
-./vektor template save reader ~/reader.kts          keeps the file as the template "reader" (a name taken is saved again)
+./vektor template save --name reader --path ~/reader.kts   keeps the file as the template "reader" (a name taken is saved again); -n and -p for short
 ./vektor template edit reader                       opens it in $VISUAL or $EDITOR, else nano
 ./vektor template delete reader                     removes it
 ```

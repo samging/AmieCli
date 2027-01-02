@@ -535,7 +535,7 @@ interface ScriptLogger : vektor.ByValue {
     /**
      * What the static, timed and limited blocks keep: ortScopes.print(), ortScopes.free("name"), ortScopes.freeAll()
      */
-    val ortScopes: OrtScopes get() = OrtScopes
+    val ortScopes: vektor.ortScopes get() = vektor.ortScopes
     /**
      * Runs the block and returns its value; when it throws, handler's value for what it threw instead, and the run goes
      * on. A stop, a cancel and an Error such as OutOfMemoryError are never handled: they go on as they would

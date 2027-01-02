@@ -97,7 +97,7 @@ object SandboxApi {
     private const val BUILD_SETTINGS = "$PKG.envBuilder.BuildSettings"
     private const val SETTINGS_ENV = "$PKG.envBuilder.SettingsEnv"
     private const val ORT_SESSIONS = "$PKG.modelLoaders.OrtSessions"
-    private const val ORT_SCOPES = "$PKG.modules.OrtScopes"
+    private const val ORT_SCOPES = "vektor.ortScopes"
     private const val SESSION_MOD = "$PKG.modules.SessionMod"
     private const val MODEL_JOB = "$PKG.modules.ModelJob"
     private const val ORT_LATER = "$PKG.modules.OrtLater"

@@ -15,6 +15,10 @@ import static org.junit.Assert.assertTrue;
 import static vektor.Tensors.floats;
 import static vektor.Tensors.getShape;
 import static vektor.Tensors.tensorOf;
+import static vektor.ortScopes.ortAsync;
+import static vektor.ortScopes.ortClosable;
+import static vektor.ortScopes.ortLimited;
+import static vektor.ortScopes.ortStatic;
 import static vektor.vektor.initModelBounded;
 import static vektor.vektor.initModelBoundedForce;
 import static vektor.vektor.openModelBounded;
@@ -51,6 +55,20 @@ public class WithInterpreterJavaTest {
         for (org.junit.function.ThrowingRunnable call : List.<org.junit.function.ThrowingRunnable>of(() -> openModelBounded("wi-java-nothing"), () -> openModelBounded(new java.io.File("nothing/there.pte")))) {
             org.junit.Assert.assertThrows(org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException.class, call);
         }
+    }
+
+    @Test
+    public void theOrtBlocksAreStaticMethodsOfOrtScopes() throws Exception {
+        JavaFixtures.model("wi-java-ort");
+        String text = "0.1 0.2 0.3 0.4";
+        String label = ortClosable(() -> vektor.initModel("wi-java-ort").predict(text));
+        assertTrue(JavaFixtures.getLabels().contains(label));
+        InteractionModel kept = ortStatic("wi-java-ort", () -> vektor.initModel("wi-java-ort"));
+        assertEquals(label, kept.predict(text));
+        assertTrue(ortScopes.print().stream().anyMatch(line -> line.startsWith("wi-java-ort: ")));
+        assertEquals(1, ortScopes.free("wi-java-ort"));
+        assertEquals(label, ortAsync("wi-java-ort", () -> vektor.initModel("wi-java-ort").predict(text)).await());
+        assertEquals(Integer.valueOf(2), ortLimited("wi-java-two", 2, () -> 2));
     }
 
     @Test
