@@ -1,9 +1,7 @@
 ```
- ______     __    __     __     ______
-/\  __ \   /\ "-./  \   /\ \   /\  ___\
-\ \  __ \  \ \ \-./\ \  \ \ \  \ \  __\
- \ \_\ \_\  \ \_\ \ \_\  \ \_\  \ \_____\
-  \/_/\/_/   \/_/  \/_/   \/_/   \/_____/
+▄▄ ▄▄ ▄▄▄▄▄ ▄▄ ▄▄ ▄▄▄▄▄▄ ▄▄▄  ▄▄▄▄
+██▄██ ██▄▄  ██▄█▀   ██  ██▀██ ██▄█▄
+ ▀█▀  ██▄▄▄ ██ ██   ██  ▀███▀ ██ ██
 ```
 
 # Vektor
@@ -18,7 +16,10 @@ is in [NOTICE](../NOTICE).
 
 ## Install
 
-`install.sh` builds the interpreter and puts it on the PATH: the distribution under `~/.local/lib/vektor`, and
+The zip of a [release](https://github.com/samging/AmieCli/releases) runs as it is, with a JDK 25: unpack it and start `vektor/bin/vektor`, on Windows
+`vektor\bin\vektor.bat`. Its `sharedLibrariesImport.sh --envs` installs the converters.
+
+From the source, `install.sh` builds the interpreter and puts it on the PATH: the distribution under `~/.local/lib/vektor`, and
 `~/.local/bin/vektor` linked to it. An install of an earlier version is replaced.
 
 ```
@@ -30,11 +31,11 @@ vektor/install.sh
 `VEKTOR_JAVA_HOME`, `JAVA_HOME` when it is one, the Mac's `java_home`, Homebrew's `openjdk@25`, sdkman's, `/usr/lib/jvm`,
 or one Gradle downloaded.
 
-From the checkout, the launcher at the repository root runs it without installing, building it the first time and
+From the checkout, the launcher in its `bin` runs it without installing, building it the first time and
 again when the sources changed:
 
 ```
-./vektor --version
+bin/vektor --version
 ```
 
 `vektor/install.sh --envs` also installs the converters `initModelOptimized` uses (about 1.3 GB, 1.9 GB on a Mac with CoreML's, 3.2 GB on Apple silicon with MLX's too; needs
