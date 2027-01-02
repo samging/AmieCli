@@ -25,7 +25,7 @@ class ReplTest {
     @Test
     fun `its own commands`() {
         val help = typed(":help").out
-        for (command in listOf(":ui", ":served", ":graph x", "vektor <command>")) assertTrue(command in help, command)
+        for (command in listOf(":ui", ":served", ":graph x", "session list")) assertTrue(command in help, command)
         assertTrue("fineTune(" in typed("help(fineTune)").out)
         assertTrue("Nothing of the API" in typed(":api zzzqqq").out)
         assertTrue("No command :nonsense" in typed(":nonsense").err)
@@ -48,5 +48,10 @@ class ReplTest {
         assertTrue("This is the prompt" in typed("vektor -q").out)
         assertTrue(Banner.versionLine in typed("vektor --version").out)
         assertTrue(typed("vektor --nonsense").err.isNotEmpty())
+        // And without vektor before it
+        assertEquals(typed("vektor env list").out, typed("env list").out)
+        assertTrue("usage: vektor model" in typed("model list --help").out)
+        assertTrue("No command 'sessions'; it is 'session'" in typed("sessions list").err)
+        assertTrue("No action 'lst' for model" in typed("model lst").err)
     }
 }

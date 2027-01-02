@@ -37,6 +37,9 @@ abstract class Command(val name: String, /** What it is for, in a few words */ v
     /** Whether what follows [action]'s first word belongs to the script it runs, options too */
     protected open fun passesOn(action: String): Boolean = false
 
+    /** Whether [word] is one of its actions, as the help names them */
+    fun hasAction(word: String): Boolean = word.isNotEmpty() && actions.any { it.first.split(' ').getOrNull(1) == word }
+
     /** The action `vektor <name>` alone does; without one, the bare name prints the help */
     open val defaultAction: String? = null
 
@@ -259,11 +262,13 @@ object TemplatesCommand : Command("template", "Saved scripts") {
         "template run <name or id> [args]" to "runs it",
         "template export <name or id> --out <folder> [--no-jars] [--platform <names>] [--mlpackage] [--pte]" to "a bundle that runs on its own; platforms: macos-arm64, linux-x64, linux-arm64, windows-x64, all",
         "template new <name> [--description <text>] [--project <project>]" to "opens a new one in your editor",
-        "template save <name> <file> [--description <text>]" to "saves a script as a template",
+        "template save --name <name> --path <file> [--description <text>]" to "saves a script as a template; -n and -p for short",
         "template edit <name or id>" to "opens it in your editor",
         "template delete <name or id>" to "deletes it",
     )
-    override val valued = setOf("--out", "--description", "--project", "--platform")
+    private val nameFlags = setOf("--name", "-n", "--n")
+    private val pathFlags = setOf("--path", "-p", "--p")
+    override val valued = setOf("--out", "--description", "--project", "--platform") + nameFlags + pathFlags
     override val switches = setOf("--no-jars", "--mlpackage", "--pte")
     override fun passesOn(action: String) = action == "run"
 
@@ -339,8 +344,11 @@ object TemplatesCommand : Command("template", "Saved scripts") {
                 Vektor.EXIT_OK
             }
             "save" -> {
-                val name = flags.requireWord(0, "the template's name") ?: return Vektor.EXIT_ERROR
-                val file = flags.requireWord(1, "the script file to keep") ?: return Vektor.EXIT_ERROR
+                // By its flag, or as the next of the plain words: save shout shout.kts
+                val words = ArrayDeque(flags.words)
+                val name = nameFlags.firstNotNullOfOrNull(flags::valueOf) ?: words.removeFirstOrNull() ?: return failUsage("Missing: the template's name, --name shout")
+                val file = pathFlags.firstNotNullOfOrNull(flags::valueOf) ?: words.removeFirstOrNull() ?: return failUsage("Missing: the script file to keep, --path shout.kts")
+                if (words.isNotEmpty()) return failUsage("One word too many: '${words.first()}'")
                 val code = ScriptRun.readScript(file) ?: return Vektor.EXIT_ERROR
                 val before = Starters.template(name)
                 val t = try {

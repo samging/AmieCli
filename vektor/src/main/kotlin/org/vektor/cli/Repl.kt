@@ -30,8 +30,8 @@ import java.util.logging.Logger
 
 /**
  * What the lines typed at a prompt mean, as python's prompt reads them: a line beginning with `:` is a command of
- * the prompt (`help`, `help(word)`, `quit` and `exit` are too, bare or with `()`, as python has them, and `vektor ...` is
- * a command line of vektor run here), a whole piece of script runs, and one that isn't whole yet waits at `...` for the rest. A blank line
+ * the prompt (`help`, `help(word)`, `quit` and `exit` are too, bare or with `()`, as python has them), `session list` is a
+ * command line of vektor run here, with `vektor` before it or without ([commandLine]), a whole piece of script runs, and one that isn't whole yet waits at `...` for the rest. A blank line
  * sends a block as it is, unless a bracket is still open. Pure, so a test can type at it.
  */
 class ReplInput(private val isComplete: (String) -> Boolean = HeadlessVektor::isComplete, private val hasClosedBrackets: (String) -> Boolean = HeadlessVektor::hasClosedBrackets) {
@@ -47,6 +47,7 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessVektor::is
     }
 
     private val pending = mutableListOf<String>()
+    private val own = mutableSetOf<String>()
 
     /** Whether a block waits for its rest */
     val continuing: Boolean get() = pending.isNotEmpty()
@@ -63,15 +64,37 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessVektor::is
                 return Action.Command(words[0].lowercase(), words.getOrElse(1) { "" }.trim())
             }
             bare(text)?.let { return it }
-            COMMAND_LINE.matchEntire(text)?.let { return Action.Command("vektor", it.groupValues[1].trim()) }
+            commandLine(text)?.let { return Action.Command("vektor", it) }
         }
         pending += line.trimEnd()
         val code = block
         return when {
-            isComplete(code) -> Action.Run(take().trimEnd())
-            line.isBlank() && hasClosedBrackets(code) -> Action.Run(take().trimEnd())
+            isComplete(code) || line.isBlank() && hasClosedBrackets(code) -> Action.Run(take().trimEnd().also(::defines))
             else -> Action.More
         }
+    }
+
+    /** Notes what [code] names, for a name of a command that is a value of the script's from now on */
+    fun defines(code: String) {
+        DEFINED.findAll(code).forEach { m -> own += NAME.findAll(m.groupValues[1]).map { it.value } }
+    }
+
+    /** Nothing is defined any more */
+    fun reset() = own.clear()
+
+    /**
+     * The command line [text] is, without its `vektor`; null for script. A command's name with a word after it, `session list`,
+     * is no Kotlin, and neither is the name alone, unless the script has a value of that name: then `model` is the value and
+     * only one of the command's own actions, `model list`, the command
+     */
+    private fun commandLine(text: String): String? {
+        COMMAND_LINE.matchEntire(text)?.let { return it.groupValues[1].trim() }
+        val (name, rest) = BARE_COMMAND.matchEntire(text)?.destructured ?: return null
+        val action = rest.substringBefore(' ')
+        val command = Commands.find(name)
+            // The plural is no command: run as one, it says what the name is
+            ?: return text.takeIf { Commands.find(name.removeSuffix("s"))?.hasAction(action) == true }
+        return text.takeIf { name !in own || command.hasAction(action) }
     }
 
     /** Drops the block typed so far, as Ctrl+C does */
@@ -93,6 +116,11 @@ class ReplInput(private val isComplete: (String) -> Boolean = HeadlessVektor::is
     private companion object {
         /** `vektor env new prod`: the interpreter's own command line, typed where a script line goes */
         val COMMAND_LINE = Regex("""vektor\s+(\S.*)""")
+        /** A name, alone or with a word, a text, a path or an option after it; `run { }`, `group ("x")` and `model = 1` are script */
+        val BARE_COMMAND = Regex("""([a-z]+)(?:\s+((?:[\w"'~/]|-\w|--\w|\.{1,2}/).*))?""")
+        /** What a script gives a name to: a value, several at once, an object */
+        val DEFINED = Regex("""\b(?:val|var|object)\s+(\([^)]*\)|\w+)""")
+        val NAME = Regex("""\w+""")
         val BARE = Regex("""(help|quit|exit)(?:\(\s*([^()]*?)\s*\))?""")
     }
 }
@@ -140,7 +168,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
         ":reset" to "forgets what you defined",
         ":clear" to "clears the screen",
         ":quit" to "leaves, as Ctrl-D does",
-        "vektor <command>" to "any vektor command; vektor --help lists them",
+        "session list" to "any command of vektor, without vektor before it; vektor --help lists them",
     )
 
     /** Reads lines until :quit or the end of input; the exit code */
@@ -240,7 +268,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             "help", "h", "?" -> println(Table.entries(help, proseWidth()))
             "api" -> describeApi(rest).forEach(::println)
             "env" -> if (rest.isNotEmpty()) useEnv(rest) else ScriptEnvironments.current?.let { env -> Output.withInternalShown { env.print() } } ?: println("env 'default'")
-            "load" -> ScriptRun.readScript(rest)?.let { runCode(it) }
+            "load" -> ScriptRun.readScript(rest)?.let { input.defines(it); runCode(it) }
             "session" -> listSessions().forEach(::println)
             "served" -> runCommandLine("served $rest")
             "graph" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the model's name or its file, :graph x")) else runCommandLine("onnx view $rest")
@@ -254,7 +282,10 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
             "vektor" -> runCommandLine(rest)
             "config" -> config(rest)
             "setup" -> if (rest.isBlank()) System.err.println(Style.error("Missing: the jar's name, :setup x.jar")) else runCommandLine("package setup $rest")
-            "reset" -> println(if (HeadlessVektor.reset()) "Forgotten: what the lines typed here defined" else "Nothing to forget: no line has run yet")
+            "reset" -> {
+                input.reset()
+                println(if (HeadlessVektor.reset()) "Forgotten: what the lines typed here defined" else "Nothing to forget: no line has run yet")
+            }
             else -> System.err.println(Style.error("No command :$name; :help lists them"))
         }
         return true
