@@ -176,6 +176,7 @@ class Repl(private val options: Options, private var banner: Boolean = !options.
                 } catch (e: EndOfFileException) {
                     break
                 }
+                Output.clearBelow()
                 if (!handleLine(line)) break
             }
         } finally {

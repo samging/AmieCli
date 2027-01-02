@@ -45,7 +45,7 @@ class HomeScreenTest {
         waitFor("Reading…")
         type("\u0004")
         assertEquals(Act.Back, left.get(20, TimeUnit.SECONDS))
-        assertTrue(shown.toString().trimEnd().endsWith("\u001b[?1049l"), "the plain screen is back")
+        assertTrue(shown.toString().trimEnd().endsWith("\u001b[?1049l" + Output.CLEAR_BELOW), "the plain screen is back, clean below the cursor")
         assertEquals(before, terminal.attributes.getLocalFlag(Attributes.LocalFlag.ISIG))
         // Shown again it is as it was left
         val again = CompletableFuture.supplyAsync { screen.show() }

@@ -54,6 +54,20 @@ object Output {
         lines.forEach(::print)
     }
 
+    /** Erases the line from the cursor on and every line below it */
+    const val CLEAR_BELOW = "\u001b[J"
+
+    /**
+     * Clears what another program left on the screen from the cursor on, before something is printed there: a line erases only
+     * as much of an old one as it is long, so the frame of a program that was there before stood beside and under a model's
+     * metrics. Nothing where the output is no terminal
+     */
+    fun clearBelow(out: java.io.PrintStream = System.out, atTerminal: Boolean = System.console() != null && System.getenv("TERM") != "dumb") {
+        if (!atTerminal) return
+        out.print(CLEAR_BELOW)
+        out.flush()
+    }
+
     /** Takes the console over, and with [takeNative] what the native libraries write to standard error; before the first line that logs */
     fun install(verbose: Boolean, takeNative: Boolean = false) {
         this.verbose = verbose

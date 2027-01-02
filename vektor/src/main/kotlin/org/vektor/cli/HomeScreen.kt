@@ -187,9 +187,10 @@ class HomeScreen(private val terminal: Terminal) {
         private const val LIVE_MS = 2_000L
         private const val REDRAW_NANOS = 2_000_000_000L
 
-        // The alternate screen, no cursor, the mouse wherever it goes with its place in the SGR form; and all of it undone
+        // The alternate screen, no cursor, the mouse wherever it goes with its place in the SGR form; and all of it undone, with what
+        // the screen before it still had under the cursor cleared
         private const val ENTER = "\u001b[?1049h\u001b[?25l\u001b[?1000h\u001b[?1002h\u001b[?1003h\u001b[?1006h"
-        private const val LEAVE = "\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l\u001b[?25h\u001b[?1049l"
+        private const val LEAVE = "\u001b[?1006l\u001b[?1003l\u001b[?1002l\u001b[?1000l\u001b[?25h\u001b[?1049l" + Output.CLEAR_BELOW
 
         // A frame shown whole, on terminals that know how
         private const val BEGIN = "\u001b[?2026h"
