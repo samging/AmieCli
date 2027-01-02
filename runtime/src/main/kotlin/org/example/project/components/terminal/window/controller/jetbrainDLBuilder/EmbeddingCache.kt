@@ -3,6 +3,7 @@ package org.example.project.components.terminal.window.controller.jetbrainDLBuil
 import org.example.project.util.deleteTree
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.BundledModels
+import org.example.project.components.terminal.window.controller.modelLoaders.bert.EncoderDownload
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.embedEach
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
@@ -74,9 +75,14 @@ object EmbeddingCache {
 
     private val stores = HashMap<String, Store>()
 
-    /** The store of an encoder folder, opened on first use */
-    @Synchronized
+    /** The store of an encoder folder, opened on first use. The encoder is there first: a store is named after its files */
     fun of(encoder: String): Store {
+        EncoderDownload.ensure(encoder)
+        return stored(encoder)
+    }
+
+    @Synchronized
+    private fun stored(encoder: String): Store {
         val resolved = File(BundledModels.resolveEncoder(encoder))
         val id = key(resolved)
         return stores.getOrPut(id) { Store(File(root, id), resolved) }

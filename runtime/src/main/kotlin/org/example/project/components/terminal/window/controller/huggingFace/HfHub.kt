@@ -241,6 +241,31 @@ class HfHub(private val http: HttpClient, val base: String = BASE, private val t
         return target
     }
 
+    /**
+     * [files] of [repo], by their names alone, as the folder [target], which appears whole or not at all: for a model Vektor itself
+     * needs, whose files, sizes and hashes the caller knows, so the Hub isn't asked for a list. Checked, resumed and failing as
+     * [downloadModel] does; what came in waits beside [target]
+     */
+    suspend fun downloadFiles(repo: HfRepo, files: List<HfFile>, target: File, onProgress: (HfProgress) -> Unit = {}, free: (File) -> Long = { it.usableSpace }) {
+        val staging = File(target.absoluteFile.parentFile, ".incoming-${target.name}-${repo.sha.take(12)}")
+        disk(target.name) { staging.mkdirs() }
+        val total = files.sumOf { it.size ?: 0 }
+        val needed = total - files.sumOf { have(staging, it, it.name) }
+        val room = free(staging)
+        if (needed > room) throw HfException(HfProblem.DISK, "Not enough room for ${target.name}: it needs ${bytes(needed)} more, and the disk of ${target.parent} has ${bytes(room)} free")
+        var before = 0L
+        files.forEachIndexed { i, f ->
+            fetch(repo, f, staging, target.name, f.name) { onProgress(HfProgress(f.path, i, files.size, it, f.size, before + it, total)) }
+            before += f.size ?: 0
+        }
+        disk(target.name) {
+            // An empty folder, or one with some of the files: these are the ones that belong together
+            target.mkdirs()
+            files.reversed().forEach { Files.move(File(staging, it.name).toPath(), File(target, it.name).toPath(), StandardCopyOption.REPLACE_EXISTING) }
+            staging.deleteTree()
+        }
+    }
+
     /** The labels of the `config.json` that came with [pick], the nearest to its model: what the imported model answers with */
     private fun labelsOf(staging: File, pick: HfPick): List<String> {
         if (pick.also.isNotEmpty()) return emptyList() // an encoder and decoder pair answers tokens, not labels, whatever its config.json's defaults say
