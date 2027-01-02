@@ -39,6 +39,10 @@ jobs:
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/python"
           uv pip install --python "$RUNNER_TEMP/python/bin/python" --torch-backend cpu -r "$RUNNER_TEMP/AmieConversion/pt2Topte/requirements.txt"
+      # With it, runtime/build.sh builds libpte_mlx_runtime too, which runs text models on a Mac's GPU
+      - name: The MLX that a Mac's GPU library is linked to
+        if: runner.os == 'macOS'
+        run: '"$RUNNER_TEMP/AmieConversion/llm2mlx/downloadNCONV_E.sh"'
       - run: PTE_BUILD_PYTHON="$RUNNER_TEMP/python/bin/python" "$RUNNER_TEMP/AmieConversion/runtime/build.sh"
       - uses: actions/upload-artifact@v4
         with:
@@ -123,14 +127,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: zips
           path: out
+      # What it says is vektor/releases/<tag>.md, or the titles of the pull requests when there is none
       - name: Release, a pre-release when the tag has a dash
         run: |
           kind=(); case "$GITHUB_REF_NAME" in *-*) kind=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes "${kind[@]}"
+          notes=(--generate-notes); said="vektor/releases/$GITHUB_REF_NAME.md"
+          if [ -f "$said" ]; then notes=(--notes-file "$said"); fi
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag "${notes[@]}" "${kind[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

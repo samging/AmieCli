@@ -22,6 +22,8 @@ if command -v unzip >/dev/null; then held=$(unzip -Z1 "$jar"); else held=$("$JAV
 for system in macos-aarch64 linux-x86_64 linux-aarch64; do
     grep -q "^native/$system/libpte_runtime\." <<<"$held" || failed "no ExecuTorch for $system in $(basename "$jar")"
 done
+# Only that it is there: to run it takes MLX's own environment and a GPU, which a build machine may not have
+grep -q '^native/macos-aarch64/libpte_mlx_runtime\.dylib$' <<<"$held" || failed "nothing for the GPU of a Mac (libpte_mlx_runtime) in $(basename "$jar")"
 grep -q '^META-INF/licenses/executorch/LICENSE$' <<<"$held" || failed "no ExecuTorch license in $(basename "$jar")"
 
 case "$(uname -s)" in
