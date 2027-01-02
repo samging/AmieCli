@@ -16,6 +16,6 @@ enum class convert(internal val file: ModelFile) {
     /** CoreML, on a Mac. initModel opens it */
     MLPACKAGE(ModelFile.COREML),
 
-    /** An AOTInductor package, compiled for this machine. initModel opens it */
+    /** A .pt2 package compiled for this machine by AOTInductor, the ahead-of-time compiler of PyTorch's TorchInductor. initModel opens it */
     AOTI(ModelFile.AOTI),
 }

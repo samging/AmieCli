@@ -2,7 +2,7 @@
 
 An interpreter for Kotlin scripts that train, ask, group, and serve neural network models on your own machine (headless).
 
-- Open models in ONNX, TorchScript, TensorFlow and GGUF, and convert them to ExecuTorch, CoreML and AOTInductor.
+- Open models in ONNX, TorchScript, TensorFlow and GGUF. Convert them to ExecuTorch or CoreML, or compile them for your machine with PyTorch's AOTInductor.
 - Import models from Hugging Face.
 - Train a text classifier on your own texts, or on sets people share in [VektorData](https://github.com/samging/VektorData).
 - Use it from your own Kotlin and Java programs.
@@ -71,7 +71,13 @@ initModel(coreml.file)
 The converters are Python packages of up to 3.2 GB. `./vektor/sharedLibrariesImport.sh --envs` of the download installs them, or
 `vektor/install.sh --envs` of the source; both need git and [uv](https://docs.astral.sh/uv/).
 
-From ONNX, `.pt2`, TorchScript `.pt` and GGUF to `PTE`, `PT2`, `MLPACKAGE` and `AOTI`, each checked against its source.
+From ONNX, `.pt2`, TorchScript `.pt` and GGUF, each checked against its source:
+
+- `convert.PTE`: an ExecuTorch program
+- `convert.MLPACKAGE`: a CoreML model, on a Mac
+- `convert.PT2`: a PyTorch ExportedProgram, the step on the way to the others
+- `convert.AOTI`: a `.pt2` package compiled for this machine by [AOTInductor](https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_aot_inductor.html), the ahead-of-time compiler of PyTorch's TorchInductor. It runs on LibTorch
+
 [SmolLM2, Gemma 3 and Qwen3 in every format](https://samging.github.io/Websites/vektor/docs/validModels.html#text-formats),
 with sizes and answer times.
 
