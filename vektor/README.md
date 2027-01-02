@@ -47,8 +47,9 @@ copies; `./gradlew :vektor:distZip` zips the same into `build/distributions`, to
 
 The AMP folder is `~/Library/Application Support/Vektor/AMP` on macOS, `%APPDATA%\Vektor\AMP` on Windows and
 `~/.local/share/vektor/AMP` elsewhere; `VEKTOR_AMP_DIR` or `--amp <folder>` names another, made when it doesn't
-exist. The BERT encoder every intent model trains on is read from `AMP/models/bert`, or from the folder
-`VEKTOR_MODELS_DIR` names.
+exist. The BERT encoder every intent model trains on is read from `AMP/models/bert/bge`, or from the folder
+`VEKTOR_MODELS_DIR` names. When neither has it, the first intent model that is built or opened downloads it from Hugging Face
+([BAAI/bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5), 416 MB, once); `VEKTOR_ENCODER_DOWNLOAD=no` downloads nothing and says where to put it.
 
 ### Runtimes and model checks
 

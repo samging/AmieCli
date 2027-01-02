@@ -42,9 +42,15 @@ object SharedEncoders {
     // Where the bounded one of a folder is in [entries]
     private fun boundedKey(key: String) = "$key (bounded)"
 
-    /** The encoder of that folder, loaded on the first call and shared after it; [bounded]: only one with its weights mapped from a file */
-    @Synchronized
+    /** The encoder of that folder, loaded on the first call and shared after it; [bounded]: only one with its weights mapped from a file. Downloaded first when it isn't on this machine ([EncoderDownload]) */
     fun acquire(path: String, bounded: Boolean = false): BertOnnxModel {
+        // Before the lock: a download takes minutes, in which the other encoders go on
+        EncoderDownload.ensure(path)
+        return opened(path, bounded)
+    }
+
+    @Synchronized
+    private fun opened(path: String, bounded: Boolean): BertOnnxModel {
         val k = path.let(::key)
         val entry = (if (bounded) null else entries[k]) ?: entries[boundedKey(k)] ?: Entry(k, load(k, File(path).name, bounded)).also {
             entries[if (bounded) boundedKey(k) else k] = it

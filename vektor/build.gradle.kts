@@ -138,6 +138,8 @@ tasks.withType<Test>().configureEach {
     // A folder of its own, never the user's AMP: a new one for each JVM (AmpDirectory.kt puts its worker's number in)
     val amp = layout.buildDirectory.dir("test-amp").get().asFile
     environment("VEKTOR_AMP_DIR", "${amp.path}/{worker}")
+    // No test downloads the 416 MB of the encoder
+    environment("VEKTOR_ENCODER_DOWNLOAD", "no")
     doFirst { amp.deleteRecursively() }
 }
 

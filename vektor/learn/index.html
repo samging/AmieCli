@@ -174,7 +174,7 @@ vektor is open source under the Apache License 2.0: see LICENSE.</pre>
   <tr><td>Elsewhere</td><td><code>~/.local/share/vektor/AMP</code></td></tr>
 </table>
 <p>Another folder is one option away: <code>vektor --amp ~/scratch/amp</code>, or the environment variable <code>VEKTOR_AMP_DIR</code>. A folder that doesn't exist yet is made, empty, which is a fine way to try things without touching the default one. The main menu says which AMP is in use.</p>
-<p>Intent models train on a BERT encoder, read from <code>AMP/models/bert</code>, or from the folder <code>VEKTOR_MODELS_DIR</code> names. A scratch AMP needs one or the other before its first build.</p>
+<p>Intent models train on a BERT encoder, read from <code>AMP/models/bert</code>, or from the folder <code>VEKTOR_MODELS_DIR</code> names. When neither has it, the first intent model you build or open downloads it (<a href="https://huggingface.co/BAAI/bge-base-en-v1.5">BAAI/bge-base-en-v1.5</a>, 416 MB, once). <code>VEKTOR_ENCODER_DOWNLOAD=no</code> downloads nothing and says where to put it.</p>
 <h3>The first run</h3>
 <pre>$ vektor
  ______     __    __     __     ______

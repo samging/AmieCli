@@ -28,7 +28,7 @@ vektor # after successful installation should prompt something like
 <img width="1756" height="662" alt="gitImg" src="https://github.com/user-attachments/assets/eba3d2c0-9d15-42f0-9058-6af7adf9d311" />
 
 #### If implementing pipelining: 
-The intent models need the encoder models: `scripts/setup.sh` downloads them, and `VEKTOR_MODELS_DIR` points
+Intent models are trained on an encoder, which the first one downloads by itself (416 MB, once); `VEKTOR_MODELS_DIR` points
 at another copy.
 
 #### Convert a model
