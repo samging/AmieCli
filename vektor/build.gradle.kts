@@ -24,7 +24,8 @@ kotlin {
 }
 
 // The interpreter's version
-val vektorVersion = "1.2.0"
+// What vektor --version says; a release of a beta names it: -PvektorVersion=1.2.0-beta.1
+val vektorVersion = providers.gradleProperty("vektorVersion").getOrElse("1.2.0")
 
 // The Maven repository of the library (runtime's libraryRepo), which goes into the distribution as repo/
 val libraryRepo = configurations.create("libraryRepo") {

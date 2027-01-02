@@ -1,6 +1,7 @@
 # A tag v1.2.0 becomes a release of that version: the tests on every system, ExecuTorch built for the systems it runs on,
 # then the install as a zip that holds all of them, and the library as a Maven repository in a zip. The version in
-# runtime/build.gradle.kts must be the tag's. Started by hand, or by a pull request that changes this file, it does the
+# runtime/build.gradle.kts must be the tag's. A tag v1.2.0-beta.1 is a pre-release of it: the zips and vektor --version say beta.1, and
+# the library is 1.2.0 as every build and the docs name it. Started by hand, or by a pull request that changes this file, it does the
 # same without the tests and publishes nothing: the zips are the run's artifact
 name: Release
 
@@ -60,7 +61,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: The tag is the version
         if: github.ref_type == 'tag'
-        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)" = "$GITHUB_REF_NAME"
+        run: |
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)"
+          [[ "$GITHUB_REF_NAME" == "$version" || "$GITHUB_REF_NAME" =~ ^"$version"-(alpha|beta|rc)\.[0-9]+$ ]]
+      - name: What the zips are called
+        run: |
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; fi
+          echo "VEKTOR=$version" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           pattern: executorch-*
@@ -68,13 +76,12 @@ jobs:
           path: ${{ runner.temp }}/AmieConversion/runtime/dist
       - working-directory: ${{ runner.temp }}/AmieConversion/kotlin
         run: ./gradlew publishToMavenLocal --console=plain
-      - run: ./gradlew :vektor:installDist --console=plain
+      - run: ./gradlew :vektor:installDist "-PvektorVersion=${VEKTOR#v}" --console=plain
       - name: Zips
         run: |
-          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' runtime/build.gradle.kts)"
           mkdir out
-          (cd vektor/build/install && zip -qr "$OLDPWD/out/vektor-$version.zip" vektor)
-          (cd vektor/build/install/vektor/repo && zip -qr "$OLDPWD/out/vektor-library-$version.zip" .)
+          (cd vektor/build/install && zip -qr "$OLDPWD/out/vektor-$VEKTOR.zip" vektor)
+          (cd vektor/build/install/vektor/repo && zip -qr "$OLDPWD/out/vektor-library-$VEKTOR.zip" .)
           (cd out && sha256sum *.zip > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
@@ -120,7 +127,10 @@ jobs:
         with:
           name: zips
           path: out
-      - run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes
+      - name: Release, a pre-release when the tag has a dash
+        run: |
+          kind=(); case "$GITHUB_REF_NAME" in *-*) kind=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes "${kind[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
