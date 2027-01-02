@@ -606,10 +606,24 @@ Each model in a merged graph's record (`both.json`; `group json both` shows it, 
 
 - `debugParams`: a set by its name, as a list with a value for each input in the record's order (`null` leaves one out) or an object by
   their names. A value is numbers, nested or flat, or a picture's path. What isn't given comes over its wire, else it is made up; `[]` makes up all.
+  A matrix is a row after the other, `"one": [[[1, 2, 3, 4], [5, 6, 7, 8]]]`. A model that takes one row, `float[1, 4]`, is run on each, and the rows are shown under each other.
+- `type`, as `float[1, 3]`, is what the model's ONNX file declares, written down when it was merged. Nothing reads it back: ONNX Runtime holds a model to its own file.
 - `checkRules`: `output` (not needed when there is one), `params` (the set to run on, else made-up input), and what must hold: `min`, `max`, `sum` and
   `argmax` along the last size, `shape`, `equals`; `tolerance` is 0.001 unless given. A broken rule fails `group check` with exit code 1.
 
 Both stay when the graph is merged again with `--overwrite`, renamed or imported.
+
+A script or a program debugs one too, `import vektor.debug`:
+
+```kotlin
+val seen = debug(params = "one", groupedGraph = "dummy-chain")
+println(seen)                              // what group debug prints
+check(seen.passed) { seen.problems }
+seen["left"].gave.getValue("features").floats()
+```
+
+The files are first held against the SHA-256 in the record, and looked for among the models by it when they moved. One that changed is an
+`IllegalStateException`; merging again with `--overwrite` writes a new record.
 
 ### package
 

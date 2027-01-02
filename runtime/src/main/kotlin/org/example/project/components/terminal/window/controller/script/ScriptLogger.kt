@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.conversion.MergedGraphs
+import org.example.project.components.terminal.conversion.MergeDebug
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
@@ -392,6 +394,16 @@ interface ScriptLogger : vektor.ByValue {
      * .each(text) every model's own label, .vote(text) the label most models give, .ask(text) every raw answer
      */
     fun group(name: String): ModelSwarm = ModelGroups.acquire(name).let { (swarm, opened) -> OrtScopes.opened(swarm, opened) }.also { ScriptRuns.opened("group:${it.id}") }
+    /**
+     * The models of a merged graph run one after another on the set [params] of its record's debugParams, as `vektor group debug
+     * --paramsFrom one --on dummy-chain` does: what went into and out of each, and whether the merged graph gives the same. Its files
+     * are first held against the SHA-256 in the record; one that changed is an IllegalStateException.
+     * debug(params = "one", groupedGraph = "dummy-chain")
+     */
+    fun debug(params: String, groupedGraph: String): vektor.GraphDebug = MergedGraphs.only(groupedGraph)
+        .let { MergeDebug.debug(it, params) }
+    /** The same for a merged .onnx file with its record beside it */
+    fun debug(params: String, groupedGraph: File): vektor.GraphDebug = debug(params, groupedGraph.path)
     /**
      * The model groups of the envs: groups.print(), groups.names(), groups.create("name", listOf("a", "b")),
      * groups.add("name", "model"), groups.remove("name", "model"), groups.delete("name"), groups.closeAll()

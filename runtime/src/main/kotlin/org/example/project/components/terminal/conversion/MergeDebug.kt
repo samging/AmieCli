@@ -14,12 +14,14 @@ import kotlinx.serialization.json.longOrNull
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.ImportedModels
 import org.example.project.components.terminal.window.controller.modelLoaders.imported.PhotoInput
 import org.example.project.components.terminal.window.controller.modelLoaders.OrtFeeds
+import vektor.GraphDebug
 import vektor.InteractionModel
 import vektor.TensorSpec
 import vektor.floats
 import vektor.isFloat
 import vektor.line
 import vektor.shape
+import vektor.typeName
 import java.io.File
 import kotlin.math.abs
 
@@ -30,7 +32,8 @@ import kotlin.math.abs
  * "right": { …, "debugParams": { "one": [[3, 0, 2.5]], "two": { "features": [0, 1, 0] } } }
  * ```
  * A set is a list with the value of each input in the record's order (null for one left to the merge), or an object by the
- * inputs' names. What a set doesn't give comes over its wire, else it is made up: `"one": []` makes all of it up.
+ * inputs' names. What a set doesn't give comes over its wire, else it is made up: `"one": []` makes all of it up. A value may be a
+ * matrix, `[[3, 0, 2.5], [1, 1, 1]]`, also for a model that takes one row, `float[1, 3]`: it is run on each then.
  */
 object MergeDebug {
     /** The names of the sets of [merged], each with the models that have it */
@@ -48,8 +51,47 @@ object MergeDebug {
         return Run(walk, MergeChecks.compare(merged, walk))
     }
 
-    /** How a tensor is said: its type, sizes and first values, and what is wrong with them */
-    fun said(tensor: OnnxTensor): String = tensor.line() + (broken(tensor)?.let { "  <- $it" } ?: "")
+    /**
+     * [merged] run on the set [params], once its files are found to be the ones its record names by their SHA-256: a model that
+     * is gone or changed where it was is looked for in AMP/models by its bytes. [note] styles what is said in passing
+     */
+    fun debug(merged: MergedGraphs.Merged, params: String, note: (String) -> String = { it }): GraphDebug {
+        val sources = MergeChecks.sources(merged.parts.map { it.copy(parts = emptyList()) })
+        sources.firstOrNull { it.file == null }?.let { throw IllegalStateException("${it.key}: ${it.problem}") }
+        MergeChecks.changed(merged)?.let { throw IllegalStateException("'${merged.name}': $it. onnx merge --overwrite makes it again, with a record of its own") }
+        val run = run(merged, params, sources.associate { it.key to it.file!! })
+        val problems = ArrayList<String>()
+        val text = buildString {
+            append("${merged.name} on debugParams \"$params\"")
+            fun line(text: String) { append('\n').append(text) }
+            for (step in run.walk.steps) {
+                line("  ${step.model}")
+                step.given.forEach { line("    in   ${it.name} ${said(it.tensor, note("  (${it.from})"))}") }
+                step.gave.forEach { (name, tensor) ->
+                    line("    out  $name ${said(tensor)}")
+                    broken(tensor)?.let { problems += "${step.model}: $name has $it" }
+                }
+                step.problem?.let { line("    failed: $it"); problems += "${step.model}: $it" }
+            }
+            if (run.walk.problem != null) return@buildString
+            line("  merged graph")
+            if (run.walk.apart != null) line("    not run: ${run.walk.apart}")
+            else run.compared.problem?.let { line("    failed: $it"); problems += "merged graph: $it" }
+            run.compared.outputs.forEach { line("    ${if (it.same) "ok    " else "wrong "} ${it.said}"); if (!it.same) problems += "merged graph: ${it.said}" }
+        }
+        return GraphDebug(merged.name, params, run.walk.steps.map { s -> GraphDebug.Step(s.model, s.given.associate { it.name to it.tensor }, s.gave) }, problems, text)
+    }
+
+    /** How a tensor is said: its type, sizes and first values, what is wrong with them, then [note]; a matrix has its rows on lines of their own */
+    fun said(tensor: OnnxTensor, note: String = ""): String {
+        val wrong = broken(tensor)?.let { "  <- $it" }.orEmpty()
+        val (rows, columns) = tensor.shape.takeIf { it.size == 2 && it[0] > 1 && tensor.info.type != OnnxJavaType.STRING }?.map { it.toInt() } ?: return tensor.line() + wrong + note
+        val values = tensor.floats()
+        val lines = (0 until minOf(rows, MOST_ROWS)).map { r ->
+            values.slice(r * columns until r * columns + minOf(columns, MOST_COLUMNS)).joinToString(prefix = ROW) + if (columns > MOST_COLUMNS) " …" else ""
+        }
+        return "${tensor.typeName} ${tensor.shape}:$wrong$note\n" + lines.joinToString("\n") + if (rows > MOST_ROWS) "\n$ROW… ${rows - MOST_ROWS} more rows" else ""
+    }
 
     /** NaN or infinite numbers in [tensor], in words; null when there are none */
     fun broken(tensor: OnnxTensor): String? {
@@ -59,11 +101,18 @@ object MergeDebug {
         val infinite = values.count { it.isInfinite() }
         return listOfNotNull("$nan of ${values.size} are NaN".takeIf { nan > 0 }, "$infinite of ${values.size} are infinite".takeIf { infinite > 0 }).joinToString(", ").ifEmpty { null }
     }
+
+    private const val MOST_ROWS = 10
+    private const val MOST_COLUMNS = 10
+    private const val ROW = "           "
 }
 
-/** The values of a set of debugParams as the tensors a model takes */
+/**
+ * The values of a set of debugParams as the tensors a model takes: once, or once for each row of a matrix given to a model
+ * that takes one row
+ */
 internal object DebugParams {
-    fun read(set: JsonElement, part: MergedGraphs.Part, name: String, model: InteractionModel, file: File, beside: File): Map<String, OnnxTensor> {
+    fun read(set: JsonElement, part: MergedGraphs.Part, name: String, model: InteractionModel, file: File, beside: File): List<Map<String, OnnxTensor>> {
         val where = "debugParams \"$name\" of '${part.key}'"
         val inputs = model.inputs.associateBy { it.name }
         // The record has them in the graph's order, which is how it is read
@@ -77,7 +126,21 @@ internal object DebugParams {
             set.size > order.size -> throw IllegalArgumentException("$where has ${set.size} values, it takes ${order.size}: ${order.joinToString()}")
             else -> order.zip(set).toMap()
         }
-        return values.filterValues { it !is JsonNull }.mapValues { (input, value) -> tensor(value, inputs.getValue(input), "$where, $input", part.key, file, beside) }
+        val tensors = values.filterValues { it !is JsonNull }.mapValues { (input, value) -> tensors(value, inputs.getValue(input), "$where, $input", part.key, file, beside) }
+        val rows = tensors.maxOfOrNull { it.value.size } ?: 1
+        tensors.entries.firstOrNull { it.value.size !in setOf(1, rows) }?.let { throw IllegalArgumentException("$where: ${it.key} has ${it.value.size} rows, another input $rows") }
+        // An input with one row has it beside every row of the others
+        return List(rows) { r -> tensors.mapValues { (_, each) -> each.singleOrNull() ?: each[r] } }
+    }
+
+    /** [value] for the input [spec]: one tensor, or one for each row of a matrix where the input is declared with a single row */
+    private fun tensors(value: JsonElement, spec: TensorSpec, what: String, model: String, file: File, beside: File): List<OnnxTensor> {
+        val declared = spec.shape
+        val one = declared != null && declared.size > 1 && declared.first() == 1L
+        if (!one || value !is JsonArray || value.size < 2 || value.any { it !is JsonArray }) return listOf(tensor(value, spec, what, model, file, beside))
+        val written = nested(value, ArrayList(), what)
+        if (written.size != declared.size || declared.drop(1).zip(written.drop(1)).any { (d, w) -> d > 0 && d != w }) return listOf(tensor(value, spec, what, model, file, beside))
+        return value.map { row -> tensor(JsonArray(listOf(row)), spec, what, model, file, beside) }
     }
 
     private fun tensor(value: JsonElement, spec: TensorSpec, what: String, model: String, file: File, beside: File): OnnxTensor {
@@ -127,7 +190,8 @@ internal object DebugParams {
         val open = shape.count { it <= 0 }
         require(open <= 1 && (if (open == 0) known == count else count % known == 0L)) {
             "$what takes ${declared.map { if (it > 0) "$it" else "any" }.joinToString(", ", "[", "]")}, " +
-                "not $count value${if (count == 1L) "" else "s"}" + if (written.size > 1) " written as $written" else ""
+                "not $count value${if (count == 1L) "" else "s"}" + (if (written.size > 1) " written as $written" else "") +
+                if (declared.size > 1 && declared.first() == 1L) "; several rows go as a matrix, each in a list of its own" else ""
         }
         return LongArray(shape.size) { if (shape[it] > 0) shape[it] else count / known }
     }
@@ -200,11 +264,16 @@ object MergeRules {
             val flat = ArrayList<Double>()
             fun flatten(e: JsonElement) { if (e is JsonArray) e.forEach(::flatten) else flat += (e as? JsonPrimitive)?.doubleOrNull ?: throw IllegalArgumentException("\"equals\" takes numbers") }
             flatten(wanted)
+            // Nested lists say sizes too; flat ones only values
+            val sizes = sizesOf(wanted)
+            if (sizes.size > 1 && sizes != tensor.shape) return "$output is ${tensor.shape}, not $sizes"
             if (flat.size != values.size) return "$output has ${values.size} values, not ${flat.size}"
             flat.indices.firstOrNull { abs(flat[it] - values[it]) > tolerance }?.let { return "$output is ${values[it]} at $it, not ${flat[it]}" }
         }
         return null
     }
+
+    private fun sizesOf(e: JsonElement): List<Long> = if (e is JsonArray) listOf(e.size.toLong()) + e.firstOrNull()?.let(::sizesOf).orEmpty() else emptyList()
 
     private const val TOLERANCE = 1e-3
 }

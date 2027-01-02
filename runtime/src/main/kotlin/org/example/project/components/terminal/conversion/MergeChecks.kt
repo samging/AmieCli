@@ -16,6 +16,7 @@ import vektor.shape
 import vektor.longs
 import vektor.floats
 import vektor.array
+import vektor.stacked
 import ai.onnxruntime.OnnxJavaType
 
 /**
@@ -32,6 +33,13 @@ object MergeChecks {
     /** An output of the merged graph beside the model's own: the largest [difference] of a value, and the largest value */
     data class Output(val model: String, val name: String, val difference: Double, val largest: Double) {
         val same: Boolean get() = difference <= TOLERANCE * maxOf(largest, SMALLEST)
+
+        /** In words */
+        val said: String get() = "$model: $name " + when {
+            difference == 0.0 -> "is the same from the merged graph"
+            difference.isInfinite() -> "is not comparable: another shape, other whole numbers, or NaN"
+            else -> "is ${"%.1e".format(difference)} off at most from the merged graph, its largest value ${"%.1e".format(largest)}"
+        }
     }
 
     /** Both ran on the same input: their [outputs]; [problem] when they couldn't be compared */
@@ -74,37 +82,50 @@ object MergeChecks {
     class Step(val model: String, val given: List<Given>, val gave: Map<String, OnnxTensor>, val problem: String? = null)
 
     /**
-     * The models of a merge run one after another, as far as they ran. [feeds] is what the merged graph takes for the same;
-     * [apart] says why it can't be given the same: a wire inside it was given another value
+     * The models of a merge run one after another, as far as they ran. [rows] is what the merged graph takes for the same, once
+     * for each row of a matrix given to a model that takes one row; [apart] says why it can't be given the same: a wire inside
+     * it was given another value
      */
-    class Walk(val steps: List<Step>, val feeds: Map<String, Any>, val apart: String? = null) {
+    class Walk(val steps: List<Step>, val rows: List<Map<String, Any>>, val apart: String? = null) {
         val problem: String? get() = steps.firstNotNullOfOrNull { it.problem }
     }
 
     /**
      * The models of [merged] run one after another as the merge joined them. An input has the value the set [params] of the
      * model's debugParams gives it, else what the model it is wired to gave, else one made up: noise for what is a picture or a
-     * sound, tokens for a text. [fileOf] has each model's file by its key. One is open at a time
+     * sound, tokens for a text. A matrix for a model that takes one row goes through row by row, and every step has all of them, one
+     * under the other. [fileOf] has each model's file by its key. One is open at a time
      */
     fun walk(merged: MergedGraphs.Merged, fileOf: Map<String, File>, params: String? = null): Walk {
-        val feeds = LinkedHashMap<String, Any>()
+        // What the merged graph takes and what each model gave, for each row: one, until a matrix is given
+        val feeds = mutableListOf(LinkedHashMap<String, Any>())
+        val gave = mutableListOf(LinkedHashMap<String, Map<String, OnnxTensor>>())
         val steps = ArrayList<Step>()
         var apart: String? = null
         for (part in merged.parts) {
-            val given = ArrayList<Given>()
+            val given = ArrayList<List<Given>>()
             val step = try {
                 val file = fileOf[part.key] ?: error("'${part.key}' isn't there to compare with")
                 if (part.outputs.isEmpty()) error("the record doesn't say what '${part.key}' became")
                 val own = params?.let { part.debugParams[it] }
                 opened(file) { model ->
-                    val values = own?.let { DebugParams.read(it, part, params, model, file, OnnxMerges.recordOf(merged.file).parentFile) }.orEmpty()
-                    val gave = run(model, part, feeds, steps.associate { it.model to it.gave }, values, params.orEmpty(), given)
-                    val wired = values.keys.firstOrNull { part.inputs[it]?.fromModel != null }
+                    val values = own?.let { DebugParams.read(it, part, params, model, file, OnnxMerges.recordOf(merged.file).parentFile) } ?: listOf(emptyMap())
+                    if (values.size > 1 && values.size != feeds.size) {
+                        if (feeds.size > 1) error("debugParams \"$params\" of '${part.key}' has ${values.size} rows, and a model before it ${feeds.size}")
+                        repeat(values.size - 1) { feeds += LinkedHashMap(feeds.first()); gave += LinkedHashMap(gave.first()) }
+                    }
+                    val rows = feeds.indices.map { r ->
+                        val row = ArrayList<Given>().also { given += it }
+                        run(model, part, feeds[r], gave[r], values[if (values.size == 1) 0 else r], params.orEmpty(), row)
+                    }
+                    val wired = values.first().keys.firstOrNull { part.inputs[it]?.fromModel != null }
                     if (wired != null) apart = "$wired of '${part.key}' was given in place of what '${part.inputs.getValue(wired).fromModel}' gives, which the merged graph can't be"
-                    Step(part.key, given, gave)
+                    rows.forEachIndexed { r, outputs -> gave[r][part.key] = outputs }
+                    Step(part.key, given.first().mapIndexed { i, one -> if (one.from == MADE_UP) one else Given(one.name, stacked(given.map { it[i].tensor }), one.from) }, under(rows))
                 }
             } catch (e: Exception) {
-                steps += Step(part.key, given, emptyMap(), e.message ?: e.javaClass.simpleName)
+                val row = if (feeds.size > 1 && given.isNotEmpty()) "row ${given.size}: " else ""
+                steps += Step(part.key, given.lastOrNull().orEmpty(), emptyMap(), row + (e.message ?: e.javaClass.simpleName))
                 break
             }
             steps += step
@@ -112,13 +133,16 @@ object MergeChecks {
         return Walk(steps, feeds, apart)
     }
 
+    /** The outputs of each row as one: every output with the rows under each other */
+    private fun under(rows: List<Map<String, OnnxTensor>>): Map<String, OnnxTensor> = rows.first().mapValues { (name, _) -> stacked(rows.map { it.getValue(name) }) }
+
     /** What the merged graph gives for what its models took ([walk]), beside what they gave */
     fun compare(merged: MergedGraphs.Merged, fileOf: Map<String, File>): Compared = compare(merged, walk(merged, fileOf))
 
     fun compare(merged: MergedGraphs.Merged, walk: Walk): Compared {
         (walk.problem ?: walk.apart)?.let { return Compared(emptyList(), it) }
         val whole = try {
-            opened(merged.file) { it.run(walk.feeds) }
+            opened(merged.file) { model -> under(walk.rows.map(model::run)) }
         } catch (e: Exception) {
             return Compared(emptyList(), "the merged graph failed on what its models took: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -164,7 +188,7 @@ object MergeChecks {
                     in values -> "debugParams $params"
                     in joined -> "${port!!.fromOutput} of ${port.fromModel}"
                     in shared -> "shared with a model before"
-                    else -> "made up"
+                    else -> MADE_UP
                 })
             }
             try {
@@ -216,4 +240,5 @@ object MergeChecks {
     private const val TOLERANCE = 1e-3
     private const val SMALLEST = 1e-3
     private const val MOST_TOKEN = 100L
+    private const val MADE_UP = "made up"
 }

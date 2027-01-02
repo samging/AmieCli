@@ -156,6 +156,17 @@ fun importFromHuggingFace(repo: String, name: String = ""): String = VInterp.imp
  */
 fun importFromHuggingFace(models: File): List<String> = VInterp.importFromHuggingFace(models)
 
+/**
+ * The models of the merged graph [groupedGraph] run one after another on the set [params] of its record's debugParams, as
+ * `vektor group debug --paramsFrom one --on dummy-chain` does: `debug(params = "one", groupedGraph = "dummy-chain")`. Its files are
+ * first held against the SHA-256 in the record, and a model that isn't where it was is looked for in AMP/models by it; one
+ * that changed is an [IllegalStateException], an unknown graph or set an [IllegalArgumentException]
+ */
+fun debug(params: String, groupedGraph: String): GraphDebug = VInterp.script().debug(params, groupedGraph)
+
+/** The same for a merged .onnx file with its record beside it */
+fun debug(params: String, groupedGraph: File): GraphDebug = VInterp.script().debug(params, groupedGraph)
+
 /** Uses [folder] as the AMP folder: only before anything else used Vektor, one per process */
 fun useAmp(folder: File) = VInterp.useAmp(folder)
 

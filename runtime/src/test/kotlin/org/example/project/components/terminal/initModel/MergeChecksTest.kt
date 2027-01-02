@@ -2,6 +2,7 @@ package org.example.project.components.terminal.initModel
 
 import vektor.tensorOf
 import vektor.floats
+import vektor.shape
 import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.conversion.MergeChecks
 import org.example.project.components.terminal.conversion.MergeDebug
@@ -49,6 +50,21 @@ class MergeChecksTest {
     private fun edited(of: String, keys: String): MergedGraphs.Merged {
         val m = chain()
         File(dir, "ab.json").let { r -> r.writeText(r.readText().replace("\"$of\":{\"file\"", "\"$of\":{$keys,\"file\"")) }
+        return MergedGraphs.read(m.file)!!
+    }
+
+    /** [m] with its graphs taking one row each, `float[1, n]`, as most exports have it */
+    private fun oneRow(m: MergedGraphs.Merged): MergedGraphs.Merged {
+        // The name of the open size, and in as many bytes the size 1
+        val open = byteArrayOf(0x12, 5) + "batch".toByteArray()
+        val one = byteArrayOf(0x08, 0x81.toByte(), 0x80.toByte(), 0x80.toByte(), 0x80.toByte(), 0x80.toByte(), 0)
+        var record = File(dir, "ab.json").readText()
+        for (file in m.parts.map { it.file } + m.file) {
+            val was = sha(file)
+            file.writeBytes(file.readBytes().let { b -> var i = 0; while (i <= b.size - open.size) { if (b.copyOfRange(i, i + open.size).contentEquals(open)) { one.copyInto(b, i); i += open.size } else i++ }; b })
+            record = record.replace(was, sha(file))
+        }
+        File(dir, "ab.json").writeText(record)
         return MergedGraphs.read(m.file)!!
     }
 
@@ -140,6 +156,45 @@ class MergeChecksTest {
         assertTrue("not all of one length" in problem("[[1,2],[3]]"))
         assertTrue("no list of values" in problem("3"))
         assertTrue("no file" in problem("""{"input":"cat.png"}"""))
+    }
+
+    @Test
+    fun `a matrix goes in at once where the rows are open, and row by row where the model takes one`() {
+        val matrix = """"debugParams":{"one":[[1,2,3,4],[5,6,7,8],[0,0,1,0]]}"""
+        val whole = edited("a", matrix).let { MergeDebug.debug(it, "one") }
+        val rows = oneRow(edited("a", matrix)).let { MergeDebug.debug(it, "one") }
+        for (seen in listOf(whole, rows)) {
+            assertTrue(seen.passed, seen.toString())
+            assertEquals(listOf(3L, 4L), seen["a"].given.getValue("input").shape)
+            assertEquals(listOf(3L, 3L), seen["b"].given.getValue("input").shape)
+            assertEquals(listOf(3L, 2L), seen["b"].gave.getValue("output").shape)
+            assertTrue("input float32 [3, 4]:  (debugParams one)\n           1.0, 2.0, 3.0, 4.0\n           5.0, 6.0, 7.0, 8.0" in seen.toString(), seen.toString())
+        }
+        val (a, b) = listOf(whole, rows).map { it["b"].gave.getValue("output").floats() }
+        a.indices.forEach { assertEquals(a[it], b[it], 1e-5f) }
+    }
+
+    @Test
+    fun `rows that don't fit are told, and rules hold a matrix row by row`() {
+        fun problems(params: String) = oneRow(edited("a", """"debugParams":{"one":$params}""")).let { MergeDebug.debug(it, "one") }.problems.toString()
+        assertTrue("takes [1, 4], not 6 values written as [2, 3]; several rows go as a matrix" in problems("[[1,2,3],[4,5,6]]"), problems("[[1,2,3],[4,5,6]]"))
+        val m = oneRow(edited("b", """"debugParams":{"one":[[3,0,2.5],[1,1,1]]},"checkRules":{
+            "each row":{"params":"one","sum":1,"shape":[2,2]}, "turned":{"params":"one","equals":[[1,2,3,4]]}}"""))
+        val results = MergeRules.check(m, files(m), MergeChecks.walk(m, files(m))).associate { it.name to it.problem }
+        assertNull(results.getValue("each row"))
+        assertEquals("output is [2, 2], not [1, 4]", results["turned"])
+    }
+
+    @Test
+    fun `debug runs only on the files the record names`() {
+        val m = edited("a", """"debugParams":{"one":[1,2,3,4]}""")
+        val seen = vektor.debug(params = "one", groupedGraph = m.file)
+        assertTrue(seen.passed && seen.toString() == MergeDebug.debug(m, "one").toString())
+        assertEquals(listOf("a", "b"), seen.steps.map { it.model })
+        assertTrue("only a, b" in assertFailsWith<IllegalArgumentException> { seen["c"] }.message!!)
+        assertTrue("No merged graph" in assertFailsWith<IllegalArgumentException> { vektor.debug("one", "no-such-graph") }.message!!)
+        m.file.appendText("x")
+        assertTrue("has changed since it was merged" in assertFailsWith<IllegalStateException> { vektor.debug("one", m.file) }.message!!)
     }
 
     @Test

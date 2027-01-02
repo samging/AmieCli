@@ -296,12 +296,7 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
     override val switches = setOf("--no-open", "--offline", "--allow-finetuned", "--edit")
 
     /** The one merged graph called [name]; null after saying why not */
-    private fun merged(name: String): MergedGraphs.Merged? {
-        val found = MergedGraphs.at(name)
-        if (found.size > 1) fail("Several merged graphs are called '$name': ${found.joinToString { it.file.path }}. group import <file> --name <name> gives one a name of its own")
-        else if (found.isEmpty()) fail(MergedGraphs.problem(name) ?: "No merged graph '$name'; group list names them")
-        return found.singleOrNull()
-    }
+    private fun merged(name: String): MergedGraphs.Merged? = try { MergedGraphs.only(name) } catch (e: IllegalArgumentException) { fail(e.message.orEmpty()); null }
 
     private fun info(m: MergedGraphs.Merged) {
         println("${m.name}: ${m.parts.size} models merged ${if (m.how == "parallel") "side by side" else "one after another"}, ${m.createdAt.take(10)}")
@@ -349,7 +344,7 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
         val walk = MergeChecks.walk(m, files)
         val compared = MergeChecks.compare(m, walk)
         compared.problem?.let { line(false, "not compared with its models: $it") }
-        compared.outputs.forEach { o -> line(o.same, said(o)) }
+        compared.outputs.forEach { o -> line(o.same, o.said) }
         MergeRules.check(m, files, walk).forEach { r -> line(r.problem == null, "${r.model}: your rule \"${r.name}\"" + (r.problem?.let { ": $it" } ?: "")) }
         if (wrong.isEmpty()) { println("'${m.name}' holds up"); return Vektor.EXIT_OK }
         return fail("'${m.name}' has ${wrong.size} thing${if (wrong.size == 1) "" else "s"} wrong, above")
@@ -357,36 +352,13 @@ object GroupsCommand : Command("group", "Models asked together, merged graphs") 
 
     private fun files(sources: List<MergeChecks.Source>): Map<String, File> = sources.mapNotNull { s -> s.file?.let { s.key to it } }.toMap()
 
-    private fun said(o: MergeChecks.Output) = "${o.model}: ${o.name} " + when {
-        o.difference == 0.0 -> "is the same from the merged graph"
-        o.difference.isInfinite() -> "is not comparable: another shape, other whole numbers, or NaN"
-        else -> "is ${"%.1e".format(o.difference)} off at most from the merged graph, its largest value ${"%.1e".format(o.largest)}"
-    }
-
     /** What goes into and out of each model of [m], for the set [asked] of its debugParams, or each of them */
     private fun debug(m: MergedGraphs.Merged, asked: String?): Int {
         val sets = MergeDebug.sets(m)
         if (sets.isEmpty()) return fail("'${m.name}' has no debugParams yet. group json ${m.name.quoted()} --edit puts them into its record and opens it: \"debugParams\": { \"one\": [] }")
         if (asked != null && asked !in sets) return fail("'${m.name}' has no debugParams \"$asked\", only ${sets.keys.joinToString { "\"$it\"" }}")
-        val sources = MergeChecks.sources(m.parts.map { it.copy(parts = emptyList()) })
-        sources.firstOrNull { it.file == null }?.let { return fail("${it.key}: ${it.problem}") }
-        var wrong = false
-        for (set in asked?.let(::listOf) ?: sets.keys) {
-            val run = MergeDebug.run(m, set, files(sources))
-            println("${m.name} on debugParams \"$set\"")
-            for (step in run.walk.steps) {
-                println("  ${step.model}")
-                step.given.forEach { println("    in   ${it.name} ${MergeDebug.said(it.tensor)}" + Style.dim("  (${it.from})")) }
-                step.gave.forEach { (name, tensor) -> println("    out  $name ${MergeDebug.said(tensor)}"); if (MergeDebug.broken(tensor) != null) wrong = true }
-                step.problem?.let { println("    failed: $it"); wrong = true }
-            }
-            if (run.walk.problem != null) continue
-            println("  merged graph")
-            if (run.walk.apart != null) println("    not run: ${run.walk.apart}")
-            else run.compared.problem?.let { println("    failed: $it"); wrong = true }
-            run.compared.outputs.forEach { println("    ${if (it.same) "ok    " else "wrong "} ${said(it)}"); if (!it.same) wrong = true }
-        }
-        return if (wrong) Vektor.EXIT_ERROR else Vektor.EXIT_OK
+        val seen = (asked?.let(::listOf) ?: sets.keys).map { set -> MergeDebug.debug(m, set, Style::dim).also(::println) }
+        return if (seen.all { it.passed }) Vektor.EXIT_OK else Vektor.EXIT_ERROR
     }
 
     /** The record of the merge [name] in an editor, the keys to fill in put there first; one broken by an edit before opens too */
