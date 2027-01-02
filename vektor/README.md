@@ -191,8 +191,8 @@ It reads png, jpeg, gif and bmp, and keeps 4096 tokens, the picture's (up to abo
 on a picture is stopped, and tries once more with the picture gray and evened. A projector of another kind is said, and the GGUF
 opens as a text model.
 
-`convertModel("name", to)` converts by hand, to `convert.PT2`, `PTE`, `MLPACKAGE` (CoreML) or `AOTI` (an AOTInductor
-package), kept in `AMP/models/<type>/<name>` as initModelOptimized keeps its programs, or into the file or folder given as
+`convertModel("name", to)` converts by hand, to `convert.PT2`, `PTE`, `MLPACKAGE` (CoreML) or `AOTI` (a `.pt2` package
+compiled for this machine by AOTInductor, the ahead-of-time compiler of PyTorch's TorchInductor), kept in `AMP/models/<type>/<name>` as initModelOptimized keeps its programs, or into the file or folder given as
 `output`, with the model's `config.json` and tokenizer beside it. Each of the four is made from ONNX, a TorchScript `.pt`, a GGUF, and
 (but for `PT2`) an ExportedProgram `.pt2`. A `.pt` says no image size: give `inputShape`, or it is 224 unless its configs say. What the digest rules out is refused before anything converts, with the reasons. Every model it writes is loaded on
 its runtime and must answer as its source does (ONNX on ONNX Runtime, a `.pt2` or `.pt` in PyTorch, a GGUF by its own weights) before it is returned
