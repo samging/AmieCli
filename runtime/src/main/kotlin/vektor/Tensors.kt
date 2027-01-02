@@ -106,6 +106,21 @@ internal fun OnnxTensor.copy(): OnnxTensor {
     return OnnxTensor.createTensor(environment, own, info.shape, info.type)
 }
 
+/** [rows] as one tensor, one under the other along their first size */
+internal fun stacked(rows: List<OnnxTensor>): OnnxTensor {
+    if (rows.size == 1) return rows.single()
+    val first = rows.first()
+    val rest = first.shape.drop(1)
+    rows.firstOrNull { it.info.type != first.info.type || it.shape.drop(1) != rest }
+        ?.let { throw IllegalArgumentException("its rows don't go under each other: one is ${first.shape}, another ${it.shape}") }
+    val shape = longArrayOf(rows.sumOf { it.shape.firstOrNull() ?: 1L }) + rest
+    if (first.info.type == OnnxJavaType.STRING) return textTensor(rows.flatMap { texts(it.value) }, shape)
+    val parts = rows.map { it.byteBuffer }
+    val all = ByteBuffer.allocateDirect(parts.sumOf { it.remaining() }).order(ByteOrder.nativeOrder())
+    parts.forEach(all::put)
+    return OnnxTensor.createTensor(environment, all.rewind(), shape, first.info.type)
+}
+
 internal fun textTensor(texts: List<String>, shape: LongArray): OnnxTensor = OnnxTensor.createTensor(environment, texts.toTypedArray(), shape)
 
 /** What [read] makes of a model's outputs, which are closed after it */

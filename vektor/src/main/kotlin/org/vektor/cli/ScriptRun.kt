@@ -29,6 +29,11 @@ object ScriptRun {
         if (f.isFile) return f.readText()
         Projects.mainScript(file)?.let { return it.readText() }
         Starters.template(file)?.let { t -> return ScriptTemplates.code(t.id) }
+        // `sessions list`, where `session list` was meant
+        Commands.find(file.removeSuffix("s"))?.let { c ->
+            System.err.println(Style.error("No command '$file'; it is '${c.name}'"))
+            return null
+        }
         System.err.println(Style.error("vektor: can't open file '$file': no such file, project, starter or template (vektor example lists the starters)"))
         return null
     }

@@ -32,6 +32,9 @@ object BertOpeners {
         override fun open(name: String?): InteractionModel = moduleModel(requireNotNull(name) { "a module is opened by its name" })
     }
 
+    /** initModelBounded("name") of such a module: its encoder's weights, all but a few KB of the model, are mapped from a file */
+    internal fun boundedModule(name: String): InteractionModel = moduleModel(name, bounded = true)
+
     val all: List<ModelOpener> = listOf(bundledNer, intentModule)
 
     private fun nerModel(): InteractionModel {
@@ -51,7 +54,7 @@ object BertOpeners {
         return OrtScopes.opened(model, "default model") { inst.session }
     }
 
-    private fun moduleModel(name: String): InteractionModel {
+    private fun moduleModel(name: String, bounded: Boolean = false): InteractionModel {
         val (dir, manifest) = readModule(name) ?: throw IllegalArgumentException("no model '$name' in ${modulesDir.parentFile.absolutePath}: not an intent, text, speech or imported model; vektor model list shows what is there, vektor hf import <repo> brings one from Hugging Face")
         if (manifest.format != "onnx") {
             val warning = unsupportedWarning("module '$name'", manifest.format)
@@ -63,7 +66,7 @@ object BertOpeners {
         check(missing.isEmpty()) { "Module '$name' can't run: ${missing.joinToString("; ") { "${it.name}: ${it.detail}" }}" }
 
         val headPath = File(dir, manifest.model).absolutePath
-        return headModel(name, manifest) { OrtSessions.open("module:$name", headPath) }.also {
+        return headModel(name, manifest, bounded) { OrtSessions.open("module:$name", headPath) }.also {
             logInternal("initModel: '$name' session ready (${manifest.input} [${manifest.inputDim}] -> ${manifest.output} [${manifest.outputDim}])")
         }
     }

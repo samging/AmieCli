@@ -1,6 +1,8 @@
 package org.example.project.engines
 
+import org.example.project.amp.ModelFolders
 import org.example.project.components.terminal.initModel.ModelFixtures
+import org.example.project.components.terminal.window.controller.modelLoaders.ModelNotCheckedException
 import org.example.project.components.terminal.window.controller.modelLoaders.bert.*
 import vektor.*
 import org.example.project.components.terminal.window.controller.jetbrainDLBuilder.*
@@ -59,6 +61,54 @@ class EncoderTest {
             assertEquals("low", m.predict("two"))
         }
         assertNull(SharedEncoders.loadedOn(encoder.path))
+    }
+
+    private fun packed() = File(ModelFolders.amp.root, ".packed").listFiles { f -> f.name.startsWith(".tiny-bert-") }.orEmpty().toList()
+
+    /** Wide enough for its weights to go in the file beside the graph */
+    @Test
+    fun `a built model is opened bounded, its encoder mapped from a file, and answers the same`() {
+        encoder.put("model.onnx", TinyOnnx.encoder(width = 600, types = true))
+        encoder.put("config.json", """{"hidden_size": 600}""")
+        build()
+        val vektor = ModelFixtures.script()
+        try {
+            assertTrue("initModelBounded(" in assertFailsWith<ModelNotCheckedException> { vektor.openModelBounded(name) }.message!!)
+            assertEquals(0, packed().size, "a refused model is not packed")
+            assertTrue("takes no inputShape" in assertFailsWith<IllegalArgumentException> { vektor.initModelBounded(name, sequenceLength = 64) }.message!!)
+            val texts = listOf("one one two", "four three", "two")
+            val inMemory = vektor.initModel(name)
+            val bounded = vektor.initModelBounded(name)
+            assertNotSame(inMemory, bounded, "one with its weights in memory is never given for a bounded one")
+            texts.forEach { assertEquals(inMemory.scores(it), bounded.scores(it), it) }
+            val files = packed()
+            assertEquals(2, files.size, files.toString())
+            assertTrue(files.single { it.extension == "data" }.length() > 4 * 600, "its weights are beside the graph")
+            val session = OrtSessions.find("bert:tiny-bert").single { ".packed" in it.path }
+            assertSame(bounded, vektor.initModelBounded(name))
+            inMemory.close()
+            // Whoever doesn't ask for it takes the open one; cancelled, it is opened bounded again; a new head keeps it
+            assertSame(bounded, vektor.initModel(name))
+            session.cancel()
+            assertEquals("low", bounded.predict("one"))
+            ModelSessions.reload(name, "a new head")
+            assertEquals("high", bounded.predict("four"))
+            assertTrue(OrtSessions.find("bert:tiny-bert").all { ".packed" in it.path })
+            bounded.close()
+            assertNull(SharedEncoders.loadedOn(encoder.path))
+            val written = files.map { it.lastModified() }
+            vektor.openModelBounded(name).use { assertEquals("high", it.predict("three")) }
+            vektor.initModelBoundedForce(name).use { assertEquals("high", it.predict("three")) }
+            assertEquals(written, files.map { it.lastModified() }, "written once")
+            // Another encoder is packed anew and the old file goes
+            File(encoder, "model.onnx").setLastModified(1_000_000_000_000)
+            vektor.initModelBounded(name).use { assertEquals("low", it.predict("one")) }
+            assertEquals(2, packed().size)
+            assertTrue(packed().none { it in files })
+        } finally {
+            ModelSessions.closeAll()
+            packed().forEach { it.deleteRecursively() }
+        }
     }
 
     @Test

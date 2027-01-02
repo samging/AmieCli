@@ -63,6 +63,13 @@ object OrtSessions {
         }
     }
 
+    /** The same with its weights mapped from a file instead of in memory, on the CPU: [BoundedOnnx]. Refused when they can't be */
+    internal fun openBounded(name: String, path: String): ManagedSession {
+        val threads = Engine.current.threads
+        val packed = background("pack $name") { BoundedOnnx.packedOf(java.io.File(path), name.substringAfter(':')) }.path
+        return opened(name, packed) { sessionOptions(threads).use { BoundedOnnx.asItIs(it); env.createSession(packed, it) } }
+    }
+
     /** The model opened with the input that asks for the last scores alone; null when it isn't one that can have it */
     private fun withLastScores(name: String, path: String, threads: Int?): OrtSession? {
         val file = java.io.File(path).absoluteFile

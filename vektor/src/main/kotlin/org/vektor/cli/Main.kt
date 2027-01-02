@@ -27,6 +27,7 @@ object Vektor {
     const val EXIT_USAGE = 2
 
     fun main(args: List<String>): Int {
+        Output.clearBelow()
         val parsed = CommandLine.parse(args)
         if (parsed is Invocation.Usage) {
             System.err.println(Style.error(parsed.problem))

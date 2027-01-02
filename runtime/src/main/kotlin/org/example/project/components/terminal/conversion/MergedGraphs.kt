@@ -233,6 +233,13 @@ object MergedGraphs {
         if (file.extension !in setOf("onnx", "json")) emptyList() else listOfNotNull(read(File(file.absoluteFile.parentFile, file.nameWithoutExtension + ".onnx"))).ifEmpty { named(file.nameWithoutExtension) }
     }
 
+    /** The one merge [name] says, as [at] finds it; an [IllegalArgumentException] with what there is instead */
+    fun only(name: String): Merged {
+        val found = at(name)
+        require(found.size <= 1) { "Several merged graphs are called '$name': ${found.joinToString { it.file.path }}. group import <file> --name <name> gives one a name of its own" }
+        return requireNotNull(found.singleOrNull()) { problem(name) ?: "No merged graph '$name'; group list names them" }
+    }
+
     private fun JsonObject.words(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
     private fun JsonObject.word(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()

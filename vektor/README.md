@@ -164,9 +164,13 @@ val qwen = initModelBounded("qwen3-8b")      // 0.7 GB of memory of its own wher
 It takes what `initModelOptimized` converted and checked, and the other way round. The first open writes the file, about as big as
 the program, hidden beside it in `AMP/models/ptdPte/<name>` (in `AMP/models/.packed` for a program elsewhere); later ones use it
 and answer sooner. It is made again when the program changes, and goes with it; deleting it only makes the next open slower.
-What `initModelBounded` returns is always bounded: a model that runs on ONNX Runtime only, or a disk without room for the file, is
-refused with the reason. On a machine without memory for the weights it reads them from the disk for every token, which is slow.
+What `initModelBounded` returns is always bounded: an imported model that runs on ONNX Runtime only, or a disk without room for the
+file, is refused with the reason. On a machine without memory for the weights it reads them from the disk for every token, which is slow.
 Converting a model the first time takes the memory converting takes. macOS and Linux.
+
+A model of `modelBuilder` is opened bounded too, and stays on ONNX Runtime. Nearly all of it is the BERT encoder under its head, and
+that is what is mapped: a program with one took 141 MB in place of about 650, with the same scores. Its file is in `AMP/models/.packed`, 776 MB
+for the encoder that comes with Vektor, one for all the models on it. Writing it, the first time, takes about 1 GB of memory for a few seconds.
 
 **Text from pictures.** A GGUF with a projector beside it (`mmproj-….gguf`) reads pictures too: Granite Docling (documents) and
 SmolVLM 256M and 500M (questions about a picture) so far. The import brings the projector along, and both become one program.
@@ -352,7 +356,7 @@ the list, then to one thing, what is known of it and what can be done with it.
 | Up, Down, Tab, the wheel, or the mouse over a line | Moves to the line |
 | Enter, a click | Chooses it |
 | Right, Left | One screen in, one back; Esc goes back too, and so does a click on the way shown at the top |
-| Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `vektor model list` |
+| Any text, then Enter | Goes to the interpreter and runs there, as typed at the prompt: script, `:help`, `model list` |
 | `/text` | Only the lines with that text; Esc shows all |
 | Ctrl-R | Reads the AMP folder again |
 | Ctrl-D, Ctrl-C twice | Leaves Vektor |
@@ -388,7 +392,9 @@ greeting
 
 Each line is a piece of script, run in one interpreter kept from line to line: what a line defines (`val`, `fun`,
 `class`, `import`) is there for the next, until `:reset`. A line that isn't whole waits at `...` for the rest; a blank
-line sends a block whose brackets are closed. The value a line ends with is printed. Lines are edited and recalled with
+line sends a block whose brackets are closed. A command of vektor runs there too, without `vektor` before it: `session list`,
+`model list`, `template save --name shout --path shout.kts`. A name you gave to a value of your own, `val model = ...`, is that value,
+and only with one of the command's actions after it, `model list`, the command. The value a line ends with is printed. Lines are edited and recalled with
 the arrow keys; the history is `~/.vektor_history`. Ctrl-C stops the line running or drops the block being typed, Ctrl-D
 leaves. On a terminal the logo's KT, the prompt and the commands are Kotlin's purple, hints are grey, errors
 are red; a piped output or `NO_COLOR` in the environment leaves everything plain.
@@ -410,7 +416,7 @@ are red; a piped output or `NO_COLOR` in the environment leaves everything plain
 | `:clear` | Clears the screen |
 | `:quit` | Leaves (`:exit`, `:q`, Ctrl-D) |
 | `help`, `help(x)`, `quit` | The same without the colon, as python has them: `help(group)` is `:api group` |
-| `vektor model list` | A command line of Vektor, run here: `vektor env new prod`, `vektor hf search bert`, `vektor --help` |
+| `model list` | Any command of Vektor, run here: `session list`, `env new prod`, `hf search bert`. With `vektor` before it too, as `vektor --help` needs it |
 
 ## Scripts
 
@@ -452,7 +458,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `importFromHuggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
 | `importModel(File("/path/model.onnx"))` | An ONNX, TorchScript or TensorFlow model file or folder; `initModel(File(...))` opens one too and throws where this gives null |
 | `initModelOptimized("name")`, `initModelOptimized("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModelOptimized("bert", sequenceLength = 256)`, `initModelOptimized("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initModel`'s models do |
-| `initModelBounded("name")`, `openModelBounded("name")`, `initModelBoundedForce("name")` | `initModelOptimized`, `openModelOptimized` and `initModelOptimizedForce` with the memory bounded: the weights are mapped from a file beside the program, not kept in memory. What can't be is refused |
+| `initModelBounded("name")`, `openModelBounded("name")`, `initModelBoundedForce("name")` | `initModelOptimized`, `openModelOptimized` and `initModelOptimizedForce` with the memory bounded: the weights are mapped from a file, not kept in memory. A model of `modelBuilder` too, its encoder mapped. What can't be is refused |
 | `openModel("name")`, `openModelOptimized("name")` | The model as `initModel` or `initModelOptimized` opens it, without the tests: only one marked as checked in `AMP/models/checks.json`, which the `init` call does; any other is refused |
 | `initModelForce("name")`, `initModelOptimizedForce("name")` | The same with no check at all, nothing read, marked or asked: for a model whose test failed or crashed though you know it is fine |
 | `convertModel("name", convert.PTE)`, `convertModel("name", convert.MLPACKAGE, File("out"))` | The model converted by hand to `PT2`, `PTE`, `MLPACKAGE` or `AOTI`, checked; `.file`, `.files`. `initModel(converted.file)` runs an `.mlpackage` or AOTInductor package |
@@ -465,6 +471,17 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `coroutineTemplate("name")`, `template("name")` | A saved template run in the background: `.send`, `.receive`, `.await` |
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
 | `handleBy(handler) { }`, `handleBy(e)`, `errorLog()` | Runs on after an error with the handler's value; what the local text model makes of an error |
+
+**Open at the first use.** An ort block runs at its line; with `.lazy` it runs when its value is first used, and never if nothing uses it:
+
+```kotlin
+val sentiment by ortStatic("sentiment").lazy { initModel("sst2") }   // opens nothing yet
+println(sentiment.predict("I love this library"))                    // opens it, once, and keeps it
+```
+
+It runs once for all threads, and again at the next use if it threw. `ortRequired`, `ortLimited` and `ortClosable` have it too; the last closes
+what it opened when its block ends, so have that give the answer, not the model. Don't use the value once its scope is freed: the block doesn't
+run again. `ortAsync` has none: it starts at once.
 
 ## What the logs keep
 
@@ -535,11 +552,14 @@ try (InteractionModel m = initModel(name)) {       // checked on its first open
 | `useAmp(File)` | The AMP folder, before anything else (one per process) |
 | `amp()` | The AMP folder in use |
 | `initModel(name)`, `initModelOptimized(name)` | A model of AMP/models, or a model file as a `File`; the second on ExecuTorch. Checked on the first open, and marked |
-| `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory; refused when they can't be |
+| `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory, or a model of `modelBuilder` with its encoder mapped; refused when they can't be |
+| `modelBuilder`, `readFile`, `fineTune`, `serve`, `template`, `shell`, ... | Every other call a script has, each imported by its name, `import vektor.modelBuilder`, and called bare. Only a script's console (`log`, `input`) and its env (`import`, `implementation`) stay with scripts |
 | `openModel(name)`, `openModelOptimized(name)` | The same without the tests: only what is marked as checked, else a `ModelNotCheckedException` |
 | `initModelForce(name)`, `initModelOptimizedForce(name)` | The same with no check at all |
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
 | `importFromHuggingFace(File("models.json"))` | The models the file lists, `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`; their names, in its order. A `repo` may be the address of one file. Those that can't be had are named in the exception, once the rest are in |
+| `ortStatic`, `ortClosable`, `ortRequired`, `ortLimited`, `ortAsync` | How long what a block opens stays open. Import each by its name, `import vektor.ortScopes.ortStatic`, in Java `import static vektor.ortScopes.ortStatic`, and call it bare |
+| `ortScopes.print()`, `ortScopes.free(name)`, `ortScopes.freeAll()` | What those blocks keep, a line each; closes what one holds, or all of them: `import vektor.ortScopes` |
 | `sessions()` | What is open in this process, a line each |
 | `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"`. A model that is answering isn't cut off: it stays open and `terminate` throws an `IllegalStateException`. Asking a model that was terminated throws one too |
 
@@ -602,10 +622,24 @@ Each model in a merged graph's record (`both.json`; `group json both` shows it, 
 
 - `debugParams`: a set by its name, as a list with a value for each input in the record's order (`null` leaves one out) or an object by
   their names. A value is numbers, nested or flat, or a picture's path. What isn't given comes over its wire, else it is made up; `[]` makes up all.
+  A matrix is a row after the other, `"one": [[[1, 2, 3, 4], [5, 6, 7, 8]]]`. A model that takes one row, `float[1, 4]`, is run on each, and the rows are shown under each other.
+- `type`, as `float[1, 3]`, is what the model's ONNX file declares, written down when it was merged. Nothing reads it back: ONNX Runtime holds a model to its own file.
 - `checkRules`: `output` (not needed when there is one), `params` (the set to run on, else made-up input), and what must hold: `min`, `max`, `sum` and
   `argmax` along the last size, `shape`, `equals`; `tolerance` is 0.001 unless given. A broken rule fails `group check` with exit code 1.
 
 Both stay when the graph is merged again with `--overwrite`, renamed or imported.
+
+A script or a program debugs one too, `import vektor.debug`:
+
+```kotlin
+val seen = debug(params = "one", groupedGraph = "dummy-chain")
+println(seen)                              // what group debug prints
+check(seen.passed) { seen.problems }
+seen["left"].gave.getValue("features").floats()
+```
+
+The files are first held against the SHA-256 in the record, and looked for among the models by it when they moved. One that changed is an
+`IllegalStateException`; merging again with `--overwrite` writes a new record.
 
 ### package
 
@@ -818,7 +852,7 @@ file, inputs, outputs and nodes. The result is put into the models as well, as A
 ./vektor template export talk --out ~/bundles/talk  a bundle that runs on its own: java -jar run.jar
 ./vektor template export talk --out ~/b --no-jars   the same without the env's Maven jars and package jars; require.txt lists what to put where
 ./vektor template new reader [--project house]      a new template, opened in $VISUAL or $EDITOR, else nano; --project puts it at the end of house
-./vektor template save reader ~/reader.kts          keeps the file as the template "reader" (a name taken is saved again)
+./vektor template save --name reader --path ~/reader.kts   keeps the file as the template "reader" (a name taken is saved again); -n and -p for short
 ./vektor template edit reader                       opens it in $VISUAL or $EDITOR, else nano
 ./vektor template delete reader                     removes it
 ```

@@ -459,7 +459,7 @@ Serve a model and call it          serving, starter
 $ vektor template show "Train a model from a csv"
 $ vektor template run "Train a model from a csv"</pre>
 <p><code>export</code> turns a template into a bundle that runs on its own, a folder with a <code>run.jar</code>:</p>
-<pre>$ vektor template save reader ~/reader.kts     keeps the file as the template "reader"; a name taken is saved again
+<pre>$ vektor template save --name reader --path ~/reader.kts   keeps the file as the template "reader"; a name taken is saved again
 $ vektor template edit reader                  opens it in $VISUAL or $EDITOR, or prints the path when neither is set
 $ vektor template delete reader                removes it</pre>
 <pre>$ vektor template export talk --out ~/bundles/talk
@@ -626,6 +626,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
   <tr><td><code>val m by ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
   <tr><td><code>val label by ortAsync { }</code></td><td>Run in the background</td></tr>
 </table>
+<p>A block runs at its line. With <code>.lazy</code> after the name it runs when its value is first used, once, and never if nothing uses it: <code>val m by ortStatic("name").lazy { initModel("x") }</code>. Every block but <code>ortAsync</code> has it, and it takes a value of any type. In <code>val label by ortClosable("name").lazy { }</code> give the answer, not the model, which is closed when the block ends. Once <code>ortScopes.free("name")</code> freed it, don't use the value: the block doesn't run again.</p>
 <pre>&gt;&gt;&gt; val labels by ortClosable {
 ...     val m = initModel("intents")
 ...     listOf("hi", "lights off").map { m.predict(it) }
@@ -992,7 +993,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   <tr><td><code>importFromHuggingFace</code>, <code>importModel</code></td><td>A model of the Hub; one from a <code>File</code>. An encoder and decoder pair opens as <code>.encoder</code> and <code>.decoder</code> (<a href="#pairs">pairs</a>)</td></tr>
   <tr><td><code>openModel</code>, <code>initModelForce</code></td><td>The model without its tests: <code>openModel</code> opens only what <code>initModel</code> marked as checked, <code>initModelForce</code> anything, with no check at all. <code>openModelOptimized</code> and <code>initModelOptimizedForce</code> do the same on ExecuTorch</td></tr>
   <tr><td><code>initModelOptimized</code>, <code>convertModel</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand, <code>convertModel("name", convert.PTE)</code>, or to <code>PT2</code>, <code>MLPACKAGE</code>, <code>AOTI</code></td></tr>
-  <tr><td><code>initModelBounded</code></td><td><code>initModelOptimized</code> with the weights mapped from a file beside the program, not kept in memory: for a model that is big for the machine. It answers the same; one that can't be bounded is refused. <code>openModelBounded</code> and <code>initModelBoundedForce</code> as above</td></tr>
+  <tr><td><code>initModelBounded</code></td><td><code>initModelOptimized</code> with the weights mapped from a file beside the program, not kept in memory: for a model that is big for the machine. It answers the same; a model of <code>modelBuilder</code> has its encoder mapped. One that can't be bounded is refused. <code>openModelBounded</code> and <code>initModelBoundedForce</code> as above</td></tr>
   <tr><td><code>serve</code>, <code>stopServing</code></td><td>A model over HTTP</td></tr>
   <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
   <tr><td><code>database</code>, <code>shell</code>, <code>shellScript</code></td><td>Postgres; the login shell</td></tr>

@@ -79,6 +79,33 @@ class ReplInputTest {
     }
 
     @Test
+    fun `a command needs no vektor before it`() {
+        for (line in listOf("session list", "env new prod", "run main.kts --fast", "run ./main.kts", "example \"Serve a model\"", "model list -h", "template save --name shout --path ~/shout.kts", "docs", "session", "sessions list"))
+            assertEquals(ReplInput.Action.Command("vektor", line), ReplInput().feed("  $line "), line)
+        for (line in listOf("run { 1 }", "run({ 1 })", "group(\"x\").predict(\"hi\")", "template (\"x\")", "model = 1", "sessions.print()", "sessions", "models", "listOf(1)", "nothing list"))
+            assertEquals(ReplInput.Action.Run(line), ReplInput().feed(line), line)
+    }
+
+    @Test
+    fun `a value named as a command is the script's, its actions are still the command's`() {
+        val input = ReplInput()
+        input.feed("val model = 3; val (group, env) = 1 to 2")
+        for (line in listOf("model", "model -1", "model to 3", "model is Int", "group", "env"))
+            assertEquals(ReplInput.Action.Run(line), input.feed(line), line)
+        assertEquals(ReplInput.Action.Command("vektor", "model list"), input.feed("model list"))
+        assertEquals(ReplInput.Action.Command("vektor", "session"), input.feed("session"))
+        input.reset()
+        assertEquals(ReplInput.Action.Command("vektor", "model"), input.feed("model"))
+    }
+
+    @Test
+    fun `a command's name inside a block is script`() {
+        val input = ReplInput()
+        input.feed("val m = listOf(")
+        assertEquals(ReplInput.Action.More, input.feed("session list"))
+    }
+
+    @Test
     fun `a colon inside a block is script`() {
         val input = ReplInput()
         input.feed("val m = mapOf(")

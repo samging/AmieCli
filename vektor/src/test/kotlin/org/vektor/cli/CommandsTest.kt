@@ -68,6 +68,20 @@ class CommandsTest {
         vektor("template run --mine \"args $stamp\"").fails("Unknown option --mine", Vektor.EXIT_USAGE)
     }
 
+    @Test
+    fun `a template is saved by its flags or by the order of the words`() {
+        val file = File.createTempFile("said", ".kts").apply { writeText("log(1)\n"); deleteOnExit() }
+        for ((i, line) in listOf("--name %s --path %s", "-n %s -p %s", "--n %s --p %s", "--path=%2\$s --name=%1\$s", "%s %s", "%2\$s --name %1\$s").withIndex()) {
+            val name = "flags$i-$stamp"
+            vektor("template save " + line.format(name, file.path)).ok("'$name' saved")
+            vektor("template show $name").ok("log(1)")
+            vektor("template delete $name")
+        }
+        vektor("template save --path ${file.path}").fails("Missing: the template's name", Vektor.EXIT_USAGE)
+        vektor("template save --name x-$stamp").fails("Missing: the script file", Vektor.EXIT_USAGE)
+        vektor("template save a ${file.path} b").fails("One word too many: 'b'", Vektor.EXIT_USAGE)
+    }
+
     /** The export itself ends the process with its own code, so here is only what it is given */
     @Test
     fun `the systems of an export are read as its value`() {

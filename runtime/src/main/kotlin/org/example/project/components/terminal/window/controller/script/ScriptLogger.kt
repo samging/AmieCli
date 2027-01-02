@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.conversion.MergedGraphs
+import org.example.project.components.terminal.conversion.MergeDebug
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
 import org.example.project.util.treeFiles
 import org.example.project.components.terminal.conversion.ConvertedModel
@@ -260,7 +262,8 @@ interface ScriptLogger : vektor.ByValue {
     /**
      * The model on ExecuTorch as initModelOptimized opens it, with its memory bounded: what ExecuTorch packs of its weights is in
      * a file and mapped from it, not in memory, so the system drops it when it needs the memory and reads it again. It answers
-     * the same. The first open writes the file, hidden beside the program in AMP/models/ptdPte/<name> and about as big as it,
+     * the same. A model of modelBuilder stays on ONNX Runtime: its encoder, which is all but a few KB of it, is mapped from a file in
+     * AMP/models/.packed. The first open writes the file, hidden beside the program in AMP/models/ptdPte/<name> and about as big as it,
      * and later ones use it, in any process. Converted, checked and marked with initModelOptimized: what either did, the other
      * takes. It never opens a model whose weights are in memory: one that runs on ONNX Runtime only, or has no room on the disk
      * for the file, is refused with the reason. Converting a model the first time takes the memory it takes
@@ -276,7 +279,21 @@ interface ScriptLogger : vektor.ByValue {
     ): InteractionModel = boundedOpen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
     private fun boundedOpen(modelName: String, options: OptimOptions, from: String?): InteractionModel =
-        bounded(modelName, InitModelOptimized.open(modelName, options, say = { log(it) }, from = from, by = OptimCall.BOUNDED))
+        if (isBuilt(modelName)) builtBounded(modelName, options, from, "initModelBounded") { target, open ->
+            ModelChecks.refuseIfFailed(target)
+            ModelChecks.checked(target, open(), say = { log(it.replaceFirst("initModel:", "initModelBounded:")) })
+        }
+        else bounded(modelName, InitModelOptimized.open(modelName, options, say = { log(it) }, from = from, by = OptimCall.BOUNDED))
+
+    /** A model of modelBuilder, its head on an encoder, both on ONNX Runtime */
+    private fun isBuilt(modelName: String) = hasModule(modelName) && !TextModels.has(modelName)
+
+    /** Such a model with its encoder bounded, which answers as initModel's does: one mark says of both that they were checked */
+    private fun builtBounded(modelName: String, options: OptimOptions, from: String?, call: String, checked: (ModelChecks.Target, open: () -> InteractionModel) -> InteractionModel): InteractionModel {
+        require(options == OptimOptions() && from == null) { "$call(\"$modelName\"): a model of modelBuilder takes no inputShape, backend, dtype, sequenceLength or from: it isn't converted" }
+        val target = ModelChecks.targetOf(modelName) ?: kotlin.error("no check target for $modelName")
+        return checked(target) { ModelSessions.acquireBounded(modelName).let { (session, opened) -> OrtScopes.opened(session, opened).also { ScriptRuns.opened("model:${it.id}") } } }
+    }
 
     /**
      * What initModelBounded or initModelOptimized made of [modelName] with the same options, opened bounded without its tests, as
@@ -293,7 +310,11 @@ interface ScriptLogger : vektor.ByValue {
     ): InteractionModel = boundedReopen(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
     private fun boundedReopen(modelName: String, options: OptimOptions, from: String?): InteractionModel =
-        InitModelOptimized.reopen(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "openModelBounded:")) }, from = from, by = OptimCall.BOUNDED)
+        if (isBuilt(modelName)) builtBounded(modelName, options, from, "openModelBounded") { target, open ->
+            ModelChecks.requireChecked(target, "openModelBounded", "initModelBounded")
+            open()
+        }
+        else InitModelOptimized.reopen(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "openModelBounded:")) }, from = from, by = OptimCall.BOUNDED)
             ?.let { bounded(modelName, it, "openModelBounded") } ?: throw notBounded(modelName, "openModelBounded", emptyList())
 
     /** initModelBounded with no check at all, as initModelOptimizedForce is initModelOptimized with none: it asks nothing and marks nothing */
@@ -308,7 +329,8 @@ interface ScriptLogger : vektor.ByValue {
     ): InteractionModel = boundedForced(pathOf(model), OptimOptions.of(inputShape, backend, dtype, sequenceLength), from)
 
     private fun boundedForced(modelName: String, options: OptimOptions, from: String?): InteractionModel =
-        bounded(modelName, InitModelOptimized.force(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "initModelBoundedForce:")) }, from = from, by = OptimCall.BOUNDED), "initModelBoundedForce")
+        if (isBuilt(modelName)) builtBounded(modelName, options, from, "initModelBoundedForce") { _, open -> open() }
+        else bounded(modelName, InitModelOptimized.force(modelName, options, say = { log(it.replaceFirst("initModelBounded:", "initModelBoundedForce:")) }, from = from, by = OptimCall.BOUNDED), "initModelBoundedForce")
 
     /** [opened], which is on ExecuTorch: anything else would have its weights in memory */
     private fun bounded(modelName: String, opened: Optimized, call: String = "initModelBounded"): InteractionModel =
@@ -392,6 +414,16 @@ interface ScriptLogger : vektor.ByValue {
      * .each(text) every model's own label, .vote(text) the label most models give, .ask(text) every raw answer
      */
     fun group(name: String): ModelSwarm = ModelGroups.acquire(name).let { (swarm, opened) -> OrtScopes.opened(swarm, opened) }.also { ScriptRuns.opened("group:${it.id}") }
+    /**
+     * The models of a merged graph run one after another on the set [params] of its record's debugParams, as `vektor group debug
+     * --paramsFrom one --on dummy-chain` does: what went into and out of each, and whether the merged graph gives the same. Its files
+     * are first held against the SHA-256 in the record; one that changed is an IllegalStateException.
+     * debug(params = "one", groupedGraph = "dummy-chain")
+     */
+    fun debug(params: String, groupedGraph: String): vektor.GraphDebug = MergedGraphs.only(groupedGraph)
+        .let { MergeDebug.debug(it, params) }
+    /** The same for a merged .onnx file with its record beside it */
+    fun debug(params: String, groupedGraph: File): vektor.GraphDebug = debug(params, groupedGraph.path)
     /**
      * The model groups of the envs: groups.print(), groups.names(), groups.create("name", listOf("a", "b")),
      * groups.add("name", "model"), groups.remove("name", "model"), groups.delete("name"), groups.closeAll()
@@ -535,7 +567,7 @@ interface ScriptLogger : vektor.ByValue {
     /**
      * What the static, timed and limited blocks keep: ortScopes.print(), ortScopes.free("name"), ortScopes.freeAll()
      */
-    val ortScopes: OrtScopes get() = OrtScopes
+    val ortScopes: vektor.ortScopes get() = vektor.ortScopes
     /**
      * Runs the block and returns its value; when it throws, handler's value for what it threw instead, and the run goes
      * on. A stop, a cancel and an Error such as OutOfMemoryError are never handled: they go on as they would

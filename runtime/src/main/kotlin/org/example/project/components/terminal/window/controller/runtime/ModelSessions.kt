@@ -36,6 +36,8 @@ class ModelSession internal constructor(
     val gpu: Boolean = false,
     /** False for a model that writes text: the log keeps each answer's length, not the answer */
     val keepAnswers: Boolean = true,
+    /** An intent model whose encoder's weights are mapped from a file (initModelBounded) */
+    val bounded: Boolean = false,
 ) : InteractionModel {
     val openedAt: Instant = Instant.now()
     private val runningCount = AtomicInteger()
@@ -165,7 +167,7 @@ object ModelSessions {
                 return@forEach
             }
             val next = try {
-                opener(name)
+                if (session.bounded) BertOpeners.boundedModule(name) else opener(name)
             } catch (e: Exception) {
                 logInternal("model $name (#${session.id}): the new head could not be opened, the session keeps the old one: ${e.message}", LogLevel.ERROR)
                 return@forEach
@@ -197,6 +199,23 @@ object ModelSessions {
         val session = if (TextModels.has(name)) ModelSession(ids.incrementAndGet(), name, opener(name), "text model", File(TextModels.folder(name), "sessions.log"), keepTexts = LogTexts.on, gpu = gpu, keepAnswers = LogTexts.on)
             else ModelSession(ids.incrementAndGet(), name, opener(name), keepTexts = readModule(name)?.second?.keepTexts ?: true)
         session.log.add("open", "opened as session #${session.id}")
+        sessions[session.id] = session
+        return session to true
+    }
+
+    /**
+     * The session of the intent model [name] with its encoder's weights mapped from a file, and whether this call opened it. One
+     * that has them in memory is no such session, and stays open beside it; [acquire] of the name takes either
+     */
+    @Synchronized
+    fun acquireBounded(name: String): Pair<ModelSession, Boolean> {
+        sessions.values.firstOrNull { it.name == name && it.bounded && !it.closed }?.let { existing ->
+            existing.log.add("open", "reused: a model has one session")
+            logInternal("initModelBounded: '$name' is already open as session #${existing.id}, that one is used")
+            return existing to false
+        }
+        val session = ModelSession(ids.incrementAndGet(), name, BertOpeners.boundedModule(name), keepTexts = readModule(name)?.second?.keepTexts ?: true, bounded = true)
+        session.log.add("open", "opened as session #${session.id}, bounded")
         sessions[session.id] = session
         return session to true
     }
