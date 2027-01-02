@@ -18,6 +18,9 @@ data class LoadedEncoder(val path: String, val holders: Int, val sizeBytes: Long
  * and build that used to load its own copy acquires the shared one here and releases it when it closes; the
  * last release closes it. Callers synchronize on the encoder while they run a text through it, as it keeps the
  * last hidden state between `sayHello` and `getContextTensor`.
+ *
+ * One asked for bounded (its weights mapped from a file, [BertOnnxModel.bounded]) is never given one that has them in memory, so there
+ * can be two of a folder. Who doesn't ask for that gets either: both answer the same.
  */
 object SharedEncoders {
     private class Entry(val key: String, val encoder: BertOnnxModel) { var holders = 0 }
@@ -27,7 +30,7 @@ object SharedEncoders {
     @Volatile private var shown: List<Pair<LoadedEncoder, BertOnnxModel>> = emptyList()
 
     private fun publish() {
-        shown = entries.map { (k, e) -> LoadedEncoder(k, e.holders, FileSizes.folder(File(k))) to e.encoder }
+        shown = entries.values.map { e -> LoadedEncoder(e.key, e.holders, FileSizes.folder(File(e.key))) to e.encoder }
     }
 
     // The folder a caller names may be another machine's; the bundled encoder of that name stands in for it
@@ -36,14 +39,17 @@ object SharedEncoders {
     /** What the pool knows the encoder of [path] by: what a model on it needs, and what it provides while loaded */
     fun poolKey(path: String): PoolKey = PoolKey.encoder(key(path))
 
-    /** The encoder of that folder, loaded on the first call and shared after it */
+    // Where the bounded one of a folder is in [entries]
+    private fun boundedKey(key: String) = "$key (bounded)"
+
+    /** The encoder of that folder, loaded on the first call and shared after it; [bounded]: only one with its weights mapped from a file */
     @Synchronized
-    fun acquire(path: String): BertOnnxModel {
+    fun acquire(path: String, bounded: Boolean = false): BertOnnxModel {
         val k = path.let(::key)
-        val entry = entries[k] ?: Entry(k, load(k, File(path).name)).also {
-            entries[k] = it
+        val entry = (if (bounded) null else entries[k]) ?: entries[boundedKey(k)] ?: Entry(k, load(k, File(path).name, bounded)).also {
+            entries[if (bounded) boundedKey(k) else k] = it
             ModelPool.addSession(it.encoder, "encoder ${File(k).name}", provides = setOf(PoolKey.encoder(k)))
-            logInternal("encoder: loaded ${File(path).name} (${bytes(FileSizes.folder(File(k)))} on disk)")
+            logInternal("encoder: loaded ${File(path).name} (${bytes(FileSizes.folder(File(k)))} on disk${if (bounded) ", its weights mapped from a file" else ""})")
         }
         entry.holders++
         if (entry.holders > 1) logInternal("encoder: ${File(path).name} shared by ${entry.holders} holders, not loaded again")
@@ -54,8 +60,8 @@ object SharedEncoders {
     // ORT loads the encoder outside the heap, and on a machine short of memory that is where a load fails, with a
     // native error that names no cause (bad_alloc, or a session that could not be created). The console then says
     // what the process held and what the machine had left, so the reason is in view; what threw goes on to the caller
-    private fun load(key: String, name: String): BertOnnxModel = try {
-        BertOnnxModel(key)
+    private fun load(key: String, name: String, bounded: Boolean): BertOnnxModel = try {
+        BertOnnxModel(key, bounded)
     } catch (e: Throwable) {
         logInternal(loadFailure(name, File(key, "model.onnx").length(), e, runCatching { SystemStats.read() }.getOrNull()), LogLevel.ERROR)
         throw e
@@ -76,7 +82,7 @@ object SharedEncoders {
         val entry = entries.values.firstOrNull { it.encoder === encoder } ?: return
         entry.holders--
         if (entry.holders <= 0) {
-            entries.remove(entry.key)
+            entries.values.remove(entry)
             ModelPool.removeSession(entry.encoder, "its last holder gave it back, so it was closed")
             runCatching { entry.encoder.close() }.onFailure { logInternal("encoder: close of ${File(entry.key).name} failed: ${it.message}", LogLevel.ERROR) }
             logInternal("encoder: ${File(entry.key).name} released and closed")

@@ -164,9 +164,13 @@ val qwen = initModelBounded("qwen3-8b")      // 0.7 GB of memory of its own wher
 It takes what `initModelOptimized` converted and checked, and the other way round. The first open writes the file, about as big as
 the program, hidden beside it in `AMP/models/ptdPte/<name>` (in `AMP/models/.packed` for a program elsewhere); later ones use it
 and answer sooner. It is made again when the program changes, and goes with it; deleting it only makes the next open slower.
-What `initModelBounded` returns is always bounded: a model that runs on ONNX Runtime only, or a disk without room for the file, is
-refused with the reason. On a machine without memory for the weights it reads them from the disk for every token, which is slow.
+What `initModelBounded` returns is always bounded: an imported model that runs on ONNX Runtime only, or a disk without room for the
+file, is refused with the reason. On a machine without memory for the weights it reads them from the disk for every token, which is slow.
 Converting a model the first time takes the memory converting takes. macOS and Linux.
+
+A model of `modelBuilder` is opened bounded too, and stays on ONNX Runtime. Nearly all of it is the BERT encoder under its head, and
+that is what is mapped: a program with one took 141 MB in place of about 650, with the same scores. Its file is in `AMP/models/.packed`, 776 MB
+for the encoder that comes with Vektor, one for all the models on it. Writing it, the first time, takes about 1 GB of memory for a few seconds.
 
 **Text from pictures.** A GGUF with a projector beside it (`mmproj-….gguf`) reads pictures too: Granite Docling (documents) and
 SmolVLM 256M and 500M (questions about a picture) so far. The import brings the projector along, and both become one program.
@@ -454,7 +458,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `importFromHuggingFace("owner/repo")`, `huggingFace.search("bert", format = "onnx")` | A model of the Hub imported into `AMP/models/<type>`, and the search |
 | `importModel(File("/path/model.onnx"))` | An ONNX, TorchScript or TensorFlow model file or folder; `initModel(File(...))` opens one too and throws where this gives null |
 | `initModelOptimized("name")`, `initModelOptimized("name", inputShape = longArrayOf(1, 8), backend = "portable")`, `initModelOptimized("bert", sequenceLength = 256)`, `initModelOptimized("tinyllama", from = "TinyLlama/TinyLlama-1.1B-Chat-v1.0")` | The model on ExecuTorch when its digest allows (ONNX -> `.pt2` -> `.pte` + `.ptd`, converted once, checked against its source), else on ONNX Runtime with the reason said; a text model exported from the Hugging Face weights `from` names, a less exact program run with a warning; it answers as `initModel`'s models do |
-| `initModelBounded("name")`, `openModelBounded("name")`, `initModelBoundedForce("name")` | `initModelOptimized`, `openModelOptimized` and `initModelOptimizedForce` with the memory bounded: the weights are mapped from a file beside the program, not kept in memory. What can't be is refused |
+| `initModelBounded("name")`, `openModelBounded("name")`, `initModelBoundedForce("name")` | `initModelOptimized`, `openModelOptimized` and `initModelOptimizedForce` with the memory bounded: the weights are mapped from a file, not kept in memory. A model of `modelBuilder` too, its encoder mapped. What can't be is refused |
 | `openModel("name")`, `openModelOptimized("name")` | The model as `initModel` or `initModelOptimized` opens it, without the tests: only one marked as checked in `AMP/models/checks.json`, which the `init` call does; any other is refused |
 | `initModelForce("name")`, `initModelOptimizedForce("name")` | The same with no check at all, nothing read, marked or asked: for a model whose test failed or crashed though you know it is fine |
 | `convertModel("name", convert.PTE)`, `convertModel("name", convert.MLPACKAGE, File("out"))` | The model converted by hand to `PT2`, `PTE`, `MLPACKAGE` or `AOTI`, checked; `.file`, `.files`. `initModel(converted.file)` runs an `.mlpackage` or AOTInductor package |
@@ -537,7 +541,8 @@ try (InteractionModel m = initModel(name)) {       // checked on its first open
 | `useAmp(File)` | The AMP folder, before anything else (one per process) |
 | `amp()` | The AMP folder in use |
 | `initModel(name)`, `initModelOptimized(name)` | A model of AMP/models, or a model file as a `File`; the second on ExecuTorch. Checked on the first open, and marked |
-| `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory; refused when they can't be |
+| `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory, or a model of `modelBuilder` with its encoder mapped; refused when they can't be |
+| `modelBuilder`, `readFile`, `fineTune`, `serve`, `template`, `shell`, ... | Every other call a script has, each imported by its name, `import vektor.modelBuilder`, and called bare. Only a script's console (`log`, `input`) and its env (`import`, `implementation`) stay with scripts |
 | `openModel(name)`, `openModelOptimized(name)` | The same without the tests: only what is marked as checked, else a `ModelNotCheckedException` |
 | `initModelForce(name)`, `initModelOptimizedForce(name)` | The same with no check at all |
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |

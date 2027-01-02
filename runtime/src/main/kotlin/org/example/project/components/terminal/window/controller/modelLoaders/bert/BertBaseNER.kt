@@ -40,8 +40,8 @@ interface ModelInterface {
 }
 
 
-//@param: modelPath - path to the model directory
-class BertOnnxModel(val modelPath: String) : ModelInterface {
+/** The BERT model in the folder [modelPath]; [bounded]: its weights are mapped from a file, not in memory */
+class BertOnnxModel(val modelPath: String, val bounded: Boolean = false) : ModelInterface {
 
     private val env = OrtSessions.env
     private val modelDir = modelPath
@@ -69,7 +69,7 @@ class BertOnnxModel(val modelPath: String) : ModelInterface {
         private set
     val tokenizer: HuggingFaceTokenizer
     init {
-        session = OrtSessions.open("bert:${File(modelDir).name}", "$modelDir/model.onnx")
+        session = openSession()
         DjlTelemetry.optOut()
         tokenizer = try {
             HuggingFaceTokenizer.newInstance(Paths.get("$modelDir/tokenizer.json"))
@@ -78,6 +78,10 @@ class BertOnnxModel(val modelPath: String) : ModelInterface {
             session.close()
             throw e
         }
+    }
+
+    private fun openSession(): ManagedSession = "bert:${File(modelDir).name}".let { name ->
+        if (bounded) OrtSessions.openBounded(name, "$modelDir/model.onnx") else OrtSessions.open(name, "$modelDir/model.onnx")
     }
 
     private val id2label = mapOf(
@@ -141,7 +145,7 @@ class BertOnnxModel(val modelPath: String) : ModelInterface {
     fun live(): ManagedSession {
         check(!closed) { "the encoder in $modelDir is closed" }
         if (session.isCancelled) {
-            session = OrtSessions.open("bert:${File(modelDir).name}", "$modelDir/model.onnx")
+            session = openSession()
             logInternal("encoder: ${File(modelDir).name} was cancelled, opened again as #${session.id}")
         }
         return session
@@ -251,14 +255,14 @@ fun namedEntities(text: String): List<String> {
 
 /**
  * The model [manifest] describes, on the head [openHead] opens: text -> shared encoder -> pooling -> head. The head is
- * opened with it, and again by [openHead] after a cancel.
+ * opened with it, and again by [openHead] after a cancel. [bounded]: on an encoder whose weights are mapped from a file
  */
-internal fun headModel(name: String, manifest: ModuleManifest, openHead: () -> ManagedSession): InteractionModel {
+internal fun headModel(name: String, manifest: ModuleManifest, bounded: Boolean = false, openHead: () -> ManagedSession): InteractionModel {
     val env = OrtSessions.env
     val firstHead = openHead()
     // The encoder is shared with every other session on the same folder; only the small head is this session's own
     val encoder = try {
-        SharedEncoders.acquire(manifest.encoder)
+        SharedEncoders.acquire(manifest.encoder, bounded)
     } catch (e: Throwable) {
         firstHead.close()
         throw e

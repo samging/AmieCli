@@ -164,8 +164,8 @@ object ModelChecks {
     fun isChecked(target: Target): Boolean = currentRecord(target)?.passed == true
 
     /** Throws when [target] isn't marked as checked, or its files aren't the ones that were: openModel doesn't open it */
-    fun requireChecked(target: Target) {
-        if (!isChecked(target)) throw ModelNotCheckedException(target.name, whyNot(target))
+    fun requireChecked(target: Target, caller: String = "openModel", checks: String = "initModel") {
+        if (!isChecked(target)) throw ModelNotCheckedException(target.name, whyNot(target), caller, checks)
     }
 
     internal fun whyNot(target: Target): String = recordOf(target).let { record ->

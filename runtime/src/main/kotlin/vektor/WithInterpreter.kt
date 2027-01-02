@@ -1,4 +1,5 @@
 @file:JvmName("vektor")
+@file:JvmMultifileClass
 
 package vektor
 
@@ -76,40 +77,72 @@ fun openModel(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModel(model) }
 
 /** [initModel] on ExecuTorch when the model converts (kept converted), else on ONNX Runtime: a script's initModelOptimized */
-fun initModelOptimized(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(name) }
+@JvmOverloads
+fun initModelOptimized(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelOptimized(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `initModelOptimized(File("model.onnx"))` */
-fun initModelOptimized(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimized(model) }
+@JvmOverloads
+fun initModelOptimized(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelOptimized(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /** What [initModelOptimized] made of the model, opened without the digest, the conversion and the tests; refused when it isn't marked as checked */
-fun openModelOptimized(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(name) }
+@JvmOverloads
+fun openModelOptimized(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().openModelOptimized(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `openModelOptimized(File("model.onnx"))` */
-fun openModelOptimized(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelOptimized(model) }
+@JvmOverloads
+fun openModelOptimized(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().openModelOptimized(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /**
  * [initModelOptimized] with the program's memory bounded: its weights are mapped from a file beside it, which the system drops
  * when it needs the memory and reads again. It answers the same. One that can't be bounded, since it runs on ONNX Runtime only or
- * the disk has no room for the file, is refused with the reason
+ * the disk has no room for the file, is refused with the reason. A model of [modelBuilder] stays on ONNX Runtime, its encoder mapped
  */
-fun initModelBounded(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBounded(name) }
+@JvmOverloads
+fun initModelBounded(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelBounded(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `initModelBounded(File("model.onnx"))` */
-fun initModelBounded(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBounded(model) }
+@JvmOverloads
+fun initModelBounded(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelBounded(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /** What [initModelBounded] or [initModelOptimized] made of the model, opened bounded without the tests; refused when it isn't marked as checked */
-fun openModelBounded(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelBounded(name) }
+@JvmOverloads
+fun openModelBounded(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().openModelBounded(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `openModelBounded(File("model.onnx"))` */
-fun openModelBounded(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.openModelBounded(model) }
+@JvmOverloads
+fun openModelBounded(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().openModelBounded(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /**
  * The model [name] names, opened with no check at all: no test, and no look at the mark, so also one that failed or whose test
@@ -123,20 +156,36 @@ fun initModelForce(model: File, vararg arguments: String): InteractionModel =
     VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelForce(model) }
 
 /** [initModelOptimized] with no check at all: its program is neither compared with its source nor tested */
-fun initModelOptimizedForce(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(name) }
+@JvmOverloads
+fun initModelOptimizedForce(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelOptimizedForce(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `initModelOptimizedForce(File("model.onnx"))` */
-fun initModelOptimizedForce(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelOptimizedForce(model) }
+@JvmOverloads
+fun initModelOptimizedForce(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelOptimizedForce(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /** [initModelBounded] with no check at all: its program is neither compared with its source nor tested */
-fun initModelBoundedForce(name: String, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBoundedForce(name) }
+@JvmOverloads
+fun initModelBoundedForce(
+    name: String, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelBoundedForce(name, inputShape, backend, dtype, sequenceLength, from) }
 
 /** The same for a model file or folder: `initModelBoundedForce(File("model.onnx"))` */
-fun initModelBoundedForce(model: File, vararg arguments: String): InteractionModel =
-    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.initModelBoundedForce(model) }
+@JvmOverloads
+fun initModelBoundedForce(
+    model: File, vararg arguments: String,
+    inputShape: LongArray? = null, backend: String = "xnnpack", dtype: String = "float32", sequenceLength: Int = 128, from: String? = null,
+): InteractionModel =
+    VInterp.opening(InterpreterArguments.parseOpening(arguments.asList())) { VInterp.script().initModelBoundedForce(model, inputShape, backend, dtype, sequenceLength, from) }
 
 /**
  * The Hugging Face [repo] (owner/name or its address) imported into AMP/models as [name], the repo's own when blank;
@@ -176,7 +225,8 @@ fun amp(): File = VInterp.amp()
 /** The install these classes came from; null outside one */
 fun home(): File? = VInterp.home()
 
-/** The interpreter's whole API with nothing managed: what it opens stays open until it is closed or terminated */
+/** The interpreter's whole API as one object. Each of its calls is imported by its name now, `import vektor.modelBuilder` */
+@Deprecated("Import the call itself, such as vektor.modelBuilder, vektor.readFile or vektor.ortScopes.ortStatic, and call it bare")
 fun script(): ScriptLogger = VInterp.script()
 
 /** Where the lines the API logs go, besides AMP/logs.txt; null stops it */
