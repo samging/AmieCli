@@ -1,5 +1,7 @@
 package org.example.project.components.terminal.window.controller.modules
 
+import org.example.project.components.terminal.window.controller.util.bytes
+import org.example.project.components.terminal.window.controller.util.ModelMemory
 import org.example.project.components.terminal.window.controller.LogLevel
 import org.example.project.components.terminal.window.controller.console.logInternal
 import java.util.concurrent.CopyOnWriteArrayList
@@ -145,6 +147,64 @@ internal class LimitedScope(name: String, val max: Int) : OrtScope(name) {
         if (released.isEmpty()) return
         pool.closeSessions(released, "closed by ortLimited '$name', which keeps $max at most")
         logInternal("ortLimited '$name': $max kept at most, so ${released.joinToString { it.label }} closed")
+    }
+}
+
+/**
+ * ortBounded: keeps what its blocks open while that takes [max] bytes of memory at most, and closes the one asked for longest
+ * ago when it takes more. What counts is what each took when it was loaded, its weights at least ([ModelMemory.bytesOf]), a shared encoder once. What the
+ * block going on opened is never closed by it, since the block hands it out: a model bigger than [max] is kept alone, and said
+ */
+internal class BoundedScope(name: String, val max: Long) : OrtScope(name) {
+    override val word = "bounded"
+    override val call = "ortBounded"
+    override val yields get() = true
+    override val settings get() = "$word (${bytes(max)} at most)"
+    override fun hasSettings(other: OrtScope) = other is BoundedScope && other.max == max
+    override fun label(owned: Int) = "$named, ${bytes(taken(sessions()))} of ${bytes(max)}"
+    override val printNote get() = " (bounded, ${bytes(taken(sessions()))} of ${bytes(max)})"
+
+    // For each block going on, the newest session there when it began: what came after is a block's own
+    private val began = CopyOnWriteArrayList<Mark>()
+    private class Mark(val newest: Long)
+
+    private fun taken(of: List<PooledSession>): Long = ModelMemory.bytesOf(of.map { it.ortSession ?: it.handle })
+
+    fun <T> during(block: () -> T): T {
+        // A smaller max than before lets the oldest go now
+        fit(closable().filter { it !== sessions().lastOrNull() })
+        val mark = Mark(sessions().lastOrNull()?.ownedSince ?: 0)
+        began += mark
+        try {
+            return block()
+        } finally {
+            began.removeIf { it === mark }
+        }
+    }
+
+    // All but what a block still going opened or asked for, which it hands out
+    private fun closable(): List<PooledSession> = (began.minOfOrNull { it.newest } ?: Long.MAX_VALUE).let { before -> sessions().filter { it.ownedSince <= before } }
+
+    override fun afterAdmit() {
+        fit(closable())
+        val left = sessions()
+        val taken = taken(left)
+        if (taken > max) logInternal("ortBounded '$name': ${left.joinToString { it.label }} ${if (left.size == 1) "takes" else "take"} ${bytes(taken)}, more than its ${bytes(max)}, and ${if (left.size == 1) "is" else "are"} kept: the block that is running opened it", LogLevel.ERROR)
+    }
+
+    /** Lets go of [may], the oldest first, until the rest fits */
+    private fun fit(may: List<PooledSession>) {
+        var left = sessions()
+        val over = ArrayList<PooledSession>()
+        for (oldest in may) {
+            if (taken(left) <= max) break
+            over += oldest
+            left = left.filter { it !== oldest }
+        }
+        val released = if (over.isEmpty()) return else pool.releaseOwned(this) { s -> over.any { it === s } }
+        if (released.isEmpty()) return
+        pool.closeSessions(released, "closed by ortBounded '$name', which keeps ${bytes(max)} at most")
+        logInternal("ortBounded '$name': ${bytes(max)} kept at most, so ${released.joinToString { it.label }} closed")
     }
 }
 

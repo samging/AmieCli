@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.modelLoaders.bert
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import vektor.InteractionModel
 import vektor.Ask
 import org.example.project.components.terminal.window.controller.modules.ModelPool
@@ -41,7 +42,8 @@ interface ModelInterface {
 
 
 /** The BERT model in the folder [modelPath]; [bounded]: its weights are mapped from a file, not in memory */
-class BertOnnxModel(val modelPath: String, val bounded: Boolean = false) : ModelInterface {
+class BertOnnxModel(val modelPath: String, val bounded: Boolean = false) : ModelInterface, HoldsMemory {
+    override val holders: List<Any> get() = listOf(session)
 
     private val env = OrtSessions.env
     private val modelDir = modelPath
@@ -268,8 +270,9 @@ internal fun headModel(name: String, manifest: ModuleManifest, bounded: Boolean 
         throw e
     }
 
-    return object : InteractionModel {
+    return object : InteractionModel, HoldsMemory {
         private var head = firstHead
+        override val holders: List<Any> get() = listOf(head, encoder)
         @Volatile private var closed = false
 
         // In the pool as needing its encoder, which it checks is still there before every text

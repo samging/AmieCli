@@ -20,7 +20,7 @@ class InterpreterImportsTest {
         "getSessions", "ortSessions", "ortForever", "importModelTensorflow", "getConvert",
     )
 
-    private val blocks = setOf("ortClosable", "ortStatic", "ortRequired", "ortLimited", "ortAsync", "getOrtScopes")
+    private val blocks = setOf("ortClosable", "ortStatic", "ortRequired", "ortLimited", "ortBounded", "ortAsync", "getOrtScopes")
 
     @Test
     fun `every call of a script is imported by its name`() {

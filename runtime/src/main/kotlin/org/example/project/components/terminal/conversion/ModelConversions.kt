@@ -177,7 +177,7 @@ object ModelConversions {
         }
         return NativeModel(name, file, files, source, options, native, ModelText.labels(homes), homes, bounded).also {
             // An .mlpackage is a folder
-            ModelMemory.remember(it, grew, files.sumOf { f -> f.treeFiles().sumOf(File::length) })
+            ModelMemory.remember(it, grew, files.sumOf { f -> f.treeFiles().sumOf(File::length) }, mapped = bounded)
         }
     }
 

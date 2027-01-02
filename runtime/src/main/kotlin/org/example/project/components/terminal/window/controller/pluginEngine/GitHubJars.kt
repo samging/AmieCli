@@ -210,7 +210,7 @@ object GitHubJars {
      * A GET to GitHub: null on 404, the reason thrown on anything else. Redirects (release assets live on another
      * host) are followed by hand, so the token is only ever sent to GitHub's API.
      */
-    private fun get(url: String, accept: String): ByteArray? {
+    internal fun get(url: String, accept: String): ByteArray? {
         var address = url
         repeat(5) {
             val toApi = URI.create(address).authority == URI.create(api).authority

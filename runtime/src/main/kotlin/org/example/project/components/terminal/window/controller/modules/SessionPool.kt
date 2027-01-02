@@ -121,6 +121,9 @@ interface SessionPool {
     /** [owner] owns [handle] from now on; the owner it had before, if any */
     fun assignOwner(handle: Any, owner: PoolOwner): PoolOwner?
 
+    /** [handle] was asked for again: its owner has it as the newest */
+    fun renew(handle: Any)
+
     /** What [owner] owns, the oldest owned first */
     fun ownedBy(owner: PoolOwner): List<PooledSession>
 
@@ -211,6 +214,11 @@ object ModelPool : SessionPool {
             session.ownedSince = ++ownedCount
         }
         return before
+    }
+
+    @Synchronized
+    override fun renew(handle: Any) {
+        find(handle)?.takeIf { it.owner != null }?.ownedSince = ++ownedCount
     }
 
     @Synchronized

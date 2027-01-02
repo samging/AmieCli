@@ -86,6 +86,20 @@ object ortScopes : ByValue {
     @JvmStatic
     fun ortLimited(name: String, max: Int): OrtLater = script.ortLimited(name, max)
 
+    /** Kept like [ortStatic] while it all takes [max] of memory at most, "4 GB" or "512 MB": over that, the one asked for longest ago is closed. Returns the block's value */
+    @JvmStatic
+    fun <T> ortBounded(name: String, max: String, block: () -> T): T = script.ortBounded(name, max, block)
+
+    /** [ortBounded] of a block that gives a model */
+    @JvmSynthetic
+    @OptIn(kotlin.experimental.ExperimentalTypeInference::class)
+    @OverloadResolutionByLambdaReturnType
+    fun <M : InteractionModel> ortBounded(name: CharSequence, max: String, block: () -> M): M = script.ortBounded(name, max, block)
+
+    /** `val model by ortBounded("models", "4 GB").lazy { … }`: the block runs at the first use of model */
+    @JvmStatic
+    fun ortBounded(name: String, max: String): OrtLater = script.ortBounded(name, max)
+
     /** [ortClosable] on a thread of its own: the call returns a job at once, and its value, by delegation or `await()`, waits for it */
     @JvmStatic
     @JvmOverloads

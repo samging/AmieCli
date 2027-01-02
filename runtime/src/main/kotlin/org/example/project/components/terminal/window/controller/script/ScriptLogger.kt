@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.script
 
+import org.example.project.components.terminal.window.controller.sourceFile.Datasets
 import org.example.project.components.terminal.conversion.MergedGraphs
 import org.example.project.components.terminal.conversion.MergeDebug
 import org.example.project.components.terminal.window.controller.modelLoaders.Engine
@@ -558,6 +559,19 @@ interface ScriptLogger : vektor.ByValue {
     fun <M : InteractionModel> ortLimited(name: CharSequence, max: Int, block: () -> M): M = OrtScopes.limited(name.toString(), max, block)
     /** ortLimited by delegation, its block run at the first use: val model by ortLimited("three", 3).lazy { … } */
     fun ortLimited(name: String, max: Int): OrtLater = OrtLater(object : OrtLater.Scope { override fun <T> run(block: () -> T): T = ortLimited(name, max, block) })
+    /**
+     * Kept like ortStatic while what the name holds takes [max] of memory at most, "4 GB" or "512 MB": when it takes more, the one
+     * asked for longest ago is closed. Counted is what each model took when it was loaded, its weights at least, a shared encoder once; the new one is
+     * open before the old one closes, so for a moment both are there. One bigger than [max] is kept alone, and the console says so
+     */
+    fun <T> ortBounded(name: String, max: String, block: () -> T): T = OrtScopes.bounded(name, max, block)
+    /** ortBounded of a block that gives a model, as the other ortLimited is ortLimited's */
+    @JvmSynthetic
+    @OptIn(kotlin.experimental.ExperimentalTypeInference::class)
+    @OverloadResolutionByLambdaReturnType
+    fun <M : InteractionModel> ortBounded(name: CharSequence, max: String, block: () -> M): M = OrtScopes.bounded(name.toString(), max, block)
+    /** ortBounded by delegation, its block run at the first use: val model by ortBounded("models", "4 GB").lazy { … } */
+    fun ortBounded(name: String, max: String): OrtLater = OrtLater(object : OrtLater.Scope { override fun <T> run(block: () -> T): T = ortBounded(name, max, block) })
     /** ortStatic under the name it had before: a saved script still runs, and the console says the new name */
     @Deprecated("ortForever is ortStatic now", ReplaceWith("ortStatic(name, block)"))
     fun <T> ortForever(name: String = "static", block: () -> T): T {
@@ -661,6 +675,13 @@ interface ScriptLogger : vektor.ByValue {
     fun sourceFile(file: File, column: String = ""): Pair<Int, Map<Int, List<String>>> = readSourceFile(file.path, column)
     /** Labeled data file with its text/label columns inferred: val train = readFile(File("train.csv")) */
     fun readFile(file: File): DataSource? = DataSource.read(file.path)
+    /**
+     * The labeled texts [name] that people share in github.com/samging/VektorData, its test rows related to it:
+     * modelBuilder("house-commands", dataset("house-commands")). Downloaded once into AMP/datasets and read from there after;
+     * [update] downloads it as it is now. The console says who made it and its license. A name that isn't there is an
+     * IllegalArgumentException that says which are, and GitHub out of reach an IOException
+     */
+    fun dataset(name: String, update: Boolean = false): DataSource = Datasets.open(name, update)
     /** Logs the file as pandas' df.info() lays it out: `logInfo(readFile(File("x.csv")))`, the same as `log(source("x.csv"))` */
     fun logInfo(source: DataSource?) = log(source.info(), if (source == null) LogLevel.ERROR else LogLevel.INFO)
     /** Gives the model a test file to validate on after training on train: relate(train, File("test.csv")) */

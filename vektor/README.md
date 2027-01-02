@@ -448,6 +448,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | Call | What it does |
 |---|---|
 | `log(x)`, `info`, `error`, `data` | A console line at that level; a list, a map or a model's answer is printed as such |
+| `dataset("house-commands")` | Labeled texts people share in [VektorData](https://github.com/samging/VektorData), their test rows related: `modelBuilder("house-commands", dataset("house-commands"))`. Downloaded once into `AMP/datasets`, read from there after; `update = true` downloads it again |
 | `readFile(File("train.csv"))`, `relate(train, File("test.csv"))` | A labeled csv with its text and label columns inferred; a test file for it to validate on. `log(readFile(File("train.csv")))`, `logInfo(...)` or `.info()` lays it out as pandas' `df.info()`, no `!!` needed |
 | `modelBuilder("name", data)`, `modelBuilder("name", data, buildOptions(...))` | Trains and exports an intent model to `AMP/models/intents/<name>` |
 | `fineTune("name", data)`, `calibrate("name", data)`, `versions("name")`, `rollback("name", 2)` | Teaches a model more, makes its scores honest, the heads it had |
@@ -465,7 +466,7 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `serve("name", port = 8765)`, `stopServing("name")` | The model over HTTP |
 | `adapter("app", "name")`, `.use("other")`, `.url` | One local URL for whichever model answers now; the model changes while it answers |
 | `quietly { }` | The block without the console line each model answer writes, for measuring a model on thousands of texts; the script's own `log` lines still show |
-| `ortClosable`, `ortStatic("name")`, `ortRequired("name")`, `ortLimited("name", 3)`, `ortAsync` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped, or run in the background. A function that is one scope is `fun label(text: String) = ortClosable { … }`; everywhere else its value is taken by delegation: `val model by ortStatic("name") { initModel("x") }`, `val label by ortClosable { initModel("x").predict(text) }`. `val m by ortStatic("name").lazy { … }` runs the block at the first use, and takes a value of any type |
+| `ortClosable`, `ortStatic("name")`, `ortRequired("name")`, `ortLimited("name", 3)`, `ortBounded("name", "4 GB")`, `ortAsync` | What a block opens: closed with it, kept across runs, kept while an open model needs it, capped by number, capped by memory, or run in the background. `ortBounded` counts what each model took when it was loaded, its weights at least, and closes the one asked for longest ago; the new one opens first, so for a moment both are there. A function that is one scope is `fun label(text: String) = ortClosable { … }`; everywhere else its value is taken by delegation: `val model by ortStatic("name") { initModel("x") }`, `val label by ortClosable { initModel("x").predict(text) }`. `val m by ortStatic("name").lazy { … }` runs the block at the first use, and takes a value of any type |
 | `shell("ls")`, `shellScript(File("x.sh"), args)` | A command in the login shell: `.out`, `.err`, `.exit` |
 | `implementation("group:module:version")`, `environment(SettingsEnv("name"))` | A Maven package into the env; the env the script runs in (read before it compiles) |
 | `coroutineTemplate("name")`, `template("name")` | A saved template run in the background: `.send`, `.receive`, `.await` |
@@ -479,7 +480,7 @@ val sentiment by ortStatic("sentiment").lazy { initModel("sst2") }   // opens no
 println(sentiment.predict("I love this library"))                    // opens it, once, and keeps it
 ```
 
-It runs once for all threads, and again at the next use if it threw. `ortRequired`, `ortLimited` and `ortClosable` have it too; the last closes
+It runs once for all threads, and again at the next use if it threw. `ortRequired`, `ortLimited`, `ortBounded` and `ortClosable` have it too; the last closes
 what it opened when its block ends, so have that give the answer, not the model. Don't use the value once its scope is freed: the block doesn't
 run again. `ortAsync` has none: it starts at once.
 
@@ -553,12 +554,12 @@ try (InteractionModel m = initModel(name)) {       // checked on its first open
 | `amp()` | The AMP folder in use |
 | `initModel(name)`, `initModelOptimized(name)` | A model of AMP/models, or a model file as a `File`; the second on ExecuTorch. Checked on the first open, and marked |
 | `initModelBounded(name)`, `openModelBounded(name)`, `initModelBoundedForce(name)` | On ExecuTorch with its weights mapped from a file, not in memory, or a model of `modelBuilder` with its encoder mapped; refused when they can't be |
-| `modelBuilder`, `readFile`, `fineTune`, `serve`, `template`, `shell`, ... | Every other call a script has, each imported by its name, `import vektor.modelBuilder`, and called bare. Only a script's console (`log`, `input`) and its env (`import`, `implementation`) stay with scripts |
+| `modelBuilder`, `readFile`, `dataset`, `fineTune`, `serve`, `template`, `shell`, ... | Every other call a script has, each imported by its name, `import vektor.modelBuilder`, and called bare. Only a script's console (`log`, `input`) and its env (`import`, `implementation`) stay with scripts |
 | `openModel(name)`, `openModelOptimized(name)` | The same without the tests: only what is marked as checked, else a `ModelNotCheckedException` |
 | `initModelForce(name)`, `initModelOptimizedForce(name)` | The same with no check at all |
 | `importFromHuggingFace(repo, name)` | A Hub repo into AMP/models (its default files), nothing downloaded when it is there; the name to open |
 | `importFromHuggingFace(File("models.json"))` | The models the file lists, `{"models": [{"repo": "owner/name", "name": "mine"}, "owner/other"]}`; their names, in its order. A `repo` may be the address of one file. Those that can't be had are named in the exception, once the rest are in |
-| `ortStatic`, `ortClosable`, `ortRequired`, `ortLimited`, `ortAsync` | How long what a block opens stays open. Import each by its name, `import vektor.ortScopes.ortStatic`, in Java `import static vektor.ortScopes.ortStatic`, and call it bare |
+| `ortStatic`, `ortClosable`, `ortRequired`, `ortLimited`, `ortBounded`, `ortAsync` | How long what a block opens stays open. Import each by its name, `import vektor.ortScopes.ortStatic`, in Java `import static vektor.ortScopes.ortStatic`, and call it bare |
 | `ortScopes.print()`, `ortScopes.free(name)`, `ortScopes.freeAll()` | What those blocks keep, a line each; closes what one holds, or all of them: `import vektor.ortScopes` |
 | `sessions()` | What is open in this process, a line each |
 | `terminate(what)` | Closes the model of that name (`"sst2"`), a session by its `#id`, or every one with `"all"`. A model that is answering isn't cut off: it stays open and `terminate` throws an `IllegalStateException`. Asking a model that was terminated throws one too |

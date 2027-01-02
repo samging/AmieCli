@@ -335,7 +335,10 @@ weather   1.00       1.00    1.00  3</pre>
 relate(train, File("intents-test.csv"))          // optional: a test file to validate on
 val built = modelBuilder("intents", train)  // embeds with BERT, trains a small head, exports ONNX
 built.modelStatus()                         // precision, recall, F1 for each label</pre>
-<p>A file named in a script is looked up as given, then in the AMP folder, then in <code>AMP/pluginDir</code>.</p>
+<p>A file named in a script is looked up as given, then in the AMP folder, in <code>AMP/pluginDir</code> and in <code>AMP/datasets</code>.</p>
+<p>Without a file of your own, <code>dataset("name")</code> gives you labeled texts people share in <a href="https://github.com/samging/VektorData">VektorData</a>, with their test rows related:</p>
+<pre>modelBuilder("house-commands", dataset("house-commands"))</pre>
+<p>It is downloaded once into <code>AMP/datasets</code> and read from there after, also without a network; the console says who made it and its license. <code>dataset("house-commands", update = true)</code> downloads it as it is now. A name that isn't there is an error that says which sets there are.</p>
 <p><code>log(readFile(File("x.csv")))</code>, <code>logInfo(readFile(File("x.csv")))</code> or <code>readFile(File("x.csv")).info()</code> shows what a file holds before a model trains on it, laid out as pandas' <code>df.info()</code>: each column with how many rows fill it, its type and whether Vektor reads it as the text or the label, then the labels with their rows. No <code>!!</code> is needed: a file that wasn't found prints a line saying so.</p>
 <pre>&gt;&gt;&gt; log(readFile(File("demo.csv")))
 &lt;class 'DataSource'&gt; demo.csv
@@ -624,9 +627,11 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
   <tr><td><code>val m by ortStatic("name") { }</code></td><td>Kept across runs under that name: <code>val m by ortStatic("name") { initModel("x") }</code>, or <code>val m by ortStatic("name").lazy { initModel("x") }</code> to open it at its first use</td></tr>
   <tr><td><code>val m by ortRequired("name") { }</code></td><td>Kept while anything else is in session, freed once nothing else is open; its block opens it again</td></tr>
   <tr><td><code>val m by ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
+  <tr><td><code>val m by ortBounded("name", "4 GB") { }</code></td><td>Capped at that much memory: over it, the one asked for longest ago is closed</td></tr>
   <tr><td><code>val label by ortAsync { }</code></td><td>Run in the background</td></tr>
 </table>
 <p>A block runs at its line. With <code>.lazy</code> after the name it runs when its value is first used, once, and never if nothing uses it: <code>val m by ortStatic("name").lazy { initModel("x") }</code>. Every block but <code>ortAsync</code> has it, and it takes a value of any type. In <code>val label by ortClosable("name").lazy { }</code> give the answer, not the model, which is closed when the block ends. Once <code>ortScopes.free("name")</code> freed it, don't use the value: the block doesn't run again.</p>
+<p><code>ortBounded</code> takes an amount such as <code>"4 GB"</code> or <code>"512 MB"</code>. It counts what each model took when it was loaded, its weights at least, and an encoder that several share once. A bounded model (<code>initModelBounded</code>) counts for little, since its weights stay in a file. The new model is open before the old one closes, so for a moment both are there. What the running block opened is never closed by it: a model bigger than the amount is kept alone, and the console says so. Run the block each time you need the model, since one kept from before may be closed by now. On the GPU of a Mac a closed model's memory is kept for the next one and not given back to macOS, so there it holds down the number of models more than the memory.</p>
 <pre>&gt;&gt;&gt; val labels by ortClosable {
 ...     val m = initModel("intents")
 ...     listOf("hi", "lights off").map { m.predict(it) }
@@ -657,7 +662,7 @@ $ vektor run ort-scopes                       all seven, in order; each leaves n
   <tr><td><code>ort 1: ortClosable</code></td><td>What the block opens is closed when it ends, however it ends; a handle kept past it fails as closed; a session open before the block is used and left open</td></tr>
   <tr><td><code>ort 2: lazy function in ortClosable</code></td><td><code>val label by template("Function: label a text")</code>: nothing opens until the first call, every call after reuses the model, and the model is closed when the block ends</td></tr>
   <tr><td><code>ort 3: sessionMod</code></td><td>A snapshot to ask, with no session of the model: gone with the run, with <code>close()</code>, or with its block</td></tr>
-  <tr><td><code>ort 4: ortStatic and ortLimited</code></td><td>Kept across runs under a name until <code>ortScopes.free</code>; at most n with <code>ortLimited</code></td></tr>
+  <tr><td><code>ort 4: ortStatic and ortLimited</code></td><td>Kept across runs under a name until <code>ortScopes.free</code>; at most n with <code>ortLimited</code>, at most so much memory with <code>ortBounded</code></td></tr>
   <tr><td><code>ort 5: ortRequired</code></td><td>Kept while an open model needs it, freed by itself after</td></tr>
   <tr><td><code>ort 6: ortAsync</code></td><td><code>ortClosable</code> on a thread of its own, a job to <code>await()</code></td></tr>
   <tr><td><code>ort 7: ExecuTorch in scopes</code></td><td>The same scopes hold <code>initModelOptimized</code> programs and converted CoreML / AOTI models</td></tr>
@@ -665,7 +670,7 @@ $ vektor run ort-scopes                       all seven, in order; each leaves n
 </table>
 
 <h3 id="style-memory">What a scope gives back, and when</h3>
-<p>Every scope that closes sessions (an <code>ortClosable</code> or <code>ortAsync</code> block ending, <code>ortScopes.free</code>, <code>freeAll</code>, <code>ortLimited</code> making room, <code>ortRequired</code> letting go) says so, with the memory read from the kernel right before and after each close and the time each close returned, to the millisecond:</p>
+<p>Every scope that closes sessions (an <code>ortClosable</code> or <code>ortAsync</code> block ending, <code>ortScopes.free</code>, <code>freeAll</code>, <code>ortLimited</code> or <code>ortBounded</code> making room, <code>ortRequired</code> letting go) says so, with the memory read from the kernel right before and after each close and the time each close returned, to the millisecond:</p>
 <pre>closed when ortClosable 'swarm' ended: 3 sessions closed 21:15:15.200 -&gt; 21:15:15.243; resident 978.4 MB -&gt; 701.4 MB (-277.0 MB), footprint 936.4 MB -&gt; 659.0 MB (-277.4 MB)
   21:15:15.227  model assistant-router #3, closed in 2.0 ms: resident +0.5 MB, footprint +0.5 MB, heap +2.9 MB
   21:15:15.229  model vektor-actions #2, closed in 0.5 ms: resident +0.2 MB, footprint +0.2 MB, heap -0.0 MB
@@ -686,6 +691,7 @@ $ vektor run ort-scopes                       all seven, in order; each leaves n
   <tr><td>A model behind a function, opened only if the function is called</td><td><code>val label by ortClosable { val f by template("name"); f(text) }</code></td></tr>
   <tr><td>Open it once and keep it for every run of the script</td><td><code>val m by ortStatic("name") { initModel("x") }</code>, freed with <code>ortScopes.free("name")</code></td></tr>
   <tr><td>Several opened in a loop, only the newest kept</td><td><code>val m by ortLimited("name", n) { ... }</code></td></tr>
+  <tr><td>Many models, and only so much memory for them</td><td><code>val m by ortBounded("name", "4 GB") { ... }</code></td></tr>
   <tr><td>Keep it only while a group or another model uses it</td><td><code>val m by ortRequired("name") { ... }</code></td></tr>
   <tr><td>Work in the background while the script goes on</td><td><code>val label by ortAsync { ... }</code>; reading <code>label</code> waits</td></tr>
 </table>
@@ -726,7 +732,7 @@ $ vektor run ort-scopes                       all seven, in order; each leaves n
     SharedEncoders.acquire(bge)     loads the encoder once, counts its holders; ModelPool lists it as providing "encoder bge"
   OrtScopes.opened(session, new)    ModelPool.addSession; the block in force (ThreadLocal) owns it when it is new
 
-block ends / ortScopes.free / ortLimited makes room / ortRequired lets go
+block ends / ortScopes.free / ortLimited or ortBounded makes room / ortRequired lets go
   OrtScope.freeOwned -&gt; ModelPool.releaseOwned -&gt; ModelPool.closeSessions   (the report: kernel memory before/after each close)
     SessionControls.close -&gt; ModelSession.close -&gt; onnxModel.close
       ManagedSession.cancel         terminates runs in flight (RunOptions.setTerminate), waits for them, then OrtSession.close
@@ -822,6 +828,7 @@ m.close()</pre>
 <pre>// Kept scopes: what the block opens outlives the block and the run, under the block&#x27;s name, until it is freed.
 //   ortStatic(&quot;name&quot;)      kept until ortScopes.free(&quot;name&quot;), freeAll() or terminate
 //   ortLimited(&quot;name&quot;, n)  kept like ortStatic, at most n sessions: one more closes the oldest
+//   ortBounded(&quot;name&quot;, &quot;4 GB&quot;)  kept like ortStatic, at most that much memory: over it, the oldest closes
 // A run again of the same block gets what is kept, so only the first run pays for opening it.
 
 val search by ortStatic(&quot;search&quot;) { initModel(&quot;dummy&quot;) }
@@ -985,6 +992,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   <tr><th>Call</th><th>What it does</th></tr>
   <tr><td><code>log</code>, <code>info</code>, <code>error</code>, <code>data</code></td><td>A console line at that level; lists, maps and answers printed as such</td></tr>
   <tr><td><code>readFile</code>, <code>relate</code></td><td>A labeled csv; a test file for it</td></tr>
+  <tr><td><code>dataset</code></td><td>Labeled texts shared in VektorData, by name</td></tr>
   <tr><td><code>modelBuilder</code>, <code>buildOptions</code></td><td>Trains and exports an intent model, with options</td></tr>
   <tr><td><code>fineTune</code>, <code>calibrate</code>, <code>versions</code>, <code>rollback</code></td><td>Teaches a model more, makes its scores honest, the heads it had</td></tr>
   <tr><td><code>validateMetrics</code>, <code>confusionMatrix</code>, <code>mistakes</code>, <code>suspects</code></td><td>The stored validation as tables</td></tr>
@@ -995,7 +1003,7 @@ Intents().use { c -&gt; log(report(c, texts.takeLast(1)).single()) }
   <tr><td><code>initModelOptimized</code>, <code>convertModel</code></td><td>A model on ExecuTorch, converted once and kept in <code>AMP/models/ptdPte</code>; a text model with <code>from = "owner/repo"</code> (<a href="#text-optim">text models</a>). A conversion by hand, <code>convertModel("name", convert.PTE)</code>, or to <code>PT2</code>, <code>MLPACKAGE</code>, <code>AOTI</code></td></tr>
   <tr><td><code>initModelBounded</code></td><td><code>initModelOptimized</code> with the weights mapped from a file beside the program, not kept in memory: for a model that is big for the machine. It answers the same; a model of <code>modelBuilder</code> has its encoder mapped. One that can't be bounded is refused. <code>openModelBounded</code> and <code>initModelBoundedForce</code> as above</td></tr>
   <tr><td><code>serve</code>, <code>stopServing</code></td><td>A model over HTTP</td></tr>
-  <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
+  <tr><td><code>ortClosable</code>, <code>ortStatic</code>, <code>ortRequired</code>, <code>ortLimited</code>, <code>ortBounded</code>, <code>ortAsync</code></td><td>How long what a block opens lives</td></tr>
   <tr><td><code>database</code>, <code>shell</code>, <code>shellScript</code></td><td>Postgres; the login shell</td></tr>
   <tr><td><code>implementation</code>, <code>environment</code></td><td>A Maven package into the env; the env to run in</td></tr>
   <tr><td><code>coroutineTemplate</code>, <code>template</code>, <code>input</code>, <code>output</code></td><td>A template in the background, and the two ends of its conversation</td></tr>

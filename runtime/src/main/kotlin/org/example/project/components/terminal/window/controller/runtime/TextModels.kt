@@ -1,5 +1,6 @@
 package org.example.project.components.terminal.window.controller.runtime
 
+import org.example.project.components.terminal.window.controller.util.HoldsMemory
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import kotlinx.serialization.json.Json
@@ -113,7 +114,8 @@ internal interface Rewriter : Decoder {
  * On the GPU they stay there from run to run ([OrtBinding]), and only the last token's scores are made when the graph
  * can ([OnnxLastScores]). [owns] says whether closing it closes [session]: an imported model shares its own session with it
  */
-internal class OrtDecoder(private val name: String, private val session: ManagedSession, private val owns: Boolean = true) : Decoder {
+internal class OrtDecoder(private val name: String, private val session: ManagedSession, private val owns: Boolean = true) : Decoder, HoldsMemory {
+    override val holders: List<Any> get() = listOf(session)
     constructor(name: String, dir: File, decoderConfig: kotlinx.serialization.json.JsonObject) :
         this(name, OrtSessions.open("module:$name", File(dir, decoderConfig.getValue("filename").jsonPrimitive.content).path, Engine.current.gpu))
 
@@ -283,7 +285,8 @@ internal class OrtDecoder(private val name: String, private val session: Managed
  * export of a decoder-only model. The same loop as [OrtDecoder], its keys and values carried as tensors from one run to
  * the next (each step copies them: simple, not fast). The model is not closed with it: it is the model's own
  */
-internal class TensorDecoder(private val name: String, private val model: InteractionModel) : Decoder {
+internal class TensorDecoder(private val name: String, private val model: InteractionModel) : Decoder, HoldsMemory {
+    override val holders: List<Any> get() = listOf(model)
     private val specs = model.inputs.associateBy { it.name }
     private val layers = specs.keys.filter { it.startsWith("past_key_values") || it.startsWith("past.") }
     private val known = setOf("input_ids", "attention_mask", "position_ids", "cache_position")
@@ -483,13 +486,14 @@ class TextModel internal constructor(
     val name: String,
     private val setup: TextSetup,
     decoder: Decoder,
-) : InteractionModel {
+) : InteractionModel, HoldsMemory {
     /** A GenAI export of AMP/models/text, on ONNX Runtime unless [decoder] makes it another Decoder (initModelOptimized's) */
     internal constructor(name: String, dir: File, decoder: ((kotlinx.serialization.json.JsonObject) -> Decoder)? = null) :
         this(name, TextSetup.genai(dir), genaiDecoder(name, dir, decoder))
 
     private val family = setup.family
     private val steps: Decoder = decoder
+    override val holders: List<Any> get() = listOf(steps)
     private val tokenizer = try {
         ModelText.openTokenizer(setup.tokenizer, mapOf("addSpecialTokens" to "false", "truncation" to "false", "padding" to "false"))
     } catch (e: Throwable) {
