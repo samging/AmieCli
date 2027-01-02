@@ -626,6 +626,7 @@ Sure, here are three colors: 1. Red - a bright and vibrant color that represents
   <tr><td><code>val m by ortLimited("name", 3) { }</code></td><td>Capped at that many</td></tr>
   <tr><td><code>val label by ortAsync { }</code></td><td>Run in the background</td></tr>
 </table>
+<p>A block runs at its line. With <code>.lazy</code> after the name it runs when its value is first used, once, and never if nothing uses it: <code>val m by ortStatic("name").lazy { initModel("x") }</code>. Every block but <code>ortAsync</code> has it, and it takes a value of any type. In <code>val label by ortClosable("name").lazy { }</code> give the answer, not the model, which is closed when the block ends. Once <code>ortScopes.free("name")</code> freed it, don't use the value: the block doesn't run again.</p>
 <pre>&gt;&gt;&gt; val labels by ortClosable {
 ...     val m = initModel("intents")
 ...     listOf("hi", "lights off").map { m.predict(it) }

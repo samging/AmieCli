@@ -472,6 +472,17 @@ signatures, and [docs/sandbox-scripting.md](../../docs/sandbox-scripting.md) in 
 | `input()`, `output("text")` | The next line of standard input; an answer for whoever started this script |
 | `handleBy(handler) { }`, `handleBy(e)`, `errorLog()` | Runs on after an error with the handler's value; what the local text model makes of an error |
 
+**Open at the first use.** An ort block runs at its line; with `.lazy` it runs when its value is first used, and never if nothing uses it:
+
+```kotlin
+val sentiment by ortStatic("sentiment").lazy { initModel("sst2") }   // opens nothing yet
+println(sentiment.predict("I love this library"))                    // opens it, once, and keeps it
+```
+
+It runs once for all threads, and again at the next use if it threw. `ortRequired`, `ortLimited` and `ortClosable` have it too; the last closes
+what it opened when its block ends, so have that give the answer, not the model. Don't use the value once its scope is freed: the block doesn't
+run again. `ortAsync` has none: it starts at once.
+
 ## What the logs keep
 
 Each session writes when it was asked and how long it took to a `sessions.log`. A text model, a package and an imported
